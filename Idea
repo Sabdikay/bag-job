@@ -1,0 +1,204 @@
+Danik: Music,Blender etc
+Damirchik:Gadot,modelki etc
+Alnurchik:Inst,tik-tok,youtube, gadot,mechanics etc
+
+| Person      | Primary responsibility                | Secondary responsibility |
+| ----------- | ------------------------------------- | ------------------------ |
+| Developer A | Networking, carry authority, sessions | Build reliability        |
+| Developer B | Core loop, loot, pressure and tools   | Rule tests               |
+| Developer C | Level, UX, art integration and audio  | Playtest coordination    |
+
+Tools:blender,codex(danik),claude(Al,dam),perplexity(al),antigravity(dam,al),maybe(local llm like kimy k3)
+
+| Tool you have              | Recommended job                                                                      | Avoid                                                                       |
+| -------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| Codex subscription         | Main implementation agent: bounded features, tests, debugging and repository changes | Asking it to “build the entire multiplayer game”                            |
+| Claude $20 / Claude Code   | Architecture discussions, feature plans and independent code review                  | Spending the entire allowance repeatedly reading the whole project          |
+| Antigravity student access | Optional secondary environment for tools, website work and bounded experiments       | Running another agent against the same files simultaneously                 |
+| Perplexity subscription    | Official documentation research, licensing checks and competitor questions           | Treating generated code as verified against your installed package versions |
+| ChatGPT Free               | Explanations, brainstorming and a second opinion                                     | Adding another paid plan before you identify a missing capability           |
+| GitHub Student Pack        | Repository benefits and eligible student offers                                      | Assuming every included product permits commercial development              |
+
+AI for 3d:
+| Tool                                   | Suggested role                                                   | Decision                                   |
+| -------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------ |
+| Blender                                | Cleanup, resizing, pivots, simple modeling, materials and export | Essential                                  |
+| Meshy                                  | Candidate generator for distinctive static props                 | First AI tool to test                      |
+| Tripo                                  | Alternative image-to-3D workflow                                 | Compare on the same assets before paying   |
+| Hyper3D/Rodin                          | Another candidate if the first tools fail on your style          | Optional later test                        |
+| Claude/Codex-generated Blender scripts | Repetitive geometric props and validation utilities              | Useful under human review                  |
+| Licensed character/animation assets    | Consistent characters and reliable animation starting point      | Prefer initially over generated characters |
+
+What should be generated?
+Good initial candidates:
+
+A ridiculous oversized trophy
+
+Decorative statues
+
+Masks
+
+An unusual vending machine
+
+Background ornaments
+
+Nonfunctional decorative objects
+
+Build or source deliberately:
+
+Doorways
+
+Stairs
+
+Modular walls
+
+The safe’s collision shape
+
+Carry handles
+
+Player characters
+
+First-person hands
+
+Anything whose exact shape determines gameplay
+
+A rectangular safe is an excellent simple modeling task. Generating it can create more cleanup work than making it from basic shapes.
+
+| Include first              | Add after validation         | Defer                           |
+| -------------------------- | ---------------------------- | ------------------------------- |
+| Two-player online sessions | Four-player balancing        | Banks and a city                |
+| Simple movement            | A small weapon/tool roster   | Bodycam-level weapon simulation |
+| Shared safe carrying       | Reduced-damage friendly fire | Fully destructible environments |
+| Small valuables            | Down/revive and bandaging    | Arbitrary furniture barricades  |
+| One route decision         | Two response entrances       | Complex civilian/hostage AI     |
+| Extraction and results     | Cosmetic progression         | Global internal social media    |
+| Clear failure/retry        | Local photo album            | Automatic cinematic video edits |
+
+
+BAG-JOB/
+├── AGENTS.md
+├── CLAUDE.md
+├── README.md
+├── docs/
+│   ├── BAG_JOB_SPEC.md
+│   ├── ROADMAP.md
+│   ├── TEST_PLAN.md
+│   ├── PLAYTEST_LOG.md
+│   └── decisions/
+│       └── ADR-001-network-authority.md
+├── Assets/
+│   └── BagJob/
+│       ├── Scripts/
+│       │   ├── Domain/
+│       │   ├── Gameplay/
+│       │   ├── Networking/
+│       │   ├── Presentation/
+│       │   └── Editor/
+│       ├── Tests/
+│       ├── Scenes/
+│       ├── Prefabs/
+│       ├── Data/
+│       ├── Art/
+│       └── Audio/
+├── Packages/
+└── ProjectSettings/
+
+
+# BAG JOB specification
+
+Status: Draft 0.1
+Team: Three developers
+Availability assumption: 15–20 hours/person/week
+Initial platform: Windows PC
+Initial mode: Private online cooperative play
+Prototype players: 2
+Target players after validation: 2–4
+
+## Product promise
+Getting the valuables out is harder than stealing them.
+
+## Design pillars
+- Shared burdens create cooperation.
+- Failures have understandable causes.
+- Players can recover from mistakes.
+- The objective is visually readable.
+- Reliability comes before simulation complexity.
+
+## Prototype scope
+- One showroom
+- One oversized safe
+- Two carry handles
+- Small valuables
+- One route decision
+- One pressure source
+- One extraction zone
+- Results and retry
+
+## Excluded from prototype
+- Banks and open world
+- Driving
+- Host migration
+- Public matchmaking
+- Full destruction
+- Advanced weapon handling
+- Global photo uploads
+- Automatic video generation
+
+## Review rule
+Any new mechanic must replace another task
+or explicitly move a milestone.
+
+| Module       | Owns                                               | Must not own                     |
+| ------------ | -------------------------------------------------- | -------------------------------- |
+| Domain       | Carry rules, scoring and allowed state transitions | Unity cameras or UI              |
+| Gameplay     | Scene interactions and orchestration               | Unvalidated client rewards       |
+| Networking   | Requests, replication and session lifecycle        | Independent duplicate game rules |
+| Presentation | Animation, sound, prompts and effects              | Authoritative loot value         |
+| Data         | Tool, loot and contract definitions                | Live mutable run ownership       |
+| Editor       | Validation and content utilities                   | Required runtime logic           |
+
+agents.md
+# BAG JOB agent instructions
+
+Read docs/BAG_JOB_SPEC.md before changing gameplay.
+
+## Project constraints
+- Use the engine version in ProjectVersion.txt.
+- Use installed package versions and their matching documentation.
+- Do not add dependencies without approval.
+- Keep the existing networking framework.
+- Host validates loot, carrying, damage and extraction.
+
+## Change discipline
+- Implement one bounded issue.
+- Explain the plan before cross-module changes.
+- Do not edit unrelated scenes or prefabs.
+- Preserve Unity .meta files.
+- Do not manually invent serialized scene references.
+- Never commit credentials or private keys.
+
+## Verification
+- Run relevant tests when the environment supports them.
+- Report exactly what was run.
+- If Unity is unavailable, say verification is incomplete.
+- Provide packaged multiplayer test steps.
+- Never claim the game works based only on code inspection.
+
+## Delivery
+- Summarize behavior changed.
+- List tests and results.
+- List remaining risks.
+
+
+| Area              | Recommendation                                                            |
+| ----------------- | ------------------------------------------------------------------------- |
+| Engine            | Current stable Godot 4 release; pin the exact version                     |
+| Language          | Typed GDScript initially                                                  |
+| Renderer          | Compatibility first, given your low-spec priority                         |
+| Physics           | Built-in Jolt, with simple collision shapes                               |
+| Player            | CharacterBody3D, not a fully physical body                                |
+| Networking        | Host-authoritative; ENet for initial development                          |
+| Steam integration | Evaluate GodotSteam’s MultiplayerPeer early                               |
+| Art               | Blender + one coherent licensed asset family                              |
+| AI                | Keep Codex, Claude Code and Perplexity; no new coding subscription needed |
+| Source control    | GitHub; preserve Godot resource identifiers and project files             |
