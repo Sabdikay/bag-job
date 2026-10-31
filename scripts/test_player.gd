@@ -1,0 +1,68 @@
+extends CharacterBody3D
+## Local walkthrough controller for checking greybox scale and collision.
+
+@export var walk_speed: float = 4.0
+@export var sprint_speed: float = 6.5
+@export var acceleration: float = 20.0
+@export var jump_speed: float = 4.5
+@export var mouse_sensitivity: float = 0.002
+
+@onready var camera: Camera3D = $Camera3D
+
+var _spawn_transform: Transform3D
+var _spawn_camera_rotation: Vector3
+
+
+func _ready() -> void:
+	_spawn_transform = global_transform
+	_spawn_camera_rotation = camera.rotation
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif event.is_action_pressed("reset_position"):
+		reset_to_spawn()
+	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		rotate_y(-event.relative.x * mouse_sensitivity)
+		camera.rotation.x = clampf(
+			camera.rotation.x - event.relative.y * mouse_sensitivity,
+			deg_to_rad(-85.0),
+			deg_to_rad(85.0)
+		)
+
+
+func _physics_process(delta: float) -> void:
+	if not is_on_floor():
+		velocity += get_gravity() * delta
+
+	var direction := Vector3.ZERO
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		direction = global_basis * Vector3(input.x, 0.0, input.y)
+		if Input.is_action_just_pressed("jump") and is_on_floor():
+			velocity.y = jump_speed
+
+	var speed := sprint_speed if Input.is_action_pressed("sprint") else walk_speed
+	velocity.x = move_toward(velocity.x, direction.x * speed, acceleration * delta)
+	velocity.z = move_toward(velocity.z, direction.z * speed, acceleration * delta)
+	move_and_slide()
+
+	if global_position.y < -5.0:
+		reset_to_spawn()
+
+
+func reset_to_spawn() -> void:
+	global_transform = _spawn_transform
+	camera.rotation = _spawn_camera_rotation
+	velocity = Vector3.ZERO
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
