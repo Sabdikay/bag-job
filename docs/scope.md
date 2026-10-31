@@ -1,0 +1,46 @@
+# BAG JOB prototype scope
+
+Status: Draft 0.1  
+Team: Three developers  
+Initial platform: Windows PC  
+Initial mode: Private online cooperative play  
+Prototype players: 2  
+Target after validation: 2–4
+
+## Product promise
+
+Getting the valuables out is harder than stealing them.
+
+## Design pillars
+
+- Shared burdens create cooperation.
+- Failures have understandable causes.
+- Players can recover from mistakes.
+- The objective is visually readable.
+- Reliability comes before simulation complexity.
+
+## Included in the prototype
+
+- One showroom
+- One oversized safe with two carry handles
+- Small valuables
+- One route decision and one pressure source
+- One extraction zone
+- Results and retry
+
+## Excluded from the prototype
+
+- Banks, an open world, and driving
+- Host migration and public matchmaking
+- Full destruction and advanced weapon handling
+- Global photo uploads and automatic video generation
+
+## Technical direction
+
+- Godot 4.7.2 with typed GDScript and the Compatibility renderer
+- `CharacterBody3D` player controller
+- Host-authoritative ENet multiplayer
+- Simple collision shapes and built-in Jolt physics
+- Evaluate GodotSteam multiplayer only after the core ENet loop is reliable
+
+Any new mechanic must replace another task or explicitly move a milestone.

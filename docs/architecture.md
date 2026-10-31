@@ -1,0 +1,33 @@
+# Architecture
+
+## Runtime boundaries
+
+| Area | Owns | Must not own |
+| --- | --- | --- |
+| Gameplay | Carry rules, loot rules, extraction, scoring, run state | UI layout or transport details |
+| Networking | Session lifecycle, requests, replication, peer ownership | A second copy of gameplay rules |
+| Player | Input intent, movement, camera, interaction requests | Authoritative rewards or extraction |
+| UI | Menus, prompts, status, results presentation | Trusted game state |
+| Scenes | Composition and references | Large amounts of reusable rule logic |
+
+## Authority model
+
+The host is authoritative for spawned loot, carry attachment, damage, extraction eligibility, score, and final results. Clients send intent; they do not announce successful outcomes. Presentation may predict reversible feedback, but the host response corrects it.
+
+Each replicated entity needs one clear owner, a stable network identity, and an explicit spawn/despawn path. Network messages must be bounded and validated for sender, state, distance, and rate where relevant.
+
+## Scene composition
+
+- `scenes/main.tscn` composes the active level, players, and top-level UI.
+- Reusable actors and interactables live in their own scenes.
+- Level scenes place content but do not duplicate gameplay rules.
+- Scripts are grouped by responsibility under `scripts/`.
+- Shared tuning should become resources only after two real consumers exist.
+
+## Dependency direction
+
+UI reads state and sends intent. Networking transports intent and authoritative state. Gameplay validates transitions. Presentation reacts to confirmed state. Avoid circular dependencies and global mutable state; introduce autoloads only for true application-lifetime services.
+
+## Performance posture
+
+Target modest Windows PCs first. Use simple collision, measured physics rates, bounded spawned objects, and the Compatibility renderer. Profile before optimizing and record the tested hardware alongside performance claims.

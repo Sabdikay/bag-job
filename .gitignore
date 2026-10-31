@@ -14,3 +14,12 @@ export_credentials.cfg
 .mono/
 data_*/
 mono_crash.*.json
+
+# macOS and editor-local files
+.DS_Store
+*.swp
+*.tmp
+
+# Local builds and test output
+builds/
+reports/
