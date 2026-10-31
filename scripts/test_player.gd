@@ -1,5 +1,7 @@
 extends CharacterBody3D
-## Local walkthrough controller for checking greybox scale and collision.
+## First-person controller used by local and networked player scene instances.
+
+signal interaction_requested(target: Node3D)
 
 @export var walk_speed: float = 4.0
 @export var sprint_speed: float = 6.5
@@ -8,19 +10,28 @@ extends CharacterBody3D
 @export var mouse_sensitivity: float = 0.002
 
 @onready var camera: Camera3D = $Camera3D
+@onready var interaction_ray: RayCast3D = $Camera3D/InteractionRay
+@onready var interaction_prompt: Label = $InteractionUI/InteractionPrompt
 
 var _spawn_transform: Transform3D
 var _spawn_camera_rotation: Vector3
+var _is_local_player: bool
 
 
 func _ready() -> void:
+	_is_local_player = is_multiplayer_authority()
+	camera.current = _is_local_player
+	interaction_ray.enabled = _is_local_player
+	interaction_prompt.visible = false
 	_spawn_transform = global_transform
 	_spawn_camera_rotation = camera.rotation
-	if DisplayServer.get_name() != "headless":
+	if _is_local_player and DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not _is_local_player:
+		return
 	if event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton and event.pressed:
@@ -28,6 +39,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event.is_action_pressed("reset_position"):
 		reset_to_spawn()
+	elif event.is_action_pressed("interact") and interaction_ray.is_colliding():
+		var target := interaction_ray.get_collider() as Node3D
+		if target != null:
+			interaction_requested.emit(target)
+			if target.has_method("interact"):
+				target.call("interact", self)
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		rotate_y(-event.relative.x * mouse_sensitivity)
 		camera.rotation.x = clampf(
@@ -38,6 +55,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if not _is_local_player:
+		return
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 
@@ -52,9 +71,14 @@ func _physics_process(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, direction.x * speed, acceleration * delta)
 	velocity.z = move_toward(velocity.z, direction.z * speed, acceleration * delta)
 	move_and_slide()
+	_update_interaction_prompt()
 
 	if global_position.y < -5.0:
 		reset_to_spawn()
+
+
+func _update_interaction_prompt() -> void:
+	interaction_prompt.visible = interaction_ray.is_colliding()
 
 
 func reset_to_spawn() -> void:

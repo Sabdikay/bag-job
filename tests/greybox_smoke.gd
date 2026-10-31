@@ -23,7 +23,7 @@ func _run() -> void:
 
 	for action: StringName in [
 		&"move_forward", &"move_back", &"move_left", &"move_right",
-		&"sprint", &"jump", &"reset_position"
+		&"sprint", &"jump", &"reset_position", &"interact"
 	]:
 		_check(InputMap.has_action(action), "Input action exists: %s" % action)
 		_check(not InputMap.action_get_events(action).is_empty(), "Input action is bound: %s" % action)

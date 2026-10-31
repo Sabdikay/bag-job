@@ -1,0 +1,40 @@
+[gd_scene load_steps=7 format=3]
+
+[sub_resource type="StandardMaterial3D" id="Material_body"]
+albedo_color = Color(0.16, 0.18, 0.2, 1)
+metallic = 0.65
+roughness = 0.32
+[sub_resource type="StandardMaterial3D" id="Material_handle"]
+albedo_color = Color(0.82, 0.55, 0.18, 1)
+metallic = 0.7
+roughness = 0.25
+[sub_resource type="BoxMesh" id="Mesh_body"]
+size = Vector3(1.8, 2, 1.4)
+material = SubResource("Material_body")
+[sub_resource type="BoxShape3D" id="Shape_body"]
+size = Vector3(1.8, 2, 1.4)
+[sub_resource type="BoxMesh" id="Mesh_handle"]
+size = Vector3(0.25, 0.65, 0.25)
+material = SubResource("Material_handle")
+[sub_resource type="BoxShape3D" id="Shape_handle"]
+size = Vector3(0.25, 0.65, 0.25)
+
+[node name="Safe" type="Node3D"]
+[node name="Body" type="StaticBody3D" parent="."]
+position = Vector3(0, 1, 0)
+[node name="Mesh" type="MeshInstance3D" parent="Body"]
+mesh = SubResource("Mesh_body")
+[node name="Collision" type="CollisionShape3D" parent="Body"]
+shape = SubResource("Shape_body")
+[node name="LeftHandle" type="StaticBody3D" parent="."]
+position = Vector3(-1.05, 1.1, 0)
+[node name="Mesh" type="MeshInstance3D" parent="LeftHandle"]
+mesh = SubResource("Mesh_handle")
+[node name="Collision" type="CollisionShape3D" parent="LeftHandle"]
+shape = SubResource("Shape_handle")
+[node name="RightHandle" type="StaticBody3D" parent="."]
+position = Vector3(1.05, 1.1, 0)
+[node name="Mesh" type="MeshInstance3D" parent="RightHandle"]
+mesh = SubResource("Mesh_handle")
+[node name="Collision" type="CollisionShape3D" parent="RightHandle"]
+shape = SubResource("Shape_handle")

@@ -27,6 +27,8 @@ matching box collision shapes. Edit the `Geometry`, `Props` and `Wayfinding`
 groups in the scene tree. The room has an open ceiling for inspection.
 `OverviewCamera` provides an optional editor preview of the whole layout;
 the player camera is active when running the scene.
+The player has an opaque blue body and legs, plus simple hands attached to
+the first-person camera so they remain visible while looking around.
 
 ## Controls
 
@@ -37,11 +39,15 @@ the player camera is active when running the scene.
 | Shift | Sprint |
 | Space | Jump |
 | R | Return to the start |
+| E | Interact with the object under the crosshair |
 | Esc | Release the mouse |
 | Left click | Capture the mouse again |
 
 Movement keys use physical key positions, so the same positions work with
-Russian and English keyboard layouts.
+Russian and English keyboard layouts. When the interaction ray hits the safe
+or another interactable object, the local player's camera shows a `Press E to
+interact` prompt. Remote player instances do not capture input or activate a
+camera.
 
 ## Manual walkthrough
 

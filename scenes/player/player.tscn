@@ -1,4 +1,6 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/test_player.gd" id="1_controller"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
 radius = 0.4
@@ -6,12 +8,70 @@ height = 1.8
 [sub_resource type="CapsuleMesh" id="CapsuleMesh_player"]
 radius = 0.4
 height = 1.8
+[sub_resource type="StandardMaterial3D" id="Material_player"]
+albedo_color = Color(0.18, 0.42, 0.68, 1)
+roughness = 0.8
+[sub_resource type="StandardMaterial3D" id="Material_limbs"]
+albedo_color = Color(0.78, 0.48, 0.3, 1)
+roughness = 0.85
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_leg"]
+radius = 0.14
+height = 0.8
+material = SubResource("Material_player")
+[sub_resource type="BoxMesh" id="BoxMesh_hand"]
+size = Vector3(0.18, 0.18, 0.3)
+material = SubResource("Material_limbs")
+[sub_resource type="StyleBoxFlat" id="StyleBox_prompt"]
+bg_color = Color(0.035, 0.05, 0.065, 0.88)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+content_margin_left = 14.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
 
 [node name="Player" type="CharacterBody3D"]
+script = ExtResource("1_controller")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.9, 0)
 shape = SubResource("CapsuleShape3D_player")
 [node name="MeshInstance3D" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.9, 0)
 mesh = SubResource("CapsuleMesh_player")
+material_override = SubResource("Material_player")
+[node name="LeftLeg" type="MeshInstance3D" parent="."]
+position = Vector3(-0.2, 0.4, 0)
+mesh = SubResource("CapsuleMesh_leg")
+[node name="RightLeg" type="MeshInstance3D" parent="."]
+position = Vector3(0.2, 0.4, 0)
+mesh = SubResource("CapsuleMesh_leg")
 [node name="Camera3D" type="Camera3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
+position = Vector3(0, 1.6, 0)
 current = true
+fov = 80.0
+near = 0.05
+[node name="LeftHand" type="MeshInstance3D" parent="Camera3D"]
+position = Vector3(-0.35, -0.35, -0.7)
+rotation_degrees = Vector3(-12, 0, -8)
+mesh = SubResource("BoxMesh_hand")
+[node name="RightHand" type="MeshInstance3D" parent="Camera3D"]
+position = Vector3(0.35, -0.35, -0.7)
+rotation_degrees = Vector3(-12, 0, 8)
+mesh = SubResource("BoxMesh_hand")
+[node name="InteractionRay" type="RayCast3D" parent="Camera3D"]
+target_position = Vector3(0, 0, -3)
+collision_mask = 1
+collide_with_areas = true
+[node name="InteractionUI" type="CanvasLayer" parent="."]
+[node name="InteractionPrompt" type="Label" parent="InteractionUI"]
+offset_left = 500.0
+offset_top = 610.0
+offset_right = 780.0
+offset_bottom = 660.0
+theme_override_colors/font_color = Color(0.9, 0.92, 0.91, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBox_prompt")
+text = "Press E to interact"
+horizontal_alignment = 1
