@@ -23,3 +23,6 @@ mono_crash.*.json
 # Local builds and test output
 builds/
 reports/
+
+# Local third-party asset evaluation; approved assets are imported deliberately
+.asset-evaluation/
