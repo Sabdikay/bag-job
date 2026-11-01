@@ -30,6 +30,7 @@ Open `project.godot` and press **F5**. Use **WASD** and the mouse; **R** returns
 4. [Test plan](docs/test_plan.md) — required verification
 5. [Art direction](docs/art_direction.md) — visual language and asset strategy
 6. [Current audit and next steps](docs/next_steps.md) — ordered work from the current build
+7. [Asset lab](docs/ASSET_LAB.md) — isolated CC0 character, animation, and prop comparison scene
 7. [Contributing](CONTRIBUTING.md) — branch, commit, and review workflow
 
 The current milestone is **M0: Foundation** until all three developers pass the clean-clone smoke test. Do not begin Steam integration or four-player balancing before the offline loop and two-player ENet vertical slice are proven in repeated playtests.

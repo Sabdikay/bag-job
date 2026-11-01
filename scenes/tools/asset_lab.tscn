@@ -1,0 +1,114 @@
+[gd_scene load_steps=19 format=3]
+
+[ext_resource type="Script" path="res://scripts/tools/asset_lab.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://assets/third_party/blocky_characters/models/blocky_01_hero.glb" id="2_hero"]
+[ext_resource type="PackedScene" path="res://assets/third_party/blocky_characters/models/blocky_03_knight.glb" id="3_knight"]
+[ext_resource type="PackedScene" path="res://assets/third_party/blocky_characters/models/blocky_05_wizard.glb" id="4_wizard"]
+[ext_resource type="PackedScene" path="res://assets/third_party/blocky_characters/models/blocky_06_pirate.glb" id="5_pirate"]
+[ext_resource type="PackedScene" path="res://assets/third_party/blocky_characters/models/blocky_07_astronaut.glb" id="6_astronaut"]
+[ext_resource type="PackedScene" path="res://assets/third_party/blocky_characters/models/blocky_08_robot.glb" id="7_robot"]
+[ext_resource type="PackedScene" path="res://assets/third_party/blocky_characters/models/blocky_09_zombie.glb" id="8_zombie"]
+[ext_resource type="PackedScene" path="res://assets/third_party/blocky_characters/models/blocky_19_princess.glb" id="9_princess"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_furniture/gltf/armchair.gltf" id="10_armchair"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_furniture/gltf/couch.gltf" id="11_couch"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_furniture/gltf/table_medium_long.gltf" id="12_table"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_furniture/gltf/shelf_B_large_decorated.gltf" id="13_shelf"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_prototype/gltf/Barrel_A.gltf" id="14_barrel"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_prototype/gltf/Box_A.gltf" id="15_box"]
+
+[sub_resource type="StandardMaterial3D" id="Material_floor"]
+albedo_color = Color(0.12, 0.14, 0.18, 1)
+roughness = 0.9
+
+[sub_resource type="Environment" id="Environment_lab"]
+background_mode = 1
+background_color = Color(0.035, 0.045, 0.065, 1)
+ambient_light_source = 3
+ambient_light_color = Color(0.55, 0.65, 0.82, 1)
+ambient_light_energy = 0.65
+tonemap_mode = 2
+
+[sub_resource type="PlaneMesh" id="Mesh_floor"]
+material = SubResource("Material_floor")
+size = Vector2(18, 12)
+
+[node name="AssetLab" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_lab")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-48, -32, 0)
+light_energy = 1.2
+shadow_enabled = true
+
+[node name="Fill" type="OmniLight3D" parent="."]
+position = Vector3(0, 4, 3)
+light_color = Color(0.7, 0.82, 1, 1)
+light_energy = 2.0
+omni_range = 12.0
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh_floor")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(0, 2.2, 7)
+rotation_degrees = Vector3(-8, 0, 0)
+current = true
+
+[node name="Characters" type="Node3D" parent="."]
+
+[node name="Hero" parent="Characters" instance=ExtResource("2_hero")]
+[node name="Knight" parent="Characters" instance=ExtResource("3_knight")]
+[node name="Wizard" parent="Characters" instance=ExtResource("4_wizard")]
+[node name="Pirate" parent="Characters" instance=ExtResource("5_pirate")]
+[node name="Astronaut" parent="Characters" instance=ExtResource("6_astronaut")]
+[node name="Robot" parent="Characters" instance=ExtResource("7_robot")]
+[node name="Zombie" parent="Characters" instance=ExtResource("8_zombie")]
+[node name="Princess" parent="Characters" instance=ExtResource("9_princess")]
+
+[node name="Props" type="Node3D" parent="."]
+
+[node name="Armchair" parent="Props" instance=ExtResource("10_armchair")]
+position = Vector3(-3.2, 0, 0.2)
+rotation_degrees = Vector3(0, 25, 0)
+
+[node name="Couch" parent="Props" instance=ExtResource("11_couch")]
+position = Vector3(3.2, 0, 0.2)
+rotation_degrees = Vector3(0, -25, 0)
+
+[node name="Table" parent="Props" instance=ExtResource("12_table")]
+position = Vector3(0, 0, -2.2)
+
+[node name="Shelf" parent="Props" instance=ExtResource("13_shelf")]
+position = Vector3(-4.5, 0, -2.8)
+rotation_degrees = Vector3(0, 25, 0)
+
+[node name="Barrel" parent="Props" instance=ExtResource("14_barrel")]
+position = Vector3(3.9, 0, -2.4)
+
+[node name="Box" parent="Props" instance=ExtResource("15_box")]
+position = Vector3(4.8, 0, -2.4)
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="Panel" type="PanelContainer" parent="UI"]
+offset_left = 24.0
+offset_top = 24.0
+offset_right = 444.0
+offset_bottom = 136.0
+
+[node name="Margin" type="MarginContainer" parent="UI/Panel"]
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 12
+
+[node name="Content" type="VBoxContainer" parent="UI/Panel/Margin"]
+
+[node name="Title" type="Label" parent="UI/Panel/Margin/Content"]
+text = "BAG JOB asset lab"
+
+[node name="Info" type="Label" parent="UI/Panel/Margin/Content"]
+text = "←/→ character  ·  ↑/↓ animation"
