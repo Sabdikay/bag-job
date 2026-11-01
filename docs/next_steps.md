@@ -3,6 +3,12 @@
 Audit date: 2026-10-31  
 Audited commit: `bc2f838`
 
+Update 2026-11-01: the F5 greybox now includes the user-supplied diamond with
+pickup, physical carrying, drop, throw, contextual prompts and lost-item
+recovery. See `GREYBOX_TEST_ROOM.md` and `tests/brilliant_interaction_smoke.gd`.
+The audit below describes the earlier baseline; deposit, extraction, results
+and networking remain outstanding.
+
 ## What exists
 
 - A configured Godot 4.7 Compatibility project.

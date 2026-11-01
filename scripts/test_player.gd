@@ -12,6 +12,7 @@ signal interaction_requested(target: Node3D)
 @onready var camera: Camera3D = $Camera3D
 @onready var interaction_ray: RayCast3D = $Camera3D/InteractionRay
 @onready var interaction_prompt: Label = $InteractionUI/InteractionPrompt
+@onready var loot_carrier: LootCarrier = get_node_or_null("Camera3D/LootCarrier") as LootCarrier
 
 var _spawn_transform: Transform3D
 var _spawn_camera_rotation: Vector3
@@ -22,6 +23,7 @@ func _ready() -> void:
 	_is_local_player = is_multiplayer_authority()
 	camera.current = _is_local_player
 	interaction_ray.enabled = _is_local_player
+	interaction_ray.add_exception(self)
 	interaction_prompt.visible = false
 	_spawn_transform = global_transform
 	_spawn_camera_rotation = camera.rotation
@@ -36,15 +38,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			elif loot_carrier != null:
+				loot_carrier.drop(true)
 	elif event.is_action_pressed("reset_position"):
 		reset_to_spawn()
-	elif event.is_action_pressed("interact") and interaction_ray.is_colliding():
-		var target := interaction_ray.get_collider() as Node3D
-		if target != null:
-			interaction_requested.emit(target)
-			if target.has_method("interact"):
-				target.call("interact", self)
+	elif event.is_action_pressed("interact") and not event.is_echo():
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			_request_interaction()
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		rotate_y(-event.relative.x * mouse_sensitivity)
 		camera.rotation.x = clampf(
@@ -78,10 +80,32 @@ func _physics_process(delta: float) -> void:
 
 
 func _update_interaction_prompt() -> void:
-	interaction_prompt.visible = interaction_ray.is_colliding()
+	var target: Node3D = interaction_ray.get_collider() as Node3D
+	var prompt: String = ""
+	if loot_carrier != null:
+		prompt = loot_carrier.get_prompt(target)
+	if prompt.is_empty() and target != null and target.has_method("interact"):
+		prompt = "Press E to interact"
+	interaction_prompt.text = prompt
+	interaction_prompt.visible = not prompt.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+
+
+func _request_interaction() -> void:
+	interaction_ray.force_raycast_update()
+	var target: Node3D = interaction_ray.get_collider() as Node3D
+	if loot_carrier != null:
+		if loot_carrier.held_loot != null or target is CarryableLoot:
+			interaction_requested.emit(target)
+			loot_carrier.try_interact(target)
+			return
+	if target != null and target.has_method("interact"):
+		interaction_requested.emit(target)
+		target.call("interact", self)
 
 
 func reset_to_spawn() -> void:
+	if loot_carrier != null:
+		loot_carrier.drop()
 	global_transform = _spawn_transform
 	camera.rotation = _spawn_camera_rotation
 	velocity = Vector3.ZERO

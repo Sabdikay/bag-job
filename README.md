@@ -4,7 +4,7 @@ Cooperative heist game made with Godot 4.
 
 > Getting the valuables out is harder than stealing them.
 
-**Status:** pre-production / interactive greybox. Movement and the showroom layout exist; the core loot/carry/extraction loop and multiplayer do not.
+**Status:** pre-production / interactive greybox. Movement, the showroom and physical diamond pickup/drop/throw exist. Depositing loot, safe carrying, extraction and multiplayer remain to be implemented.
 
 ## Prototype target
 

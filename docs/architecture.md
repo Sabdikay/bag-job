@@ -24,6 +24,23 @@ Each replicated entity needs one clear owner, a stable network identity, and an 
 - Scripts are grouped by responsibility under `scripts/`.
 - Shared tuning should become resources only after two real consumers exist.
 
+## Physical valuables (offline M1 slice)
+
+`scripts/gameplay/carryable_loot.gd` owns a valuable's physics, pickup reach
+and line-of-sight validation, exclusive holder, release and lost-item recovery.
+`scripts/gameplay/loot_carrier.gd` owns the player's single carry slot and the
+camera-relative hold target. The player controller forwards interaction/throw
+intent and renders the resulting contextual prompt.
+
+Held loot stays in the world as a rigid body; a bounded spring runs through
+`_integrate_forces()` so collision response remains active. The carrier is
+temporarily excluded from collision until the released item clears its capsule.
+Reset releases the item before moving the player.
+
+Loot transitions and simulation require host authority. Clients are frozen
+pending a later replication implementation. This slice adds no RPCs, transport,
+deposit, score or extraction rules.
+
 ## Dependency direction
 
 UI reads state and sends intent. Networking transports intent and authoritative state. Gameplay validates transitions. Presentation reacts to confirmed state. Avoid circular dependencies and global mutable state; introduce autoloads only for true application-lifetime services.

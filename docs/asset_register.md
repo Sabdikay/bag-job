@@ -2,6 +2,15 @@
 
 Nothing in the shortlist is approved for production merely by appearing here. Downloads are evaluated locally under `.asset-evaluation/`, which is intentionally ignored by Git.
 
+## User-supplied preview assets
+
+- `brilliant.glb` — supplied by the user on 2026-11-01 from
+  `D:\New Folder\brilliant.glb`; copied unchanged to
+  `assets/models/loot/brilliant.glb` for the F5 greybox preview.
+  Blender glTF export, 30 triangles, three embedded blue materials, no external
+  textures or animations. Source scale is adjusted in the wrapper scene only.
+  Creator and license were not supplied; no third-party license is inferred.
+
 ## Verified open CC0 library
 
 These archives include their own CC0 license text. They permit modification, commercial use, and repository distribution without mandatory attribution.

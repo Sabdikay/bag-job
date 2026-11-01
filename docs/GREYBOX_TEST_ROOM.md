@@ -1,12 +1,12 @@
 # Greybox test room 01
 
-Open `project.godot` with Godot 4.7 (the repository's current engine version),
+Open `project.godot` with Godot 4.7.2,
 then press **F6** with `scenes/greybox_test_room.tscn` open, or **F5** to run
 the configured main scene.
 
-This is a local level and scale test. The safe, valuables and extraction
-marking are static placeholders. Carrying, scoring, extraction detection
-and multiplayer are separate tasks.
+This is a local level, scale and physical-item test. The diamond can be picked
+up, carried, dropped and thrown. The safe, other valuables and extraction
+marking remain placeholders; depositing, scoring and multiplayer are later tasks.
 
 ## Layout and scale
 
@@ -30,6 +30,45 @@ the player camera is active when running the scene.
 The player has an opaque blue body and legs, plus simple hands attached to
 the first-person camera so they remain visible while looking around.
 
+## Physical diamond
+
+The user-supplied `brilliant.glb` is imported unchanged at
+`assets/models/loot/brilliant.glb`. Its reusable wrapper is
+`scenes/objects/brilliant.tscn`, placed above `Props/MiddleDisplay` at
+`(-3.5, 1.139, -2.2)`. From the spawn, take Route A through the wide doorway;
+the diamond is on the first display to the right.
+
+The wrapper scales the model to approximately 0.62 m wide and 0.26 m high.
+It is a 0.75 kg `RigidBody3D` with a 17-point convex collision matching the
+model, friction, bounce and continuous collision detection. Original materials
+are preserved. Its origin is at the model centre.
+
+Aim at the diamond within 3 m and press **E** to carry it in front of the
+camera. **E** again drops it; **left click** throws it in the look direction.
+It remains a physical body while carried, so walls and displays can block it.
+If an obstruction separates it more than 2.5 m from the hold target, it drops.
+Only one item can be held at a time; an occupied item rejects a second carrier.
+
+**R** releases the diamond at its current location before resetting the player.
+**Esc** releases the mouse; the first click recaptures it without throwing.
+A diamond that falls below y = -5 m returns to its original display.
+
+This is an offline M1 interaction slice. Only host authority can change the
+carry state or simulate the item; ENet requests and state replication are not
+implemented. No multiplayer functionality is claimed by this preview.
+
+Acceptance criteria:
+
+- F5 loads the diamond in the existing greybox room without missing resources.
+- All three original materials display under the Compatibility renderer.
+- E picks up a visible diamond within 3 m; walls and distance reject pickup.
+- Holding E does not repeatedly toggle pickup/drop.
+- The carried diamond stays in front of the camera and collides with walls.
+- Dropping or throwing restores gravity; the diamond lands and can be picked up again.
+- R and lost-item recovery cannot leave the diamond permanently attached or lost.
+- Interaction prompts appear only for supported actions.
+- Both routes and the player reset still pass the greybox smoke check.
+
 ## Controls
 
 | Input | Action |
@@ -38,16 +77,16 @@ the first-person camera so they remain visible while looking around.
 | Mouse | Look |
 | Shift | Sprint |
 | Space | Jump |
-| R | Return to the start |
-| E | Interact with the object under the crosshair |
+| R | Drop a held diamond and return to the start |
+| E | Pick up the aimed-at diamond / drop the held diamond |
 | Esc | Release the mouse |
-| Left click | Capture the mouse again |
+| Left click | Throw a held diamond / capture the released mouse |
 
 Movement keys use physical key positions, so the same positions work with
-Russian and English keyboard layouts. When the interaction ray hits the safe
-or another interactable object, the local player's camera shows a `Press E to
-interact` prompt. Remote player instances do not capture input or activate a
-camera.
+Russian and English keyboard layouts. The local camera shows a pickup prompt
+only for a reachable diamond, then drop/throw controls while carrying it.
+The static safe and walls have no interaction prompt. Remote player instances
+do not capture input or activate a camera.
 
 ## Manual walkthrough
 
@@ -61,6 +100,12 @@ camera.
 5. Check the size of the safe and its handles from eye level. These are
    clearance references for a later two-player carrying task.
 6. Press R, then Esc and left click. Confirm reset and mouse capture work.
+7. Pick up the diamond on the display to the right of Route A. Walk, turn,
+   jump and try carrying it against a wall; it must remain physical.
+8. Press E to drop it over clear floor. Pick it up from the floor and throw it
+   with left click. Check falling, tumbling, bounce and floor/wall collisions.
+9. Carry it and press R: it stays at the release location. Try Esc followed by
+   left click: it remains held until the next throw click.
 
 ## Automated checks
 
@@ -69,8 +114,15 @@ Using your Godot executable in place of `godot` if it is not in PATH:
 ```powershell
 godot --headless --path . --editor --quit
 godot --headless --path . --script res://tests/greybox_smoke.gd
+godot --headless --path . --fixed-fps 60 --script res://tests/brilliant_interaction_smoke.gd
+# A graphical run also exercises capture-dependent E/LMB input dispatch:
+godot --path . --fixed-fps 60 --script res://tests/brilliant_interaction_smoke.gd
 ```
 
 The smoke check loads the main scene, lets the player settle, checks input
 bindings, checks both doorway clearances and lintels, verifies representative
 solid obstacles, and checks that resetting restores the start transform.
+The diamond check exercises valid/rejected pickup, an occupied carry slot,
+follow motion, drop/throw trajectories, real floor/wall collisions, repeat
+pickup, reset, recovery and authority rejection. Headless mouse capture is
+unavailable, so input dispatch is additionally checked in the graphical run.

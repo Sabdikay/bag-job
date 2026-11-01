@@ -1,6 +1,7 @@
-[gd_scene load_steps=81 format=3]
+[gd_scene load_steps=82 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/player/test_player.tscn" id="1_player"]
+[ext_resource type="PackedScene" path="res://scenes/objects/brilliant.tscn" id="2_brilliant"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_floor"]
 albedo_color = Color(0.19, 0.215, 0.24, 1)
@@ -725,6 +726,9 @@ mesh = SubResource("Mesh_24")
 [node name="Collision" type="CollisionShape3D" parent="Props/MiddleDisplay"]
 shape = SubResource("Shape_24")
 
+[node name="Brilliant" parent="Props" instance=ExtResource("2_brilliant")]
+position = Vector3(-3.5, 1.139, -2.2)
+
 [node name="EastDisplay" type="StaticBody3D" parent="Props"]
 position = Vector3(7.7, 0.5, -3.6)
 
@@ -1036,7 +1040,7 @@ grow_vertical = 0
 theme_override_colors/font_color = Color(0.78, 0.82, 0.83, 1)
 theme_override_font_sizes/font_size = 16
 text = "W A S D  Move     MOUSE  Look     SHIFT  Sprint     SPACE  Jump
-R  Reset     ESC  Release mouse     CLICK  Recapture"
+E  Pick up / drop     LMB  Throw     R  Reset     ESC  Release mouse     CLICK  Recapture"
 
 [node name="Scope" type="Label" parent="HUD/Overlay"]
 mouse_filter = 2

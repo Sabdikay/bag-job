@@ -1,6 +1,7 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/test_player.gd" id="1_controller"]
+[ext_resource type="Script" path="res://scripts/gameplay/loot_carrier.gd" id="2_carrier"]
 
 [sub_resource type="CapsuleShape3D" id="Capsule_player"]
 radius = 0.3
@@ -68,14 +69,23 @@ mesh = SubResource("BoxMesh_hand")
 target_position = Vector3(0, 0, -3)
 collision_mask = 1
 collide_with_areas = true
+[node name="LootCarrier" type="Node3D" parent="Camera3D"]
+position = Vector3(0, -0.3, -1.2)
+script = ExtResource("2_carrier")
 [node name="InteractionUI" type="CanvasLayer" parent="."]
 [node name="InteractionPrompt" type="Label" parent="InteractionUI"]
-offset_left = 500.0
-offset_top = 610.0
-offset_right = 780.0
-offset_bottom = 660.0
+anchor_left = 0.5
+anchor_right = 0.5
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = -300.0
+offset_top = -132.0
+offset_right = 300.0
+offset_bottom = -92.0
+grow_horizontal = 2
+grow_vertical = 0
 theme_override_colors/font_color = Color(0.9, 0.92, 0.91, 1)
 theme_override_font_sizes/font_size = 20
 theme_override_styles/normal = SubResource("StyleBox_prompt")
-text = "Press E to interact"
+text = "E — Pick up Diamond"
 horizontal_alignment = 1
