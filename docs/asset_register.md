@@ -2,6 +2,20 @@
 
 Nothing in the shortlist is approved for production merely by appearing here. Downloads are evaluated locally under `.asset-evaluation/`, which is intentionally ignored by Git.
 
+## Verified open CC0 library
+
+These archives include their own CC0 license text. They permit modification, commercial use, and repository distribution without mandatory attribution.
+
+| Asset | Useful content | Formats | Local archive SHA-256 |
+| --- | --- | --- | --- |
+| [KayKit Furniture Bits](https://kaylousberg.itch.io/furniture-bits) FREE 1.0 | 50+ coherent furniture and interior props | GLTF, FBX, OBJ | `e6d75f34c5545486b5a8f45f86209dbd49092f3e77ae23011bdb87edab89e7e4` |
+| [KayKit Prototype Bits](https://kaylousberg.itch.io/prototype-bits) FREE 1.1 | Greybox modules, characters, vehicles, and gameplay markers | GLTF, FBX, OBJ | `6dadbcd7dd13ba8582323cf3cfdec591340f83f74a959c212f8b83eb8dc42425` |
+| [8 Free Blocky Characters](https://vuena.itch.io/blocky-characters-free-sample) v1.1.1 | 8 rigged characters with 10 clips each | GLB, FBX, Godot sample | `7b1d91b71ad1e288c398774f3e06e0effb8603bb39e8af3a6e2eb2f685c1c37b` |
+| [Retro Office Pack](https://retroblockstudio.itch.io/retro-office-pack) | 10 office/electronic props with editable sources | OBJ, MTL, BBMODEL | `168faadfcefc746716002f2cca6759b6e21739390b197701ffc83b7c74ee2af2` |
+| [Avramania Free Collection](https://avramania.itch.io/free-collection) | 203 models across interiors, props, food, nature, buildings, and tools | GLB, FBX | `ca42a01b3726f1e15fdaa7300514b0bcbdfa6acc94cf9a806fa4768e8d5ef200` |
+
+See `docs/open_asset_catalog.md` for the larger CC0 ecosystem and the recommended BAG JOB subset.
+
 | Asset | Intended evaluation | Format | License | Attribution | Status |
 | --- | --- | --- | --- | --- | --- |
 | [PSX People Free](https://heyheythere.itch.io/psx-people-free) v1.3.0 | Animated co-op/NPC silhouette test | GLB, FBX, Godot | CC BY 4.0 | Required | Downloaded; SHA-256 `d4de5ea019239737eb110d129410282650d2ec64ada5c8e9cd71312baab0849c` |
