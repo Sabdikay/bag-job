@@ -1,0 +1,8 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/character_animation.gd" id="1_animation"]
+[ext_resource type="PackedScene" path="res://assets/characters/officer/police_officer.glb" id="2_model"]
+
+[node name="Officer" type="Node3D"]
+script = ExtResource("1_animation")
+[node name="PoliceOfficer" parent="." instance=ExtResource("2_model")]

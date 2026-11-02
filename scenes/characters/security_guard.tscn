@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/character_animation.gd" id="1_animation"]
+[ext_resource type="PackedScene" path="res://assets/characters/security_guard/security_guard.glb" id="2_model"]
+
+[node name="SecurityGuard" type="Node3D"]
+script = ExtResource("1_animation")
+animation_name = &"IdleRadio"
+[node name="SecurityGuardModel" parent="." instance=ExtResource("2_model")]

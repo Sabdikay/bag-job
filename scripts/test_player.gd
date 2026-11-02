@@ -17,6 +17,7 @@ signal interaction_requested(target: Node3D)
 var _spawn_transform: Transform3D
 var _spawn_camera_rotation: Vector3
 var _is_local_player: bool
+var _character_animation_player: AnimationPlayer
 
 
 func _ready() -> void:
@@ -27,6 +28,8 @@ func _ready() -> void:
 	interaction_prompt.visible = false
 	_spawn_transform = global_transform
 	_spawn_camera_rotation = camera.rotation
+	_character_animation_player = find_child("AnimationPlayer", true, false) as AnimationPlayer
+	_play_character_animation(&"Idle")
 	if _is_local_player and DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -73,6 +76,7 @@ func _physics_process(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, direction.x * speed, acceleration * delta)
 	velocity.z = move_toward(velocity.z, direction.z * speed, acceleration * delta)
 	move_and_slide()
+	_play_character_animation(&"Walk" if Vector2(velocity.x, velocity.z).length() > 0.1 else &"Idle")
 	_update_interaction_prompt()
 
 	if global_position.y < -5.0:
@@ -88,6 +92,13 @@ func _update_interaction_prompt() -> void:
 		prompt = "Press E to interact"
 	interaction_prompt.text = prompt
 	interaction_prompt.visible = not prompt.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+
+
+func _play_character_animation(animation_name: StringName) -> void:
+	if _character_animation_player == null or not _character_animation_player.has_animation(animation_name):
+		return
+	if _character_animation_player.current_animation != animation_name:
+		_character_animation_player.play(animation_name)
 
 
 func _request_interaction() -> void:

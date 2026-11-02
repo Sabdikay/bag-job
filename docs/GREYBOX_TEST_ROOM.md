@@ -27,8 +27,17 @@ matching box collision shapes. Edit the `Geometry`, `Props` and `Wayfinding`
 groups in the scene tree. The room has an open ceiling for inspection.
 `OverviewCamera` provides an optional editor preview of the whole layout;
 the player camera is active when running the scene.
-The player has an opaque blue body and legs, plus simple hands attached to
-the first-person camera so they remain visible while looking around.
+The player uses the opaque CoolGuy character model, with simple first-person
+hands attached to the camera so they remain visible while looking around.
+
+## Character cast
+
+The imported runtime characters are stored under
+`assets/characters/`. The playable `TestPlayer` uses the CoolGuy model and
+plays its original `Idle` and `Walk` animations. An Officer is placed near
+the entrance, and a Security Guard is placed beside the safe using the
+original `IdleRadio` animation. Their GLB animation libraries remain
+available for later behavior and animation changes.
 
 ## Physical diamond
 

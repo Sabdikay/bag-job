@@ -1,27 +1,12 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/test_player.gd" id="1_controller"]
 [ext_resource type="Script" path="res://scripts/gameplay/loot_carrier.gd" id="2_carrier"]
+[ext_resource type="PackedScene" path="res://assets/characters/cool_guy/character.glb" id="3_cool_guy"]
 
 [sub_resource type="CapsuleShape3D" id="Capsule_player"]
 radius = 0.3
 height = 1.8
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_player"]
-radius = 0.3
-height = 1.8
-[sub_resource type="StandardMaterial3D" id="Material_player"]
-albedo_color = Color(0.18, 0.42, 0.68, 1)
-roughness = 0.8
-[sub_resource type="StandardMaterial3D" id="Material_limbs"]
-albedo_color = Color(0.78, 0.48, 0.3, 1)
-roughness = 0.85
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_leg"]
-radius = 0.11
-height = 0.8
-material = SubResource("Material_player")
-[sub_resource type="BoxMesh" id="BoxMesh_hand"]
-size = Vector3(0.18, 0.18, 0.3)
-material = SubResource("Material_limbs")
 [sub_resource type="StyleBoxFlat" id="StyleBox_prompt"]
 bg_color = Color(0.035, 0.05, 0.065, 0.88)
 corner_radius_top_left = 6
@@ -40,31 +25,15 @@ script = ExtResource("1_controller")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 position = Vector3(0, 0.9, 0)
 shape = SubResource("Capsule_player")
-[node name="BodyMesh" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.9, 0)
-mesh = SubResource("CapsuleMesh_player")
-material_override = SubResource("Material_player")
-[node name="LeftLeg" type="MeshInstance3D" parent="."]
-position = Vector3(-0.16, 0.4, 0)
-mesh = SubResource("CapsuleMesh_leg")
-[node name="RightLeg" type="MeshInstance3D" parent="."]
-position = Vector3(0.16, 0.4, 0)
-mesh = SubResource("CapsuleMesh_leg")
+[node name="CoolGuy" parent="." instance=ExtResource("3_cool_guy")]
+rotation_degrees = Vector3(0, 180, 0)
 
 [node name="Camera3D" type="Camera3D" parent="."]
-position = Vector3(0, 1.6, 0)
-rotation = Vector3(-0.04, 0, 0)
+position = Vector3(0, 1.38, -0.12)
+rotation = Vector3(-0.12, 0, 0)
 current = true
 fov = 80.0
 near = 0.05
-[node name="LeftHand" type="MeshInstance3D" parent="Camera3D"]
-position = Vector3(-0.35, -0.35, -0.7)
-rotation_degrees = Vector3(-12, 0, -8)
-mesh = SubResource("BoxMesh_hand")
-[node name="RightHand" type="MeshInstance3D" parent="Camera3D"]
-position = Vector3(0.35, -0.35, -0.7)
-rotation_degrees = Vector3(-12, 0, 8)
-mesh = SubResource("BoxMesh_hand")
 [node name="InteractionRay" type="RayCast3D" parent="Camera3D"]
 target_position = Vector3(0, 0, -3)
 collision_mask = 1
