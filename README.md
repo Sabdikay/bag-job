@@ -4,7 +4,10 @@ Cooperative heist game made with Godot 4.
 
 > Getting the valuables out is harder than stealing them.
 
-**Status:** pre-production / interactive greybox. Movement, the showroom and physical diamond pickup/drop/throw exist. Depositing loot, safe carrying, extraction and multiplayer remain to be implemented.
+**Status:** pre-production / interactive greybox. Movement, the showroom,
+physical diamond pickup/drop/throw, and the first character cast are present.
+Depositing loot, safe carrying, extraction and multiplayer remain to be
+implemented.
 
 ## Prototype target
 
@@ -17,6 +20,48 @@ Cooperative heist game made with Godot 4.
 
 - Godot 4.7.2 using the Compatibility renderer
 - Git LFS before committing approved large binary art or audio
+
+## Run in Godot
+
+1. Open Godot 4.7.2.
+2. Click **Import** in the Project Manager.
+3. Select this repository's `project.godot` file.
+4. Click **Import & Edit**.
+5. Press **F5** to run the configured greybox scene.
+
+Click inside the game window to capture the mouse. The playable character is
+the CoolGuy model. The first-person camera is active during the running game;
+the editor viewport may show the character from another angle.
+
+Controls:
+
+- **WASD** — move
+- **Mouse** — look
+- **Shift** — sprint
+- **Space** — jump
+- **E** — interact with the diamond or another interactable
+- **R** — reset the player
+- **Esc** — release the mouse
+- **Left click** — recapture the mouse, or throw carried loot
+
+## Current character cast
+
+The playable player is a `CharacterBody3D` in
+`scenes/player/test_player.tscn`. Its controller is
+`scripts/test_player.gd`; it uses the imported CoolGuy model and switches
+between the model's original `Idle` and `Walk` animations.
+
+The imported runtime assets are grouped under `assets/characters/`:
+
+- `cool_guy/character.glb`
+- `officer/police_officer.glb`
+- `security_guard/security_guard.glb`
+- `security_guard/security_radio.glb`
+
+The Officer and Security Guard are reusable scenes in
+`scenes/characters/`. They are placed near the entrance and safe in the
+greybox room. The guard starts with the original `IdleRadio` animation, and
+the other imported animations remain available for future behavior.
 
 ## Run
 
@@ -31,6 +76,6 @@ Open `project.godot` and press **F5**. Use **WASD** and the mouse; **R** returns
 5. [Art direction](docs/art_direction.md) — visual language and asset strategy
 6. [Current audit and next steps](docs/next_steps.md) — ordered work from the current build
 7. [Asset lab](docs/ASSET_LAB.md) — isolated CC0 character, animation, and prop comparison scene
-7. [Contributing](CONTRIBUTING.md) — branch, commit, and review workflow
+8. [Contributing](CONTRIBUTING.md) — branch, commit, and review workflow
 
 The current milestone is **M0: Foundation** until all three developers pass the clean-clone smoke test. Do not begin Steam integration or four-player balancing before the offline loop and two-player ENet vertical slice are proven in repeated playtests.

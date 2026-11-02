@@ -27,8 +27,9 @@ matching box collision shapes. Edit the `Geometry`, `Props` and `Wayfinding`
 groups in the scene tree. The room has an open ceiling for inspection.
 `OverviewCamera` provides an optional editor preview of the whole layout;
 the player camera is active when running the scene.
-The player uses the opaque CoolGuy character model, with simple first-person
-hands attached to the camera so they remain visible while looking around.
+The player uses the opaque CoolGuy character model. The first-person camera
+is positioned inside the character so the imported body, arms and legs are
+visible while looking down.
 
 ## Character cast
 
