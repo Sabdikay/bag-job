@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/jewelry/ring.glb" id="1_model"]
+
+[node name="GoldRing" type="Node3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+position = Vector3(0, 0.14, -0.0275)
+rotation_degrees = Vector3(-10, 0, 0)
+scale = Vector3(0.18, 0.18, 0.18)

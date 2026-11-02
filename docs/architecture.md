@@ -24,6 +24,14 @@ Each replicated entity needs one clear owner, a stable network identity, and an 
 - Scripts are grouped by responsibility under `scripts/`.
 - Shared tuning should become resources only after two real consumers exist.
 
+The decorative jewelry stand composes imported GLBs, normalized ring wrapper
+scenes and twelve local markers. `scripts/presentation/slot_content_randomizer.gd`
+owns weighted visual selection, neighbour avoidance and regeneration cleanup.
+The level places one reusable stand scene. These models have no loot rules or
+network state; making them collectible later requires host-owned selection and
+replication, rather than trusting independent visual draws. See
+`docs/JEWELRY_STAND.md` for the measured mounting coordinates and public controls.
+
 ## Physical valuables (offline M1 slice)
 
 `scripts/gameplay/carryable_loot.gd` owns a valuable's physics, pickup reach

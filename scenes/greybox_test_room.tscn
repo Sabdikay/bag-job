@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://scenes/objects/brilliant.tscn" id="2_brilliant"]
 [ext_resource type="PackedScene" path="res://scenes/characters/officer.tscn" id="3_officer"]
 [ext_resource type="PackedScene" path="res://scenes/characters/security_guard.tscn" id="4_security"]
+[ext_resource type="PackedScene" path="res://scenes/objects/jewelry_stand.tscn" id="5_jewelry"]
 
 [sub_resource type="Environment" id="Environment_room"]
 background_mode = 1
@@ -684,6 +685,9 @@ mesh = SubResource("Mesh_24")
 
 [node name="Collision" type="CollisionShape3D" parent="Props/NearDisplay" unique_id=1808538856]
 shape = SubResource("Shape_24")
+
+[node name="JewelryStand" parent="Props" instance=ExtResource("5_jewelry")]
+position = Vector3(2.2, 1, -1.6)
 
 [node name="WestCrate" type="StaticBody3D" parent="Props" unique_id=816821968]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 0.65, 7)

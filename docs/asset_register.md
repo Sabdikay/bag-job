@@ -4,6 +4,16 @@ Nothing in the shortlist is approved for production merely by appearing here. Do
 
 ## User-supplied preview assets
 
+- Jewelry display — six files supplied by the user on 2026-11-02 from
+  `D:\New Folder\`, copied unchanged to `assets/models/jewelry/`: `stand.glb`,
+  `ring.glb` (gold), `silver ring.glb`, `ring with saphire.glb`,
+  `ring with rubin.glb`, `ring with emerald.glb`. Blender glTF exports with
+  embedded PBR materials and no external textures or animations. The stand has
+  212 triangles and twelve separate slit meshes; plain rings have 256 triangles
+  each and gem rings 296 each. Scale and seating are adjusted only in wrapper
+  scenes. Creator and license were not supplied; no third-party license is
+  inferred. See `docs/JEWELRY_STAND.md` for geometry and verification.
+
 - `brilliant.glb` — supplied by the user on 2026-11-01 from
   `D:\New Folder\brilliant.glb`; copied unchanged to
   `assets/models/loot/brilliant.glb` for the F5 greybox preview.

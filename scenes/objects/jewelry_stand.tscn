@@ -1,0 +1,92 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/jewelry/stand.glb" id="1_model"]
+[ext_resource type="Script" path="res://scripts/presentation/slot_content_randomizer.gd" id="2_randomizer"]
+[ext_resource type="PackedScene" path="res://scenes/objects/rings/gold_ring.tscn" id="3_gold"]
+[ext_resource type="PackedScene" path="res://scenes/objects/rings/silver_ring.tscn" id="4_silver"]
+[ext_resource type="PackedScene" path="res://scenes/objects/rings/sapphire_ring.tscn" id="5_sapphire"]
+[ext_resource type="PackedScene" path="res://scenes/objects/rings/ruby_ring.tscn" id="6_ruby"]
+[ext_resource type="PackedScene" path="res://scenes/objects/rings/emerald_ring.tscn" id="7_emerald"]
+
+[sub_resource type="BoxShape3D" id="Shape_base"]
+size = Vector3(1.647, 0.056539, 1.602)
+
+[sub_resource type="BoxShape3D" id="Shape_west"]
+size = Vector3(0.164716, 0.132461, 1.602)
+
+[sub_resource type="BoxShape3D" id="Shape_east"]
+size = Vector3(0.164684, 0.132461, 1.602)
+
+[sub_resource type="BoxShape3D" id="Shape_north"]
+size = Vector3(1.3176, 0.132461, 0.15806)
+
+[sub_resource type="BoxShape3D" id="Shape_south"]
+size = Vector3(1.3176, 0.132461, 0.160082)
+
+[node name="JewelryStand" type="StaticBody3D"]
+
+[node name="Tray" type="Node3D" parent="."]
+position = Vector3(0, 0.0945, 0)
+scale = Vector3(0.45, 0.45, 0.45)
+
+[node name="Model" parent="Tray" instance=ExtResource("1_model")]
+
+[node name="Slots" type="Node3D" parent="Tray"]
+script = ExtResource("2_randomizer")
+model_scenes = Array[PackedScene]([ExtResource("3_gold"), ExtResource("4_silver"), ExtResource("5_sapphire"), ExtResource("6_ruby"), ExtResource("7_emerald")])
+
+[node name="RingSlot_01" type="Marker3D" parent="Tray/Slots"]
+position = Vector3(-0.8, -0.08435784, 0.815)
+
+[node name="RingSlot_02" type="Marker3D" parent="Tray/Slots"]
+position = Vector3(-0.3, -0.08435784, 0.815)
+
+[node name="RingSlot_03" type="Marker3D" parent="Tray/Slots"]
+position = Vector3(0.2, -0.08435784, 0.815)
+
+[node name="RingSlot_04" type="Marker3D" parent="Tray/Slots"]
+position = Vector3(0.7, -0.08435784, 0.815)
+
+[node name="RingSlot_05" type="Marker3D" parent="Tray/Slots"]
+position = Vector3(-0.8, -0.08435784, 0.165)
+
+[node name="RingSlot_06" type="Marker3D" parent="Tray/Slots"]
+position = Vector3(-0.3, -0.08435784, 0.165)
+
+[node name="RingSlot_07" type="Marker3D" parent="Tray/Slots"]
+position = Vector3(0.2, -0.08435784, 0.165)
+
+[node name="RingSlot_08" type="Marker3D" parent="Tray/Slots"]
+position = Vector3(0.7, -0.08435784, 0.165)
+
+[node name="RingSlot_09" type="Marker3D" parent="Tray/Slots"]
+position = Vector3(-0.8, -0.08435784, -0.485)
+
+[node name="RingSlot_10" type="Marker3D" parent="Tray/Slots"]
+position = Vector3(-0.3, -0.08435784, -0.485)
+
+[node name="RingSlot_11" type="Marker3D" parent="Tray/Slots"]
+position = Vector3(0.2, -0.08435784, -0.485)
+
+[node name="RingSlot_12" type="Marker3D" parent="Tray/Slots"]
+position = Vector3(0.7, -0.08435784, -0.485)
+
+[node name="BaseCollision" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.0282695, 0)
+shape = SubResource("Shape_base")
+
+[node name="WestCollision" type="CollisionShape3D" parent="."]
+position = Vector3(-0.741142, 0.1227695, 0)
+shape = SubResource("Shape_west")
+
+[node name="EastCollision" type="CollisionShape3D" parent="."]
+position = Vector3(0.741158, 0.1227695, 0)
+shape = SubResource("Shape_east")
+
+[node name="NorthCollision" type="CollisionShape3D" parent="."]
+position = Vector3(0.000016, 0.1227695, -0.72197)
+shape = SubResource("Shape_north")
+
+[node name="SouthCollision" type="CollisionShape3D" parent="."]
+position = Vector3(0.000016, 0.1227695, 0.720959)
+shape = SubResource("Shape_south")

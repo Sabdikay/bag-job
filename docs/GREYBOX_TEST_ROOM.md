@@ -8,6 +8,10 @@ This is a local level, scale and physical-item test. The diamond can be picked
 up, carried, dropped and thrown. The safe, other valuables and extraction
 marking remain placeholders; depositing, scoring and multiplayer are later tasks.
 
+A wooden jewelry stand on `Props/NearDisplay`, to the left after Route B,
+fills twelve measured slits with random decorative rings on each room creation.
+See [Jewelry stand](JEWELRY_STAND.md) for placement, configuration and checks.
+
 ## Layout and scale
 
 - One Godot unit represents one metre.

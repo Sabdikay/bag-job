@@ -20,6 +20,7 @@ func _run() -> void:
 	current_scene = room
 	var player := room.get_node("TestPlayer") as CharacterBody3D
 	var spawn := player.global_transform
+	var spawn_camera_pitch: float = (player.get_node("Camera3D") as Camera3D).rotation.x
 
 	for action: StringName in [
 		&"move_forward", &"move_back", &"move_left", &"move_right",
@@ -65,7 +66,7 @@ func _run() -> void:
 	player.call("reset_to_spawn")
 	_check(player.global_transform.is_equal_approx(spawn), "Reset restores the spawn transform")
 	_check(player.velocity.is_zero_approx(), "Reset clears velocity")
-	_check(is_equal_approx(player.get_node("Camera3D").rotation.x, -0.04), "Reset restores camera pitch")
+	_check(is_equal_approx(player.get_node("Camera3D").rotation.x, spawn_camera_pitch), "Reset restores camera pitch")
 
 	print("Greybox smoke check: %s" % ("PASS" if _failures == 0 else "%d FAILURES" % _failures))
 	quit(0 if _failures == 0 else 1)
