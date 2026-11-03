@@ -39,7 +39,7 @@ target_position = Vector3(0, 0, -3)
 collision_mask = 1
 collide_with_areas = true
 [node name="LootCarrier" type="Node3D" parent="Camera3D"]
-position = Vector3(0, -0.3, -1.2)
+position = Vector3(0, -0.25, -0.55)
 script = ExtResource("2_carrier")
 [node name="InteractionUI" type="CanvasLayer" parent="."]
 [node name="InteractionPrompt" type="Label" parent="InteractionUI"]

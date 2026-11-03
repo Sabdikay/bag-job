@@ -2,6 +2,9 @@ class_name LootCarrier
 extends Node3D
 ## One physical carry slot; this node is the camera-relative hold target.
 
+signal carry_state_changed(is_carrying: bool)
+signal loot_thrown()
+
 @onready var _view: Camera3D = get_parent() as Camera3D
 @onready var _actor: CharacterBody3D = _view.get_parent() as CharacterBody3D
 
@@ -23,6 +26,7 @@ func try_interact(target: Node3D) -> bool:
 	if loot == null or not loot.try_pick_up(_actor, _view, self):
 		return false
 	_carried = loot
+	carry_state_changed.emit(true)
 	return true
 
 
@@ -34,6 +38,9 @@ func drop(throw_item: bool = false) -> bool:
 	if not loot.release(_actor, direction):
 		return false
 	_carried = null
+	if throw_item:
+		loot_thrown.emit()
+	carry_state_changed.emit(false)
 	return true
 
 
