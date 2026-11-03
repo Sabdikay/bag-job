@@ -49,7 +49,15 @@ Controls:
 The playable player is a `CharacterBody3D` in
 `scenes/player/test_player.tscn`. Its controller is
 `scripts/test_player.gd`; it uses the imported CoolGuy model and switches
-between the model's original `Idle` and `Walk` animations.
+between the model's original `Idle_loop` and `Walk_loop` animations. Holding **Shift**
+while moving increases movement speed and plays the walk cycle faster as the
+available sprint presentation; the full body remains shadow-casting, so the
+sprint motion is also visible in the player's shadow. The imported asset does
+not include a dedicated run clip yet.
+When the player interacts, the controller adds a procedural reach and grip
+layer to the imported skeleton. It uses the CoolGuy rig's existing arm, hand,
+thumb, index, middle, ring and little-finger bones; no replacement character
+or external animation pack is required.
 
 The imported runtime assets are grouped under `assets/characters/`:
 

@@ -25,6 +25,19 @@ func _run() -> void:
 	_carrier = _view.get_node("LootCarrier") as LootCarrier
 	_loot = _room.get_node("Props/Brilliant") as CarryableLoot
 	await _frames(90)
+	var skeleton := _player.find_child("Skeleton3D", true, false) as Skeleton3D
+	var animation_player := _player.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	var relaxed_finger_rotation := Quaternion.IDENTITY
+	var finger_bone: int = -1
+	_check(skeleton != null, "Player uses an animated skeleton")
+	_check(animation_player != null and _has_animation_case_insensitive(
+		animation_player, "walk"
+	), "Player exposes an imported walk animation")
+	if skeleton != null:
+		finger_bone = skeleton.find_bone("RightIndexProximal")
+		_check(finger_bone >= 0, "Player rig exposes individual finger bones")
+		if finger_bone >= 0:
+			relaxed_finger_rotation = skeleton.get_bone_pose_rotation(finger_bone)
 	_player.set_physics_process(false)
 	_check(_loot.global_position.y > 1.0 and _loot.global_position.y < 1.4,
 		"Diamond settles on the display")
@@ -52,6 +65,11 @@ func _run() -> void:
 	_player.call("_request_interaction")
 	_check(_carrier.held_loot == _loot, "Player interaction picks up the diamond")
 	_check(is_zero_approx(_loot.gravity_scale), "Gravity is suspended only during carry")
+	if skeleton != null:
+		await _frames(30)
+		_check(finger_bone >= 0 and skeleton.get_bone_pose_rotation(finger_bone).angle_to(
+			relaxed_finger_rotation
+		) > 0.01, "Carrying poses the player's fingers")
 	var echo := InputEventKey.new()
 	echo.physical_keycode = KEY_E
 	echo.pressed = true
@@ -186,3 +204,10 @@ func _check(condition: bool, description: String) -> void:
 	else:
 		_failures += 1
 		push_error("FAIL: " + description)
+
+
+func _has_animation_case_insensitive(player: AnimationPlayer, partial_name: String) -> bool:
+	for animation_name: StringName in player.get_animation_list():
+		if String(animation_name).to_lower().contains(partial_name.to_lower()):
+			return true
+	return false

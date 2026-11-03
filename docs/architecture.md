@@ -54,6 +54,17 @@ Loot transitions and simulation require host authority. Clients are frozen
 pending a later replication implementation. This slice adds no RPCs, transport,
 deposit, score or extraction rules.
 
+The player controller's procedural hand layer is presentation-only. It reads
+the confirmed carry and throw signals from `LootCarrier`, applies a short
+reach impulse, then blends the existing CoolGuy arm and finger bones toward a
+grip pose. It always blends from the imported animation pose each frame, so
+idle and walk animation remain the base and release does not leave bones stuck.
+
+Sprint presentation is also presentation-only: Shift selects the existing
+walk animation at a higher playback rate while movement speed increases. The
+CoolGuy geometry is explicitly kept shadow-casting, so the animated full-body
+pose updates the player shadow without introducing a second first-person rig.
+
 ## Dependency direction
 
 UI reads state and sends intent. Networking transports intent and authoritative state. Gameplay validates transitions. Presentation reacts to confirmed state. Avoid circular dependencies and global mutable state; introduce autoloads only for true application-lifetime services.
