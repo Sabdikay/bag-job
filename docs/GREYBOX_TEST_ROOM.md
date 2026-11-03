@@ -5,8 +5,9 @@ then press **F6** with `scenes/greybox_test_room.tscn` open, or **F5** to run
 the configured main scene.
 
 This is a local level, scale and physical-item test. The diamond can be picked
-up, carried, dropped and thrown. The safe, other valuables and extraction
-marking remain placeholders; depositing, scoring and multiplayer are later tasks.
+up, carried, dropped and thrown. The safe supports a host-owned two-carrier
+movement prototype; depositing, scoring and multiplayer transport remain later
+tasks.
 
 A wooden jewelry stand on `Props/NearDisplay`, to the left after Route B,
 fills twelve measured slits with random decorative rings on each room creation.
@@ -75,6 +76,8 @@ A diamond that falls below y = -5 m returns to its original display.
 This is an offline M1 interaction slice. Only host authority can change the
 carry state or simulate the item; ENet requests and state replication are not
 implemented. No multiplayer functionality is claimed by this preview.
+The connection menu therefore keeps Host and Join disabled: a second person
+cannot enter this greybox room until the ENet session/spawn layer is added.
 
 Acceptance criteria:
 
@@ -116,14 +119,27 @@ do not capture input or activate a camera.
    the 1.4 m doorway and cannot walk through its sides or lintel.
 4. Walk against the perimeter walls, divider, display plinths and safe.
    Confirm that they block movement and that the floor has no holes.
-5. Check the size of the safe and its handles from eye level. These are
-   clearance references for a later two-player carrying task.
-6. Press R, then Esc and left click. Confirm reset and mouse capture work.
-7. Pick up the diamond on the display to the right of Route A. Walk, turn,
+5. Check the size of the safe and its handles from eye level.
+6. With one approved player actor, interact with a handle. Verify both hands
+   reach and grip that handle while pulling the safe alone.
+7. With two approved player actors, interact with opposite handles. Verify the
+   safe moves at its normal capped speed, keeps its orientation, and stops
+   against blocked routes rather than passing through.
+8. Release one carrier and verify the remaining player can continue moving the
+   safe slowly, separate, and the released player recovers normal movement
+   speed.
+9. Walk a carrier more than 1.6 m from their handle. Verify only that handle
+   releases, the player receives a release message, and the slowdown ends.
+10. Push the safe into the Police Officer and Security Guard. Verify their
+   solid bodies block the safe instead of allowing it to pass through.
+11. Remove or disconnect one carrier and verify the host releases the safe
+   state without leaving the other player speed-limited.
+12. Press R, then Esc and left click. Confirm reset and mouse capture work.
+13. Pick up the diamond on the display to the right of Route A. Walk, turn,
    jump and try carrying it against a wall; it must remain physical.
-8. Press E to drop it over clear floor. Pick it up from the floor and throw it
+12. Press E to drop it over clear floor. Pick it up from the floor and throw it
    with left click. Check falling, tumbling, bounce and floor/wall collisions.
-9. Carry it and press R: it stays at the release location. Try Esc followed by
+13. Carry it and press R: it stays at the release location. Try Esc followed by
    left click: it remains held until the next throw click.
 
 ## Automated checks

@@ -70,6 +70,31 @@ Character damage volumes live under each persona's `DamageHitboxes` node.
 damage multiplier for future host-authoritative weapon queries. They are
 separate from movement collision and do not apply damage themselves; weapon
 systems must validate the hit on the host.
+Officer and security personas also have separate layer-1 static capsule
+collision bodies, so moving gameplay bodies such as the safe cannot pass
+through their visual models or damage areas.
+
+The oversized safe is owned by `scripts/gameplay/carryable_safe.gd`. Exactly
+two player actors that expose `set_safe_carrying()` may occupy its two handle
+areas. The host validates both handle requests, fixed orientation, separation
+and release/disconnect conditions. Safe movement uses a `CharacterBody3D` and
+`move_and_collide()` during physics ticks, with the safe collision shape kept
+in the world; it does not teleport a simulated rigid body from render code.
+Carriers are speed-limited while the safe is active and restored on release.
+The current greybox has no ENet peer/session manager or remote player spawn
+path, so guest-leave release and host-leave return-to-menu are documented
+requirements, not implemented network behavior yet.
+
+One carrier may move the safe at half speed as a deliberate offline fallback;
+the second handle increases the safe to its normal capped speed. A solo
+carrier blends both arms and both finger chains into the pull/grip pose, while
+two carriers use the claimed handle as each player's presentation-side hand
+selection. During safe carrying, hand IK targets the actual handle position
+from the player's side, with solo hands reaching the safe's left and right
+handle positions.
+Handle claiming is limited to 1.25 m so the arm chain can reach the grip;
+moving beyond 1.6 m releases that handle. The host then restores movement and
+shows a release message.
 
 ## Dependency direction
 

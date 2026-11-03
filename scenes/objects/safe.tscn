@@ -1,5 +1,7 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=9 format=3]
 
+[ext_resource type="Script" path="res://scripts/gameplay/carryable_safe.gd" id="1_safe"]
+[ext_resource type="Script" path="res://scripts/gameplay/safe_handle.gd" id="2_handle"]
 [sub_resource type="StandardMaterial3D" id="Material_body"]
 albedo_color = Color(0.16, 0.18, 0.2, 1)
 metallic = 0.65
@@ -19,22 +21,33 @@ material = SubResource("Material_handle")
 [sub_resource type="BoxShape3D" id="Shape_handle"]
 size = Vector3(0.25, 0.65, 0.25)
 
-[node name="Safe" type="Node3D"]
+[node name="Safe" type="CharacterBody3D"]
+collision_layer = 1
+collision_mask = 1
+script = ExtResource("1_safe")
+[node name="Collision" type="CollisionShape3D" parent="."]
+position = Vector3(0, 1, 0)
+shape = SubResource("Shape_body")
 [node name="Body" type="StaticBody3D" parent="."]
 position = Vector3(0, 1, 0)
 [node name="Mesh" type="MeshInstance3D" parent="Body"]
 mesh = SubResource("Mesh_body")
-[node name="Collision" type="CollisionShape3D" parent="Body"]
-shape = SubResource("Shape_body")
-[node name="LeftHandle" type="StaticBody3D" parent="."]
+[node name="Handles" type="Node3D" parent="."]
+[node name="LeftHandle" type="Area3D" parent="Handles"]
 position = Vector3(-1.05, 1.1, 0)
-[node name="Mesh" type="MeshInstance3D" parent="LeftHandle"]
+collision_layer = 1
+collision_mask = 0
+script = ExtResource("2_handle")
+[node name="Mesh" type="MeshInstance3D" parent="Handles/LeftHandle"]
 mesh = SubResource("Mesh_handle")
-[node name="Collision" type="CollisionShape3D" parent="LeftHandle"]
+[node name="Collision" type="CollisionShape3D" parent="Handles/LeftHandle"]
 shape = SubResource("Shape_handle")
-[node name="RightHandle" type="StaticBody3D" parent="."]
+[node name="RightHandle" type="Area3D" parent="Handles"]
 position = Vector3(1.05, 1.1, 0)
-[node name="Mesh" type="MeshInstance3D" parent="RightHandle"]
+collision_layer = 1
+collision_mask = 0
+script = ExtResource("2_handle")
+[node name="Mesh" type="MeshInstance3D" parent="Handles/RightHandle"]
 mesh = SubResource("Mesh_handle")
-[node name="Collision" type="CollisionShape3D" parent="RightHandle"]
+[node name="Collision" type="CollisionShape3D" parent="Handles/RightHandle"]
 shape = SubResource("Shape_handle")

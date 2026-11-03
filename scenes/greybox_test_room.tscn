@@ -6,6 +6,8 @@
 [ext_resource type="PackedScene" path="res://scenes/characters/security_guard.tscn" id="4_security"]
 [ext_resource type="PackedScene" path="res://scenes/objects/jewelry_stand.tscn" id="5_jewelry"]
 [ext_resource type="PackedScene" path="res://scenes/objects/necklace_display.tscn" id="6_necklace"]
+[ext_resource type="Script" path="res://scripts/gameplay/carryable_safe.gd" id="7_safe"]
+[ext_resource type="Script" path="res://scripts/gameplay/safe_handle.gd" id="8_handle"]
 
 [sub_resource type="Environment" id="Environment_room"]
 background_mode = 1
@@ -713,7 +715,14 @@ shape = SubResource("Shape_27")
 [node name="NecklaceDisplay" parent="Props" instance=ExtResource("6_necklace")]
 position = Vector3(7.7, 1, -3.6)
 
-[node name="Safe" type="Node3D" parent="Props" unique_id=1053556271]
+[node name="Safe" type="CharacterBody3D" parent="Props" unique_id=1053556271]
+collision_layer = 1
+collision_mask = 1
+script = ExtResource("7_safe")
+
+[node name="Collision" type="CollisionShape3D" parent="Props/Safe" unique_id=2045697592]
+position = Vector3(0, 1, -6.5)
+shape = SubResource("Shape_29")
 
 [node name="Body" type="StaticBody3D" parent="Props/Safe" unique_id=1732561540]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -6.5)
@@ -721,8 +730,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -6.5)
 [node name="Mesh" type="MeshInstance3D" parent="Props/Safe/Body" unique_id=121746270]
 mesh = SubResource("Mesh_29")
 
-[node name="Collision" type="CollisionShape3D" parent="Props/Safe/Body" unique_id=744681793]
-shape = SubResource("Shape_29")
 
 [node name="Door" type="MeshInstance3D" parent="Props/Safe" unique_id=484930580]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -5.775)
@@ -739,8 +746,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.35, 1.1, -5.66)
 cast_shadow = 0
 mesh = SubResource("Mesh_32")
 
-[node name="LeftHandle" type="StaticBody3D" parent="Props/Safe" unique_id=2026943191]
+[node name="LeftHandle" type="Area3D" parent="Props/Safe" unique_id=2026943191]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.05, 1.1, -6.5)
+collision_layer = 1
+collision_mask = 0
+script = ExtResource("8_handle")
 
 [node name="Mesh" type="MeshInstance3D" parent="Props/Safe/LeftHandle" unique_id=1429024384]
 mesh = SubResource("Mesh_33")
@@ -748,8 +758,11 @@ mesh = SubResource("Mesh_33")
 [node name="Collision" type="CollisionShape3D" parent="Props/Safe/LeftHandle" unique_id=1003181002]
 shape = SubResource("Shape_33")
 
-[node name="RightHandle" type="StaticBody3D" parent="Props/Safe" unique_id=1523172187]
+[node name="RightHandle" type="Area3D" parent="Props/Safe" unique_id=1523172187]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.05, 1.1, -6.5)
+collision_layer = 1
+collision_mask = 0
+script = ExtResource("8_handle")
 
 [node name="Mesh" type="MeshInstance3D" parent="Props/Safe/RightHandle" unique_id=715961069]
 mesh = SubResource("Mesh_33")

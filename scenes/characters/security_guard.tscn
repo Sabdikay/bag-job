@@ -1,4 +1,4 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/character_animation.gd" id="1_animation"]
 [ext_resource type="PackedScene" path="res://assets/characters/security_guard/security_guard.glb" id="2_model"]
@@ -12,10 +12,19 @@ radius = 0.24
 [sub_resource type="CapsuleShape3D" id="Shape_legs"]
 radius = 0.24
 height = 0.9
+[sub_resource type="CapsuleShape3D" id="Shape_collision"]
+radius = 0.34
+height = 1.8
 [node name="SecurityGuard" type="Node3D"]
 script = ExtResource("1_animation")
 animation_name = &"IdleRadio"
 [node name="SecurityGuardModel" parent="." instance=ExtResource("2_model")]
+[node name="CollisionBody" type="StaticBody3D" parent="."]
+collision_layer = 1
+collision_mask = 1
+[node name="Shape" type="CollisionShape3D" parent="CollisionBody"]
+position = Vector3(0, 0.9, 0)
+shape = SubResource("Shape_collision")
 [node name="DamageHitboxes" type="Node3D" parent="."]
 [node name="Torso" type="Area3D" parent="DamageHitboxes"]
 collision_layer = 2

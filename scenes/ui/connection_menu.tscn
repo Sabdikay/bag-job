@@ -15,7 +15,7 @@ theme_override_constants/margin_bottom = 16
 [node name="Title" type="Label" parent="PanelContainer/MarginContainer/VBoxContainer"]
 text = "BAG JOB"
 [node name="Status" type="Label" parent="PanelContainer/MarginContainer/VBoxContainer"]
-text = "Multiplayer prototype"
+text = "Offline prototype — ENet not connected"
 [node name="Actions" type="HBoxContainer" parent="PanelContainer/MarginContainer/VBoxContainer"]
 [node name="Host" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/Actions"]
 text = "Host"

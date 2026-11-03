@@ -55,12 +55,21 @@ var _bone_left_upper: int = -1
 var _bone_left_lower: int = -1
 var _bone_left_hand: int = -1
 var _finger_bones: Array[int] = []
+var _right_hand_ik: SkeletonIK3D
+var _left_hand_ik: SkeletonIK3D
+var _right_hand_target: Node3D
+var _left_hand_target: Node3D
 
 var _is_carrying: bool = false
 var _carry_weight: float = 0.0
 var _throw_time: float = 0.0
 var _reach_time: float = 0.0
 var _reported_missing_animations: Dictionary = {}
+var _safe_carrier: CarryableSafe
+var _safe_carrying: bool = false
+var _safe_handle: Node3D
+var _interaction_message: String = ""
+var _interaction_message_time: float = 0.0
 
 
 func _ready() -> void:
@@ -86,6 +95,7 @@ func _ready() -> void:
 		_bone_left_hand = _skeleton.find_bone("LeftHand")
 		for bone_name: StringName in FINGER_BONE_NAMES:
 			_finger_bones.append(_skeleton.find_bone(String(bone_name)))
+		_setup_hand_ik()
 
 	if loot_carrier != null:
 		loot_carrier.carry_state_changed.connect(_on_carry_state_changed)
@@ -106,8 +116,85 @@ func _on_loot_thrown() -> void:
 	_throw_time = THROW_DURATION
 
 
+func set_safe_carrying(is_carrying: bool, safe: CarryableSafe, handle: Node3D) -> void:
+	_safe_carrying = is_carrying
+	_safe_carrier = safe
+	_safe_handle = handle
+
+
+func show_interaction_message(message: String) -> void:
+	_interaction_message = message
+	_interaction_message_time = 2.5
+
+
 func _process(delta: float) -> void:
+	_interaction_message_time = maxf(0.0, _interaction_message_time - delta)
+	if _interaction_message_time <= 0.0:
+		_interaction_message = ""
 	_update_arm_animation(delta)
+	_update_hand_ik()
+
+
+func _setup_hand_ik() -> void:
+	_right_hand_target = Node3D.new()
+	_right_hand_target.name = "RightHandTarget"
+	_skeleton.add_child(_right_hand_target)
+	_left_hand_target = Node3D.new()
+	_left_hand_target.name = "LeftHandTarget"
+	_skeleton.add_child(_left_hand_target)
+
+	_right_hand_ik = SkeletonIK3D.new()
+	_right_hand_ik.name = "RightHandIK"
+	_right_hand_ik.root_bone = &"RightUpperArm"
+	_right_hand_ik.tip_bone = &"RightHand"
+	_skeleton.add_child(_right_hand_ik)
+	_right_hand_ik.target_node = NodePath("../RightHandTarget")
+
+	_left_hand_ik = SkeletonIK3D.new()
+	_left_hand_ik.name = "LeftHandIK"
+	_left_hand_ik.root_bone = &"LeftUpperArm"
+	_left_hand_ik.tip_bone = &"LeftHand"
+	_skeleton.add_child(_left_hand_ik)
+	_left_hand_ik.target_node = NodePath("../LeftHandTarget")
+	_right_hand_ik.start()
+	_left_hand_ik.start()
+
+
+func _update_hand_ik() -> void:
+	if _right_hand_ik == null or _left_hand_ik == null:
+		return
+	var safe_right_hand: bool = _safe_handle != null and _safe_handle.name == "RightHandle"
+	var safe_left_hand: bool = _safe_handle != null and _safe_handle.name == "LeftHandle"
+	var solo_safe_pull: bool = _safe_carrying and is_instance_valid(_safe_carrier) and _safe_carrier.get_carrier_count() == 1
+	if not _safe_carrying or not is_instance_valid(_safe_handle):
+		_right_hand_ik.set_influence(0.0)
+		_left_hand_ik.set_influence(0.0)
+		return
+
+	var right_target_handle: Node3D = _safe_handle
+	var left_target_handle: Node3D = _safe_handle
+	if solo_safe_pull:
+		right_target_handle = _safe_carrier.get_handle(&"RightHandle")
+		left_target_handle = _safe_carrier.get_handle(&"LeftHandle")
+	_update_hand_target(_right_hand_target, right_target_handle)
+	_update_hand_target(_left_hand_target, left_target_handle)
+	_right_hand_ik.set_magnet_position(global_position + global_basis.x * 0.35 + Vector3.UP * 1.1)
+	_left_hand_ik.set_magnet_position(global_position - global_basis.x * 0.35 + Vector3.UP * 1.1)
+	_right_hand_ik.set_influence(1.0 if solo_safe_pull or safe_right_hand else 0.0)
+	_left_hand_ik.set_influence(1.0 if solo_safe_pull or safe_left_hand else 0.0)
+
+
+func _update_hand_target(target: Node3D, handle: Node3D) -> void:
+	if not is_instance_valid(handle):
+		return
+	var handle_position: Vector3 = handle.global_position
+	var toward_player: Vector3 = global_position - handle_position
+	toward_player.y = 0.0
+	if toward_player.length_squared() < 0.001:
+		toward_player = -global_basis.z
+	else:
+		toward_player = toward_player.normalized()
+	target.global_position = handle_position + toward_player * 0.015
 
 
 func _update_arm_animation(delta: float) -> void:
@@ -161,22 +248,33 @@ func _update_arm_animation(delta: float) -> void:
 	var l_hand_yaw: float = 10.0
 	var l_hand_roll: float = -10.0
 
-	var arm_blend: float = clampf(maxf(_carry_weight, reach_impulse * 0.75) + throw_impulse, 0.0, 1.0)
-	_set_bone_rotation(_bone_right_upper, Vector3(deg_to_rad(r_upper_pitch), deg_to_rad(r_upper_yaw), deg_to_rad(r_upper_roll)), arm_blend)
-	_set_bone_rotation(_bone_right_lower, Vector3(deg_to_rad(r_lower_pitch), deg_to_rad(r_lower_yaw), deg_to_rad(r_lower_roll)), arm_blend)
-	_set_bone_rotation(_bone_right_hand, Vector3(deg_to_rad(r_hand_pitch), deg_to_rad(r_hand_yaw), deg_to_rad(r_hand_roll)), arm_blend)
+	var carry_pose_weight: float = 1.0 if _safe_carrying else _carry_weight
+	var arm_blend: float = clampf(maxf(carry_pose_weight, reach_impulse * 0.75) + throw_impulse, 0.0, 1.0)
+	var safe_right_hand: bool = _safe_handle != null and _safe_handle.name == "RightHandle"
+	var safe_left_hand: bool = _safe_handle != null and _safe_handle.name == "LeftHandle"
+	var solo_safe_pull: bool = _safe_carrying and is_instance_valid(_safe_carrier) and _safe_carrier.get_carrier_count() == 1
+	var right_blend: float = 0.0 if _safe_carrying else arm_blend
+	var left_blend: float = 0.0 if _safe_carrying else arm_blend
+	_set_bone_rotation(_bone_right_upper, Vector3(deg_to_rad(r_upper_pitch), deg_to_rad(r_upper_yaw), deg_to_rad(r_upper_roll)), right_blend)
+	_set_bone_rotation(_bone_right_lower, Vector3(deg_to_rad(r_lower_pitch), deg_to_rad(r_lower_yaw), deg_to_rad(r_lower_roll)), right_blend)
+	_set_bone_rotation(_bone_right_hand, Vector3(deg_to_rad(r_hand_pitch), deg_to_rad(r_hand_yaw), deg_to_rad(r_hand_roll)), right_blend)
 
-	_set_bone_rotation(_bone_left_upper, Vector3(deg_to_rad(l_upper_pitch), deg_to_rad(l_upper_yaw), deg_to_rad(l_upper_roll)), arm_blend)
-	_set_bone_rotation(_bone_left_lower, Vector3(deg_to_rad(l_lower_pitch), deg_to_rad(l_lower_yaw), deg_to_rad(l_lower_roll)), arm_blend)
-	_set_bone_rotation(_bone_left_hand, Vector3(deg_to_rad(l_hand_pitch), deg_to_rad(l_hand_yaw), deg_to_rad(l_hand_roll)), arm_blend)
+	_set_bone_rotation(_bone_left_upper, Vector3(deg_to_rad(l_upper_pitch), deg_to_rad(l_upper_yaw), deg_to_rad(l_upper_roll)), left_blend)
+	_set_bone_rotation(_bone_left_lower, Vector3(deg_to_rad(l_lower_pitch), deg_to_rad(l_lower_yaw), deg_to_rad(l_lower_roll)), left_blend)
+	_set_bone_rotation(_bone_left_hand, Vector3(deg_to_rad(l_hand_pitch), deg_to_rad(l_hand_yaw), deg_to_rad(l_hand_roll)), left_blend)
 
-	var grip_blend: float = clampf(_carry_weight - throw_impulse * 0.8, 0.0, 1.0)
+	var grip_blend: float = clampf(carry_pose_weight - throw_impulse * 0.8, 0.0, 1.0)
 	for index: int in range(_finger_bones.size()):
 		var bone_idx: int = _finger_bones[index]
 		if bone_idx < 0:
 			continue
-		var curl: float = deg_to_rad(FINGER_CURLS[index] * 78.0 * grip_blend)
-		_set_bone_rotation(bone_idx, Vector3(curl, 0.0, 0.0), grip_blend)
+		var hand_grip: float = grip_blend
+		if _safe_carrying:
+			var right_finger: bool = index < 15
+			hand_grip = grip_blend if solo_safe_pull or (right_finger and safe_right_hand) or (not right_finger and safe_left_hand) else 0.0
+		if hand_grip > 0.0:
+			var curl: float = deg_to_rad(FINGER_CURLS[index] * 78.0 * hand_grip)
+			_set_bone_rotation(bone_idx, Vector3(curl, 0.0, 0.0), hand_grip)
 
 
 func _set_bone_rotation(bone_idx: int, target_euler: Vector3, weight: float) -> void:
@@ -236,6 +334,8 @@ func _physics_process(delta: float) -> void:
 
 	var is_sprinting: bool = Input.is_action_pressed("sprint") and direction.length_squared() > 0.01
 	var speed := sprint_speed if is_sprinting else walk_speed
+	if _safe_carrying:
+		speed = minf(speed, 1.5)
 	velocity.x = move_toward(velocity.x, direction.x * speed, acceleration * delta)
 	velocity.z = move_toward(velocity.z, direction.z * speed, acceleration * delta)
 	move_and_slide()
@@ -253,8 +353,13 @@ func _physics_process(delta: float) -> void:
 func _update_interaction_prompt() -> void:
 	var target: Node3D = interaction_ray.get_collider() as Node3D
 	var prompt: String = ""
+	if _interaction_message_time > 0.0:
+		prompt = _interaction_message
 	if loot_carrier != null:
-		prompt = loot_carrier.get_prompt(target)
+		if prompt.is_empty():
+			prompt = loot_carrier.get_prompt(target)
+	if prompt.is_empty() and target != null and target.has_method("get_prompt"):
+		prompt = target.call("get_prompt") as String
 	if prompt.is_empty() and target != null and target.has_method("interact"):
 		prompt = "Press E to interact"
 	interaction_prompt.text = prompt
@@ -307,6 +412,9 @@ func _enable_player_shadows() -> void:
 
 
 func _request_interaction() -> void:
+	if _safe_carrier != null:
+		_safe_carrier.release_carrier(self)
+		return
 	interaction_ray.force_raycast_update()
 	var target: Node3D = interaction_ray.get_collider() as Node3D
 	if loot_carrier != null:
@@ -324,10 +432,13 @@ func _request_interaction() -> void:
 func reset_to_spawn() -> void:
 	if loot_carrier != null:
 		loot_carrier.drop()
+	if _safe_carrier != null:
+		_safe_carrier.release_carrier(self)
 	_is_carrying = false
 	_carry_weight = 0.0
 	_throw_time = 0.0
 	_reach_time = 0.0
+	_safe_handle = null
 	global_transform = _spawn_transform
 	camera.rotation = _spawn_camera_rotation
 	velocity = Vector3.ZERO
