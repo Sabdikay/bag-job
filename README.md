@@ -70,6 +70,8 @@ The Officer and Security Guard are reusable scenes in
 `scenes/characters/`. They are placed near the entrance and safe in the
 greybox room. The guard starts with the original `IdleRadio` animation, and
 the other imported animations remain available for future behavior.
+Officer, Security Guard, and the player also expose head, torso, and legs
+damage hitboxes on weapon collision layer 2 for future shooting tests.
 
 ## Run
 

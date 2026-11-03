@@ -21,6 +21,16 @@ func _run() -> void:
 	var player := room.get_node("TestPlayer") as CharacterBody3D
 	var spawn := player.global_transform
 	var spawn_camera_pitch: float = (player.get_node("Camera3D") as Camera3D).rotation.x
+	for actor_path: NodePath in [&"Officer", &"SecurityGuard", &"TestPlayer"]:
+		var actor := room.get_node(actor_path)
+		var hitboxes := actor.get_node_or_null("DamageHitboxes")
+		_check(hitboxes != null, "%s has damage hitboxes" % actor_path)
+		if hitboxes != null:
+			for hitbox: Node in hitboxes.get_children():
+				_check(hitbox is DamageHitbox, "%s hitbox has damage metadata" % hitbox.name)
+				if hitbox is DamageHitbox:
+					_check((hitbox as Area3D).collision_layer == 2,
+						"%s hitbox uses weapon layer" % hitbox.name)
 
 	for action: StringName in [
 		&"move_forward", &"move_back", &"move_left", &"move_right",

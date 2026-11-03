@@ -65,6 +65,12 @@ walk animation at a higher playback rate while movement speed increases. The
 CoolGuy geometry is explicitly kept shadow-casting, so the animated full-body
 pose updates the player shadow without introducing a second first-person rig.
 
+Character damage volumes live under each persona's `DamageHitboxes` node.
+`DamageHitbox` areas use collision layer 2 and expose a body-part name plus
+damage multiplier for future host-authoritative weapon queries. They are
+separate from movement collision and do not apply damage themselves; weapon
+systems must validate the hit on the host.
+
 ## Dependency direction
 
 UI reads state and sends intent. Networking transports intent and authoritative state. Gameplay validates transitions. Presentation reacts to confirmed state. Avoid circular dependencies and global mutable state; introduce autoloads only for true application-lifetime services.
