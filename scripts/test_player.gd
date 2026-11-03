@@ -30,8 +30,19 @@ func _ready() -> void:
 	_spawn_camera_rotation = camera.rotation
 	_character_animation_player = find_child("AnimationPlayer", true, false) as AnimationPlayer
 	_play_character_animation(&"Idle")
-	if _is_local_player and DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if _is_local_player:
+		_hide_local_head_meshes()
+		if DisplayServer.get_name() != "headless":
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _hide_local_head_meshes() -> void:
+	const HEAD_MESH_NAMES: Array[StringName] = [&"CH_Head", &"CH_Eyes", &"CH_Hair", &"CH_Cap"]
+	for mesh_name: StringName in HEAD_MESH_NAMES:
+		var node: Node = find_child(String(mesh_name), true, false)
+		if node is GeometryInstance3D:
+			(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			(node as GeometryInstance3D).visible = false
 
 
 func _unhandled_input(event: InputEvent) -> void:

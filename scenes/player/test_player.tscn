@@ -29,7 +29,7 @@ shape = SubResource("Capsule_player")
 rotation_degrees = Vector3(0, 180, 0)
 
 [node name="Camera3D" type="Camera3D" parent="."]
-position = Vector3(0, 1.38, -0.12)
+position = Vector3(0, 1.42, -0.22)
 rotation = Vector3(-0.12, 0, 0)
 current = true
 fov = 80.0
