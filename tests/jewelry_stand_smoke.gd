@@ -4,6 +4,7 @@ extends SceneTree
 
 const ROOM: PackedScene = preload("res://scenes/greybox_test_room.tscn")
 const STAND: PackedScene = preload("res://scenes/objects/jewelry_stand.tscn")
+const SLIT_TOP: float = 0.00235784 # Original dark rectangle's top, relative to velvet.
 
 var _failures: int = 0
 
@@ -58,20 +59,29 @@ func _run() -> void:
 			slot.add_child(ring)
 			var ring_bounds: AABB = _bounds(ring, slot)
 			var top: float = ring_bounds.end.y
-			geometry_ok = geometry_ok and ring_bounds.position.y > -0.025
-			geometry_ok = geometry_ok and ring_bounds.position.y < -0.01
-			geometry_ok = geometry_ok and top > 0.295
+			geometry_ok = geometry_ok and ring_bounds.position.y > -0.115
+			geometry_ok = geometry_ok and ring_bounds.position.y < -0.095
+			geometry_ok = geometry_ok and top > 0.18
 			geometry_ok = geometry_ok and ring_bounds.size.x < 0.34
-			# Every buried vertex stays inside the 0.34 x 0.04 slit footprint.
+			# The opening stays inside the rectangle; the hidden arc sits in the case below.
 			for mesh: MeshInstance3D in _meshes(ring):
 				var to_slot: Transform3D = slot.global_transform.affine_inverse() * mesh.global_transform
 				for surface: int in range(mesh.mesh.get_surface_count()):
-					var vertices: PackedVector3Array = mesh.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
-					for vertex: Vector3 in vertices:
-						var point: Vector3 = to_slot * vertex
-						if point.y <= 0.0:
-							geometry_ok = geometry_ok and absf(point.x) < 0.17 and absf(point.z) < 0.02
+					var arrays: Array = mesh.mesh.surface_get_arrays(surface)
+					var points: PackedVector3Array = to_slot * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+					var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+					for point: Vector3 in points:
+						if absf(point.y - SLIT_TOP) <= 0.000001:
+							geometry_ok = geometry_ok and _inside_slit(point)
+					for triangle: int in range(0, indices.size(), 3):
+						for edge: int in range(3):
+							var first: Vector3 = points[indices[triangle + edge]]
+							var second: Vector3 = points[indices[triangle + (edge + 1) % 3]]
+							if (first.y - SLIT_TOP) * (second.y - SLIT_TOP) < 0.0:
+								var crossing: Vector3 = first.lerp(second, (SLIT_TOP - first.y) / (second.y - first.y))
+								geometry_ok = geometry_ok and _inside_slit(crossing)
 			var tray_bounds: AABB = _bounds(ring, tray)
+			geometry_ok = geometry_ok and tray_bounds.position.y > -0.21
 			geometry_ok = geometry_ok and tray_bounds.position.x > -1.4639
 			geometry_ok = geometry_ok and tray_bounds.end.x < 1.4640
 			geometry_ok = geometry_ok and tray_bounds.position.z > -1.4287
@@ -79,7 +89,7 @@ func _run() -> void:
 			_check(_materials(ring) == (1 if variant < 2 else 2),
 				"Variant %d retains its materials at %s" % [variant, slot.name])
 			ring.free()
-		_check(geometry_ok, "Variant %d seats below velvet, clears frame, faces up and fits every slit" % variant)
+		_check(geometry_ok, "Variant %d buries its lower hoop, fits every slit opening and clears the case bottom" % variant)
 
 	var seen: Dictionary = {}
 	var layouts: Dictionary = {}
@@ -162,7 +172,8 @@ func _capture(room: Node3D, player: CharacterBody3D) -> void:
 	camera.current = true
 	camera.fov = 55.0
 	var origin: Vector3 = (room.get_node("Props/JewelryStand") as Node3D).global_position
-	var views: Array[Vector3] = [Vector3(0, 0.6, 1.35), Vector3(0.5, 1.8, 1.1), Vector3(2.4, 0.6, 1.4)]
+	var eye_offset: float = (player.get_node("Camera3D") as Camera3D).position.y - origin.y
+	var views: Array[Vector3] = [Vector3(0, eye_offset, 1.35), Vector3(0.5, 1.8, 1.1), Vector3(2.4, eye_offset, 1.4)]
 	var names: Array[String] = ["eye_level", "closeup", "approach"]
 	for index: int in range(views.size()):
 		camera.global_position = origin + views[index]
@@ -172,6 +183,10 @@ func _capture(room: Node3D, player: CharacterBody3D) -> void:
 		var screenshot: Image = root.get_texture().get_image()
 		var path: String = "res://reports/jewelry/%s.png" % names[index]
 		_check(screenshot.save_png(path) == OK, "Saved graphical verification: %s" % path)
+
+
+func _inside_slit(point: Vector3) -> bool:
+	return absf(point.x) < 0.17 and absf(point.z) < 0.02
 
 
 func _ring_count(slots: Node3D) -> int:

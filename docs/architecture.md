@@ -32,6 +32,11 @@ network state; making them collectible later requires host-owned selection and
 replication, rather than trusting independent visual draws. See
 `docs/JEWELRY_STAND.md` for the measured mounting coordinates and public controls.
 
+The eastern necklace display reuses the same randomizer with a single marker
+and four normalized necklace scenes. Each room creation draws one decorative
+variant with equal weights. Wrappers own scale, seating and hiding the exported
+modelling helper. See `docs/NECKLACE_DISPLAY.md` for placement and checks.
+
 ## Physical valuables (offline M1 slice)
 
 `scripts/gameplay/carryable_loot.gd` owns a valuable's physics, pickup reach

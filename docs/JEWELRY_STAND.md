@@ -37,11 +37,14 @@ The five wrapper scenes in `scenes/objects/rings/` preserve the imported
 materials and provide model-specific mounting transforms. Inspection found
 that these five exports already share an XY hoop plane, a hoop centre at the
 origin and a gem direction of +Y. They therefore use the same calibrated
-transform: uniform scale 0.18, rotation X = -10 degrees, translation
-`(0, 0.14, -0.0275)` relative to the slot. This centres the lower hoop in the
-slit, embeds it about 8 mm into the velvet in world units, and keeps gems
+transform: uniform scale 0.18, rotation X = -20 degrees, translation
+`(0, 0.045, -0.01552)` relative to the slot. This centres the surface crossing in the
+slit, embeds the lower third of the hoop about 47 mm below the velvet in world units, and keeps gems
 upright and visible from the south (+Z). Hoop diameter is about 0.143 m in
-world units, appropriate to this enlarged greybox display.
+world units, appropriate to this enlarged greybox display. Triangle crossings
+at the dark rectangle's top stay within its 0.34 x 0.04 footprint; the hidden
+arc continues into the padding with about 10 mm clearance above the case bottom.
+This seating was lowered and leaned further on 2026-11-03.
 
 Do not centre gem models using their complete AABB: the stone shifts that
 centre relative to the hoop. For a new export with a different pivot or axes,
@@ -99,7 +102,7 @@ godot --headless --path . --editor --quit
 godot --headless --path . --script res://tests/jewelry_stand_smoke.gd
 godot --headless --path . --script res://tests/greybox_smoke.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/brilliant_interaction_smoke.gd
-# Optional screenshots from the actual room, including a 1.6 m eye-height view:
+# Optional screenshots from the actual room, using the configured player eye height:
 New-Item -ItemType Directory -Force reports/jewelry | Out-Null
 godot --path . --script res://tests/jewelry_stand_smoke.gd -- --capture
 ```
@@ -149,3 +152,14 @@ Navigation clearance is covered by the existing actual-player-capsule sweeps;
 the changed display was inspected from eye height and the Route B approach.
 No packaged build or multiplayer session was tested. This feature is local
 decoration and adds no networking behaviour.
+
+## Seating adjustment — 2026-11-03
+
+All five wrappers now lean 20 degrees from vertical and bury the lower third of the hoop
+about 47 mm into the velvet. The existing geometry check additionally tests
+triangle-edge crossings at the top of the dark rectangles, so the entire
+surface opening stays inside each slit rather than just sampled vertices.
+The hidden lower arc is checked against the case bottom and inner frame bounds.
+Headless import, `jewelry_stand_smoke.gd` in headless and graphical capture
+modes, and `git diff --check` passed. All three captures were inspected;
+eye-level captures now use the current player's configured camera height.

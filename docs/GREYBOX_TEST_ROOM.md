@@ -12,6 +12,11 @@ A wooden jewelry stand on `Props/NearDisplay`, to the left after Route B,
 fills twelve measured slits with random decorative rings on each room creation.
 See [Jewelry stand](JEWELRY_STAND.md) for placement, configuration and checks.
 
+The eastern display, to the right after Route B, spawns one random decorative
+necklace: emerald, diamond, ruby or sapphire. Each room creation draws again
+with equal weights. See [Necklace display](NECKLACE_DISPLAY.md) for scale,
+placement and checks.
+
 ## Layout and scale
 
 - One Godot unit represents one metre.

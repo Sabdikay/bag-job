@@ -1,0 +1,15 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/jewelry/necklaces/chain_emerald.glb" id="1_model"]
+
+[node name="EmeraldNecklace" type="Node3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+position = Vector3(-0.000604, 0.0217879, -0.1488733)
+rotation_degrees = Vector3(-90.77445, 0, 0)
+scale = Vector3(0.5, 0.5, 0.5)
+
+[node name="Cutter" parent="Model" index="1"]
+visible = false
+
+[editable path="Model"]

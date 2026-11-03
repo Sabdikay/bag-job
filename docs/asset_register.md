@@ -4,6 +4,15 @@ Nothing in the shortlist is approved for production merely by appearing here. Do
 
 ## User-supplied preview assets
 
+- Necklaces — four files supplied by the user on 2026-11-03 from
+  `D:\New Folder\`, copied unchanged to `assets/models/jewelry/necklaces/`:
+  `chain_emerald.glb`, `chain_diamond.glb`, `chain_rubin.glb`,
+  `chain_sapphire.glb`. Each has 15,256 triangles, two assigned embedded
+  materials and no textures or animations. Wrapper scenes hide the exported
+  20-triangle `Cutter` helper and calibrate the display scale and seating.
+  Creator and license were not supplied; no third-party license is inferred.
+  See `docs/NECKLACE_DISPLAY.md` for placement and verification.
+
 - Jewelry display — six files supplied by the user on 2026-11-02 from
   `D:\New Folder\`, copied unchanged to `assets/models/jewelry/`: `stand.glb`,
   `ring.glb` (gold), `silver ring.glb`, `ring with saphire.glb`,

@@ -5,6 +5,6 @@
 [node name="EmeraldRing" type="Node3D"]
 
 [node name="Model" parent="." instance=ExtResource("1_model")]
-position = Vector3(0, 0.14, -0.0275)
-rotation_degrees = Vector3(-10, 0, 0)
+position = Vector3(0, 0.045, -0.01552)
+rotation_degrees = Vector3(-20, 0, 0)
 scale = Vector3(0.18, 0.18, 0.18)

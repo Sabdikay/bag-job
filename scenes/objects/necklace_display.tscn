@@ -1,0 +1,15 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/slot_content_randomizer.gd" id="1_randomizer"]
+[ext_resource type="PackedScene" path="res://scenes/objects/necklaces/emerald_necklace.tscn" id="2_emerald"]
+[ext_resource type="PackedScene" path="res://scenes/objects/necklaces/diamond_necklace.tscn" id="3_diamond"]
+[ext_resource type="PackedScene" path="res://scenes/objects/necklaces/ruby_necklace.tscn" id="4_ruby"]
+[ext_resource type="PackedScene" path="res://scenes/objects/necklaces/sapphire_necklace.tscn" id="5_sapphire"]
+
+[node name="NecklaceDisplay" type="Node3D"]
+script = ExtResource("1_randomizer")
+model_scenes = Array[PackedScene]([ExtResource("2_emerald"), ExtResource("3_diamond"), ExtResource("4_ruby"), ExtResource("5_sapphire")])
+filled_slot_count = 1
+neighbour_distance = 0.0
+
+[node name="NecklaceSlot" type="Marker3D" parent="."]
