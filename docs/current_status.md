@@ -13,6 +13,8 @@ document assumes is present.
 
 - The Godot project boots into the greybox showroom.
 - The local player can move, look, sprint, jump, reset and interact.
+- Sprint uses the imported CoolGuy run animation rather than retiming the walk
+  cycle.
 - The diamond can be picked up, carried physically, dropped, thrown and
   recovered if lost.
 - The oversized safe has two interactable handles, collision-aware scripted

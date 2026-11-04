@@ -8,7 +8,7 @@ signal interaction_requested(target: Node3D)
 @export var acceleration: float = 20.0
 @export var jump_speed: float = 4.5
 @export var mouse_sensitivity: float = 0.002
-@export var sprint_animation_speed: float = 1.35
+@export var sprint_animation_speed: float = 1.0
 @export var owner_peer_id: int = 1
 
 @onready var camera: Camera3D = $Camera3D
@@ -18,6 +18,8 @@ signal interaction_requested(target: Node3D)
 
 const THROW_DURATION: float = 0.35
 const REACH_DURATION: float = 0.32
+const SAFE_GRIP_OUTWARD_OFFSET: float = 0.32
+const SAFE_GRIP_TOWARD_PLAYER_OFFSET: float = 0.18
 const FINGER_BONE_NAMES: Array[StringName] = [
 	&"RightThumbMetacarpal", &"RightThumbProximal", &"RightThumbDistal",
 	&"RightIndexProximal", &"RightIndexIntermediate", &"RightIndexDistal",
@@ -210,7 +212,16 @@ func _update_hand_target(target: Node3D, handle: Node3D) -> void:
 		toward_player = -global_basis.z
 	else:
 		toward_player = toward_player.normalized()
-	target.global_position = handle_position + toward_player * 0.015
+	var outward_direction: Vector3 = Vector3.ZERO
+	if handle.name == &"LeftHandle":
+		outward_direction = -handle.global_basis.x
+	elif handle.name == &"RightHandle":
+		outward_direction = handle.global_basis.x
+	target.global_position = (
+		handle_position
+		+ outward_direction * SAFE_GRIP_OUTWARD_OFFSET
+		+ toward_player * SAFE_GRIP_TOWARD_PLAYER_OFFSET
+	)
 
 
 func _update_arm_animation(delta: float) -> void:
@@ -387,7 +398,7 @@ func _simulate_server_movement(delta: float) -> void:
 	move_and_slide()
 	var is_moving: bool = Vector2(velocity.x, velocity.z).length() > 0.1
 	_play_character_animation(
-		&"Walk_loop" if is_moving else &"Idle_loop",
+		&"Run_loop" if is_sprinting and is_moving else (&"Walk_loop" if is_moving else &"Idle_loop"),
 		sprint_animation_speed if is_sprinting else 1.0
 	)
 	if _is_local_player:
@@ -440,6 +451,8 @@ func _resolve_animation_name(requested_name: StringName) -> StringName:
 		aliases = [&"Idle", &"idle_loop", &"idle"]
 	elif requested_name == &"Walk_loop":
 		aliases = [&"Walk", &"walk_loop", &"walk"]
+	elif requested_name == &"Run_loop":
+		aliases = [&"Run", &"run_loop", &"run"]
 	for alias: StringName in aliases:
 		if _character_animation_player.has_animation(alias):
 			return alias

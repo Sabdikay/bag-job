@@ -21,7 +21,15 @@ func _run() -> void:
 	var player := room.get_node("TestPlayer") as CharacterBody3D
 	var spawn := player.global_transform
 	var spawn_camera_pitch: float = (player.get_node("Camera3D") as Camera3D).rotation.x
-	for actor_path: NodePath in [&"Officer", &"SecurityGuard", &"TestPlayer"]:
+	var animation_player := player.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	_check(animation_player != null, "Player animation player is available")
+	if animation_player != null:
+		var walk_animation: StringName = player.call("_resolve_animation_name", &"Walk_loop")
+		var run_animation: StringName = player.call("_resolve_animation_name", &"Run_loop")
+		_check(walk_animation != StringName(), "Walk animation resolves")
+		_check(run_animation != StringName(), "Run animation resolves")
+		_check(run_animation != walk_animation, "Sprint uses a distinct run animation")
+	for actor_path: NodePath in [NodePath("Officer"), NodePath("SecurityGuard"), NodePath("TestPlayer")]:
 		var actor := room.get_node(actor_path)
 		var collision_body := actor.get_node_or_null("CollisionBody") as StaticBody3D
 		_check(collision_body != null, "%s has a solid collision body" % actor_path)

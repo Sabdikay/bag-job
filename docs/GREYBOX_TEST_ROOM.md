@@ -45,7 +45,7 @@ visible while looking down.
 
 The imported runtime characters are stored under
 `assets/characters/`. The playable `TestPlayer` uses the CoolGuy model and
-plays its original `Idle` and `Walk` animations. An Officer is placed near
+plays its original `Idle`, `Walk`, and `Run` animations. An Officer is placed near
 the entrance, and a Security Guard is placed beside the safe using the
 original `IdleRadio` animation. Their GLB animation libraries remain
 available for later behavior and animation changes.
