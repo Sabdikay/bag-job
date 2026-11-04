@@ -1,0 +1,48 @@
+extends SceneTree
+
+var _failures: int = 0
+
+
+func _init() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	var scene: PackedScene = load("res://scenes/greybox_test_room.tscn") as PackedScene
+	_check(scene != null, "Network greybox scene loads")
+	if scene == null:
+		_finish()
+		return
+	var world: NetworkWorld = scene.instantiate() as NetworkWorld
+	root.add_child(world)
+	await process_frame
+	_check(NetworkWorld.MAX_PLAYERS == 4, "Session capacity is four peers")
+	_check(world.player_scene != null, "Remote player scene is configured")
+	_check(world.spawn_paths.size() >= 2, "At least two player spawns are configured")
+	_check(world.has_node("ConnectionMenu"), "Session menu is present")
+	_check(world.has_node("TestPlayer/NetworkTransform"), "Host player transform replication is configured")
+	_check(world.get_node("TestPlayer/NetworkTransform").get_multiplayer_authority() == 1, "Host owns player replication")
+	_check(world.has_node("Props/Safe/NetworkState"), "Safe transform replication is configured")
+	_check(world.has_node("Props/Brilliant/NetworkState"), "Loot transform replication is configured")
+	world.play_offline()
+	_check(world.multiplayer.multiplayer_peer is OfflineMultiplayerPeer, "Offline fallback remains available")
+	world.queue_free()
+	await process_frame
+	_finish()
+
+
+func _check(condition: bool, message: String) -> void:
+	if condition:
+		print("PASS: %s" % message)
+	else:
+		_failures += 1
+		push_error("FAIL: %s" % message)
+
+
+func _finish() -> void:
+	if _failures == 0:
+		print("Network session smoke check: PASS")
+		quit(0)
+	else:
+		print("Network session smoke check: %s FAILURES" % _failures)
+		quit(1)

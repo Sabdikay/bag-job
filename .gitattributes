@@ -4,3 +4,5 @@
 # Third-party 3D assets are binary; never normalize or diff their contents.
 *.bin binary
 *.glb binary
+*.dll binary
+*.dylib binary

@@ -1,11 +1,15 @@
-[gd_scene format=3]
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/networking/connection_menu.gd" id="1_menu"]
 
 [node name="ConnectionMenu" type="CanvasLayer"]
+layer = 20
+script = ExtResource("1_menu")
 [node name="PanelContainer" type="PanelContainer" parent="."]
 offset_left = 24.0
-offset_top = 24.0
-offset_right = 344.0
-offset_bottom = 174.0
+offset_top = 112.0
+offset_right = 474.0
+offset_bottom = 360.0
 [node name="MarginContainer" type="MarginContainer" parent="PanelContainer"]
 theme_override_constants/margin_left = 16
 theme_override_constants/margin_top = 16
@@ -15,11 +19,30 @@ theme_override_constants/margin_bottom = 16
 [node name="Title" type="Label" parent="PanelContainer/MarginContainer/VBoxContainer"]
 text = "BAG JOB"
 [node name="Status" type="Label" parent="PanelContainer/MarginContainer/VBoxContainer"]
-text = "Offline prototype — ENet not connected"
+unique_name_in_owner = true
+custom_minimum_size = Vector2(410, 42)
+text = "Initializing Steam…"
+autowrap_mode = 2
+[node name="Lobbies" type="OptionButton" parent="PanelContainer/MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
 [node name="Actions" type="HBoxContainer" parent="PanelContainer/MarginContainer/VBoxContainer"]
+[node name="Offline" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/Actions"]
+unique_name_in_owner = true
+text = "Play offline"
 [node name="Host" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/Actions"]
-text = "Host"
+unique_name_in_owner = true
+text = "Host Steam lobby"
+[node name="Refresh" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/Actions"]
+unique_name_in_owner = true
+text = "Find lobbies"
+[node name="SessionActions" type="HBoxContainer" parent="PanelContainer/MarginContainer/VBoxContainer"]
+[node name="Join" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/SessionActions"]
+unique_name_in_owner = true
+text = "Join selected"
 disabled = true
-[node name="Join" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/Actions"]
-text = "Join"
-disabled = true
+[node name="Invite" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/SessionActions"]
+unique_name_in_owner = true
+text = "Invite Steam friends"
+[node name="Leave" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/SessionActions"]
+unique_name_in_owner = true
+text = "Leave session"

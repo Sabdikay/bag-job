@@ -1,0 +1,433 @@
+class_name NetworkWorld
+extends Node3D
+## Steam lobby/listen-server session shell for the greybox vertical slice.
+
+const MAX_PLAYERS: int = 4
+const DEVELOPMENT_APP_ID: int = 480
+const PROTOCOL: String = "bag-job-w2-v1"
+const LOBBY_TYPE_FRIENDS_ONLY: int = 1
+const LOBBY_COMPARISON_EQUAL: int = 0
+const CHAT_ROOM_ENTER_SUCCESS: int = 1
+const RESULT_OK: int = 1
+
+@export var player_scene: PackedScene
+@export var spawn_paths: Array[NodePath] = []
+
+@onready var _menu: CanvasLayer = $ConnectionMenu
+@onready var _host_player: CharacterBody3D = $TestPlayer
+
+var _steam: Object
+var _steam_peer: MultiplayerPeer
+var _steam_ready: bool = false
+var _lobby_id: int = 0
+var _peer_players: Dictionary = {}
+var _lobby_results: Array[int] = []
+
+
+func _ready() -> void:
+	_host_player.owner_peer_id = 1
+	_host_player.set_multiplayer_authority(1)
+	_attach_transform_synchronizer(_host_player, 1)
+	_attach_world_synchronizer($Props/Safe, [&".:position", &".:rotation"])
+	_attach_world_synchronizer($Props/Brilliant, [&".:position", &".:rotation"])
+	_peer_players[1] = _host_player
+	_connect_multiplayer_signals()
+	_connect_menu_signals()
+	_initialize_steam()
+	call_deferred("_show_session_menu")
+
+
+func _exit_tree() -> void:
+	leave_session()
+
+
+func play_offline() -> void:
+	leave_session()
+	_set_status("Offline walkthrough")
+	_menu.call("set_session_active", false, false)
+	_menu.visible = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func host_steam_lobby() -> void:
+	if not _steam_ready:
+		_set_status("Steam is unavailable. Start the game through Steam.")
+		return
+	leave_session()
+	_set_status("Creating a friends-only Steam lobby…")
+	_steam.call("createLobby", LOBBY_TYPE_FRIENDS_ONLY, MAX_PLAYERS)
+
+
+func refresh_steam_lobbies() -> void:
+	if not _steam_ready:
+		_set_status("Steam is unavailable.")
+		return
+	_set_status("Searching for BAG JOB lobbies…")
+	_steam.call("addRequestLobbyListStringFilter", "protocol", PROTOCOL, LOBBY_COMPARISON_EQUAL)
+	_steam.call("addRequestLobbyListFilterSlotsAvailable", 1)
+	_steam.call("addRequestLobbyListResultCountFilter", 30)
+	_steam.call("requestLobbyList")
+
+
+func join_selected_lobby(index: int) -> void:
+	if index < 0 or index >= _lobby_results.size():
+		_set_status("Select a lobby first.")
+		return
+	join_steam_lobby(_lobby_results[index])
+
+
+func join_steam_lobby(lobby_id: int) -> void:
+	if not _steam_ready or lobby_id <= 0:
+		_set_status("Invalid or unavailable Steam lobby.")
+		return
+	leave_session()
+	_lobby_id = lobby_id
+	_set_status("Joining Steam lobby %s…" % lobby_id)
+	_steam.call("joinLobby", lobby_id)
+
+
+func request_interaction(target: Node3D) -> void:
+	var target_path: NodePath = target.get_path() if is_instance_valid(target) else NodePath()
+	if multiplayer.is_server():
+		_execute_interaction(multiplayer.get_unique_id(), target_path)
+	else:
+		_request_interaction.rpc_id(1, target_path)
+
+
+func request_throw() -> void:
+	if multiplayer.is_server():
+		_execute_throw(multiplayer.get_unique_id())
+	else:
+		_request_throw.rpc_id(1)
+
+
+func submit_player_input(movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float) -> void:
+	if multiplayer.is_server():
+		_execute_player_input(multiplayer.get_unique_id(), movement, sprinting, jumping, yaw, pitch)
+	else:
+		_submit_player_input.rpc_id(1, movement, sprinting, jumping, yaw, pitch)
+
+
+func request_reset() -> void:
+	if multiplayer.is_server():
+		_execute_reset(multiplayer.get_unique_id())
+	else:
+		_request_reset.rpc_id(1)
+
+
+func invite_friends() -> void:
+	if _steam_ready and _lobby_id > 0:
+		_steam.call("activateGameOverlayInviteDialog", _lobby_id)
+
+
+func leave_session() -> void:
+	if _lobby_id > 0 and _steam_ready:
+		_steam.call("leaveLobby", _lobby_id)
+	_lobby_id = 0
+	if multiplayer.multiplayer_peer != null:
+		multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	_steam_peer = null
+	for peer_id: int in _peer_players.keys():
+		if peer_id != 1:
+			_remove_player(peer_id)
+	_peer_players = {1: _host_player}
+	_host_player.set_multiplayer_authority(1)
+	_host_player.call("configure_network_owner", 1)
+
+
+func _initialize_steam() -> void:
+	if not Engine.has_singleton("Steam") or not ClassDB.class_exists(&"SteamMultiplayerPeer"):
+		_set_status("Steam runtime not loaded; offline mode is available.")
+		_menu.call("set_steam_available", false)
+		return
+	_steam = Engine.get_singleton("Steam")
+	_connect_steam_signal(&"lobby_created", _on_lobby_created)
+	_connect_steam_signal(&"lobby_joined", _on_lobby_joined)
+	_connect_steam_signal(&"lobby_match_list", _on_lobby_match_list)
+	_connect_steam_signal(&"join_requested", _on_join_requested)
+	_connect_steam_signal(&"lobby_kicked", _on_lobby_kicked)
+	_steam_ready = bool(_steam.call("steamInit", _configured_app_id(), true))
+	_menu.call("set_steam_available", _steam_ready)
+	if _steam_ready:
+		_set_status("Steam ready — %s" % String(_steam.call("getPersonaName")))
+		_join_lobby_from_command_line()
+	else:
+		_set_status("Steam initialization failed. Start Steam and launch the build through it.")
+
+
+func _configured_app_id() -> int:
+	return int(ProjectSettings.get_setting("steam/app_id", DEVELOPMENT_APP_ID))
+
+
+func _connect_steam_signal(signal_name: StringName, callable: Callable) -> void:
+	if _steam.has_signal(signal_name) and not _steam.is_connected(signal_name, callable):
+		_steam.connect(signal_name, callable)
+
+
+func _connect_multiplayer_signals() -> void:
+	multiplayer.peer_connected.connect(_on_peer_connected)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	multiplayer.connected_to_server.connect(_on_connected_to_server)
+	multiplayer.connection_failed.connect(_on_connection_failed)
+	multiplayer.server_disconnected.connect(_on_server_disconnected)
+
+
+func _connect_menu_signals() -> void:
+	_menu.connect("offline_requested", play_offline)
+	_menu.connect("host_requested", host_steam_lobby)
+	_menu.connect("refresh_requested", refresh_steam_lobbies)
+	_menu.connect("join_requested", join_selected_lobby)
+	_menu.connect("invite_requested", invite_friends)
+	_menu.connect("leave_requested", leave_session)
+
+
+func _show_session_menu() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_menu.visible = true
+
+
+func _on_lobby_created(result: int, lobby_id: int) -> void:
+	if result != RESULT_OK:
+		_set_status("Steam could not create the lobby (result %s)." % result)
+		return
+	_lobby_id = lobby_id
+	_steam.call("setLobbyData", lobby_id, "protocol", PROTOCOL)
+	_steam.call("setLobbyData", lobby_id, "name", "%s's BAG JOB" % String(_steam.call("getPersonaName")))
+	_steam.call("setLobbyData", lobby_id, "build", String(ProjectSettings.get_setting("application/config/version", "dev")))
+	_steam.call("setLobbyJoinable", lobby_id, true)
+	_steam_peer = ClassDB.instantiate(&"SteamMultiplayerPeer") as MultiplayerPeer
+	var error: Error = _steam_peer.call("host_with_lobby", lobby_id)
+	if error != OK:
+		_set_status("Steam transport failed to host (%s)." % error_string(error))
+		leave_session()
+		return
+	multiplayer.multiplayer_peer = _steam_peer
+	_menu.call("set_session_active", true, true)
+	_set_status("Hosting 1/%s — invite friends through Steam" % MAX_PLAYERS)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _on_lobby_joined(lobby_id: int, _permissions: int, _locked: bool, response: int) -> void:
+	if response != CHAT_ROOM_ENTER_SUCCESS:
+		_set_status("Steam rejected the lobby join (response %s)." % response)
+		return
+	_lobby_id = lobby_id
+	if int(_steam.call("getLobbyOwner", lobby_id)) == int(_steam.call("getSteamID")):
+		return
+	if String(_steam.call("getLobbyData", lobby_id, "protocol")) != PROTOCOL:
+		_set_status("This lobby uses an incompatible BAG JOB protocol.")
+		leave_session()
+		return
+	_steam_peer = ClassDB.instantiate(&"SteamMultiplayerPeer") as MultiplayerPeer
+	var error: Error = _steam_peer.call("connect_to_lobby", lobby_id)
+	if error != OK:
+		_set_status("Steam transport failed to connect (%s)." % error_string(error))
+		leave_session()
+		return
+	multiplayer.multiplayer_peer = _steam_peer
+	_menu.call("set_session_active", true, false)
+	_set_status("Connecting to host…")
+
+
+func _on_lobby_match_list(lobbies: Array) -> void:
+	_lobby_results.clear()
+	var labels: Array[String] = []
+	for lobby_variant: Variant in lobbies:
+		var lobby_id: int = int(lobby_variant)
+		_lobby_results.append(lobby_id)
+		var lobby_name: String = String(_steam.call("getLobbyData", lobby_id, "name"))
+		labels.append(lobby_name if not lobby_name.is_empty() else "BAG JOB lobby %s" % lobby_id)
+	_menu.call("set_lobby_results", labels)
+	_set_status("Found %s compatible lobby/lobbies." % labels.size())
+
+
+func _on_join_requested(lobby_id: int, _steam_id: int) -> void:
+	join_steam_lobby(lobby_id)
+
+
+func _on_lobby_kicked(_lobby_id_value: int, _admin_id: int, _disconnected: int) -> void:
+	_handle_session_ended("Removed from the Steam lobby.")
+
+
+func _on_connected_to_server() -> void:
+	_host_player.call("configure_network_owner", 1)
+	_set_status("Connected — registering player…")
+	_register_player.rpc_id(1)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _on_connection_failed() -> void:
+	_handle_session_ended("Could not connect to the host.")
+
+
+func _on_server_disconnected() -> void:
+	_handle_session_ended("The host left the game.")
+
+
+func _on_peer_connected(peer_id: int) -> void:
+	if multiplayer.is_server():
+		_set_status("Peer %s connected; waiting for registration…" % peer_id)
+
+
+func _on_peer_disconnected(peer_id: int) -> void:
+	if multiplayer.is_server() and _peer_players.has(peer_id):
+		_remove_player_everywhere.rpc(peer_id)
+		_set_status("Player %s left (%s/%s)." % [peer_id, _peer_players.size(), MAX_PLAYERS])
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_interaction(target_path: NodePath) -> void:
+	if multiplayer.is_server():
+		_execute_interaction(multiplayer.get_remote_sender_id(), target_path)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_throw() -> void:
+	if multiplayer.is_server():
+		_execute_throw(multiplayer.get_remote_sender_id())
+
+
+@rpc("any_peer", "call_remote", "unreliable_ordered")
+func _submit_player_input(movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float) -> void:
+	if multiplayer.is_server():
+		_execute_player_input(multiplayer.get_remote_sender_id(), movement, sprinting, jumping, yaw, pitch)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_reset() -> void:
+	if multiplayer.is_server():
+		_execute_reset(multiplayer.get_remote_sender_id())
+
+
+func _execute_interaction(peer_id: int, target_path: NodePath) -> void:
+	var player: CharacterBody3D = _peer_players.get(peer_id) as CharacterBody3D
+	if not is_instance_valid(player):
+		return
+	var target: Node3D = get_node_or_null(target_path) as Node3D if not target_path.is_empty() else null
+	player.call("server_interact", target)
+
+
+func _execute_throw(peer_id: int) -> void:
+	var player: CharacterBody3D = _peer_players.get(peer_id) as CharacterBody3D
+	if is_instance_valid(player):
+		player.call("server_throw")
+
+
+func _execute_player_input(peer_id: int, movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float) -> void:
+	var player: CharacterBody3D = _peer_players.get(peer_id) as CharacterBody3D
+	if not is_instance_valid(player):
+		return
+	var safe_movement: Vector2 = movement.limit_length(1.0)
+	player.call("set_server_input", safe_movement, sprinting, jumping, wrapf(yaw, -PI, PI), clampf(pitch, deg_to_rad(-85.0), deg_to_rad(85.0)))
+
+
+func _execute_reset(peer_id: int) -> void:
+	var player: CharacterBody3D = _peer_players.get(peer_id) as CharacterBody3D
+	if is_instance_valid(player):
+		player.call("server_reset_to_spawn")
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _register_player() -> void:
+	if not multiplayer.is_server():
+		return
+	var sender_id: int = multiplayer.get_remote_sender_id()
+	if sender_id <= 1 or _peer_players.has(sender_id) or _peer_players.size() >= MAX_PLAYERS:
+		return
+	for existing_peer_id: int in _peer_players.keys():
+		if existing_peer_id != 1:
+			_spawn_player.rpc_id(sender_id, existing_peer_id, _spawn_index_for(existing_peer_id))
+	_spawn_player.rpc(sender_id, _next_spawn_index())
+
+
+@rpc("authority", "call_local", "reliable")
+func _spawn_player(peer_id: int, spawn_index: int) -> void:
+	if _peer_players.has(peer_id) or player_scene == null:
+		return
+	var player: CharacterBody3D = player_scene.instantiate() as CharacterBody3D
+	player.name = "Player_%s" % peer_id
+	player.set_multiplayer_authority(1)
+	player.owner_peer_id = peer_id
+	add_child(player, true)
+	player.call("configure_network_owner", peer_id)
+	player.global_transform = _spawn_transform(spawn_index)
+	_attach_transform_synchronizer(player)
+	_peer_players[peer_id] = player
+	_set_status("Connected players: %s/%s" % [_peer_players.size(), MAX_PLAYERS])
+
+
+@rpc("authority", "call_local", "reliable")
+func _remove_player_everywhere(peer_id: int) -> void:
+	_remove_player(peer_id)
+
+
+func _remove_player(peer_id: int) -> void:
+	var player: Node = _peer_players.get(peer_id) as Node
+	_peer_players.erase(peer_id)
+	if is_instance_valid(player) and player != _host_player:
+		player.queue_free()
+
+
+func _next_spawn_index() -> int:
+	return _peer_players.size() % maxi(1, spawn_paths.size())
+
+
+func _spawn_index_for(peer_id: int) -> int:
+	var ids: Array = _peer_players.keys()
+	ids.sort()
+	return ids.find(peer_id) % maxi(1, spawn_paths.size())
+
+
+func _spawn_transform(index: int) -> Transform3D:
+	if spawn_paths.is_empty():
+		return _host_player.global_transform.translated(Vector3(index * 0.8, 0.0, 0.0))
+	var marker: Node3D = get_node_or_null(spawn_paths[index % spawn_paths.size()]) as Node3D
+	return marker.global_transform if marker != null else _host_player.global_transform
+
+
+func _attach_transform_synchronizer(player: CharacterBody3D, _peer_id: int = 1) -> void:
+	if player.has_node("NetworkTransform"):
+		return
+	var synchronizer := MultiplayerSynchronizer.new()
+	synchronizer.name = "NetworkTransform"
+	synchronizer.root_path = NodePath("..")
+	var configuration := SceneReplicationConfig.new()
+	configuration.add_property(NodePath(".:position"))
+	configuration.add_property(NodePath(".:rotation"))
+	configuration.add_property(NodePath("Camera3D:rotation"))
+	synchronizer.replication_config = configuration
+	player.add_child(synchronizer)
+	synchronizer.set_multiplayer_authority(1)
+
+
+func _attach_world_synchronizer(target: Node, property_paths: Array[StringName]) -> void:
+	if target == null or target.has_node("NetworkState"):
+		return
+	var synchronizer := MultiplayerSynchronizer.new()
+	synchronizer.name = "NetworkState"
+	synchronizer.root_path = NodePath("..")
+	var configuration := SceneReplicationConfig.new()
+	for property_path: StringName in property_paths:
+		configuration.add_property(NodePath(property_path))
+	synchronizer.replication_config = configuration
+	target.add_child(synchronizer)
+	synchronizer.set_multiplayer_authority(1)
+
+
+func _handle_session_ended(message: String) -> void:
+	leave_session()
+	_set_status(message)
+	_menu.call("set_session_active", false, false)
+	_show_session_menu()
+
+
+func _set_status(message: String) -> void:
+	_menu.call("set_status", message)
+
+
+func _join_lobby_from_command_line() -> void:
+	var arguments: PackedStringArray = OS.get_cmdline_args()
+	var connect_index: int = arguments.find("+connect_lobby")
+	if connect_index >= 0 and connect_index + 1 < arguments.size():
+		join_steam_lobby(int(arguments[connect_index + 1]))

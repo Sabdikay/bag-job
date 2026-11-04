@@ -6,8 +6,9 @@ Cooperative heist game made with Godot 4.
 
 **Status:** pre-production / interactive greybox. Movement, the showroom,
 physical diamond pickup/drop/throw, and the first character cast are present.
-Depositing loot, safe carrying, extraction and multiplayer remain to be
-implemented.
+Depositing loot and extraction remain to be implemented. Safe carrying and a
+friends-only Steam listen-server shell are present but still need repeated
+two-machine playtests.
 
 ## Prototype target
 
@@ -20,6 +21,7 @@ implemented.
 
 - Godot 4.7.2 using the Compatibility renderer
 - Git LFS before committing approved large binary art or audio
+- Steam running for online sessions; separate accounts for multi-machine tests
 
 ## Run in Godot
 
@@ -89,8 +91,9 @@ Open `project.godot` and press **F5**. Use **WASD** and the mouse; **R** returns
 8. [Historical audit](docs/next_steps.md) — earlier baseline and rationale
 9. [Asset lab](docs/ASSET_LAB.md) — isolated CC0 character, animation, and prop comparison scene
 10. [Contributing](CONTRIBUTING.md) — branch, commit, and review workflow
+11. [Steam multiplayer](docs/steam_multiplayer.md) — session architecture and two-machine test
 
 The active milestone is **M1: Offline core loop** while the three-developer M0
-clean-clone evidence remains open. Do not begin Steam integration or
-four-player balancing before the offline loop and two-player ENet vertical
-slice are proven in repeated playtests.
+clean-clone evidence remains open. Steam integration is an early foundation,
+not proof that multiplayer is complete; keep four-player balancing behind a
+verified private-session vertical slice.

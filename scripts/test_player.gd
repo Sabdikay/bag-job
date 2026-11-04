@@ -9,6 +9,7 @@ signal interaction_requested(target: Node3D)
 @export var jump_speed: float = 4.5
 @export var mouse_sensitivity: float = 0.002
 @export var sprint_animation_speed: float = 1.35
+@export var owner_peer_id: int = 1
 
 @onready var camera: Camera3D = $Camera3D
 @onready var interaction_ray: RayCast3D = $Camera3D/InteractionRay
@@ -70,17 +71,23 @@ var _safe_carrying: bool = false
 var _safe_handle: Node3D
 var _interaction_message: String = ""
 var _interaction_message_time: float = 0.0
+var _server_movement: Vector2 = Vector2.ZERO
+var _server_sprinting: bool = false
+var _server_jumping: bool = false
+var _server_jump_was_pressed: bool = false
+var _look_yaw: float = 0.0
+var _look_pitch: float = 0.0
 
 
 func _ready() -> void:
 	process_priority = 100
-	_is_local_player = is_multiplayer_authority()
-	camera.current = _is_local_player
-	interaction_ray.enabled = _is_local_player
+	configure_network_owner(owner_peer_id)
 	interaction_ray.add_exception(self)
 	interaction_prompt.visible = false
 	_spawn_transform = global_transform
 	_spawn_camera_rotation = camera.rotation
+	_look_yaw = rotation.y
+	_look_pitch = camera.rotation.x
 	_character_animation_player = find_child("AnimationPlayer", true, false) as AnimationPlayer
 	_play_character_animation(&"Idle_loop")
 
@@ -106,6 +113,15 @@ func _ready() -> void:
 		_hide_local_head_meshes()
 		if DisplayServer.get_name() != "headless":
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func configure_network_owner(peer_id: int) -> void:
+	owner_peer_id = peer_id
+	var multiplayer_api: MultiplayerAPI = get_multiplayer()
+	_is_local_player = multiplayer_api != null and owner_peer_id == multiplayer_api.get_unique_id()
+	camera.current = _is_local_player
+	interaction_ray.enabled = _is_local_player or (multiplayer_api != null and multiplayer_api.is_server())
+	interaction_prompt.visible = false
 
 
 func _on_carry_state_changed(is_carrying: bool) -> void:
@@ -303,36 +319,66 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-			elif loot_carrier != null:
-				loot_carrier.drop(true)
+			else:
+				_request_throw()
 	elif event.is_action_pressed("reset_position"):
-		reset_to_spawn()
+		_request_reset()
 	elif event.is_action_pressed("interact") and not event.is_echo():
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			_request_interaction()
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotate_y(-event.relative.x * mouse_sensitivity)
-		camera.rotation.x = clampf(
-			camera.rotation.x - event.relative.y * mouse_sensitivity,
+		_look_yaw = wrapf(_look_yaw - event.relative.x * mouse_sensitivity, -PI, PI)
+		_look_pitch = clampf(
+			_look_pitch - event.relative.y * mouse_sensitivity,
 			deg_to_rad(-85.0),
 			deg_to_rad(85.0)
 		)
+		# Local look prediction keeps mouse input responsive; the host remains authoritative.
+		rotation.y = _look_yaw
+		camera.rotation.x = _look_pitch
 
 
 func _physics_process(delta: float) -> void:
-	if not _is_local_player:
+	if _is_local_player:
+		_collect_and_submit_input()
+	if not multiplayer.is_server():
+		if _is_local_player:
+			_update_interaction_prompt()
 		return
+	_simulate_server_movement(delta)
+
+
+func _collect_and_submit_input() -> void:
+	var movement: Vector2 = Vector2.ZERO
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		movement = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var network_world: NetworkWorld = _network_world()
+	if network_world != null and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
+		network_world.submit_player_input(movement, Input.is_action_pressed("sprint"), Input.is_action_pressed("jump"), _look_yaw, _look_pitch)
+	else:
+		set_server_input(movement, Input.is_action_pressed("sprint"), Input.is_action_pressed("jump"), _look_yaw, _look_pitch)
+
+
+func set_server_input(movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float) -> void:
+	if not multiplayer.is_server():
+		return
+	_server_movement = movement.limit_length(1.0)
+	_server_sprinting = sprinting
+	_server_jumping = jumping
+	rotation.y = yaw
+	camera.rotation.x = pitch
+
+
+func _simulate_server_movement(delta: float) -> void:
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 
-	var direction := Vector3.ZERO
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-		direction = global_basis * Vector3(input.x, 0.0, input.y)
-		if Input.is_action_just_pressed("jump") and is_on_floor():
-			velocity.y = jump_speed
+	var direction: Vector3 = global_basis * Vector3(_server_movement.x, 0.0, _server_movement.y)
+	if _server_jumping and not _server_jump_was_pressed and is_on_floor():
+		velocity.y = jump_speed
+	_server_jump_was_pressed = _server_jumping
 
-	var is_sprinting: bool = Input.is_action_pressed("sprint") and direction.length_squared() > 0.01
+	var is_sprinting: bool = _server_sprinting and direction.length_squared() > 0.01
 	var speed := sprint_speed if is_sprinting else walk_speed
 	if _safe_carrying:
 		speed = minf(speed, 1.5)
@@ -344,10 +390,11 @@ func _physics_process(delta: float) -> void:
 		&"Walk_loop" if is_moving else &"Idle_loop",
 		sprint_animation_speed if is_sprinting else 1.0
 	)
-	_update_interaction_prompt()
+	if _is_local_player:
+		_update_interaction_prompt()
 
 	if global_position.y < -5.0:
-		reset_to_spawn()
+		server_reset_to_spawn()
 
 
 func _update_interaction_prompt() -> void:
@@ -412,11 +459,23 @@ func _enable_player_shadows() -> void:
 
 
 func _request_interaction() -> void:
+	interaction_ray.force_raycast_update()
+	var target: Node3D = interaction_ray.get_collider() as Node3D
+	var network_world: NetworkWorld = _network_world()
+	if network_world != null and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
+		network_world.request_interaction(target)
+		return
+	server_interact(target)
+
+
+func server_interact(target: Node3D) -> void:
+	if not multiplayer.is_server():
+		return
+	if target != null and not _is_valid_interaction_target(target):
+		return
 	if _safe_carrier != null:
 		_safe_carrier.release_carrier(self)
 		return
-	interaction_ray.force_raycast_update()
-	var target: Node3D = interaction_ray.get_collider() as Node3D
 	if loot_carrier != null:
 		if loot_carrier.held_loot != null or target is CarryableLoot:
 			_reach_time = REACH_DURATION
@@ -429,7 +488,45 @@ func _request_interaction() -> void:
 		target.call("interact", self)
 
 
+func _is_valid_interaction_target(target: Node3D) -> bool:
+	if not is_instance_valid(target) or global_position.distance_to(target.global_position) > 3.5:
+		return false
+	interaction_ray.force_raycast_update()
+	return interaction_ray.get_collider() == target
+
+
+func server_throw() -> void:
+	if multiplayer.is_server() and loot_carrier != null:
+		loot_carrier.drop(true)
+
+
+func _request_throw() -> void:
+	var network_world: NetworkWorld = _network_world()
+	if network_world != null and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
+		network_world.request_throw()
+	else:
+		server_throw()
+
+
+func _request_reset() -> void:
+	var network_world: NetworkWorld = _network_world()
+	if network_world != null and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
+		network_world.request_reset()
+	else:
+		server_reset_to_spawn()
+
+
+func _network_world() -> NetworkWorld:
+	return get_parent() as NetworkWorld
+
+
 func reset_to_spawn() -> void:
+	server_reset_to_spawn()
+
+
+func server_reset_to_spawn() -> void:
+	if not multiplayer.is_server():
+		return
 	if loot_carrier != null:
 		loot_carrier.drop()
 	if _safe_carrier != null:

@@ -1,7 +1,7 @@
 # Current project status
 
 Last verified: 2026-11-04  
-Verified commit: `941f06a`  
+Verified commit: `557d4a4`
 Active milestone: **M1 — Offline core loop**  
 Active execution plan: [`sprints/week-2.md`](sprints/week-2.md)
 
@@ -21,14 +21,17 @@ document assumes is present.
 - Officer and security-guard scenes have world collision and damage hitboxes.
 - Jewelry and necklace displays provide presentation-only randomized props.
 - Smoke checks exist for the greybox, diamond, safe, displays and asset lab.
+- A four-peer Steam friends-lobby/listen-server shell is present. Player input,
+  interactions and throws route through the host; Steam two-machine behavior
+  remains unverified.
 
 ## Not implemented
 
 - Depositing a small valuable.
 - Validated safe extraction, run completion, results and retry.
 - A complete pause/settings flow.
-- ENet host/join/session lifecycle, remote player spawning or gameplay RPCs.
-- Replication of loot, safe, extraction, score or run state.
+- A verified two-machine Steam session and reconnect playtest.
+- Replication of carry presentation, extraction, score or run state.
 - Packaged two-machine multiplayer validation.
 - A dedicated first-person arms viewmodel. The current full-body procedural
   arms cannot follow extreme camera pitch without visual artifacts.
@@ -38,10 +41,11 @@ document assumes is present.
 - Godot 4.7.2, typed GDScript and the Compatibility renderer are the project
   target. Local fallback testing on another engine version is not release
   verification.
-- The eventual multiplayer implementation is host-authoritative over ENet.
+- The multiplayer implementation uses Steam lobbies/transport with a
+  host-authoritative listen server; see `steam_multiplayer.md`.
 - The host must validate carry assignment, loot, extraction and results.
-- Do not add Steam transport, public matchmaking, weapons, economy or
-  four-player balancing before the two-player ENet slice is reliable.
+- Keep lobbies friends-only and do not add public matchmaking, host migration,
+  weapons or economy before the private-session vertical slice is reliable.
 - The repository currently permits a solo actor to move the safe at half
   speed. Changing that rule to a strict two-player requirement is a gameplay
   decision and must update the architecture and tests in the same change.
@@ -53,7 +57,8 @@ document assumes is present.
   `scenes/main.tscn` and `scenes/levels/test_room.tscn` path still exists.
 - The full-body player mesh is also used for first-person presentation. A
   dedicated viewmodel is needed before polishing pickup/carry animations.
-- Multiplayer behavior is unverified because the session layer does not exist.
+- Steam behavior remains unverified on two real accounts/machines. The local
+  Catalina fallback runtime cannot certify the Godot 4.7 GDExtension.
 
 ## Before starting a task
 

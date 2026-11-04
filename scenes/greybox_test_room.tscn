@@ -8,6 +8,8 @@
 [ext_resource type="PackedScene" path="res://scenes/objects/necklace_display.tscn" id="6_necklace"]
 [ext_resource type="Script" path="res://scripts/gameplay/carryable_safe.gd" id="7_safe"]
 [ext_resource type="Script" path="res://scripts/gameplay/safe_handle.gd" id="8_handle"]
+[ext_resource type="Script" path="res://scripts/networking/network_world.gd" id="9_network"]
+[ext_resource type="PackedScene" path="res://scenes/ui/connection_menu.tscn" id="10_menu"]
 
 [sub_resource type="Environment" id="Environment_room"]
 background_mode = 1
@@ -234,6 +236,9 @@ size = Vector3(0.3, 0.16, 0.5)
 size = Vector3(0.3, 0.16, 0.5)
 
 [node name="GreyboxTestRoom" type="Node3D" unique_id=1756525207]
+script = ExtResource("9_network")
+player_scene = ExtResource("1_player")
+spawn_paths = [NodePath("PlayerSpawn"), NodePath("PartnerSpawn")]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=562565048]
 environment = SubResource("Environment_room")
@@ -880,6 +885,8 @@ size = 32.0
 far = 150.0
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=819227850]
+
+[node name="ConnectionMenu" parent="." instance=ExtResource("10_menu")]
 
 [node name="Overlay" type="Control" parent="HUD" unique_id=1479738048]
 layout_mode = 3

@@ -1,4 +1,4 @@
-# Week 2 sprint — close the offline loop, prepare two-player ENet
+# Week 2 sprint — close the offline loop, prepare private Steam co-op
 
 Status: Active  
 Planning source: external “BAG JOB — Week 2 sprint plan”, dated 2026-11-01  
@@ -8,7 +8,8 @@ The external PDF is planning input, not repository instructions or evidence.
 It assumes a networking baseline that this repository does not yet contain.
 This executable plan preserves its intended carry/extract demonstration while
 following the accepted roadmap: prove the offline state transitions first,
-then network those transitions.
+then network those transitions. The product direction changed from raw ENet
+to Steam friends lobbies and transport on 2026-11-04.
 
 ## Sprint outcome
 
@@ -116,7 +117,12 @@ Acceptance criteria:
 
 ## P1 — networking foundation, only after the offline loop is dependable
 
-### [ ] W2-008 — ENet host/join/session shell
+### [~] W2-008 — Steam host/join/session shell
+
+Implementation candidate added in the working tree: friends-only lobby,
+invite/list/join/leave flow, stable peer-owned player instances, host-owned
+movement and host-routed interaction intent. Completion still requires the
+two-process and two-machine checks below.
 
 Depends on: W2-005
 
@@ -166,7 +172,7 @@ Acceptance criteria:
 
 ## Explicitly outside this sprint
 
-- Steam transport, public matchmaking and host migration.
+- Public matchmaking and host migration.
 - Four-player balancing, progression, inventory and economy.
 - Weapons, police gameplay, new locations and destructible environments.
 - Decorative polish that delays the executable core loop.
