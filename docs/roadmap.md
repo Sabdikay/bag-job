@@ -2,7 +2,7 @@
 
 The goal is a small, replayable vertical slice—not a broad collection of unfinished systems. Each milestone must satisfy its exit criteria before the next begins.
 
-## M0 — Foundation (current)
+## M0 — Foundation (verification still open)
 
 - Project opens with the pinned Godot version.
 - Main scene loads a test room, player placeholder, and UI shell without errors.
@@ -11,7 +11,7 @@ The goal is a small, replayable vertical slice—not a broad collection of unfin
 
 Exit: all three developers complete the clean-clone smoke test.
 
-## M1 — Offline core loop
+## M1 — Offline core loop (current)
 
 - Player can move, look, interact, and pause.
 - One small valuable can be collected and deposited.

@@ -81,11 +81,16 @@ Open `project.godot` and press **F5**. Use **WASD** and the mouse; **R** returns
 
 1. [Scope](docs/scope.md) — product promise and prototype boundary
 2. [Roadmap](docs/roadmap.md) — milestone order and exit criteria
-3. [Architecture](docs/architecture.md) — runtime ownership and networking rules
-4. [Test plan](docs/test_plan.md) — required verification
-5. [Art direction](docs/art_direction.md) — visual language and asset strategy
-6. [Current audit and next steps](docs/next_steps.md) — ordered work from the current build
-7. [Asset lab](docs/ASSET_LAB.md) — isolated CC0 character, animation, and prop comparison scene
-8. [Contributing](CONTRIBUTING.md) — branch, commit, and review workflow
+3. [Current status](docs/current_status.md) — verified capabilities, gaps, risks, and active sprint
+4. [Week 2 sprint](docs/sprints/week-2.md) — executable backlog and acceptance criteria
+5. [Architecture](docs/architecture.md) — runtime ownership and networking rules
+6. [Test plan](docs/test_plan.md) — required verification
+7. [Art direction](docs/art_direction.md) — visual language and asset strategy
+8. [Historical audit](docs/next_steps.md) — earlier baseline and rationale
+9. [Asset lab](docs/ASSET_LAB.md) — isolated CC0 character, animation, and prop comparison scene
+10. [Contributing](CONTRIBUTING.md) — branch, commit, and review workflow
 
-The current milestone is **M0: Foundation** until all three developers pass the clean-clone smoke test. Do not begin Steam integration or four-player balancing before the offline loop and two-player ENet vertical slice are proven in repeated playtests.
+The active milestone is **M1: Offline core loop** while the three-developer M0
+clean-clone evidence remains open. Do not begin Steam integration or
+four-player balancing before the offline loop and two-player ENet vertical
+slice are proven in repeated playtests.

@@ -1,6 +1,9 @@
 # BAG JOB agent instructions
 
-Read `docs/scope.md`, `docs/roadmap.md`, and `docs/architecture.md` before changing gameplay.
+Read `docs/scope.md`, `docs/roadmap.md`, `docs/architecture.md`, and
+`docs/current_status.md` before changing gameplay. For planned work, use the
+active execution plan linked from `docs/current_status.md`; verify its status
+against the code before selecting a task.
 
 ## Project constraints
 
