@@ -1,9 +1,11 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/test_player.gd" id="1_controller"]
 [ext_resource type="Script" path="res://scripts/gameplay/loot_carrier.gd" id="2_carrier"]
 [ext_resource type="PackedScene" path="res://assets/characters/cool_guy/character.glb" id="3_cool_guy"]
 [ext_resource type="Script" path="res://scripts/gameplay/damage_hitbox.gd" id="4_hitbox"]
+
+[ext_resource type="Script" path="res://scripts/presentation/footstep_controller.gd" id="5_footsteps"]
 
 [sub_resource type="CapsuleShape3D" id="Capsule_player"]
 radius = 0.3
@@ -94,3 +96,10 @@ theme_override_font_sizes/font_size = 20
 theme_override_styles/normal = SubResource("StyleBox_prompt")
 text = "E — Pick up Diamond"
 horizontal_alignment = 1
+
+[node name="Footsteps" type="AudioStreamPlayer3D" parent="."]
+position = Vector3(0, 0.12, 0)
+max_distance = 18.0
+unit_size = 2.0
+max_polyphony = 1
+script = ExtResource("5_footsteps")

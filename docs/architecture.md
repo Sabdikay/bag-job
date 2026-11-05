@@ -98,6 +98,11 @@ shows a release message.
 
 ## Dependency direction
 
+Character footsteps are presentation owned by the modular `Footsteps` 3D audio
+node. Private animation contact tracks (or a distance fallback) follow actual
+ground movement; the host emits cosmetic playback RPCs. See `FOOTSTEPS.md` for
+recording provenance, tuning, surface extension points and verification.
+
 UI reads state and sends intent. Networking transports intent and authoritative state. Gameplay validates transitions. Presentation reacts to confirmed state. Avoid circular dependencies and global mutable state; introduce autoloads only for true application-lifetime services.
 
 ## Performance posture
