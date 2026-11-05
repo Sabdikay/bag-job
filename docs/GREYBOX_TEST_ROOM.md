@@ -58,6 +58,14 @@ The user-supplied `brilliant.glb` is imported unchanged at
 `(-3.5, 1.139, -2.2)`. From the spawn, take Route A through the wide doorway;
 the diamond is on the first display to the right.
 
+## Offline pistol
+
+The pistol stand is near the jewelry display. Aim at it and press **E** to
+equip the pistol. While equipped, **Left mouse** fires, **R** reloads, and
+**F** toggles semi-automatic/automatic fire. The supplied pistol effects and
+animations are active. Shooting raycasts against character damage hitboxes and
+reports the hit body part; it does not yet apply health or death state.
+
 The wrapper scales the model to approximately 0.62 m wide and 0.26 m high.
 It is a 0.75 kg `RigidBody3D` with a 17-point convex collision matching the
 model, friction, bounce and continuous collision detection. Original materials

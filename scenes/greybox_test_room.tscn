@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://scenes/characters/security_guard.tscn" id="4_security"]
 [ext_resource type="PackedScene" path="res://scenes/objects/jewelry_stand.tscn" id="5_jewelry"]
 [ext_resource type="PackedScene" path="res://scenes/objects/necklace_display.tscn" id="6_necklace"]
+[ext_resource type="PackedScene" path="res://scenes/objects/pistol_stand.tscn" id="11_pistol"]
 [ext_resource type="Script" path="res://scripts/gameplay/carryable_safe.gd" id="7_safe"]
 [ext_resource type="Script" path="res://scripts/gameplay/safe_handle.gd" id="8_handle"]
 [ext_resource type="Script" path="res://scripts/networking/network_world.gd" id="9_network"]
@@ -689,6 +690,9 @@ shape = SubResource("Shape_24")
 
 [node name="JewelryStand" parent="Props" instance=ExtResource("5_jewelry")]
 position = Vector3(2.2, 1, -1.6)
+
+[node name="PistolStand" parent="Props" instance=ExtResource("11_pistol")]
+position = Vector3(4.2, 0.4, -1.6)
 
 [node name="WestCrate" type="StaticBody3D" parent="Props" unique_id=816821968]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 0.65, 7)

@@ -27,6 +27,8 @@ Getting the valuables out is harder than stealing them.
 - One route decision and one pressure source
 - One extraction zone
 - Results and retry
+- An offline-only pistol interaction slice for testing supplied weapon
+  presentation and character hitbox raycasts
 
 ## Excluded from the prototype
 
@@ -34,6 +36,10 @@ Getting the valuables out is harder than stealing them.
 - Host migration and public matchmaking
 - Full destruction and advanced weapon handling
 - Global photo uploads and automatic video generation
+
+The pistol slice is an explicit exception to the earlier prototype exclusion
+of advanced weapons. It does not expand the multiplayer scope: weapon
+replication, health, death, and progression remain excluded.
 
 ## Technical direction
 

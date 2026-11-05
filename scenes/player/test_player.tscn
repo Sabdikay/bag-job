@@ -79,6 +79,8 @@ shape = SubResource("Shape_legs")
 [node name="LootCarrier" type="Node3D" parent="Camera3D"]
 position = Vector3(0, -0.25, -0.55)
 script = ExtResource("2_carrier")
+[node name="PistolMount" type="Node3D" parent="Camera3D"]
+visible = false
 [node name="InteractionUI" type="CanvasLayer" parent="."]
 [node name="InteractionPrompt" type="Label" parent="InteractionUI"]
 anchor_left = 0.5

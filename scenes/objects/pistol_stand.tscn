@@ -1,0 +1,24 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/pistol_pickup.gd" id="1_pickup"]
+[ext_resource type="PackedScene" path="res://scenes/objects/pistol_weapon.tscn" id="2_weapon"]
+
+[sub_resource type="BoxMesh" id="Mesh_stand"]
+size = Vector3(1.2, 0.8, 0.8)
+
+[sub_resource type="BoxShape3D" id="Shape_stand"]
+size = Vector3(1.2, 0.8, 0.8)
+
+[node name="PistolStand" type="StaticBody3D"]
+script = ExtResource("1_pickup")
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh_stand")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+shape = SubResource("Shape_stand")
+
+[node name="Weapon" parent="." instance=ExtResource("2_weapon")]
+displayed_on_stand = true
+position = Vector3(0, 0.55, 0)
+rotation_degrees = Vector3(-12, 180, 0)

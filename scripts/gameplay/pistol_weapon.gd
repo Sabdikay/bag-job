@@ -1,0 +1,70 @@
+class_name PistolWeapon
+extends Node3D
+
+signal ammo_changed(ammo: int, magazine_size: int)
+signal hit_confirmed(body_part: String)
+
+@onready var pistol: CartoonPistol = $CartoonPistol
+
+@export var displayed_on_stand: bool = false
+
+var _owner: CharacterBody3D
+var _active: bool = false
+
+
+func _ready() -> void:
+	pistol.gun_kick = true
+	pistol.fired.connect(_on_fired)
+	pistol.ammo_changed.connect(ammo_changed.emit)
+	visible = displayed_on_stand
+
+
+func activate(actor: CharacterBody3D) -> void:
+	_owner = actor
+	_active = true
+	visible = true
+	pistol.ammo = pistol.magazine_size
+
+
+func is_active() -> bool:
+	return _active and is_instance_valid(_owner)
+
+
+func pull_trigger() -> void:
+	if is_active():
+		pistol.pull_trigger()
+
+
+func release_trigger() -> void:
+	if is_active():
+		pistol.release_trigger()
+
+
+func reload() -> void:
+	if is_active():
+		pistol.reload()
+
+
+func toggle_automatic() -> bool:
+	pistol.automatic = not pistol.automatic
+	return pistol.automatic
+
+
+func _on_fired(muzzle_transform: Transform3D) -> void:
+	if not is_active():
+		return
+	var world := get_world_3d()
+	if world == null:
+		return
+	var ray := PhysicsRayQueryParameters3D.create(
+		muzzle_transform.origin,
+		muzzle_transform.origin - muzzle_transform.basis.z * 100.0
+	)
+	ray.collision_mask = 2
+	ray.exclude = [_owner.get_rid()]
+	var hit: Dictionary = world.direct_space_state.intersect_ray(ray)
+	var hitbox := hit.get("collider") as DamageHitbox
+	if hitbox == null:
+		return
+	hitbox.register_hit()
+	hit_confirmed.emit(hitbox.body_part)

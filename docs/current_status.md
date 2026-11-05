@@ -15,6 +15,8 @@ document assumes is present.
 - The local player can move, look, sprint, jump, reset and interact.
 - Sprint uses the imported CoolGuy run animation rather than retiming the walk
   cycle.
+- An offline pistol stand, pickup, supplied firing/reload effects, and
+  character hitbox raycasts are present; weapon networking is not implemented.
 - The diamond can be picked up, carried physically, dropped, thrown and
   recovered if lost.
 - The oversized safe has two interactable handles, collision-aware scripted
@@ -34,6 +36,7 @@ document assumes is present.
 - A complete pause/settings flow.
 - A verified two-machine Steam session and reconnect playtest.
 - Replication of carry presentation, extraction, score or run state.
+- Multiplayer weapon replication, health, death, and weapon damage state.
 - Packaged two-machine multiplayer validation.
 - A dedicated first-person arms viewmodel. The current full-body procedural
   arms cannot follow extreme camera pitch without visual artifacts.

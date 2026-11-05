@@ -1,0 +1,33 @@
+# Offline pistol prototype
+
+The showroom now contains a small pistol stand near the jewelry display. The
+local player can look at it, press **E** to take the pistol, and the weapon is
+reparented to the first-person camera mount so it appears in the player's
+hands. It is enlarged for first-person readability, and its documented `-Z`
+muzzle axis follows the camera aim. The player can then use the provided pistol
+animations and effects:
+
+- **Left mouse** — fire; hold for automatic fire after toggling the mode
+- **R** — reload while armed, reset while unarmed
+- **F** — toggle semi-automatic/automatic mode
+
+The pistol uses the supplied `Idle`, `Shoot`, `ShootRapid`, `Reload`, and
+`DryFire` clips, muzzle flash, recoil, and shell ejection. Firing performs a
+local host-authoritative raycast against the existing character damage
+hitboxes and displays the hit body part. This prototype does not add health,
+death, or multiplayer weapon replication.
+
+## Asset provenance
+
+Runtime files were copied from the user-provided
+`Cartoon_Pistol_Godot.zip` package on 2026-11-05. The package README identifies
+the asset as a generic cartoon pistol and includes its Godot integration,
+controller, animations, effects, and API documentation. The original package
+was not committed; the copied runtime files are under
+`assets/weapons/cartoon_pistol/`.
+
+## Verification boundary
+
+The pistol is intentionally offline-only. Two-machine shooting, replicated
+ammo, and replicated hit results remain outside this slice and require an
+approved host-authoritative weapon task.

@@ -2,6 +2,7 @@ extends CharacterBody3D
 ## First-person controller used by local and networked player scene instances.
 
 signal interaction_requested(target: Node3D)
+signal pistol_equipped()
 
 @export var walk_speed: float = 4.0
 @export var sprint_speed: float = 6.5
@@ -15,6 +16,7 @@ signal interaction_requested(target: Node3D)
 @onready var interaction_ray: RayCast3D = $Camera3D/InteractionRay
 @onready var interaction_prompt: Label = $InteractionUI/InteractionPrompt
 @onready var loot_carrier: LootCarrier = get_node_or_null("Camera3D/LootCarrier") as LootCarrier
+@onready var pistol_mount: Node3D = $Camera3D/PistolMount
 
 const THROW_DURATION: float = 0.35
 const REACH_DURATION: float = 0.32
@@ -79,6 +81,7 @@ var _server_jumping: bool = false
 var _server_jump_was_pressed: bool = false
 var _look_yaw: float = 0.0
 var _look_pitch: float = 0.0
+var _pistol: PistolWeapon
 
 
 func _ready() -> void:
@@ -111,6 +114,7 @@ func _ready() -> void:
 		loot_carrier.loot_thrown.connect(_on_loot_thrown)
 
 	_enable_player_shadows()
+	pistol_mount.visible = false
 	if _is_local_player:
 		_hide_local_head_meshes()
 		if DisplayServer.get_name() != "headless":
@@ -330,13 +334,33 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			elif _pistol != null:
+				_pistol.pull_trigger()
 			else:
 				_request_throw()
+	elif event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if _pistol != null:
+			_pistol.release_trigger()
 	elif event.is_action_pressed("reset_position"):
-		_request_reset()
+		if _pistol != null:
+			_pistol.reload()
+		else:
+			_request_reset()
 	elif event.is_action_pressed("interact") and not event.is_echo():
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			_request_interaction()
+	elif event.is_action_pressed("shoot"):
+		if _pistol != null:
+			_pistol.pull_trigger()
+	elif event.is_action_released("shoot"):
+		if _pistol != null:
+			_pistol.release_trigger()
+	elif event.is_action_pressed("reload"):
+		if _pistol != null:
+			_pistol.reload()
+	elif event.is_action_pressed("toggle_fire_mode"):
+		if _pistol != null:
+			show_interaction_message("AUTO" if _pistol.toggle_automatic() else "SEMI")
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_look_yaw = wrapf(_look_yaw - event.relative.x * mouse_sensitivity, -PI, PI)
 		_look_pitch = clampf(
@@ -499,6 +523,31 @@ func server_interact(target: Node3D) -> void:
 		_reach_time = REACH_DURATION
 		interaction_requested.emit(target)
 		target.call("interact", self)
+
+
+func equip_pistol(weapon: PistolWeapon) -> void:
+	if not multiplayer.is_server() or not is_instance_valid(weapon):
+		return
+	if _pistol != null:
+		return
+	var pickup := weapon.get_parent()
+	if pickup != null:
+		pickup.remove_child(weapon)
+	pistol_mount.add_child(weapon)
+	pistol_mount.visible = true
+	weapon.transform = Transform3D(
+		Basis.from_euler(Vector3(deg_to_rad(-8.0), 0.0, deg_to_rad(2.0))).scaled(Vector3.ONE * 1.65),
+		Vector3(0.28, -0.28, -0.62)
+	)
+	weapon.activate(self)
+	weapon.hit_confirmed.connect(_on_pistol_hit)
+	_pistol = weapon
+	pistol_equipped.emit()
+	show_interaction_message("Pistol equipped")
+
+
+func _on_pistol_hit(body_part: String) -> void:
+	show_interaction_message("Hit %s" % body_part)
 
 
 func _is_valid_interaction_target(target: Node3D) -> bool:
