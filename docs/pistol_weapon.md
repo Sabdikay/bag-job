@@ -20,6 +20,10 @@ death, or multiplayer weapon replication.
 Audio uses the supplied clips in [assets/audio/pistol](../assets/audio/pistol):
 the shot plays on firing, reload starts with the cocking sound and follows with
 the loading sound, and changing semi/automatic mode plays the cocking sound.
+Each shot also shows a short visible tracer, leaves a dark impact mark on
+non-character collision surfaces, and spawns the supplied animation's ejected
+shell casing as a falling brass physics object. Impact marks are capped at 48
+and casings are removed after 12 seconds.
 
 ## Asset provenance
 
