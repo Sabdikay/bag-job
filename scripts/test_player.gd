@@ -3,6 +3,8 @@ extends CharacterBody3D
 
 signal interaction_requested(target: Node3D)
 signal pistol_equipped()
+signal health_changed(health: float, maximum_health: float)
+signal player_died()
 
 @export var walk_speed: float = 4.0
 @export var sprint_speed: float = 6.5
@@ -11,6 +13,7 @@ signal pistol_equipped()
 @export var mouse_sensitivity: float = 0.002
 @export var sprint_animation_speed: float = 1.0
 @export var owner_peer_id: int = 1
+@export var maximum_health: float = 100.0
 
 @onready var camera: Camera3D = $Camera3D
 @onready var interaction_ray: RayCast3D = $Camera3D/InteractionRay
@@ -82,10 +85,14 @@ var _server_jump_was_pressed: bool = false
 var _look_yaw: float = 0.0
 var _look_pitch: float = 0.0
 var _pistol: PistolWeapon
+var _health: float
+var _is_dead: bool = false
+var _death_tween: Tween
 
 
 func _ready() -> void:
 	process_priority = 100
+	_health = maximum_health
 	configure_network_owner(owner_peer_id)
 	interaction_ray.add_exception(self)
 	interaction_prompt.visible = false
@@ -326,7 +333,7 @@ func _hide_local_head_meshes() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _is_local_player:
+	if not _is_local_player or _is_dead:
 		return
 	if event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -374,6 +381,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _is_dead:
+		return
 	if _is_local_player:
 		_collect_and_submit_input()
 	if not multiplayer.is_server():
@@ -405,6 +414,8 @@ func set_server_input(movement: Vector2, sprinting: bool, jumping: bool, yaw: fl
 
 
 func _simulate_server_movement(delta: float) -> void:
+	if _is_dead:
+		return
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 
@@ -548,6 +559,37 @@ func equip_pistol(weapon: PistolWeapon) -> void:
 
 func _on_pistol_hit(body_part: String) -> void:
 	show_interaction_message("Hit %s" % body_part)
+
+
+func apply_weapon_damage(damage: float, _body_part: String) -> void:
+	if not multiplayer.is_server() or _is_dead:
+		return
+	_health = maxf(_health - damage, 0.0)
+	health_changed.emit(_health, maximum_health)
+	if _health <= 0.0:
+		_die()
+
+
+func _die() -> void:
+	if _is_dead:
+		return
+	_is_dead = true
+	velocity = Vector3.ZERO
+	_collision_shape().set_deferred("disabled", true)
+	for hitbox: Node in get_node("DamageHitboxes").get_children():
+		(hitbox as CollisionObject3D).set_deferred("collision_layer", 0)
+	_play_character_animation(&"death")
+	var body_visual := get_node_or_null("CoolGuy") as Node3D
+	if body_visual != null:
+		_death_tween = create_tween()
+		_death_tween.set_parallel()
+		_death_tween.tween_property(body_visual, "rotation_degrees:x", -78.0, 0.45)
+		_death_tween.tween_property(body_visual, "position:y", -0.45, 0.45)
+	player_died.emit()
+
+
+func _collision_shape() -> CollisionShape3D:
+	return get_node("CollisionShape3D") as CollisionShape3D
 
 
 func _is_valid_interaction_target(target: Node3D) -> bool:

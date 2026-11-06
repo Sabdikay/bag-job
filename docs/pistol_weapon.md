@@ -22,8 +22,13 @@ the shot plays on firing, reload starts with the cocking sound and follows with
 the loading sound, and changing semi/automatic mode plays the cocking sound.
 Each shot also shows a short visible tracer, leaves a dark impact mark on
 non-character collision surfaces, and spawns the supplied animation's ejected
-shell casing as a falling brass physics object. Impact marks are capped at 48
-and casings are removed after 12 seconds.
+shell casing as a falling brass physics object. Impact marks are capped at 24
+and casings are capped at 8 active objects and removed after 12 seconds.
+
+Character targets have 100 health: torso and leg hits deal 20 damage, while a
+headshot deals 100 damage. A defeated character's hitboxes and movement
+collision are disabled and its body plays the available death animation before
+falling to the ground.
 
 ## Asset provenance
 

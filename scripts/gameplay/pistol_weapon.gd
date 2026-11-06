@@ -13,10 +13,22 @@ signal hit_confirmed(body_part: String)
 
 var _owner: CharacterBody3D
 var _active: bool = false
-var _impact_marks: Array[Node3D] = []
+var _impact_pool: Array[MeshInstance3D] = []
+var _impact_index: int = 0
+var _active_casings: Array[RigidBody3D] = []
+var _tracer_pool: Array[MeshInstance3D] = []
+var _tracer_index: int = 0
+var _tracer_mesh: SphereMesh
+var _impact_mesh: SphereMesh
+var _impact_material: StandardMaterial3D
+var _casing_mesh: CylinderMesh
+var _casing_material: StandardMaterial3D
+var _casing_shape: CylinderShape3D
 
 const EFFECT_COLLISION_MASK := 3
-const MAX_IMPACT_MARKS := 48
+const MAX_ACTIVE_CASINGS := 8
+const TRACER_POOL_SIZE := 8
+const IMPACT_MARK_POOL_SIZE := 24
 const BULLET_TRAVEL_TIME := 0.045
 const CASING_LIFETIME := 12.0
 
@@ -27,6 +39,7 @@ func _ready() -> void:
 	pistol.shell_ejected.connect(_on_shell_ejected)
 	pistol.ammo_changed.connect(ammo_changed.emit)
 	cocking_audio.finished.connect(_on_cocking_finished)
+	_setup_presentation_resources()
 	visible = displayed_on_stand
 
 
@@ -83,84 +96,129 @@ func _on_fired(muzzle_transform: Transform3D) -> void:
 		endpoint = hit["position"] as Vector3
 		_spawn_impact_mark(endpoint, hit["normal"] as Vector3, hit["collider"] as Node)
 	_spawn_bullet_tracer(muzzle_transform.origin, endpoint)
-	var hitbox := hit.get("collider") as DamageHitbox
+	ray.collision_mask = 2
+	ray.collide_with_areas = true
+	var damage_hit: Dictionary = world.direct_space_state.intersect_ray(ray)
+	var hitbox := damage_hit.get("collider") as DamageHitbox
 	if hitbox == null:
 		return
 	hitbox.register_hit()
+	var target := hitbox.get_parent()
+	while target != null:
+		if target.has_method("apply_weapon_damage"):
+			var damage := 100.0 if hitbox.body_part == "head" else 20.0
+			target.call("apply_weapon_damage", damage, hitbox.body_part)
+			break
+		target = target.get_parent()
 	hit_confirmed.emit(hitbox.body_part)
 
 
+func _setup_presentation_resources() -> void:
+	_tracer_mesh = SphereMesh.new()
+	_tracer_mesh.radius = 0.025
+	_tracer_mesh.height = 0.05
+	var tracer_material := StandardMaterial3D.new()
+	tracer_material.albedo_color = Color(1.0, 0.78, 0.18)
+	tracer_material.emission_enabled = true
+	tracer_material.emission = Color(1.0, 0.45, 0.05)
+	tracer_material.emission_energy_multiplier = 4.0
+	_tracer_mesh.material = tracer_material
+	_impact_mesh = SphereMesh.new()
+	_impact_mesh.radius = 0.04
+	_impact_mesh.height = 0.08
+	_impact_material = StandardMaterial3D.new()
+	_impact_material.albedo_color = Color(0.03, 0.02, 0.015)
+	_impact_material.roughness = 1.0
+	_impact_mesh.material = _impact_material
+	_casing_mesh = CylinderMesh.new()
+	_casing_mesh.top_radius = 0.018
+	_casing_mesh.bottom_radius = 0.018
+	_casing_mesh.height = 0.055
+	_casing_material = StandardMaterial3D.new()
+	_casing_material.albedo_color = Color(0.72, 0.42, 0.08)
+	_casing_material.metallic = 0.7
+	_casing_material.roughness = 0.3
+	_casing_mesh.material = _casing_material
+	_casing_shape = CylinderShape3D.new()
+	_casing_shape.radius = 0.018
+	_casing_shape.height = 0.055
+	for _index in TRACER_POOL_SIZE:
+		var tracer := MeshInstance3D.new()
+		tracer.mesh = _tracer_mesh
+		tracer.visible = false
+		_presentation_parent().add_child(tracer)
+		_tracer_pool.append(tracer)
+	for _index in IMPACT_MARK_POOL_SIZE:
+		var mark := MeshInstance3D.new()
+		mark.mesh = _impact_mesh
+		mark.visible = false
+		_presentation_parent().add_child(mark)
+		_impact_pool.append(mark)
+
+
 func _spawn_bullet_tracer(start: Vector3, endpoint: Vector3) -> void:
-	var tracer := MeshInstance3D.new()
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.025
-	mesh.height = 0.05
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(1.0, 0.78, 0.18)
-	material.emission_enabled = true
-	material.emission = Color(1.0, 0.45, 0.05)
-	material.emission_energy_multiplier = 4.0
-	mesh.material = material
-	tracer.mesh = mesh
-	get_tree().current_scene.add_child(tracer)
+	if _tracer_pool.is_empty():
+		return
+	var tracer := _tracer_pool[_tracer_index]
+	_tracer_index = (_tracer_index + 1) % _tracer_pool.size()
+	tracer.visible = true
 	tracer.global_position = start
 	var tween := create_tween()
 	tween.tween_property(tracer, "global_position", endpoint, BULLET_TRAVEL_TIME)
-	tween.tween_callback(tracer.queue_free)
+	tween.tween_callback(_hide_tracer.bind(tracer))
+
+
+func _hide_tracer(tracer: MeshInstance3D) -> void:
+	if is_instance_valid(tracer):
+		tracer.visible = false
 
 
 func _spawn_impact_mark(position: Vector3, normal: Vector3, collider: Node) -> void:
 	if collider is DamageHitbox:
 		return
-	var mark := MeshInstance3D.new()
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.04
-	mesh.height = 0.08
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.03, 0.02, 0.015)
-	material.roughness = 1.0
-	mesh.material = material
-	mark.mesh = mesh
-	get_tree().current_scene.add_child(mark)
+	if _impact_pool.is_empty():
+		return
+	var mark := _impact_pool[_impact_index]
+	_impact_index = (_impact_index + 1) % _impact_pool.size()
+	mark.visible = true
 	mark.global_position = position + normal * 0.006
 	mark.global_basis = Basis.looking_at(normal, Vector3.UP)
 	mark.scale = Vector3(1.0, 1.0, 0.08)
-	_impact_marks.append(mark)
-	if _impact_marks.size() > MAX_IMPACT_MARKS:
-		var oldest: Node3D = _impact_marks.pop_front() as Node3D
-		if is_instance_valid(oldest):
-			oldest.queue_free()
 
 
 func _on_shell_ejected(eject_transform: Transform3D) -> void:
+	if _active_casings.size() >= MAX_ACTIVE_CASINGS:
+		var oldest_casing: RigidBody3D = _active_casings.pop_front() as RigidBody3D
+		if is_instance_valid(oldest_casing):
+			oldest_casing.queue_free()
 	var casing := RigidBody3D.new()
 	casing.name = "PistolShellCasing"
 	var mesh_instance := MeshInstance3D.new()
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.018
-	mesh.bottom_radius = 0.018
-	mesh.height = 0.055
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.72, 0.42, 0.08)
-	material.metallic = 0.7
-	material.roughness = 0.3
-	mesh.material = material
-	mesh_instance.mesh = mesh
+	mesh_instance.mesh = _casing_mesh
 	casing.add_child(mesh_instance)
 	var collision := CollisionShape3D.new()
-	var shape := CylinderShape3D.new()
-	shape.radius = 0.018
-	shape.height = 0.055
-	collision.shape = shape
+	collision.shape = _casing_shape
 	casing.add_child(collision)
-	get_tree().current_scene.add_child(casing)
+	_presentation_parent().add_child(casing)
 	casing.global_transform = eject_transform
 	casing.apply_central_impulse(
 		eject_transform.basis.x * 0.8
 		+ eject_transform.basis.y * 0.35
 		+ Vector3(0.0, 0.2, 0.0)
 	)
-	get_tree().create_timer(CASING_LIFETIME).timeout.connect(casing.queue_free)
+	_active_casings.append(casing)
+	get_tree().create_timer(CASING_LIFETIME).timeout.connect(_remove_casing.bind(casing))
+
+
+func _remove_casing(casing: RigidBody3D) -> void:
+	_active_casings.erase(casing)
+	if is_instance_valid(casing):
+		casing.queue_free()
+
+
+func _presentation_parent() -> Node:
+	var current_scene := get_tree().current_scene
+	return current_scene if current_scene != null else get_tree().root
 
 
 func _on_cocking_finished() -> void:

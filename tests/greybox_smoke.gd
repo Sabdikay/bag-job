@@ -37,6 +37,7 @@ func _run() -> void:
 			_check(collision_body.collision_layer == 1, "%s uses world collision layer" % actor_path)
 		var hitboxes := actor.get_node_or_null("DamageHitboxes")
 		_check(hitboxes != null, "%s has damage hitboxes" % actor_path)
+		_check(actor.has_method("apply_weapon_damage"), "%s accepts weapon damage" % actor_path)
 		if hitboxes != null:
 			for hitbox: Node in hitboxes.get_children():
 				_check(hitbox is DamageHitbox, "%s hitbox has damage metadata" % hitbox.name)
