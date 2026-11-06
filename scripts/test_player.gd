@@ -578,13 +578,11 @@ func _die() -> void:
 	_collision_shape().set_deferred("disabled", true)
 	for hitbox: Node in get_node("DamageHitboxes").get_children():
 		(hitbox as CollisionObject3D).set_deferred("collision_layer", 0)
-	_play_character_animation(&"death")
 	var body_visual := get_node_or_null("CoolGuy") as Node3D
 	if body_visual != null:
 		_death_tween = create_tween()
 		_death_tween.set_parallel()
 		_death_tween.tween_property(body_visual, "rotation_degrees:x", -78.0, 0.45)
-		_death_tween.tween_property(body_visual, "position:y", -0.45, 0.45)
 	player_died.emit()
 
 

@@ -27,8 +27,7 @@ and casings are capped at 8 active objects and removed after 12 seconds.
 
 Character targets have 100 health: torso and leg hits deal 20 damage, while a
 headshot deals 100 damage. A defeated character's hitboxes and movement
-collision are disabled and its body plays the available death animation before
-falling to the ground.
+collision are disabled and its body performs a controlled fall to the ground.
 
 ## Asset provenance
 

@@ -154,13 +154,13 @@ func _on_cycle_end() -> void:
 		anim.play("Idle")
 
 
-func _on_animation_finished(name: StringName) -> void:
-	if name == "Reload":
+func _on_animation_finished(animation_name: StringName) -> void:
+	if animation_name == "Reload":
 		_reloading = false
 		ammo = magazine_size
 		ammo_changed.emit(ammo, magazine_size)
 		reload_finished.emit()
-	if name != "Idle":
+	if animation_name != "Idle":
 		anim.play("Idle")
 
 

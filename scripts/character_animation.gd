@@ -39,28 +39,11 @@ func _die() -> void:
 	if hitboxes != null:
 		for hitbox: Node in hitboxes.get_children():
 			(hitbox as CollisionObject3D).set_deferred("collision_layer", 0)
-	var animation_player := find_child("AnimationPlayer", true, false) as AnimationPlayer
-	if animation_player != null:
-		var death_animation := _find_animation(animation_player, [&"death", &"Death", &"fall", &"Fall"])
-		if death_animation != StringName():
-			animation_player.play(death_animation)
 	var visual := _find_visual()
 	if visual != null:
 		var tween := create_tween()
 		tween.set_parallel()
 		tween.tween_property(visual, "rotation_degrees:x", -78.0, 0.45)
-		tween.tween_property(visual, "position:y", -0.45, 0.45)
-
-
-func _find_animation(animation_player: AnimationPlayer, candidates: Array[StringName]) -> StringName:
-	for candidate: StringName in candidates:
-		if animation_player.has_animation(candidate):
-			return candidate
-	for available: StringName in animation_player.get_animation_list():
-		for candidate: StringName in candidates:
-			if String(available).to_lower() == String(candidate).to_lower():
-				return available
-	return StringName()
 
 
 func _find_visual() -> Node3D:

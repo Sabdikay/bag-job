@@ -39,7 +39,7 @@ func _ready() -> void:
 	pistol.shell_ejected.connect(_on_shell_ejected)
 	pistol.ammo_changed.connect(ammo_changed.emit)
 	cocking_audio.finished.connect(_on_cocking_finished)
-	_setup_presentation_resources()
+	call_deferred("_setup_presentation_resources")
 	visible = displayed_on_stand
 
 
@@ -173,7 +173,7 @@ func _hide_tracer(tracer: MeshInstance3D) -> void:
 		tracer.visible = false
 
 
-func _spawn_impact_mark(position: Vector3, normal: Vector3, collider: Node) -> void:
+func _spawn_impact_mark(impact_position: Vector3, normal: Vector3, collider: Node) -> void:
 	if collider is DamageHitbox:
 		return
 	if _impact_pool.is_empty():
@@ -181,8 +181,9 @@ func _spawn_impact_mark(position: Vector3, normal: Vector3, collider: Node) -> v
 	var mark := _impact_pool[_impact_index]
 	_impact_index = (_impact_index + 1) % _impact_pool.size()
 	mark.visible = true
-	mark.global_position = position + normal * 0.006
-	mark.global_basis = Basis.looking_at(normal, Vector3.UP)
+	mark.global_position = impact_position + normal * 0.006
+	var up := Vector3.RIGHT if absf(normal.dot(Vector3.UP)) > 0.95 else Vector3.UP
+	mark.global_basis = Basis.looking_at(normal, up)
 	mark.scale = Vector3(1.0, 1.0, 0.08)
 
 
@@ -207,7 +208,10 @@ func _on_shell_ejected(eject_transform: Transform3D) -> void:
 		+ Vector3(0.0, 0.2, 0.0)
 	)
 	_active_casings.append(casing)
-	get_tree().create_timer(CASING_LIFETIME).timeout.connect(_remove_casing.bind(casing))
+	get_tree().create_timer(CASING_LIFETIME).timeout.connect(
+		func() -> void:
+			_remove_casing(casing)
+	)
 
 
 func _remove_casing(casing: RigidBody3D) -> void:
