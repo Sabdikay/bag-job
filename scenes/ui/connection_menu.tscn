@@ -35,6 +35,19 @@ text = "Host Steam lobby"
 [node name="Refresh" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/Actions"]
 unique_name_in_owner = true
 text = "Find lobbies"
+[node name="LanActions" type="HBoxContainer" parent="PanelContainer/MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+[node name="HostLan" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/LanActions"]
+unique_name_in_owner = true
+text = "Host LAN"
+[node name="LanAddress" type="LineEdit" parent="PanelContainer/MarginContainer/VBoxContainer/LanActions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 0)
+text = ""
+placeholder_text = "IP:Port"
+[node name="JoinLan" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/LanActions"]
+unique_name_in_owner = true
+text = "Join LAN"
 [node name="SessionActions" type="HBoxContainer" parent="PanelContainer/MarginContainer/VBoxContainer"]
 [node name="Join" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/SessionActions"]
 unique_name_in_owner = true

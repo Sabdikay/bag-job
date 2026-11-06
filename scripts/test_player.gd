@@ -388,7 +388,7 @@ func _collect_and_submit_input() -> void:
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		movement = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var network_world: NetworkWorld = _network_world()
-	if network_world != null and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
+	if network_world != null and _is_network_active():
 		network_world.submit_player_input(movement, Input.is_action_pressed("sprint"), Input.is_action_pressed("jump"), _look_yaw, _look_pitch)
 	else:
 		set_server_input(movement, Input.is_action_pressed("sprint"), Input.is_action_pressed("jump"), _look_yaw, _look_pitch)
@@ -499,7 +499,7 @@ func _request_interaction() -> void:
 	interaction_ray.force_raycast_update()
 	var target: Node3D = interaction_ray.get_collider() as Node3D
 	var network_world: NetworkWorld = _network_world()
-	if network_world != null and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
+	if network_world != null and _is_network_active():
 		network_world.request_interaction(target)
 		return
 	server_interact(target)
@@ -564,7 +564,7 @@ func server_throw() -> void:
 
 func _request_throw() -> void:
 	var network_world: NetworkWorld = _network_world()
-	if network_world != null and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
+	if network_world != null and _is_network_active():
 		network_world.request_throw()
 	else:
 		server_throw()
@@ -572,10 +572,14 @@ func _request_throw() -> void:
 
 func _request_reset() -> void:
 	var network_world: NetworkWorld = _network_world()
-	if network_world != null and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
+	if network_world != null and _is_network_active():
 		network_world.request_reset()
 	else:
 		server_reset_to_spawn()
+
+
+func _is_network_active() -> bool:
+	return multiplayer.multiplayer_peer != null and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer) and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
 
 
 func _network_world() -> NetworkWorld:

@@ -7,6 +7,8 @@ signal refresh_requested
 signal join_requested(index: int)
 signal invite_requested
 signal leave_requested
+signal lan_host_requested
+signal lan_join_requested(address: String)
 
 @onready var _status: Label = %Status
 @onready var _host: Button = %Host
@@ -15,15 +17,24 @@ signal leave_requested
 @onready var _lobbies: OptionButton = %Lobbies
 @onready var _invite: Button = %Invite
 @onready var _leave: Button = %Leave
+@onready var _offline: Button = %Offline
+@onready var _host_lan: Button = get_node_or_null("%HostLan") as Button
+@onready var _join_lan: Button = get_node_or_null("%JoinLan") as Button
+@onready var _lan_address: LineEdit = get_node_or_null("%LanAddress") as LineEdit
+@onready var _lan_actions: Control = get_node_or_null("%LanActions") as Control
 
 
 func _ready() -> void:
-	%Offline.pressed.connect(offline_requested.emit)
+	_offline.pressed.connect(offline_requested.emit)
 	_host.pressed.connect(host_requested.emit)
 	_refresh.pressed.connect(refresh_requested.emit)
 	_join.pressed.connect(func() -> void: join_requested.emit(_lobbies.selected))
 	_invite.pressed.connect(invite_requested.emit)
 	_leave.pressed.connect(leave_requested.emit)
+	if _host_lan:
+		_host_lan.pressed.connect(lan_host_requested.emit)
+	if _join_lan and _lan_address:
+		_join_lan.pressed.connect(func() -> void: lan_join_requested.emit(_lan_address.text.strip_edges()))
 	set_session_active(false, false)
 
 
@@ -51,3 +62,5 @@ func set_session_active(active: bool, is_host: bool) -> void:
 	_refresh.visible = not active
 	_join.visible = not active
 	_lobbies.visible = not active
+	if _lan_actions:
+		_lan_actions.visible = not active

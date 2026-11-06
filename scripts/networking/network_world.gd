@@ -9,6 +9,7 @@ const LOBBY_TYPE_FRIENDS_ONLY: int = 1
 const LOBBY_COMPARISON_EQUAL: int = 0
 const CHAT_ROOM_ENTER_SUCCESS: int = 1
 const RESULT_OK: int = 1
+const DEFAULT_PORT: int = 7777
 
 @export var player_scene: PackedScene
 @export var spawn_paths: Array[NodePath] = []
@@ -34,6 +35,7 @@ func _ready() -> void:
 	_connect_multiplayer_signals()
 	_connect_menu_signals()
 	_initialize_steam()
+	_process_command_line_args()
 	call_deferred("_show_session_menu")
 
 
@@ -180,6 +182,55 @@ func _connect_menu_signals() -> void:
 	_menu.connect("join_requested", join_selected_lobby)
 	_menu.connect("invite_requested", invite_friends)
 	_menu.connect("leave_requested", leave_session)
+	if _menu.has_signal("lan_host_requested"):
+		_menu.connect("lan_host_requested", host_enet)
+	if _menu.has_signal("lan_join_requested"):
+		_menu.connect("lan_join_requested", _on_lan_join_requested)
+
+
+func host_enet(port: int = DEFAULT_PORT) -> Error:
+	leave_session()
+	var peer := ENetMultiplayerPeer.new()
+	var error: Error = peer.create_server(port, MAX_PLAYERS)
+	if error != OK:
+		_set_status("ENet host failed on port %d (%s)." % [port, error_string(error)])
+		print("[Multiplayer] ERROR: ENet host failed on port %d: %s" % [port, error_string(error)])
+		return error
+	multiplayer.multiplayer_peer = peer
+	_menu.call("set_session_active", true, true)
+	_set_status("Hosting LAN on port %d (1/%s)" % [port, MAX_PLAYERS])
+	print("[Multiplayer] Host started on port %d (local peer_id=1)" % port)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	return OK
+
+
+func join_enet(address: String = "127.0.0.1", port: int = DEFAULT_PORT) -> Error:
+	leave_session()
+	var peer := ENetMultiplayerPeer.new()
+	var error: Error = peer.create_client(address, port)
+	if error != OK:
+		_set_status("ENet join to %s:%d failed (%s)." % [address, port, error_string(error)])
+		print("[Multiplayer] ERROR: ENet join to %s:%d failed: %s" % [address, port, error_string(error)])
+		return error
+	multiplayer.multiplayer_peer = peer
+	_menu.call("set_session_active", true, false)
+	_set_status("Connecting to LAN %s:%d…" % [address, port])
+	print("[Multiplayer] Connecting to host at %s:%d..." % [address, port])
+	return OK
+
+
+func _on_lan_join_requested(address_str: String) -> void:
+	var host: String = "127.0.0.1"
+	var port: int = DEFAULT_PORT
+	if not address_str.is_empty():
+		if ":" in address_str:
+			var parts: PackedStringArray = address_str.split(":")
+			host = parts[0]
+			if parts.size() > 1 and parts[1].is_valid_int():
+				port = int(parts[1])
+		else:
+			host = address_str
+	join_enet(host, port)
 
 
 func _show_session_menu() -> void:
@@ -251,6 +302,7 @@ func _on_lobby_kicked(_lobby_id_value: int, _admin_id: int, _disconnected: int) 
 
 
 func _on_connected_to_server() -> void:
+	print("[Multiplayer] Connected to server successfully! My unique peer_id is %d" % multiplayer.get_unique_id())
 	_host_player.call("configure_network_owner", 1)
 	_set_status("Connected — registering player…")
 	_register_player.rpc_id(1)
@@ -258,19 +310,23 @@ func _on_connected_to_server() -> void:
 
 
 func _on_connection_failed() -> void:
+	print("[Multiplayer] Connection failed.")
 	_handle_session_ended("Could not connect to the host.")
 
 
 func _on_server_disconnected() -> void:
+	print("[Multiplayer] Disconnected from host.")
 	_handle_session_ended("The host left the game.")
 
 
 func _on_peer_connected(peer_id: int) -> void:
+	print("[Multiplayer] Peer connected: %d (is_server=%s)" % [peer_id, multiplayer.is_server()])
 	if multiplayer.is_server():
 		_set_status("Peer %s connected; waiting for registration…" % peer_id)
 
 
 func _on_peer_disconnected(peer_id: int) -> void:
+	print("[Multiplayer] Peer disconnected: %d" % peer_id)
 	if multiplayer.is_server() and _peer_players.has(peer_id):
 		_remove_player_everywhere.rpc(peer_id)
 		_set_status("Player %s left (%s/%s)." % [peer_id, _peer_players.size(), MAX_PLAYERS])
@@ -333,6 +389,7 @@ func _register_player() -> void:
 	if not multiplayer.is_server():
 		return
 	var sender_id: int = multiplayer.get_remote_sender_id()
+	print("[Multiplayer] Server received registration request from peer %d" % sender_id)
 	if sender_id <= 1 or _peer_players.has(sender_id) or _peer_players.size() >= MAX_PLAYERS:
 		return
 	for existing_peer_id: int in _peer_players.keys():
@@ -345,6 +402,7 @@ func _register_player() -> void:
 func _spawn_player(peer_id: int, spawn_index: int) -> void:
 	if _peer_players.has(peer_id) or player_scene == null:
 		return
+	print("[Multiplayer] Spawning Player_%d at spawn_index %d (local unique id=%d)" % [peer_id, spawn_index, multiplayer.get_unique_id()])
 	var player: CharacterBody3D = player_scene.instantiate() as CharacterBody3D
 	player.name = "Player_%s" % peer_id
 	player.set_multiplayer_authority(1)
@@ -431,3 +489,36 @@ func _join_lobby_from_command_line() -> void:
 	var connect_index: int = arguments.find("+connect_lobby")
 	if connect_index >= 0 and connect_index + 1 < arguments.size():
 		join_steam_lobby(int(arguments[connect_index + 1]))
+
+
+func _process_command_line_args() -> void:
+	var args: PackedStringArray = OS.get_cmdline_args()
+	var user_args: PackedStringArray = OS.get_cmdline_user_args()
+	var all_args: Array[String] = []
+	for a: String in args:
+		all_args.append(a)
+	for a: String in user_args:
+		all_args.append(a)
+
+	for i: int in range(all_args.size()):
+		var arg: String = all_args[i]
+		if arg == "--host" or arg == "--server":
+			var port: int = DEFAULT_PORT
+			if i + 1 < all_args.size() and all_args[i + 1].is_valid_int():
+				port = int(all_args[i + 1])
+			print("[Multiplayer] CLI requested host on port %d" % port)
+			call_deferred("host_enet", port)
+			return
+		elif arg == "--connect" or arg == "--join":
+			if i + 1 < all_args.size():
+				var target: String = all_args[i + 1]
+				var host: String = target
+				var port: int = DEFAULT_PORT
+				if ":" in target:
+					var parts: PackedStringArray = target.split(":")
+					host = parts[0]
+					if parts.size() > 1 and parts[1].is_valid_int():
+						port = int(parts[1])
+				print("[Multiplayer] CLI requested connect to %s:%d" % [host, port])
+				call_deferred("join_enet", host, port)
+				return
