@@ -19,6 +19,9 @@ func _run() -> void:
 	await process_frame
 	_check(room.has_node("Props/PistolStand"), "Pistol stand is present")
 	_check(room.has_node("Props/PistolStand/Weapon/CartoonPistol"), "Pistol scene is present")
+	_check(room.has_node("Props/PistolStand/Weapon/ShotAudio"), "Pistol shot audio is present")
+	_check(room.has_node("Props/PistolStand/Weapon/CockingAudio"), "Pistol cocking audio is present")
+	_check(room.has_node("Props/PistolStand/Weapon/LoadingAudio"), "Pistol loading audio is present")
 	_check(room.has_node("TestPlayer/Camera3D/PistolMount"), "Player pistol mount is present")
 	for action: StringName in [&"shoot", &"reload", &"toggle_fire_mode"]:
 		_check(InputMap.has_action(action), "Pistol input action exists: %s" % action)

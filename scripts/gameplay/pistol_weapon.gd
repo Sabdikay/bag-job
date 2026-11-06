@@ -5,6 +5,9 @@ signal ammo_changed(ammo: int, magazine_size: int)
 signal hit_confirmed(body_part: String)
 
 @onready var pistol: CartoonPistol = $CartoonPistol
+@onready var shot_audio: AudioStreamPlayer3D = $ShotAudio
+@onready var cocking_audio: AudioStreamPlayer3D = $CockingAudio
+@onready var loading_audio: AudioStreamPlayer3D = $LoadingAudio
 
 @export var displayed_on_stand: bool = false
 
@@ -16,6 +19,7 @@ func _ready() -> void:
 	pistol.gun_kick = true
 	pistol.fired.connect(_on_fired)
 	pistol.ammo_changed.connect(ammo_changed.emit)
+	cocking_audio.finished.connect(_on_cocking_finished)
 	visible = displayed_on_stand
 
 
@@ -43,16 +47,20 @@ func release_trigger() -> void:
 func reload() -> void:
 	if is_active():
 		pistol.reload()
+		if pistol.is_reloading():
+			_play_cocking()
 
 
 func toggle_automatic() -> bool:
 	pistol.automatic = not pistol.automatic
+	_play_cocking()
 	return pistol.automatic
 
 
 func _on_fired(muzzle_transform: Transform3D) -> void:
 	if not is_active():
 		return
+	shot_audio.play()
 	var world := get_world_3d()
 	if world == null:
 		return
@@ -68,3 +76,13 @@ func _on_fired(muzzle_transform: Transform3D) -> void:
 		return
 	hitbox.register_hit()
 	hit_confirmed.emit(hitbox.body_part)
+
+
+func _on_cocking_finished() -> void:
+	if is_active() and pistol.is_reloading():
+		loading_audio.play()
+
+
+func _play_cocking() -> void:
+	if is_active():
+		cocking_audio.play()

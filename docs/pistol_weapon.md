@@ -17,6 +17,10 @@ local host-authoritative raycast against the existing character damage
 hitboxes and displays the hit body part. This prototype does not add health,
 death, or multiplayer weapon replication.
 
+Audio uses the supplied clips in [assets/audio/pistol](../assets/audio/pistol):
+the shot plays on firing, reload starts with the cocking sound and follows with
+the loading sound, and changing semi/automatic mode plays the cocking sound.
+
 ## Asset provenance
 
 Runtime files were copied from the user-provided
@@ -25,6 +29,12 @@ the asset as a generic cartoon pistol and includes its Godot integration,
 controller, animations, effects, and API documentation. The original package
 was not committed; the copied runtime files are under
 `assets/weapons/cartoon_pistol/`.
+
+The three pistol sound clips were copied from the user-provided files on
+2026-11-06 and renamed into the `assets/audio/pistol/` folder. The cocking and
+loading WAV files were normalized to 16-bit PCM because the original 24-bit
+files stalled Godot's audio import on the development machine. Confirm
+redistribution rights before external release.
 
 ## Verification boundary
 
