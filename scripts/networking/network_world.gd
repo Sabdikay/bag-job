@@ -35,8 +35,8 @@ func _ready() -> void:
 	_connect_multiplayer_signals()
 	_connect_menu_signals()
 	_initialize_steam()
-	_process_command_line_args()
-	call_deferred("_show_session_menu")
+	if not _process_command_line_args():
+		call_deferred("_show_session_menu")
 
 
 func _exit_tree() -> void:
@@ -48,6 +48,7 @@ func play_offline() -> void:
 	_set_status("Offline walkthrough")
 	_menu.call("set_session_active", false, false)
 	_menu.visible = false
+	_host_player.call("configure_network_owner", 1)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -101,6 +102,20 @@ func request_throw() -> void:
 		_execute_throw(multiplayer.get_unique_id())
 	else:
 		_request_throw.rpc_id(1)
+
+
+func request_taunt() -> void:
+	if multiplayer.is_server():
+		_execute_taunt(multiplayer.get_unique_id())
+	else:
+		_request_taunt.rpc_id(1)
+
+
+func request_cancel_taunt() -> void:
+	if multiplayer.is_server():
+		_execute_cancel_taunt(multiplayer.get_unique_id())
+	else:
+		_request_cancel_taunt.rpc_id(1)
 
 
 func submit_player_input(movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float) -> void:
@@ -344,6 +359,18 @@ func _request_throw() -> void:
 		_execute_throw(multiplayer.get_remote_sender_id())
 
 
+@rpc("any_peer", "call_remote", "reliable")
+func _request_taunt() -> void:
+	if multiplayer.is_server():
+		_execute_taunt(multiplayer.get_remote_sender_id())
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_cancel_taunt() -> void:
+	if multiplayer.is_server():
+		_execute_cancel_taunt(multiplayer.get_remote_sender_id())
+
+
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func _submit_player_input(movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float) -> void:
 	if multiplayer.is_server():
@@ -368,6 +395,18 @@ func _execute_throw(peer_id: int) -> void:
 	var player: CharacterBody3D = _peer_players.get(peer_id) as CharacterBody3D
 	if is_instance_valid(player):
 		player.call("server_throw")
+
+
+func _execute_taunt(peer_id: int) -> void:
+	var player: CharacterBody3D = _peer_players.get(peer_id) as CharacterBody3D
+	if is_instance_valid(player):
+		player.call("server_taunt")
+
+
+func _execute_cancel_taunt(peer_id: int) -> void:
+	var player: CharacterBody3D = _peer_players.get(peer_id) as CharacterBody3D
+	if is_instance_valid(player):
+		player.call("server_cancel_taunt")
 
 
 func _execute_player_input(peer_id: int, movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float) -> void:
@@ -491,7 +530,7 @@ func _join_lobby_from_command_line() -> void:
 		join_steam_lobby(int(arguments[connect_index + 1]))
 
 
-func _process_command_line_args() -> void:
+func _process_command_line_args() -> bool:
 	var args: PackedStringArray = OS.get_cmdline_args()
 	var user_args: PackedStringArray = OS.get_cmdline_user_args()
 	var all_args: Array[String] = []
@@ -508,7 +547,11 @@ func _process_command_line_args() -> void:
 				port = int(all_args[i + 1])
 			print("[Multiplayer] CLI requested host on port %d" % port)
 			call_deferred("host_enet", port)
-			return
+			return true
+		elif arg == "--offline":
+			print("[Multiplayer] CLI requested offline mode")
+			call_deferred("play_offline")
+			return true
 		elif arg == "--connect" or arg == "--join":
 			if i + 1 < all_args.size():
 				var target: String = all_args[i + 1]
@@ -521,4 +564,5 @@ func _process_command_line_args() -> void:
 						port = int(parts[1])
 				print("[Multiplayer] CLI requested connect to %s:%d" % [host, port])
 				call_deferred("join_enet", host, port)
-				return
+				return true
+	return false

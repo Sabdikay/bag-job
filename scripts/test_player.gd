@@ -19,12 +19,39 @@ signal player_died()
 @onready var interaction_ray: RayCast3D = $Camera3D/InteractionRay
 @onready var interaction_prompt: Label = $InteractionUI/InteractionPrompt
 @onready var loot_carrier: LootCarrier = get_node_or_null("Camera3D/LootCarrier") as LootCarrier
-@onready var pistol_mount: Node3D = $Camera3D/PistolMount
+@onready var pistol_mount: Node3D = get_node_or_null("Camera3D/PistolMount") as Node3D
 
 const THROW_DURATION: float = 0.35
 const REACH_DURATION: float = 0.32
 const SAFE_GRIP_OUTWARD_OFFSET: float = 0.32
 const SAFE_GRIP_TOWARD_PLAYER_OFFSET: float = 0.18
+const TAUNT_DURATION: float = 1.8
+const TAUNT_BLEND_SPEED_IN: float = 8.5
+const TAUNT_BLEND_SPEED_OUT: float = 5.5
+
+enum TauntHand { RIGHT, LEFT, BOTH }
+enum TauntTriggerMode { TIMED, HOLD }
+
+@export var taunt_hand: TauntHand = TauntHand.BOTH
+@export var taunt_mode: TauntTriggerMode = TauntTriggerMode.TIMED
+
+var TAUNT_FINGER_ROTATIONS: Array[Vector3] = [
+	Vector3(0.35, -0.20, -0.75),  # ThumbMetacarpal (swings up & across index)
+	Vector3(0.65, 0.10, -0.15),   # ThumbProximal (wraps over index knuckle)
+	Vector3(1.05, 0.0, 0.0),      # ThumbDistal (locks flat over index)
+	Vector3(1.45, 0.0, 0.12),     # IndexProximal (curls + converges toward middle)
+	Vector3(1.65, 0.0, 0.0),      # IndexIntermediate (tight curl)
+	Vector3(1.45, 0.0, 0.0),      # IndexDistal (curls into palm)
+	Vector3(0.04, 0.0, 0.0),      # MiddleProximal (natural slight forward bend)
+	Vector3(0.08, 0.0, 0.0),      # MiddleIntermediate (organic curve like GTA V)
+	Vector3(0.06, 0.0, 0.0),      # MiddleDistal (gentle tip curve)
+	Vector3(1.50, 0.0, 0.35),     # RingProximal (tight curl + converges toward middle)
+	Vector3(1.75, 0.0, 0.0),      # RingIntermediate (tight curl)
+	Vector3(1.55, 0.0, 0.0),      # RingDistal (curls into palm)
+	Vector3(1.65, 0.0, 0.75),     # LittleProximal (tight curl + hugs ring finger)
+	Vector3(1.85, 0.0, 0.0),      # LittleIntermediate (tight curl)
+	Vector3(1.65, 0.0, 0.0),      # LittleDistal (curls into palm)
+]
 const FINGER_BONE_NAMES: Array[StringName] = [
 	&"RightThumbMetacarpal", &"RightThumbProximal", &"RightThumbDistal",
 	&"RightIndexProximal", &"RightIndexIntermediate", &"RightIndexDistal",
@@ -72,6 +99,9 @@ var _is_carrying: bool = false
 var _carry_weight: float = 0.0
 var _throw_time: float = 0.0
 var _reach_time: float = 0.0
+var _taunt_timer: float = 0.0
+var _taunt_weight: float = 0.0
+var _is_taunting: bool = false
 var _reported_missing_animations: Dictionary = {}
 var _safe_carrier: CarryableSafe
 var _safe_carrying: bool = false
@@ -112,6 +142,7 @@ func _ready() -> void:
 		_bone_left_upper = _skeleton.find_bone("LeftUpperArm")
 		_bone_left_lower = _skeleton.find_bone("LeftLowerArm")
 		_bone_left_hand = _skeleton.find_bone("LeftHand")
+		_finger_bones.clear()
 		for bone_name: StringName in FINGER_BONE_NAMES:
 			_finger_bones.append(_skeleton.find_bone(String(bone_name)))
 		_setup_hand_ik()
@@ -121,11 +152,13 @@ func _ready() -> void:
 		loot_carrier.loot_thrown.connect(_on_loot_thrown)
 
 	_enable_player_shadows()
-	pistol_mount.visible = false
+	if pistol_mount != null:
+		pistol_mount.visible = false
 	if _is_local_player:
 		_hide_local_head_meshes()
 		if DisplayServer.get_name() != "headless":
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
 
 
 func configure_network_owner(peer_id: int) -> void:
@@ -247,6 +280,12 @@ func _update_arm_animation(delta: float) -> void:
 	if _reach_time > 0.0:
 		_reach_time = maxf(0.0, _reach_time - delta)
 
+	if _taunt_timer > 0.0:
+		_taunt_timer = maxf(0.0, _taunt_timer - delta)
+		_taunt_weight = move_toward(_taunt_weight, 1.0, delta * TAUNT_BLEND_SPEED_IN)
+	else:
+		_taunt_weight = move_toward(_taunt_weight, 0.0, delta * TAUNT_BLEND_SPEED_OUT)
+
 	var throw_impulse: float = 0.0
 	if _throw_time > 0.0:
 		_throw_time = maxf(0.0, _throw_time - delta)
@@ -286,6 +325,32 @@ func _update_arm_animation(delta: float) -> void:
 	var l_hand_yaw: float = 10.0
 	var l_hand_roll: float = -10.0
 
+	# Taunt arm angles (GTA V style: raised high in front of camera at chest/chin height)
+	var t_r_upper_pitch: float = 112.0 + rad_to_deg(look_pitch) * 0.85
+	var t_r_upper_yaw: float = -32.0
+	var t_r_upper_roll: float = -70.0
+
+	var t_r_lower_pitch: float = 16.0
+	var t_r_lower_yaw: float = 0.0
+	var t_r_lower_roll: float = 5.0
+
+	var t_r_hand_pitch: float = -12.0
+	var t_r_hand_yaw: float = -48.0
+	var t_r_hand_roll: float = -22.0
+
+	# Left arm taunt angles (mirrored across sagittal plane)
+	var t_l_upper_pitch: float = 112.0 + rad_to_deg(look_pitch) * 0.85
+	var t_l_upper_yaw: float = 32.0
+	var t_l_upper_roll: float = 70.0
+
+	var t_l_lower_pitch: float = 16.0
+	var t_l_lower_yaw: float = 0.0
+	var t_l_lower_roll: float = -5.0
+
+	var t_l_hand_pitch: float = -12.0
+	var t_l_hand_yaw: float = 48.0
+	var t_l_hand_roll: float = 22.0
+
 	var carry_pose_weight: float = 1.0 if _safe_carrying else _carry_weight
 	var arm_blend: float = clampf(maxf(carry_pose_weight, reach_impulse * 0.75) + throw_impulse, 0.0, 1.0)
 	var safe_right_hand: bool = _safe_handle != null and _safe_handle.name == "RightHandle"
@@ -293,26 +358,115 @@ func _update_arm_animation(delta: float) -> void:
 	var solo_safe_pull: bool = _safe_carrying and is_instance_valid(_safe_carrier) and _safe_carrier.get_carrier_count() == 1
 	var right_blend: float = 0.0 if _safe_carrying else arm_blend
 	var left_blend: float = 0.0 if _safe_carrying else arm_blend
-	_set_bone_rotation(_bone_right_upper, Vector3(deg_to_rad(r_upper_pitch), deg_to_rad(r_upper_yaw), deg_to_rad(r_upper_roll)), right_blend)
-	_set_bone_rotation(_bone_right_lower, Vector3(deg_to_rad(r_lower_pitch), deg_to_rad(r_lower_yaw), deg_to_rad(r_lower_roll)), right_blend)
-	_set_bone_rotation(_bone_right_hand, Vector3(deg_to_rad(r_hand_pitch), deg_to_rad(r_hand_yaw), deg_to_rad(r_hand_roll)), right_blend)
 
-	_set_bone_rotation(_bone_left_upper, Vector3(deg_to_rad(l_upper_pitch), deg_to_rad(l_upper_yaw), deg_to_rad(l_upper_roll)), left_blend)
-	_set_bone_rotation(_bone_left_lower, Vector3(deg_to_rad(l_lower_pitch), deg_to_rad(l_lower_yaw), deg_to_rad(l_lower_roll)), left_blend)
-	_set_bone_rotation(_bone_left_hand, Vector3(deg_to_rad(l_hand_pitch), deg_to_rad(l_hand_yaw), deg_to_rad(l_hand_roll)), left_blend)
+	# Determine active taunt hand: if pistol is in right hand, taunt with left hand
+	var effective_hand: TauntHand = taunt_hand
+	if _pistol != null and (effective_hand == TauntHand.RIGHT or effective_hand == TauntHand.BOTH):
+		effective_hand = TauntHand.LEFT
+
+	var do_right_taunt: bool = _taunt_weight > 0.001 and (effective_hand == TauntHand.RIGHT or effective_hand == TauntHand.BOTH) and not (_safe_carrying and (safe_right_hand or solo_safe_pull))
+	var do_left_taunt: bool = _taunt_weight > 0.001 and (effective_hand == TauntHand.LEFT or effective_hand == TauntHand.BOTH) and not (_safe_carrying and (safe_left_hand or solo_safe_pull))
+
+	# Blend right arm rotations
+	var final_r_upper_rot: Vector3
+	var final_r_lower_rot: Vector3
+	var final_r_hand_rot: Vector3
+	var eff_right_blend: float = right_blend
+
+	if do_right_taunt:
+		eff_right_blend = maxf(right_blend, _taunt_weight)
+		final_r_upper_rot = Vector3(
+			deg_to_rad(lerpf(r_upper_pitch, t_r_upper_pitch, _taunt_weight)),
+			deg_to_rad(lerpf(r_upper_yaw, t_r_upper_yaw, _taunt_weight)),
+			deg_to_rad(lerpf(r_upper_roll, t_r_upper_roll, _taunt_weight))
+		)
+		final_r_lower_rot = Vector3(
+			deg_to_rad(lerpf(r_lower_pitch, t_r_lower_pitch, _taunt_weight)),
+			deg_to_rad(lerpf(r_lower_yaw, t_r_lower_yaw, _taunt_weight)),
+			deg_to_rad(lerpf(r_lower_roll, t_r_lower_roll, _taunt_weight))
+		)
+		final_r_hand_rot = Vector3(
+			deg_to_rad(lerpf(r_hand_pitch, t_r_hand_pitch, _taunt_weight)),
+			deg_to_rad(lerpf(r_hand_yaw, t_r_hand_yaw, _taunt_weight)),
+			deg_to_rad(lerpf(r_hand_roll, t_r_hand_roll, _taunt_weight))
+		)
+	else:
+		final_r_upper_rot = Vector3(deg_to_rad(r_upper_pitch), deg_to_rad(r_upper_yaw), deg_to_rad(r_upper_roll))
+		final_r_lower_rot = Vector3(deg_to_rad(r_lower_pitch), deg_to_rad(r_lower_yaw), deg_to_rad(r_lower_roll))
+		final_r_hand_rot = Vector3(deg_to_rad(r_hand_pitch), deg_to_rad(r_hand_yaw), deg_to_rad(r_hand_roll))
+
+	_set_bone_rotation(_bone_right_upper, final_r_upper_rot, eff_right_blend)
+	_set_bone_rotation(_bone_right_lower, final_r_lower_rot, eff_right_blend)
+	_set_bone_rotation(_bone_right_hand, final_r_hand_rot, eff_right_blend)
+
+	# Blend left arm rotations
+	var final_l_upper_rot: Vector3
+	var final_l_lower_rot: Vector3
+	var final_l_hand_rot: Vector3
+	var eff_left_blend: float = left_blend
+
+	if do_left_taunt:
+		eff_left_blend = maxf(left_blend, _taunt_weight)
+		final_l_upper_rot = Vector3(
+			deg_to_rad(lerpf(l_upper_pitch, t_l_upper_pitch, _taunt_weight)),
+			deg_to_rad(lerpf(l_upper_yaw, t_l_upper_yaw, _taunt_weight)),
+			deg_to_rad(lerpf(l_upper_roll, t_l_upper_roll, _taunt_weight))
+		)
+		final_l_lower_rot = Vector3(
+			deg_to_rad(lerpf(l_lower_pitch, t_l_lower_pitch, _taunt_weight)),
+			deg_to_rad(lerpf(l_lower_yaw, t_l_lower_yaw, _taunt_weight)),
+			deg_to_rad(lerpf(l_lower_roll, t_l_lower_roll, _taunt_weight))
+		)
+		final_l_hand_rot = Vector3(
+			deg_to_rad(lerpf(l_hand_pitch, t_l_hand_pitch, _taunt_weight)),
+			deg_to_rad(lerpf(l_hand_yaw, t_l_hand_yaw, _taunt_weight)),
+			deg_to_rad(lerpf(l_hand_roll, t_l_hand_roll, _taunt_weight))
+		)
+	else:
+		final_l_upper_rot = Vector3(deg_to_rad(l_upper_pitch), deg_to_rad(l_upper_yaw), deg_to_rad(l_upper_roll))
+		final_l_lower_rot = Vector3(deg_to_rad(l_lower_pitch), deg_to_rad(l_lower_yaw), deg_to_rad(l_lower_roll))
+		final_l_hand_rot = Vector3(deg_to_rad(l_hand_pitch), deg_to_rad(l_hand_yaw), deg_to_rad(l_hand_roll))
+
+	_set_bone_rotation(_bone_left_upper, final_l_upper_rot, eff_left_blend)
+	_set_bone_rotation(_bone_left_lower, final_l_lower_rot, eff_left_blend)
+	_set_bone_rotation(_bone_left_hand, final_l_hand_rot, eff_left_blend)
 
 	var grip_blend: float = clampf(carry_pose_weight - throw_impulse * 0.8, 0.0, 1.0)
 	for index: int in range(_finger_bones.size()):
 		var bone_idx: int = _finger_bones[index]
 		if bone_idx < 0:
 			continue
-		var hand_grip: float = grip_blend
-		if _safe_carrying:
-			var right_finger: bool = index < 15
-			hand_grip = grip_blend if solo_safe_pull or (right_finger and safe_right_hand) or (not right_finger and safe_left_hand) else 0.0
-		if hand_grip > 0.0:
-			var curl: float = deg_to_rad(FINGER_CURLS[index] * 78.0 * hand_grip)
-			_set_bone_rotation(bone_idx, Vector3(curl, 0.0, 0.0), hand_grip)
+		var is_right_finger: bool = index < 15
+		var finger_idx_in_hand: int = index % 15
+		var hand_taunting: bool = do_right_taunt if is_right_finger else do_left_taunt
+
+		if hand_taunting and _taunt_weight > 0.001:
+			var taunt_rot: Vector3 = TAUNT_FINGER_ROTATIONS[finger_idx_in_hand]
+			if not is_right_finger:
+				taunt_rot.y = -taunt_rot.y
+				taunt_rot.z = -taunt_rot.z
+			var normal_curl: float = deg_to_rad(FINGER_CURLS[index % FINGER_CURLS.size()] * 78.0 * grip_blend)
+			var normal_rot := Vector3(normal_curl, 0.0, 0.0)
+			var blended_rot: Vector3 = normal_rot.lerp(taunt_rot, _taunt_weight)
+			var finger_weight: float = maxf(grip_blend, _taunt_weight)
+			_set_finger_bone_rotation(bone_idx, blended_rot, finger_weight)
+		else:
+			var hand_grip: float = grip_blend
+			if _safe_carrying:
+				hand_grip = grip_blend if solo_safe_pull or (is_right_finger and safe_right_hand) or (not is_right_finger and safe_left_hand) else 0.0
+			if hand_grip > 0.0:
+				var curl: float = deg_to_rad(FINGER_CURLS[index % FINGER_CURLS.size()] * 78.0 * hand_grip)
+				_set_finger_bone_rotation(bone_idx, Vector3(curl, 0.0, 0.0), hand_grip)
+
+
+func _set_finger_bone_rotation(bone_idx: int, local_euler: Vector3, weight: float) -> void:
+	if bone_idx < 0:
+		return
+	var rest_q := _skeleton.get_bone_rest(bone_idx).basis.get_rotation_quaternion()
+	var local_q := Basis.from_euler(local_euler).get_rotation_quaternion()
+	var target_q := rest_q * local_q
+	var animation_q := _skeleton.get_bone_pose_rotation(bone_idx)
+	_skeleton.set_bone_pose_rotation(bone_idx, animation_q.slerp(target_q, weight))
 
 
 func _set_bone_rotation(bone_idx: int, target_euler: Vector3, weight: float) -> void:
@@ -365,9 +519,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("reload"):
 		if _pistol != null:
 			_pistol.reload()
-	elif event.is_action_pressed("toggle_fire_mode"):
+	elif (event.is_action_pressed("taunt") or event.is_action_pressed("toggle_fire_mode")) and not event.is_echo():
 		if _pistol != null:
 			show_interaction_message("AUTO" if _pistol.toggle_automatic() else "SEMI")
+		_request_taunt()
+	elif event.is_action_released("taunt") or event.is_action_released("toggle_fire_mode"):
+		if taunt_mode == TauntTriggerMode.HOLD:
+			_request_cancel_taunt()
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_look_yaw = wrapf(_look_yaw - event.relative.x * mouse_sensitivity, -PI, PI)
 		_look_pitch = clampf(
@@ -574,6 +732,9 @@ func _die() -> void:
 	if _is_dead:
 		return
 	_is_dead = true
+	_taunt_timer = 0.0
+	_taunt_weight = 0.0
+	_is_taunting = false
 	velocity = Vector3.ZERO
 	_collision_shape().set_deferred("disabled", true)
 	for hitbox: Node in get_node("DamageHitboxes").get_children():
@@ -610,6 +771,56 @@ func _request_throw() -> void:
 		server_throw()
 
 
+func server_taunt() -> void:
+	if _is_network_active():
+		_rpc_play_taunt.rpc()
+	else:
+		_start_taunt()
+
+
+func server_cancel_taunt() -> void:
+	if _is_network_active():
+		_rpc_cancel_taunt.rpc()
+	else:
+		_cancel_taunt()
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_play_taunt() -> void:
+	_start_taunt()
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_cancel_taunt() -> void:
+	_cancel_taunt()
+
+
+func _start_taunt() -> void:
+	if _is_dead:
+		return
+	_taunt_timer = TAUNT_DURATION
+	_is_taunting = true
+
+
+func _cancel_taunt() -> void:
+	_taunt_timer = 0.0
+	_is_taunting = false
+
+
+func _request_taunt() -> void:
+	_start_taunt()
+	var network_world: NetworkWorld = _network_world()
+	if network_world != null and _is_network_active():
+		network_world.request_taunt()
+
+
+func _request_cancel_taunt() -> void:
+	_cancel_taunt()
+	var network_world: NetworkWorld = _network_world()
+	if network_world != null and _is_network_active():
+		network_world.request_cancel_taunt()
+
+
 func _request_reset() -> void:
 	var network_world: NetworkWorld = _network_world()
 	if network_world != null and _is_network_active():
@@ -641,6 +852,9 @@ func server_reset_to_spawn() -> void:
 	_carry_weight = 0.0
 	_throw_time = 0.0
 	_reach_time = 0.0
+	_taunt_timer = 0.0
+	_taunt_weight = 0.0
+	_is_taunting = false
 	_safe_handle = null
 	global_transform = _spawn_transform
 	camera.rotation = _spawn_camera_rotation
