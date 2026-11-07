@@ -15,8 +15,8 @@ document assumes is present.
 - The local player can move, look, sprint, jump, reset and interact.
 - Sprint uses the imported CoolGuy run animation rather than retiming the walk
   cycle.
-- An offline pistol stand, pickup, supplied firing/reload effects, and
-  character hitbox raycasts are present; weapon networking is not implemented.
+- The offline pistol supports pickup, free aim, aiming down sights with right
+  mouse, firing and reload effects, and character hitbox raycasts.
 - The diamond can be picked up, carried physically, dropped, thrown and
   recovered if lost.
 - The oversized safe has two interactable handles, collision-aware scripted

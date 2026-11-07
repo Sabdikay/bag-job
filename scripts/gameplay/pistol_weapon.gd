@@ -5,6 +5,7 @@ signal ammo_changed(ammo: int, magazine_size: int)
 signal hit_confirmed(body_part: String)
 
 @onready var pistol: CartoonPistol = $CartoonPistol
+@onready var iron_sight: Marker3D = $IronSight
 @onready var shot_audio: AudioStreamPlayer3D = $ShotAudio
 @onready var cocking_audio: AudioStreamPlayer3D = $CockingAudio
 @onready var loading_audio: AudioStreamPlayer3D = $LoadingAudio

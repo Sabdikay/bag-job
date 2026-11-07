@@ -61,10 +61,16 @@ the diamond is on the first display to the right.
 ## Offline pistol
 
 The pistol stand is near the jewelry display. Aim at it and press **E** to
-equip the pistol. While equipped, **Left mouse** fires, **R** reloads, and
-**F** toggles semi-automatic/automatic fire. The supplied pistol effects and
-animations are active. Shooting raycasts against character damage hitboxes and
-reports the hit body part; it does not yet apply health or death state.
+equip the pistol. Small mouse movements aim the barrel on screen. Keep moving
+the mouse past the edge of that range to turn the camera. Hold **right click**
+to line up the iron sights with a slight zoom, then release to return to free
+aim. **Left click** fires along the barrel, **R** reloads, and **F** toggles
+semi-automatic/automatic fire.
+
+To check free aim, face a wall, move the barrel off-center and fire. Confirm
+the impact follows the barrel. Keep moving the mouse in the same direction
+until the camera turns. Hold and release **right click** to check both aiming
+transitions.
 
 The wrapper scales the model to approximately 0.62 m wide and 0.26 m high.
 It is a 0.75 kg `RigidBody3D` with a 17-point convex collision matching the
@@ -104,13 +110,14 @@ Acceptance criteria:
 | Input | Action |
 | --- | --- |
 | W / A / S / D | Walk |
-| Mouse | Look |
+| Mouse | Look, or aim the barrel and turn the camera while armed |
 | Shift | Sprint |
 | Space | Jump |
-| R | Drop a held diamond and return to the start |
-| E | Pick up the aimed-at diamond / drop the held diamond |
+| R | Reload while armed, or drop a held diamond and return to the start |
+| E | Interact with the aimed-at object or drop the held diamond |
 | Esc | Release the mouse |
-| Left click | Throw a held diamond / capture the released mouse |
+| Left click | Fire while armed, throw a held diamond, or capture the released mouse |
+| Right click (hold) | Aim down the pistol sights |
 
 Movement keys use physical key positions, so the same positions work with
 Russian and English keyboard layouts. The local camera shows a pickup prompt

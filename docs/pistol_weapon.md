@@ -1,13 +1,14 @@
 # Offline pistol prototype
 
-The showroom now contains a small pistol stand near the jewelry display. The
-local player can look at it, press **E** to take the pistol, and the weapon is
-reparented to the first-person camera mount so it appears in the player's
-hands. It is enlarged for first-person readability, and its documented `-Z`
-muzzle axis follows the camera aim. The player can then use the provided pistol
-animations and effects:
+Look at the pistol stand near the jewelry display and press **E** to equip
+the pistol. Small mouse movements aim the barrel within a limited area on
+screen. The camera turns when the barrel reaches the edge of that area.
+Shots follow the direction of the muzzle in both aiming modes. The interaction
+crosshair is hidden while the pistol is equipped.
 
-- **Left mouse** — fire; hold for automatic fire after toggling the mode
+- **Left mouse** — fire, or hold for automatic fire after toggling the mode
+- **Right mouse** — hold to line up the iron sights with a slight zoom, then
+  release to return to free aim
 - **R** — reload while armed, reset while unarmed
 - **F** — toggle semi-automatic/automatic mode
 

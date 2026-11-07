@@ -11,6 +11,9 @@ script = ExtResource("1_weapon")
 
 [node name="CartoonPistol" parent="." instance=ExtResource("2_pistol")]
 
+[node name="IronSight" type="Marker3D" parent="."]
+position = Vector3(0, 0.0947, 0.0171)
+
 [node name="ShotAudio" type="AudioStreamPlayer3D" parent="."]
 stream = ExtResource("3_shot")
 volume_db = 3.0

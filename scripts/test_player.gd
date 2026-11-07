@@ -11,6 +11,7 @@ signal player_died()
 @export var acceleration: float = 20.0
 @export var jump_speed: float = 4.5
 @export var mouse_sensitivity: float = 0.002
+@export var interaction_crosshair: Control
 @export var sprint_animation_speed: float = 1.0
 @export var owner_peer_id: int = 1
 @export var maximum_health: float = 100.0
@@ -19,7 +20,7 @@ signal player_died()
 @onready var interaction_ray: RayCast3D = $Camera3D/InteractionRay
 @onready var interaction_prompt: Label = $InteractionUI/InteractionPrompt
 @onready var loot_carrier: LootCarrier = get_node_or_null("Camera3D/LootCarrier") as LootCarrier
-@onready var pistol_mount: Node3D = get_node_or_null("Camera3D/PistolMount") as Node3D
+@onready var pistol_mount: PistolAim = get_node_or_null("Camera3D/PistolMount") as PistolAim
 
 const THROW_DURATION: float = 0.35
 const REACH_DURATION: float = 0.32
@@ -35,22 +36,29 @@ enum TauntTriggerMode { TIMED, HOLD }
 @export var taunt_hand: TauntHand = TauntHand.BOTH
 @export var taunt_mode: TauntTriggerMode = TauntTriggerMode.TIMED
 
-var TAUNT_FINGER_ROTATIONS: Array[Vector3] = [
-	Vector3(0.35, -0.20, -0.75),  # ThumbMetacarpal (swings up & across index)
-	Vector3(0.65, 0.10, -0.15),   # ThumbProximal (wraps over index knuckle)
-	Vector3(1.05, 0.0, 0.0),      # ThumbDistal (locks flat over index)
-	Vector3(1.45, 0.0, 0.12),     # IndexProximal (curls + converges toward middle)
-	Vector3(1.65, 0.0, 0.0),      # IndexIntermediate (tight curl)
-	Vector3(1.45, 0.0, 0.0),      # IndexDistal (curls into palm)
-	Vector3(0.04, 0.0, 0.0),      # MiddleProximal (natural slight forward bend)
-	Vector3(0.08, 0.0, 0.0),      # MiddleIntermediate (organic curve like GTA V)
-	Vector3(0.06, 0.0, 0.0),      # MiddleDistal (gentle tip curve)
-	Vector3(1.50, 0.0, 0.35),     # RingProximal (tight curl + converges toward middle)
-	Vector3(1.75, 0.0, 0.0),      # RingIntermediate (tight curl)
-	Vector3(1.55, 0.0, 0.0),      # RingDistal (curls into palm)
-	Vector3(1.65, 0.0, 0.75),     # LittleProximal (tight curl + hugs ring finger)
-	Vector3(1.85, 0.0, 0.0),      # LittleIntermediate (tight curl)
-	Vector3(1.65, 0.0, 0.0),      # LittleDistal (curls into palm)
+const TAUNT_FINGER_ROTATIONS: Array[Vector3] = [
+	# Right-hand offsets from the rig's rest pose, in finger bone order.
+	# The finger hinges flex toward the palm along negative local X.
+	# Thumb crosses over the folded index finger.
+	Vector3(-0.44, 0.01, -0.46),
+	Vector3(-0.29, 0.02, -0.64),
+	Vector3(-0.02, 0.0, -0.19),
+	# Index
+	Vector3(-1.40, 0.0, -0.09),
+	Vector3(-1.50, 0.0, 0.0),
+	Vector3(-0.78, 0.0, 0.0),
+	# Middle extends against the rig's natural resting curl.
+	Vector3(0.19, 0.0, 0.025),
+	Vector3(0.17, 0.0, 0.0),
+	Vector3(0.21, 0.0, 0.0),
+	# Ring
+	Vector3(-1.24, 0.0, 0.11),
+	Vector3(-1.50, 0.0, 0.0),
+	Vector3(-0.77, 0.0, 0.0),
+	# Little
+	Vector3(-1.29, 0.0, 0.20),
+	Vector3(-1.50, 0.0, 0.0),
+	Vector3(-0.80, 0.0, 0.0),
 ]
 const FINGER_BONE_NAMES: Array[StringName] = [
 	&"RightThumbMetacarpal", &"RightThumbProximal", &"RightThumbDistal",
@@ -168,6 +176,8 @@ func configure_network_owner(peer_id: int) -> void:
 	camera.current = _is_local_player
 	interaction_ray.enabled = _is_local_player or (multiplayer_api != null and multiplayer_api.is_server())
 	interaction_prompt.visible = false
+	if interaction_crosshair != null:
+		interaction_crosshair.visible = not _is_local_player or _pistol == null
 
 
 func _on_carry_state_changed(is_carrying: bool) -> void:
@@ -193,6 +203,8 @@ func _process(delta: float) -> void:
 	_interaction_message_time = maxf(0.0, _interaction_message_time - delta)
 	if _interaction_message_time <= 0.0:
 		_interaction_message = ""
+	if _is_local_player and _pistol != null:
+		pistol_mount.update_pose(delta, _is_aiming_pistol())
 	_update_arm_animation(delta)
 	_update_hand_ik()
 
@@ -325,31 +337,32 @@ func _update_arm_animation(delta: float) -> void:
 	var l_hand_yaw: float = 10.0
 	var l_hand_roll: float = -10.0
 
-	# Taunt arm angles (GTA V style: raised high in front of camera at chest/chin height)
-	var t_r_upper_pitch: float = 112.0 + rad_to_deg(look_pitch) * 0.85
-	var t_r_upper_yaw: float = -32.0
-	var t_r_upper_roll: float = -70.0
+	# Bring the hands toward the center so both thumbs fit in the first-person view.
+	var t_r_upper_pitch: float = 111.0 + rad_to_deg(look_pitch) * 0.85
+	var t_r_upper_yaw: float = -28.0
+	var t_r_upper_roll: float = -63.0
 
-	var t_r_lower_pitch: float = 16.0
-	var t_r_lower_yaw: float = 0.0
-	var t_r_lower_roll: float = 5.0
+	# Share the half-turn between the forearm and wrist to show the palms.
+	var t_r_lower_pitch: float = -4.8
+	var t_r_lower_yaw: float = 88.6
+	var t_r_lower_roll: float = 16.1
 
-	var t_r_hand_pitch: float = -12.0
-	var t_r_hand_yaw: float = -48.0
-	var t_r_hand_roll: float = -22.0
+	var t_r_hand_pitch: float = 21.3
+	var t_r_hand_yaw: float = 36.9
+	var t_r_hand_roll: float = 19.0
 
 	# Left arm taunt angles (mirrored across sagittal plane)
-	var t_l_upper_pitch: float = 112.0 + rad_to_deg(look_pitch) * 0.85
-	var t_l_upper_yaw: float = 32.0
-	var t_l_upper_roll: float = 70.0
+	var t_l_upper_pitch: float = t_r_upper_pitch
+	var t_l_upper_yaw: float = -t_r_upper_yaw
+	var t_l_upper_roll: float = -t_r_upper_roll
 
-	var t_l_lower_pitch: float = 16.0
-	var t_l_lower_yaw: float = 0.0
-	var t_l_lower_roll: float = -5.0
+	var t_l_lower_pitch: float = t_r_lower_pitch
+	var t_l_lower_yaw: float = -t_r_lower_yaw
+	var t_l_lower_roll: float = -t_r_lower_roll
 
-	var t_l_hand_pitch: float = -12.0
-	var t_l_hand_yaw: float = 48.0
-	var t_l_hand_roll: float = 22.0
+	var t_l_hand_pitch: float = t_r_hand_pitch
+	var t_l_hand_yaw: float = -t_r_hand_yaw
+	var t_l_hand_roll: float = -t_r_hand_roll
 
 	var carry_pose_weight: float = 1.0 if _safe_carrying else _carry_weight
 	var arm_blend: float = clampf(maxf(carry_pose_weight, reach_impulse * 0.75) + throw_impulse, 0.0, 1.0)
@@ -527,15 +540,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		if taunt_mode == TauntTriggerMode.HOLD:
 			_request_cancel_taunt()
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		_look_yaw = wrapf(_look_yaw - event.relative.x * mouse_sensitivity, -PI, PI)
+		var look_delta: Vector2 = -event.relative * mouse_sensitivity
+		if _pistol != null:
+			look_delta = pistol_mount.apply_look(look_delta, _is_aiming_pistol())
+		_look_yaw = wrapf(_look_yaw + look_delta.x, -PI, PI)
 		_look_pitch = clampf(
-			_look_pitch - event.relative.y * mouse_sensitivity,
+			_look_pitch + look_delta.y,
 			deg_to_rad(-85.0),
 			deg_to_rad(85.0)
 		)
 		# Local look prediction keeps mouse input responsive; the host remains authoritative.
 		rotation.y = _look_yaw
 		camera.rotation.x = _look_pitch
+
+
+func _is_aiming_pistol() -> bool:
+	return not _is_dead and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed(&"aim")
 
 
 func _physics_process(delta: float) -> void:
@@ -697,20 +717,14 @@ func server_interact(target: Node3D) -> void:
 func equip_pistol(weapon: PistolWeapon) -> void:
 	if not multiplayer.is_server() or not is_instance_valid(weapon):
 		return
-	if _pistol != null:
+	if _pistol != null or pistol_mount == null:
 		return
-	var pickup := weapon.get_parent()
-	if pickup != null:
-		pickup.remove_child(weapon)
-	pistol_mount.add_child(weapon)
-	pistol_mount.visible = true
-	weapon.transform = Transform3D(
-		Basis.from_euler(Vector3(deg_to_rad(-8.0), 0.0, deg_to_rad(2.0))).scaled(Vector3.ONE * 1.65),
-		Vector3(0.28, -0.28, -0.62)
-	)
+	pistol_mount.mount_weapon(weapon)
 	weapon.activate(self)
 	weapon.hit_confirmed.connect(_on_pistol_hit)
 	_pistol = weapon
+	if _is_local_player and interaction_crosshair != null:
+		interaction_crosshair.hide()
 	pistol_equipped.emit()
 	show_interaction_message("Pistol equipped")
 
@@ -858,6 +872,8 @@ func server_reset_to_spawn() -> void:
 	_safe_handle = null
 	global_transform = _spawn_transform
 	camera.rotation = _spawn_camera_rotation
+	if _pistol != null:
+		pistol_mount.reset_aim()
 	velocity = Vector3.ZERO
 
 

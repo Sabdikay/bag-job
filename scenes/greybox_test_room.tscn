@@ -873,8 +873,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 7.5)
 [node name="PartnerSpawn" type="Marker3D" parent="." unique_id=461353063]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.05, 7.5)
 
-[node name="TestPlayer" parent="." unique_id=2045697598 instance=ExtResource("1_player")]
+[node name="TestPlayer" parent="." unique_id=2045697598 node_paths=PackedStringArray("interaction_crosshair") instance=ExtResource("1_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.30816188, 0.39926654, 7.199453)
+interaction_crosshair = NodePath("../HUD/Overlay/Crosshair")
 
 [node name="Officer" parent="." unique_id=348798839 instance=ExtResource("3_officer")]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -2.2, 0, 6.7)
@@ -974,7 +975,7 @@ grow_vertical = 0
 theme_override_colors/font_color = Color(0.78, 0.82, 0.83, 1)
 theme_override_font_sizes/font_size = 16
 text = "W A S D  Move     MOUSE  Look     SHIFT  Sprint     SPACE  Jump
-E  Pick up / drop     LMB  Throw     R  Reset     ESC  Release mouse     CLICK  Recapture"
+E  Interact     LMB  Fire / throw     RMB  Aim (hold)     R  Reload / reset     ESC  Release mouse     CLICK  Recapture"
 
 [node name="Scope" type="Label" parent="HUD/Overlay" unique_id=2130391049]
 layout_mode = 0
