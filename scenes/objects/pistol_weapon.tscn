@@ -14,6 +14,14 @@ script = ExtResource("1_weapon")
 [node name="IronSight" type="Marker3D" parent="."]
 position = Vector3(0, 0.0947, 0.0171)
 
+[node name="RightHandGrip" type="Marker3D" parent="."]
+position = Vector3(0.027, -0.009, 0.019)
+rotation = Vector3(-1.43117, 0, 0)
+
+[node name="LeftHandGrip" type="Marker3D" parent="."]
+position = Vector3(-0.032, -0.025, 0.011)
+rotation = Vector3(-1.309, -0.349066, 0.0872665)
+
 [node name="ShotAudio" type="AudioStreamPlayer3D" parent="."]
 stream = ExtResource("3_shot")
 volume_db = 3.0

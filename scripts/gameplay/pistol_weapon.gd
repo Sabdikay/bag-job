@@ -6,6 +6,8 @@ signal hit_confirmed(body_part: String)
 
 @onready var pistol: CartoonPistol = $CartoonPistol
 @onready var iron_sight: Marker3D = $IronSight
+@onready var right_hand_grip: Marker3D = $RightHandGrip
+@onready var left_hand_grip: Marker3D = $LeftHandGrip
 @onready var shot_audio: AudioStreamPlayer3D = $ShotAudio
 @onready var cocking_audio: AudioStreamPlayer3D = $CockingAudio
 @onready var loading_audio: AudioStreamPlayer3D = $LoadingAudio
@@ -14,6 +16,7 @@ signal hit_confirmed(body_part: String)
 
 var _owner: CharacterBody3D
 var _active: bool = false
+var _grip_attachment: BoneAttachment3D
 var _impact_pool: Array[MeshInstance3D] = []
 var _impact_index: int = 0
 var _active_casings: Array[RigidBody3D] = []
@@ -35,6 +38,12 @@ const CASING_LIFETIME := 12.0
 
 
 func _ready() -> void:
+	# The frame moves with both recoil and the reload animation.
+	var frame := pistol.find_child("PistolFrame", true, false) as Node3D
+	if frame != null:
+		right_hand_grip.reparent(frame, false)
+		left_hand_grip.reparent(frame, false)
+		_grip_attachment = frame.get_parent() as BoneAttachment3D
 	pistol.gun_kick = true
 	pistol.fired.connect(_on_fired)
 	pistol.shell_ejected.connect(_on_shell_ejected)
@@ -53,6 +62,12 @@ func activate(actor: CharacterBody3D) -> void:
 
 func is_active() -> bool:
 	return _active and is_instance_valid(_owner)
+
+
+func sync_hand_grips() -> void:
+	# IK samples the current animation before the deferred attachment update.
+	if _grip_attachment != null:
+		_grip_attachment.on_skeleton_update()
 
 
 func pull_trigger() -> void:

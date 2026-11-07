@@ -4,13 +4,19 @@ Look at the pistol stand near the jewelry display and press **E** to equip
 the pistol. Small mouse movements aim the barrel within a limited area on
 screen. The camera turns when the barrel reaches the edge of that area.
 Shots follow the direction of the muzzle in both aiming modes. The interaction
-crosshair is hidden while the pistol is equipped.
+crosshair is hidden while the pistol is drawn.
+
+The first-person view uses CoolGuy's hands and sleeves. The right hand grips
+the pistol and the left supports it through free aim, aiming down sights and
+recoil. During the supplied reload animation both hands follow the frame while
+the magazine animates. Carrying the diamond or safe stows the pistol and frees
+both hands. The pistol returns when the carry ends.
 
 - **Left mouse** — fire, or hold for automatic fire after toggling the mode
 - **Right mouse** — hold to line up the iron sights with a slight zoom, then
   release to return to free aim
-- **R** — reload while armed, reset while unarmed
-- **F** — toggle semi-automatic/automatic mode
+- **R** — reload with the pistol drawn, otherwise reset
+- **F** — toggle semi-automatic/automatic mode with the pistol drawn
 
 The pistol uses the supplied `Idle`, `Shoot`, `ShootRapid`, `Reload`, and
 `DryFire` clips, muzzle flash, recoil, and shell ejection. Firing performs a

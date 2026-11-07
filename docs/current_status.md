@@ -17,6 +17,8 @@ document assumes is present.
   cycle.
 - The offline pistol supports pickup, free aim, aiming down sights with right
   mouse, firing and reload effects, and character hitbox raycasts.
+- The pistol uses CoolGuy's hands and sleeves in a first-person view. Both
+  hands follow the weapon, and carrying the diamond or safe stows it.
 - The diamond can be picked up, carried physically, dropped, thrown and
   recovered if lost.
 - The oversized safe has two interactable handles, collision-aware scripted
@@ -38,8 +40,8 @@ document assumes is present.
 - Replication of carry presentation, extraction, score or run state.
 - Multiplayer weapon replication, health, death, and weapon damage state.
 - Packaged two-machine multiplayer validation.
-- A dedicated first-person arms viewmodel. The current full-body procedural
-  arms cannot follow extreme camera pitch without visual artifacts.
+- A dedicated first-person arms viewmodel for unarmed actions and carrying.
+- Separate hand motion to handle the pistol magazine during reload.
 
 ## Known decisions and constraints
 
@@ -60,8 +62,8 @@ document assumes is present.
 - M0 clean-clone verification is not recorded for all three developers.
 - `scenes/greybox_test_room.tscn` is the active vertical slice while the older
   `scenes/main.tscn` and `scenes/levels/test_room.tscn` path still exists.
-- The full-body player mesh is also used for first-person presentation. A
-  dedicated viewmodel is needed before polishing pickup/carry animations.
+- Unarmed and carry actions still use the full-body player mesh in first
+  person, which can cause visual artifacts at extreme camera pitch.
 - Steam behavior remains unverified on two real accounts/machines. The local
   Catalina fallback runtime cannot certify the Godot 4.7 GDExtension.
 

@@ -78,6 +78,37 @@ func _check_aim(room: Node) -> void:
 	mount.update_pose(1.0, false)
 	_check(mount.position.is_equal_approx(hip_position) and is_equal_approx(camera.fov, base_fov), "Releasing aim restores the hip pose and FOV")
 	_check(mount.apply_look(small_motion, false).is_zero_approx(), "Free aim resumes after release")
+	await _check_grip(room, player, mount, weapon)
+
+
+func _check_grip(room: Node, player: CharacterBody3D, mount: PistolAim, weapon: PistolWeapon) -> void:
+	var hands := mount.get_node_or_null("../PistolHands") as PistolHands
+	_check(hands != null and hands.visible, "Drawing the pistol shows the first-person arms")
+	if hands == null:
+		return
+	var skeleton := hands.get_node("Skeleton3D") as Skeleton3D
+	var right_wrist := skeleton.find_bone(&"RightHand")
+	var left_wrist := skeleton.find_bone(&"LeftHand")
+	var wrist_errors: Array[Vector2] = []
+	var capture_wrist_error := func() -> void:
+		var right := skeleton.to_global(skeleton.get_bone_global_pose(right_wrist).origin)
+		var left := skeleton.to_global(skeleton.get_bone_global_pose(left_wrist).origin)
+		wrist_errors.append(Vector2(right.distance_to(weapon.right_hand_grip.global_position), left.distance_to(weapon.left_hand_grip.global_position)))
+	skeleton.skeleton_updated.connect(capture_wrist_error, CONNECT_ONE_SHOT)
+	await process_frame
+	await process_frame
+	_check(not wrist_errors.is_empty() and wrist_errors[0].x < 0.01 and wrist_errors[0].y < 0.01, "Both wrists follow the pistol in free aim")
+	var safe := room.get_node("Props/Safe") as CarryableSafe
+	var handle := safe.get_handle(&"RightHandle")
+	player.global_position = handle.global_position - Vector3.UP
+	_check(safe.request_handle(player, handle), "The armed player can take a safe handle")
+	await process_frame
+	await process_frame
+	_check(not mount.visible and not hands.visible, "Carrying stows the pistol and releases the grip")
+	safe.release_carrier(player)
+	await process_frame
+	await process_frame
+	_check(mount.visible and hands.visible, "Releasing the safe restores the two-handed pistol grip")
 
 
 func _check(condition: bool, message: String) -> void:

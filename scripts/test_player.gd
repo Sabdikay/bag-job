@@ -123,6 +123,7 @@ var _server_jump_was_pressed: bool = false
 var _look_yaw: float = 0.0
 var _look_pitch: float = 0.0
 var _pistol: PistolWeapon
+var _pistol_hands: PistolHands
 var _health: float
 var _is_dead: bool = false
 var _death_tween: Tween
@@ -177,7 +178,7 @@ func configure_network_owner(peer_id: int) -> void:
 	interaction_ray.enabled = _is_local_player or (multiplayer_api != null and multiplayer_api.is_server())
 	interaction_prompt.visible = false
 	if interaction_crosshair != null:
-		interaction_crosshair.visible = not _is_local_player or _pistol == null
+		interaction_crosshair.visible = not _is_local_player or not _is_pistol_drawn()
 
 
 func _on_carry_state_changed(is_carrying: bool) -> void:
@@ -203,10 +204,41 @@ func _process(delta: float) -> void:
 	_interaction_message_time = maxf(0.0, _interaction_message_time - delta)
 	if _interaction_message_time <= 0.0:
 		_interaction_message = ""
-	if _is_local_player and _pistol != null:
-		pistol_mount.update_pose(delta, _is_aiming_pistol())
+	_update_pistol_presentation(delta)
 	_update_arm_animation(delta)
 	_update_hand_ik()
+
+
+func _update_pistol_presentation(delta: float) -> void:
+	if _pistol == null:
+		return
+	var drawn := _is_pistol_drawn()
+	if not drawn and pistol_mount.visible:
+		_pistol.release_trigger()
+		pistol_mount.reset_aim()
+	pistol_mount.visible = drawn
+	if _is_local_player and interaction_crosshair != null:
+		interaction_crosshair.visible = not drawn
+	var show_hands := drawn and _is_local_player
+	if show_hands:
+		pistol_mount.update_pose(delta, _is_aiming_pistol())
+	if _pistol_hands != null:
+		if _pistol_hands.visible != show_hands:
+			_pistol_hands.set_drawn(show_hands)
+		if show_hands:
+			_pistol_hands.follow(_pistol)
+
+
+func _setup_pistol_hands() -> void:
+	var body_hands := find_child("CH_Hands", true, false) as MeshInstance3D
+	var body_sweater := find_child("CH_Sweater", true, false) as MeshInstance3D
+	if _skeleton == null or body_hands == null or body_sweater == null:
+		return
+	_pistol_hands = PistolHands.new()
+	_pistol_hands.name = "PistolHands"
+	camera.add_child(_pistol_hands)
+	_pistol_hands.setup(_skeleton, body_hands, body_sweater)
+	_pistol_hands.set_drawn(false)
 
 
 func _setup_hand_ik() -> void:
@@ -372,13 +404,8 @@ func _update_arm_animation(delta: float) -> void:
 	var right_blend: float = 0.0 if _safe_carrying else arm_blend
 	var left_blend: float = 0.0 if _safe_carrying else arm_blend
 
-	# Determine active taunt hand: if pistol is in right hand, taunt with left hand
-	var effective_hand: TauntHand = taunt_hand
-	if _pistol != null and (effective_hand == TauntHand.RIGHT or effective_hand == TauntHand.BOTH):
-		effective_hand = TauntHand.LEFT
-
-	var do_right_taunt: bool = _taunt_weight > 0.001 and (effective_hand == TauntHand.RIGHT or effective_hand == TauntHand.BOTH) and not (_safe_carrying and (safe_right_hand or solo_safe_pull))
-	var do_left_taunt: bool = _taunt_weight > 0.001 and (effective_hand == TauntHand.LEFT or effective_hand == TauntHand.BOTH) and not (_safe_carrying and (safe_left_hand or solo_safe_pull))
+	var do_right_taunt: bool = _taunt_weight > 0.001 and (taunt_hand == TauntHand.RIGHT or taunt_hand == TauntHand.BOTH) and not (_safe_carrying and (safe_right_hand or solo_safe_pull))
+	var do_left_taunt: bool = _taunt_weight > 0.001 and (taunt_hand == TauntHand.LEFT or taunt_hand == TauntHand.BOTH) and not (_safe_carrying and (safe_left_hand or solo_safe_pull))
 
 	# Blend right arm rotations
 	var final_r_upper_rot: Vector3
@@ -502,13 +529,14 @@ func _hide_local_head_meshes() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not _is_local_player or _is_dead:
 		return
+	var pistol_drawn := _is_pistol_drawn()
 	if event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-			elif _pistol != null:
+			elif pistol_drawn:
 				_pistol.pull_trigger()
 			else:
 				_request_throw()
@@ -516,7 +544,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _pistol != null:
 			_pistol.release_trigger()
 	elif event.is_action_pressed("reset_position"):
-		if _pistol != null:
+		if pistol_drawn:
 			_pistol.reload()
 		else:
 			_request_reset()
@@ -524,24 +552,25 @@ func _unhandled_input(event: InputEvent) -> void:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			_request_interaction()
 	elif event.is_action_pressed("shoot"):
-		if _pistol != null:
+		if pistol_drawn:
 			_pistol.pull_trigger()
 	elif event.is_action_released("shoot"):
 		if _pistol != null:
 			_pistol.release_trigger()
 	elif event.is_action_pressed("reload"):
-		if _pistol != null:
+		if pistol_drawn:
 			_pistol.reload()
 	elif (event.is_action_pressed("taunt") or event.is_action_pressed("toggle_fire_mode")) and not event.is_echo():
-		if _pistol != null:
+		if pistol_drawn:
 			show_interaction_message("AUTO" if _pistol.toggle_automatic() else "SEMI")
-		_request_taunt()
+		else:
+			_request_taunt()
 	elif event.is_action_released("taunt") or event.is_action_released("toggle_fire_mode"):
 		if taunt_mode == TauntTriggerMode.HOLD:
 			_request_cancel_taunt()
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var look_delta: Vector2 = -event.relative * mouse_sensitivity
-		if _pistol != null:
+		if pistol_drawn:
 			look_delta = pistol_mount.apply_look(look_delta, _is_aiming_pistol())
 		_look_yaw = wrapf(_look_yaw + look_delta.x, -PI, PI)
 		_look_pitch = clampf(
@@ -554,8 +583,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		camera.rotation.x = _look_pitch
 
 
+func _is_pistol_drawn() -> bool:
+	return _pistol != null and not _is_dead and not _safe_carrying and not _is_carrying
+
+
 func _is_aiming_pistol() -> bool:
-	return not _is_dead and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed(&"aim")
+	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed(&"aim")
 
 
 func _physics_process(delta: float) -> void:
@@ -723,8 +756,9 @@ func equip_pistol(weapon: PistolWeapon) -> void:
 	weapon.activate(self)
 	weapon.hit_confirmed.connect(_on_pistol_hit)
 	_pistol = weapon
-	if _is_local_player and interaction_crosshair != null:
-		interaction_crosshair.hide()
+	if _is_local_player:
+		_setup_pistol_hands()
+	_update_pistol_presentation(0.0)
 	pistol_equipped.emit()
 	show_interaction_message("Pistol equipped")
 
