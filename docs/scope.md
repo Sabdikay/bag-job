@@ -27,8 +27,8 @@ Getting the valuables out is harder than stealing them.
 - One route decision and one pressure source
 - One extraction zone
 - Results and retry
-- An offline-only pistol interaction slice for testing supplied weapon
-  presentation and character hitbox raycasts
+- A pistol interaction slice with host firing and a shared armed walk for
+  co-op presentation
 
 ## Excluded from the prototype
 
@@ -38,8 +38,9 @@ Getting the valuables out is harder than stealing them.
 - Global photo uploads and automatic video generation
 
 The pistol slice is an explicit exception to the earlier prototype exclusion
-of advanced weapons. It does not expand the multiplayer scope: weapon
-replication, health, death, and progression remain excluded.
+of advanced weapons. Multiplayer weapon presentation covers the drawn state,
+locomotion and aim. Guest firing, ammo, health, death and progression remain
+excluded.
 
 ## Technical direction
 

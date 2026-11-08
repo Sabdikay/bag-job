@@ -89,6 +89,16 @@ func release_trigger() -> void:
 	_held = false
 
 
+func reset_state() -> void:
+	_held = false
+	_reloading = false
+	_cooldown = 0.0
+	ammo = magazine_size
+	anim.speed_scale = 1.0
+	anim.stop()
+	anim.play("Idle")
+
+
 func fire() -> bool:
 	if _reloading or _cooldown > 0.0:
 		return false

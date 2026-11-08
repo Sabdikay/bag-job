@@ -4,7 +4,7 @@ extends Node3D
 
 const MAX_PLAYERS: int = 4
 const DEVELOPMENT_APP_ID: int = 480
-const PROTOCOL: String = "bag-job-w2-v1"
+const PROTOCOL: String = "bag-job-w2-v3"
 const LOBBY_TYPE_FRIENDS_ONLY: int = 1
 const LOBBY_COMPARISON_EQUAL: int = 0
 const CHAT_ROOM_ENTER_SUCCESS: int = 1
@@ -16,6 +16,7 @@ const DEFAULT_PORT: int = 7777
 
 @onready var _menu: CanvasLayer = $ConnectionMenu
 @onready var _host_player: CharacterBody3D = $TestPlayer
+@onready var _pistol_stand: PistolPickup = get_node_or_null("Props/PistolStand") as PistolPickup
 
 var _steam: Object
 var _steam_peer: MultiplayerPeer
@@ -31,6 +32,7 @@ func _ready() -> void:
 	_attach_transform_synchronizer(_host_player, 1)
 	_attach_world_synchronizer($Props/Safe, [&".:position", &".:rotation"])
 	_attach_world_synchronizer($Props/Brilliant, [&".:position", &".:rotation"])
+	_attach_world_synchronizer(_pistol_stand, [&".:taken"], SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	_peer_players[1] = _host_player
 	_connect_multiplayer_signals()
 	_connect_menu_signals()
@@ -40,7 +42,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	leave_session()
+	leave_session(false)
 
 
 func play_offline() -> void:
@@ -118,11 +120,14 @@ func request_cancel_taunt() -> void:
 		_request_cancel_taunt.rpc_id(1)
 
 
-func submit_player_input(movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float) -> void:
+func submit_player_input(
+	movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float,
+	aim_offset: Vector2 = Vector2.ZERO
+) -> void:
 	if multiplayer.is_server():
-		_execute_player_input(multiplayer.get_unique_id(), movement, sprinting, jumping, yaw, pitch)
+		_execute_player_input(multiplayer.get_unique_id(), movement, sprinting, jumping, yaw, pitch, aim_offset)
 	else:
-		_submit_player_input.rpc_id(1, movement, sprinting, jumping, yaw, pitch)
+		_submit_player_input.rpc_id(1, movement, sprinting, jumping, yaw, pitch, aim_offset)
 
 
 func request_reset() -> void:
@@ -137,7 +142,9 @@ func invite_friends() -> void:
 		_steam.call("activateGameOverlayInviteDialog", _lobby_id)
 
 
-func leave_session() -> void:
+func leave_session(restore_pistol: bool = true) -> void:
+	if restore_pistol and is_instance_valid(_pistol_stand):
+		_pistol_stand.reset_pickup()
 	if _lobby_id > 0 and _steam_ready:
 		_steam.call("leaveLobby", _lobby_id)
 	_lobby_id = 0
@@ -372,9 +379,11 @@ func _request_cancel_taunt() -> void:
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
-func _submit_player_input(movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float) -> void:
+func _submit_player_input(
+	movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float, aim_offset: Vector2
+) -> void:
 	if multiplayer.is_server():
-		_execute_player_input(multiplayer.get_remote_sender_id(), movement, sprinting, jumping, yaw, pitch)
+		_execute_player_input(multiplayer.get_remote_sender_id(), movement, sprinting, jumping, yaw, pitch, aim_offset)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -409,12 +418,14 @@ func _execute_cancel_taunt(peer_id: int) -> void:
 		player.call("server_cancel_taunt")
 
 
-func _execute_player_input(peer_id: int, movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float) -> void:
+func _execute_player_input(
+	peer_id: int, movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float, aim_offset: Vector2
+) -> void:
 	var player: CharacterBody3D = _peer_players.get(peer_id) as CharacterBody3D
-	if not is_instance_valid(player):
+	if not is_instance_valid(player) or not movement.is_finite() or not is_finite(yaw) or not is_finite(pitch):
 		return
 	var safe_movement: Vector2 = movement.limit_length(1.0)
-	player.call("set_server_input", safe_movement, sprinting, jumping, wrapf(yaw, -PI, PI), clampf(pitch, deg_to_rad(-85.0), deg_to_rad(85.0)))
+	player.call("set_server_input", safe_movement, sprinting, jumping, wrapf(yaw, -PI, PI), clampf(pitch, deg_to_rad(-85.0), deg_to_rad(85.0)), aim_offset)
 
 
 func _execute_reset(peer_id: int) -> void:
@@ -463,6 +474,8 @@ func _remove_player(peer_id: int) -> void:
 	var player: Node = _peer_players.get(peer_id) as Node
 	_peer_players.erase(peer_id)
 	if is_instance_valid(player) and player != _host_player:
+		if multiplayer.is_server() and is_instance_valid(_pistol_stand) and _pistol_stand.is_inside_tree():
+			_pistol_stand.return_from(player)
 		player.queue_free()
 
 
@@ -493,12 +506,20 @@ func _attach_transform_synchronizer(player: CharacterBody3D, _peer_id: int = 1) 
 	configuration.add_property(NodePath(".:position"))
 	configuration.add_property(NodePath(".:rotation"))
 	configuration.add_property(NodePath("Camera3D:rotation"))
+	configuration.add_property(NodePath(".:pistol_aim_offset"))
+	for path: NodePath in [NodePath(".:pistol_drawn"), NodePath(".:locomotion_animation")]:
+		configuration.add_property(path)
+		configuration.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	synchronizer.replication_config = configuration
 	player.add_child(synchronizer)
 	synchronizer.set_multiplayer_authority(1)
 
 
-func _attach_world_synchronizer(target: Node, property_paths: Array[StringName]) -> void:
+func _attach_world_synchronizer(
+	target: Node,
+	property_paths: Array[StringName],
+	replication_mode: SceneReplicationConfig.ReplicationMode = SceneReplicationConfig.REPLICATION_MODE_ALWAYS
+) -> void:
 	if target == null or target.has_node("NetworkState"):
 		return
 	var synchronizer := MultiplayerSynchronizer.new()
@@ -506,7 +527,9 @@ func _attach_world_synchronizer(target: Node, property_paths: Array[StringName])
 	synchronizer.root_path = NodePath("..")
 	var configuration := SceneReplicationConfig.new()
 	for property_path: StringName in property_paths:
-		configuration.add_property(NodePath(property_path))
+		var path := NodePath(property_path)
+		configuration.add_property(path)
+		configuration.property_set_replication_mode(path, replication_mode)
 	synchronizer.replication_config = configuration
 	target.add_child(synchronizer)
 	synchronizer.set_multiplayer_authority(1)

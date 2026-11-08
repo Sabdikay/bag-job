@@ -10,20 +10,45 @@ const FINGER_JOINTS: Array[String] = [
 	"RingProximal", "RingIntermediate", "RingDistal",
 	"LittleProximal", "LittleIntermediate", "LittleDistal",
 ]
-const RIGHT_FINGERS: Array[Vector3] = [
-	Vector3(0.20, 0, -0.65), Vector3(-0.05, 0, 0.75), Vector3.ZERO,
-	Vector3(0.15, 0, 0), Vector3(0.15, 0, 0), Vector3(0.12, 0, 0),
-	Vector3(-0.68, 0, 0), Vector3(-0.80, 0, 0), Vector3(-0.55, 0, 0),
-	Vector3(-0.75, 0, 0), Vector3(-0.85, 0, 0), Vector3(-0.55, 0, 0),
-	Vector3(-0.88, 0, 0), Vector3(-0.93, 0, 0), Vector3(-0.60, 0, 0),
+# Frame 8 of the Blender grip, relative to the imported rig's rest pose.
+const RIGHT_FINGERS: Array[Quaternion] = [
+	Quaternion(-0.5729208, 0.0270509, -0.0007772, 0.8191638),
+	Quaternion(0.1621155, -0.1135899, -0.1125376, 0.9737306),
+	Quaternion(0.1450488, -0.0461837, -0.0974503, 0.98353),
+	Quaternion(0.2395079, -0.0759656, 0.0011562, 0.9679173),
+	Quaternion(-0.4041808, -0.0184309, -0.0630613, 0.9123165),
+	Quaternion(-0.1712895, -0.0082572, 0.032092, 0.9846633),
+	Quaternion(-0.4755522, -0.0332976, -0.3148195, 0.8207497),
+	Quaternion(-0.4547054, -0.1429174, -0.0094031, 0.8790502),
+	Quaternion.IDENTITY,
+	Quaternion(-0.5430005, -0.0557619, -0.2143565, 0.8099952),
+	Quaternion(-0.3206975, -0.0877047, -0.0511383, 0.9417249),
+	Quaternion.IDENTITY,
+	Quaternion(-0.4527437, -0.0137762, -0.1307239, 0.8818983),
+	Quaternion(-0.002265, -0.0763998, -0.0858575, 0.9933713),
+	Quaternion.IDENTITY,
 ]
-const LEFT_FINGERS: Array[Vector3] = [
-	Vector3(0.35, 0, 0.40), Vector3(0.05, 0, -0.05), Vector3.ZERO,
-	Vector3(-0.55, 0, 0), Vector3(-0.64, 0, 0), Vector3(-0.43, 0, 0),
-	Vector3(-0.66, 0, 0), Vector3(-0.78, 0, 0), Vector3(-0.53, 0, 0),
-	Vector3(-0.73, 0, 0), Vector3(-0.83, 0, 0), Vector3(-0.55, 0, 0),
-	Vector3(-0.80, 0, 0), Vector3(-0.88, 0, 0), Vector3(-0.58, 0, 0),
+const LEFT_FINGERS: Array[Quaternion] = [
+	Quaternion.IDENTITY,
+	Quaternion(0.1279686, -0.0231867, 0.1109998, 0.9852743),
+	Quaternion(0.0423535, -0.0232531, 0.0312728, 0.9983424),
+	Quaternion(-0.2841711, 0.0009257, 0.0709451, 0.9561447),
+	Quaternion(-0.2427191, -0.0289503, 0.1207918, 0.9621116),
+	Quaternion.IDENTITY,
+	Quaternion(-0.3015095, 0.0099938, 0.0028839, 0.9534064),
+	Quaternion(-0.2247056, 0.0475062, 0.0430282, 0.9723164),
+	Quaternion.IDENTITY,
+	Quaternion(-0.368999, 0.034755, -0.0214373, 0.9285323),
+	Quaternion(-0.1994801, -0.0004991, 0.045013, 0.9788673),
+	Quaternion.IDENTITY,
+	Quaternion(-0.5578259, -0.0061236, 0.0332943, 0.8292673),
+	Quaternion.IDENTITY,
+	Quaternion.IDENTITY,
 ]
+const FINGER_POSITION_OFFSETS := {
+	"RightRingProximal": Vector3(0.0002725, -0.0000751, 0.0000076),
+	"RightLittleProximal": Vector3(-0.0018856, -0.0124492, 0.0024419),
+}
 
 var _skeleton: Skeleton3D
 var _body_hands: MeshInstance3D
@@ -82,11 +107,15 @@ func _add_mesh(source: MeshInstance3D, mesh: Mesh, source_skeleton: Skeleton3D) 
 	_skeleton.add_child(part)
 
 
-func _pose_fingers(side: String, offsets: Array[Vector3]) -> void:
+func _pose_fingers(side: String, offsets: Array[Quaternion]) -> void:
 	for joint in FINGER_JOINTS.size():
-		var bone := _skeleton.find_bone(side + FINGER_JOINTS[joint])
-		var rest := _skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
-		_skeleton.set_bone_pose_rotation(bone, rest * Quaternion.from_euler(offsets[joint]))
+		var bone_name := side + FINGER_JOINTS[joint]
+		var bone := _skeleton.find_bone(bone_name)
+		var rest := _skeleton.get_bone_rest(bone)
+		_skeleton.set_bone_pose_rotation(bone, rest.basis.get_rotation_quaternion() * offsets[joint])
+		if FINGER_POSITION_OFFSETS.has(bone_name):
+			var offset: Vector3 = FINGER_POSITION_OFFSETS[bone_name]
+			_skeleton.set_bone_pose_position(bone, rest * offset)
 
 
 func _add_ik(side: String, elbow_pole: Vector3) -> SkeletonIK3D:

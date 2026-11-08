@@ -19,7 +19,7 @@ var _active: bool = false
 var _grip_attachment: BoneAttachment3D
 var _impact_pool: Array[MeshInstance3D] = []
 var _impact_index: int = 0
-var _active_casings: Array[RigidBody3D] = []
+var _active_casings: Array[int] = []
 var _tracer_pool: Array[MeshInstance3D] = []
 var _tracer_index: int = 0
 var _tracer_mesh: SphereMesh
@@ -58,6 +58,15 @@ func activate(actor: CharacterBody3D) -> void:
 	_active = true
 	visible = true
 	pistol.ammo = pistol.magazine_size
+
+
+func deactivate() -> void:
+	_active = false
+	_owner = null
+	pistol.reset_state()
+	shot_audio.stop()
+	cocking_audio.stop()
+	loading_audio.stop()
 
 
 func is_active() -> bool:
@@ -205,9 +214,7 @@ func _spawn_impact_mark(impact_position: Vector3, normal: Vector3, collider: Nod
 
 func _on_shell_ejected(eject_transform: Transform3D) -> void:
 	if _active_casings.size() >= MAX_ACTIVE_CASINGS:
-		var oldest_casing: RigidBody3D = _active_casings.pop_front() as RigidBody3D
-		if is_instance_valid(oldest_casing):
-			oldest_casing.queue_free()
+		_remove_casing(_active_casings[0])
 	var casing := RigidBody3D.new()
 	casing.name = "PistolShellCasing"
 	var mesh_instance := MeshInstance3D.new()
@@ -223,16 +230,15 @@ func _on_shell_ejected(eject_transform: Transform3D) -> void:
 		+ eject_transform.basis.y * 0.35
 		+ Vector3(0.0, 0.2, 0.0)
 	)
-	_active_casings.append(casing)
-	get_tree().create_timer(CASING_LIFETIME).timeout.connect(
-		func() -> void:
-			_remove_casing(casing)
-	)
+	var casing_id := casing.get_instance_id()
+	_active_casings.append(casing_id)
+	get_tree().create_timer(CASING_LIFETIME).timeout.connect(_remove_casing.bind(casing_id))
 
 
-func _remove_casing(casing: RigidBody3D) -> void:
-	_active_casings.erase(casing)
-	if is_instance_valid(casing):
+func _remove_casing(casing_id: int) -> void:
+	_active_casings.erase(casing_id)
+	var casing := instance_from_id(casing_id) as RigidBody3D
+	if casing != null:
 		casing.queue_free()
 
 

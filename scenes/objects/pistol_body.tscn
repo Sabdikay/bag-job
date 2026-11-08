@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/weapons/cartoon_pistol/cartoon_pistol.tscn" id="1_pistol"]
+
+[node name="BodyPistol" type="BoneAttachment3D"]
+visible = false
+bone_name = "RightHand"
+
+[node name="CartoonPistol" parent="." instance=ExtResource("1_pistol")]
+transform = Transform3D(0.9023963, -0.3467142, -0.2558708, -0.2899571, -0.0493298, -0.9557674, 0.3187562, 0.9366727, -0.1450474, -0.0252791, 0.0434564, -0.0083781)

@@ -7,7 +7,6 @@ const ADS_SIGHT_POSITION := Vector3(0.0, 0.0, -0.39)
 const ADS_FOV_REDUCTION := 8.0
 const ADS_SENSITIVITY := 0.75
 const ADS_BLEND_SPEED := 16.0
-const WEAPON_SCALE := 1.65
 
 @export var free_aim_limits_degrees := Vector2(12.0, 8.0)
 
@@ -17,6 +16,7 @@ const WEAPON_SCALE := 1.65
 var _free_aim := Vector2.ZERO
 var _ads_weight: float = 0.0
 var _ads_position := Vector3.ZERO
+var _world_shadow_modes: Dictionary[GeometryInstance3D, int] = {}
 
 
 func mount_weapon(weapon: PistolWeapon) -> void:
@@ -24,21 +24,43 @@ func mount_weapon(weapon: PistolWeapon) -> void:
 	if previous_parent != null:
 		previous_parent.remove_child(weapon)
 	add_child(weapon)
-	weapon.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * WEAPON_SCALE), Vector3.ZERO)
-	_ads_position = ADS_SIGHT_POSITION - weapon.iron_sight.position * WEAPON_SCALE
+	weapon.transform = Transform3D.IDENTITY
+	for part: GeometryInstance3D in weapon.find_children("*", "GeometryInstance3D", true, false):
+		_world_shadow_modes[part] = part.cast_shadow
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ads_position = ADS_SIGHT_POSITION - weapon.iron_sight.position
 	reset_aim()
 	visible = true
+
+
+func restore_weapon_shadows() -> void:
+	for part: GeometryInstance3D in _world_shadow_modes:
+		if is_instance_valid(part):
+			part.cast_shadow = _world_shadow_modes[part]
+	_world_shadow_modes.clear()
 
 
 func apply_look(look_delta: Vector2, aiming: bool) -> Vector2:
 	if aiming:
 		return look_delta * ADS_SENSITIVITY
-	var limits := free_aim_limits_degrees * (PI / 180.0)
-	var next_aim := (_free_aim + look_delta).clamp(-limits, limits)
+	var next_aim := clamp_aim_offset(_free_aim + look_delta)
 	# Transfer only the movement past the weapon's limits to the camera.
 	var camera_delta := look_delta - (next_aim - _free_aim)
 	_free_aim = next_aim
 	return camera_delta
+
+
+func get_aim_offset() -> Vector2:
+	return _free_aim
+
+
+func clamp_aim_offset(offset: Vector2) -> Vector2:
+	var limits := free_aim_limits_degrees * (PI / 180.0)
+	return offset.clamp(-limits, limits) if offset.is_finite() else Vector2.ZERO
+
+
+func get_aim_direction(offset: Vector2) -> Vector3:
+	return _camera.global_basis * -_aim_basis(offset).z
 
 
 func update_pose(delta: float, aiming: bool) -> void:
@@ -56,7 +78,11 @@ func reset_aim() -> void:
 
 
 func _apply_pose() -> void:
-	var aim_basis := Basis.from_euler(Vector3(_free_aim.y, _free_aim.x, 0.0))
+	var aim_basis := _aim_basis(_free_aim)
 	position = aim_basis * HIP_POSITION.lerp(_ads_position, _ads_weight)
 	basis = aim_basis * Basis(Vector3.BACK, lerpf(HIP_ROLL, 0.0, _ads_weight))
 	_camera.fov = _base_fov - ADS_FOV_REDUCTION * _ads_weight
+
+
+func _aim_basis(offset: Vector2) -> Basis:
+	return Basis.from_euler(Vector3(offset.y, offset.x, 0.0))

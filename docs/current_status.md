@@ -19,6 +19,9 @@ document assumes is present.
   mouse, firing and reload effects, and character hitbox raycasts.
 - The pistol uses CoolGuy's hands and sleeves in a first-person view. Both
   hands follow the weapon, and carrying the diamond or safe stows it.
+- The full body uses the Blender armed walk and casts the player's shadow
+  with the pistol in hand. The full-body grip follows aim. The host shares
+  the drawn state, movement animation and aim with guests.
 - The diamond can be picked up, carried physically, dropped, thrown and
   recovered if lost.
 - The oversized safe has two interactable handles, collision-aware scripted
@@ -38,7 +41,7 @@ document assumes is present.
 - A complete pause/settings flow.
 - A verified two-machine Steam session and reconnect playtest.
 - Replication of carry presentation, extraction, score or run state.
-- Multiplayer weapon replication, health, death, and weapon damage state.
+- Guest firing and replication of ammo, health, death and weapon damage.
 - Packaged two-machine multiplayer validation.
 - A dedicated first-person arms viewmodel for unarmed actions and carrying.
 - Separate hand motion to handle the pistol magazine during reload.

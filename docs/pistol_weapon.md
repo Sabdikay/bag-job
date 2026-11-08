@@ -1,4 +1,4 @@
-# Offline pistol prototype
+# Pistol prototype
 
 Look at the pistol stand near the jewelry display and press **E** to equip
 the pistol. Small mouse movements aim the barrel within a limited area on
@@ -6,11 +6,24 @@ screen. The camera turns when the barrel reaches the edge of that area.
 Shots follow the direction of the muzzle in both aiming modes. The interaction
 crosshair is hidden while the pistol is drawn.
 
-The first-person view uses CoolGuy's hands and sleeves. The right hand grips
-the pistol and the left supports it through free aim, aiming down sights and
-recoil. During the supplied reload animation both hands follow the frame while
-the magazine animates. Carrying the diamond or safe stows the pistol and frees
-both hands. The pistol returns when the carry ends.
+The first-person view uses CoolGuy's hands and sleeves. The finger pose and
+wrist targets come from the Blender grip and use the model's original scale.
+The right hand grips the pistol and the left supports it through free aim,
+aiming down sights and recoil. During the supplied reload animation both hands
+follow the frame while the magazine animates. Carrying the diamond or safe
+stows the pistol and frees both hands. The pistol returns when the carry ends.
+
+The full body plays the Blender `Walk_pistol` cycle while armed. The pistol
+uses the authored right-hand attachment on the full body. That model casts the
+local shadow and is visible to other players. The camera weapon supplies the
+first-person view, with shadows coming from the hand-mounted weapon.
+Free aim and camera pitch turn both arms together over the full-body pose.
+The hand-mounted pistol and its shadow follow the resulting aim direction.
+The full-body arms stop short of vertical to keep the grip clear of the model.
+
+The host shares the drawn state, movement animation, aim and stand availability.
+A guest who picks up the pistol sees the first-person grip and can aim. The
+stand gets its pistol back if the holder leaves the session.
 
 - **Left mouse** — fire, or hold for automatic fire after toggling the mode
 - **Right mouse** — hold to line up the iron sights with a slight zoom, then
@@ -18,11 +31,11 @@ both hands. The pistol returns when the carry ends.
 - **R** — reload with the pistol drawn, otherwise reset
 - **F** — toggle semi-automatic/automatic mode with the pistol drawn
 
-The pistol uses the supplied `Idle`, `Shoot`, `ShootRapid`, `Reload`, and
-`DryFire` clips, muzzle flash, recoil, and shell ejection. Firing performs a
-local host-authoritative raycast against the existing character damage
-hitboxes and displays the hit body part. This prototype does not add health,
-death, or multiplayer weapon replication.
+The host's pistol uses the supplied `Idle`, `Shoot`, `ShootRapid`, `Reload`,
+and `DryFire` clips, muzzle flash, recoil, and shell ejection. Firing performs
+a local host-authoritative raycast against the existing character damage
+hitboxes and displays the hit body part. Guest firing, ammo and damage
+replication are separate work.
 
 Audio uses the supplied clips in [assets/audio/pistol](../assets/audio/pistol):
 the shot plays on firing, reload starts with the cocking sound and follows with
@@ -51,8 +64,16 @@ loading WAV files were normalized to 16-bit PCM because the original 24-bit
 files stalled Godot's audio import on the development machine. Confirm
 redistribution rights before external release.
 
-## Verification boundary
+## LAN playtest
 
-The pistol is intentionally offline-only. Two-machine shooting, replicated
-ammo, and replicated hit results remain outside this slice and require an
-approved host-authoritative weapon task.
+1. Run the same build on both PCs. Start the host with `-- --host 7777` and
+   start the guest with `-- --join <host LAN address>:7777`.
+2. Pick up the pistol on the host and walk. On the guest, check that the host
+   holds the pistol with both hands and the stand is empty. Move the mouse
+   within the free-aim zone and look up and down. Check that the arms follow
+   the pistol from the guest's view.
+3. Start a fresh session and pick up the pistol as the guest. Check the grip in
+   first person and the walk on the host. Look down in the showroom to check
+   the armed body shadow.
+4. Disconnect the guest while armed. Check that the host can pick up the pistol
+   from the stand again.
