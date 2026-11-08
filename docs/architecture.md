@@ -37,7 +37,7 @@ and four normalized necklace scenes. Each room creation draws one decorative
 variant with equal weights. Wrappers own scale, seating and hiding the exported
 modelling helper. See `docs/NECKLACE_DISPLAY.md` for placement and checks.
 
-## Physical valuables (offline M1 slice)
+## Physical valuables
 
 `scripts/gameplay/carryable_loot.gd` owns a valuable's physics, pickup reach
 and line-of-sight validation, exclusive holder, release and lost-item recovery.
@@ -50,9 +50,10 @@ Held loot stays in the world as a rigid body; a bounded spring runs through
 temporarily excluded from collision until the released item clears its capsule.
 Reset releases the item before moving the player.
 
-Loot transitions and simulation require host authority. Clients are frozen
-pending a later replication implementation. This slice adds no RPCs, transport,
-deposit, score or extraction rules.
+Loot transitions and simulation require host authority. Guests receive the
+diamond's transform while their local rigid body is frozen. The diamond's
+loot layer lets the safe's movement sweep ignore it while the diamond
+continues to collide with the moving safe walls and floor.
 
 The player controller's procedural hand layer is presentation-only. It reads
 the confirmed carry and throw signals from `LootCarrier`, applies a short
@@ -81,9 +82,13 @@ and release/disconnect conditions. Safe movement uses a `CharacterBody3D` and
 `move_and_collide()` during physics ticks, with the safe collision shape kept
 in the world; it does not teleport a simulated rigid body from render code.
 Carriers are speed-limited while the safe is active and restored on release.
-The current greybox has no ENet peer/session manager or remote player spawn
-path, so guest-leave release and host-leave return-to-menu are documented
-requirements, not implemented network behavior yet.
+
+The showroom uses `OpenableSafe` for the imported model and its hollow
+collision. The host validates the lock interaction and advances the `Open`
+clip while the door's collision follows the animated panel. An obstruction
+pauses the swing until the door has room. Guests sample the host's replicated
+clip time. The diamond remains an independent rigid body and recovers at
+the safe's current interior spawn marker if lost.
 
 One carrier may move the safe at half speed as a deliberate offline fallback;
 the second handle increases the safe to its normal capped speed. A solo

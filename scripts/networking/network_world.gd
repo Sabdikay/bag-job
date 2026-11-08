@@ -4,7 +4,7 @@ extends Node3D
 
 const MAX_PLAYERS: int = 4
 const DEVELOPMENT_APP_ID: int = 480
-const PROTOCOL: String = "bag-job-w2-v3"
+const PROTOCOL: String = "bag-job-w2-v4"
 const LOBBY_TYPE_FRIENDS_ONLY: int = 1
 const LOBBY_COMPARISON_EQUAL: int = 0
 const CHAT_ROOM_ENTER_SUCCESS: int = 1
@@ -30,7 +30,7 @@ func _ready() -> void:
 	_host_player.owner_peer_id = 1
 	_host_player.set_multiplayer_authority(1)
 	_attach_transform_synchronizer(_host_player, 1)
-	_attach_world_synchronizer($Props/Safe, [&".:position", &".:rotation"])
+	_attach_world_synchronizer($Props/Safe, [&".:position", &".:rotation", &".:opening_time"])
 	_attach_world_synchronizer($Props/Brilliant, [&".:position", &".:rotation"])
 	_attach_world_synchronizer(_pistol_stand, [&".:taken"], SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	_peer_players[1] = _host_player

@@ -13,4 +13,4 @@ func interact(actor: CharacterBody3D) -> bool:
 
 
 func get_prompt() -> String:
-	return "E — Grab safe handle"
+	return "E — Grab safe"

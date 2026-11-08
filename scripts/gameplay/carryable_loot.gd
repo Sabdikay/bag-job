@@ -2,12 +2,15 @@ class_name CarryableLoot
 extends RigidBody3D
 ## Host-owned physical valuable. Transport and scoring are separate systems.
 
+const PHYSICS_LAYER: int = 1 << 2
+
 @export var display_name: String = "Diamond"
 @export var pickup_distance: float = 3.0
 @export var throw_speed: float = 7.0
 @export var follow_speed: float = 16.0
 @export var follow_acceleration: float = 60.0
 @export var break_distance: float = 2.5
+@export var recovery_anchor: Node3D
 
 @onready var _collision: CollisionShape3D = $Collision
 
@@ -17,20 +20,29 @@ var _ignored_bodies: Array[CharacterBody3D] = []
 var _spawn_transform: Transform3D
 var _normal_gravity: float
 var _reset_requested: bool = false
+var _frozen_for_replication: bool = false
 
 
 func _ready() -> void:
+	if is_instance_valid(recovery_anchor):
+		global_transform = recovery_anchor.global_transform
 	_spawn_transform = global_transform
 	_normal_gravity = gravity_scale
-	# Clients must eventually receive host snapshots, not simulate trusted loot.
-	if not _has_authority():
+	# The session can switch from offline to a guest after this node is ready.
+	if not _has_authority() and not freeze:
 		freeze = true
-		set_physics_process(false)
+		_frozen_for_replication = true
 
 
 func _physics_process(_delta: float) -> void:
 	if not _has_authority():
+		if not freeze:
+			freeze = true
+			_frozen_for_replication = true
 		return
+	if _frozen_for_replication:
+		freeze = false
+		_frozen_for_replication = false
 	if is_instance_valid(_holder):
 		if not is_instance_valid(_anchor) or not _holder.is_inside_tree():
 			_stop_carry()
@@ -47,7 +59,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if not _has_authority():
 		return
 	if _reset_requested:
-		state.transform = _spawn_transform
+		state.transform = recovery_anchor.global_transform if is_instance_valid(recovery_anchor) else _spawn_transform
 		state.linear_velocity = Vector3.ZERO
 		state.angular_velocity = Vector3.ZERO
 		_reset_requested = false
@@ -71,7 +83,7 @@ func can_pick_up(actor: CharacterBody3D, view: Camera3D) -> bool:
 	if view.global_position.distance_to(global_position) > pickup_distance:
 		return false
 	var query := PhysicsRayQueryParameters3D.create(
-		view.global_position, global_position, collision_mask, [actor.get_rid()]
+		view.global_position, global_position, collision_mask | collision_layer, [actor.get_rid()]
 	)
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 	return hit.get("collider") == self

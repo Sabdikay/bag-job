@@ -39,8 +39,8 @@ func _run() -> void:
 		if finger_bone >= 0:
 			relaxed_finger_rotation = skeleton.get_bone_pose_rotation(finger_bone)
 	_player.set_physics_process(false)
-	_check(_loot.global_position.y > 1.0 and _loot.global_position.y < 1.4,
-		"Diamond settles on the display")
+	var safe := _room.get_node("Props/Safe") as OpenableSafe
+	await _check_safe(safe)
 	_check(_loot.continuous_cd, "Continuous collision detection is enabled")
 	_check(_carrier.get_prompt(_room.get_node("Geometry/Floor")).is_empty(),
 		"Ordinary geometry has no interaction prompt")
@@ -173,7 +173,9 @@ func _run() -> void:
 		"R leaves the diamond at the release location")
 	await _place_loot(Vector3(-6.5, -6.0, -4.0))
 	await _frames(4)
-	_check(_loot.global_position.y > 0.0, "Lost diamond recovers to its display")
+	var loot_spawn := safe.get_node("LootSpawn") as Marker3D
+	_check(_loot.global_position.distance_to(loot_spawn.global_position) < 0.05,
+		"Lost diamond recovers inside the moved safe")
 
 	_loot.set_multiplayer_authority(2)
 	_check(not _carrier.try_interact(_loot), "Non-host loot authority is rejected")
@@ -181,6 +183,57 @@ func _run() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	print("Brilliant interaction smoke check: %s" % ("PASS" if _failures == 0 else "%d FAILURES" % _failures))
 	quit(0 if _failures == 0 else 1)
+
+
+func _check_safe(safe: OpenableSafe) -> void:
+	var local_loot: Vector3 = safe.to_local(_loot.global_position)
+	_check(not _loot.freeze and local_loot.y > 0.23 and local_loot.y < 0.35,
+		"Diamond settles on the safe floor under gravity")
+	_check(not safe.request_open(_player), "Opening from out of reach is rejected")
+
+	var before_carry: Vector3 = safe.global_position
+	var left_handle := safe.get_handle(&"LeftHandle")
+	_player.global_position = safe.global_position + Vector3(-1.4, 0.02, 0)
+	_view.look_at(left_handle.global_position)
+	await _frames(2)
+	_player.call("_request_interaction")
+	_check(safe.get_carrier_count() == 1, "Interacting with the side wall starts carrying the safe")
+	for frame: int in range(145):
+		_player.global_position = safe.global_position + Vector3(-1.4, 0.02, 0)
+		_player.velocity = Vector3.BACK
+		await physics_frame
+	safe.release_carrier(_player)
+	_player.velocity = Vector3.ZERO
+	local_loot = safe.to_local(_loot.global_position)
+	_check(safe.global_position.z > before_carry.z + 1.5 and absf(local_loot.z) < 0.6
+		and local_loot.y > 0.14, "Carrying moves the safe and its loose diamond stays inside")
+
+	var lock := safe.get_node("Lock") as Area3D
+	var pivot := safe.get_node("Model/Safe Body/Door Pivot") as Node3D
+	var wheel := pivot.get_node("Handwheel Pivot") as Node3D
+	var door := safe.get_node("DoorCollision") as CollisionShape3D
+	_player.global_position = safe.global_position + Vector3(-0.6, 0.02, 2.05)
+	_view.look_at(lock.global_position)
+	await _frames(2)
+	_check(not _loot.can_pick_up(_player, _view), "Closed safe blocks pickup of the diamond")
+	_player.call("_request_interaction")
+	await _frames(52)
+	_check(absf(wheel.rotation.z) > 0.25 and absf(pivot.rotation.y) < 0.01,
+		"Lock interaction turns the handwheel before the door moves")
+
+	await _frames(240)
+	var blocked_time: float = safe.opening_time
+	await _frames(3)
+	_check(is_equal_approx(safe.opening_time, blocked_time) and absf(pivot.rotation.y) < 1.5,
+		"Opening pauses when the player obstructs the door")
+	_player.global_position = safe.global_position + Vector3(-0.6, 0.02, 2.55)
+	await _frames(150)
+	_check(is_equal_approx(pivot.rotation.y, PI / 2.0) and door.basis.is_equal_approx(pivot.basis),
+		"Door and its collider reach the open pose after the player clears the swing")
+	_view.look_at(_loot.global_position)
+	await _frames(2)
+	_check(_carrier.try_interact(_loot), "Diamond can be picked up through the open doorway")
+	_carrier.drop()
 
 
 func _place_loot(position: Vector3) -> void:

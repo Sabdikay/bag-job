@@ -29,7 +29,7 @@ var _casing_mesh: CylinderMesh
 var _casing_material: StandardMaterial3D
 var _casing_shape: CylinderShape3D
 
-const EFFECT_COLLISION_MASK := 3
+const EFFECT_COLLISION_MASK := 3 | CarryableLoot.PHYSICS_LAYER
 const MAX_ACTIVE_CASINGS := 8
 const TRACER_POOL_SIZE := 8
 const IMPACT_MARK_POOL_SIZE := 24

@@ -7,7 +7,7 @@ placeholder is replaced by one necklace at `(7.7, 1, -3.6)`.
 Each room creation independently selects one of four equally weighted variants:
 emerald, diamond, ruby or sapphire. Consecutive launches may choose the same
 variant. The necklace is decorative, like the rings; pickup and physics are
-currently provided by the separate diamond on the middle display.
+currently provided by the separate diamond inside the safe.
 
 ## Assets and placement
 

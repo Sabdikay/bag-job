@@ -23,6 +23,9 @@ func _run() -> void:
 	_check(world.has_node("TestPlayer/NetworkTransform"), "Host player transform replication is configured")
 	_check(world.get_node("TestPlayer/NetworkTransform").get_multiplayer_authority() == 1, "Host owns player replication")
 	_check(world.has_node("Props/Safe/NetworkState"), "Safe transform replication is configured")
+	var safe_sync := world.get_node("Props/Safe/NetworkState") as MultiplayerSynchronizer
+	_check(safe_sync.replication_config.has_property(NodePath(".:opening_time")),
+		"Safe opening time is replicated by the host")
 	_check(world.has_node("Props/Brilliant/NetworkState"), "Loot transform replication is configured")
 	world.play_offline()
 	_check(world.multiplayer.multiplayer_peer is OfflineMultiplayerPeer, "Offline fallback remains available")

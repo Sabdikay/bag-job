@@ -26,8 +26,8 @@ placement and checks.
 - Route A on the west is a 3.0 m wide doorway and a longer clear approach.
 - Route B on the east is a 1.4 m wide doorway and a short approach.
 - Both doorways are 2.4 m high.
-- Safe body: 1.8 m wide, 2.0 m high, 1.4 m deep. Its side handles bring
-  the total width to 2.4 m. It is fixed in place for this task.
+- The carryable safe body is 1.8 m wide, about 1.42 m high and 1.8 m deep.
+  Aim at the middle of either side wall to grab it.
 - The marked extraction pad is 4 m by 3 m.
 - Player capsule: 0.6 m diameter, 1.8 m tall; eye height: 1.6 m.
 - The floor grid marks 1 m intervals. Coloured strips are route guides.
@@ -52,11 +52,12 @@ available for later behavior and animation changes.
 
 ## Physical diamond
 
-The user-supplied `brilliant.glb` is imported unchanged at
-`assets/models/loot/brilliant.glb`. Its reusable wrapper is
-`scenes/objects/brilliant.tscn`, placed above `Props/MiddleDisplay` at
-`(-3.5, 1.139, -2.2)`. From the spawn, take Route A through the wide doorway;
-the diamond is on the first display to the right.
+The large diamond uses `scenes/objects/brilliant.tscn` and starts inside
+the showroom safe. Take Route A through the wide doorway and head
+to the north side of the room. Aim at the safe's front lock and press **E**.
+The handwheel turns before the door swings open. Step back if you are in its
+path. The side grab zones let players move the safe with the diamond
+loose inside.
 
 ## Offline pistol
 
@@ -85,13 +86,13 @@ Only one item can be held at a time; an occupied item rejects a second carrier.
 
 **R** releases the diamond at its current location before resetting the player.
 **Esc** releases the mouse; the first click recaptures it without throwing.
-A diamond that falls below y = -5 m returns to its original display.
+A diamond that falls below y = -5 m returns inside the safe, even after the
+safe has moved.
 
-This is an offline M1 interaction slice. Only host authority can change the
-carry state or simulate the item; ENet requests and state replication are not
-implemented. No multiplayer functionality is claimed by this preview.
-The connection menu therefore keeps Host and Join disabled: a second person
-cannot enter this greybox room until the ENet session/spawn layer is added.
+For a packaged multiplayer check, launch the same build on both machines
+and join the host. Have the guest open the safe and confirm both players
+see the handwheel, door and diamond in the same positions. Have the guest
+pick up and drop the diamond, then confirm both players see it land.
 
 Acceptance criteria:
 
@@ -150,12 +151,12 @@ do not capture input or activate a camera.
 11. Remove or disconnect one carrier and verify the host releases the safe
    state without leaving the other player speed-limited.
 12. Press R, then Esc and left click. Confirm reset and mouse capture work.
-13. Pick up the diamond on the display to the right of Route A. Walk, turn,
-   jump and try carrying it against a wall; it must remain physical.
-12. Press E to drop it over clear floor. Pick it up from the floor and throw it
-   with left click. Check falling, tumbling, bounce and floor/wall collisions.
-13. Carry it and press R: it stays at the release location. Try Esc followed by
-   left click: it remains held until the next throw click.
+13. Open the safe and pick up the diamond from inside. Walk, turn, jump and
+    try carrying it against a wall to check that it remains physical.
+14. Press E to drop it over clear floor. Pick it up from the floor and throw it
+    with left click. Check falling, tumbling, bounce and floor/wall collisions.
+15. Carry it and press R to leave it at the release location. Try Esc followed
+    by left click to recapture the mouse. The next throw click releases it.
 
 ## Automated checks
 

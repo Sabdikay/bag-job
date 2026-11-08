@@ -26,6 +26,8 @@ document assumes is present.
   recovered if lost.
 - The oversized safe has two interactable handles, collision-aware scripted
   movement, carrier separation checks and local one-/two-carrier behavior.
+- The showroom safe uses the animated GLB. The front lock opens the door,
+  revealing the physical diamond resting inside.
 - Player hands have procedural carry presentation; the safe uses handle IK.
 - Officer and security-guard scenes have world collision and damage hitboxes.
 - Jewelry and necklace displays provide presentation-only randomized props.
