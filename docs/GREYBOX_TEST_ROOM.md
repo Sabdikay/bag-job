@@ -73,10 +73,10 @@ the impact follows the barrel. Keep moving the mouse in the same direction
 until the camera turns. Hold and release **right click** to check both aiming
 transitions.
 
-The wrapper scales the model to approximately 0.62 m wide and 0.26 m high.
+The wrapper scales the model to approximately 0.72 m wide and 0.30 m high.
 It is a 0.75 kg `RigidBody3D` with a 17-point convex collision matching the
-model, friction, bounce and continuous collision detection. Original materials
-are preserved. Its origin is at the model centre.
+model, friction, bounce and continuous collision detection. It uses the
+pale-blue materials from the updated GLB. Its origin is at the model centre.
 
 Aim at the diamond within 3 m and press **E** to carry it in front of the
 camera. **E** again drops it; **left click** throws it in the look direction.
@@ -97,7 +97,7 @@ pick up and drop the diamond, then confirm both players see it land.
 Acceptance criteria:
 
 - F5 loads the diamond in the existing greybox room without missing resources.
-- All three original materials display under the Compatibility renderer.
+- The updated pale-blue diamond displays under the Compatibility renderer.
 - E picks up a visible diamond within 3 m; walls and distance reject pickup.
 - Holding E does not repeatedly toggle pickup/drop.
 - The carried diamond stays in front of the camera and collides with walls.

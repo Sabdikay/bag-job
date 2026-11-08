@@ -23,11 +23,12 @@ Nothing in the shortlist is approved for production merely by appearing here. Do
   scenes. Creator and license were not supplied; no third-party license is
   inferred. See `docs/JEWELRY_STAND.md` for geometry and verification.
 
-- `brilliant.glb` — supplied by the user on 2026-11-01 from
+- `brilliant.glb` — updated by the user on 2026-11-08 from
   `D:\New Folder\brilliant.glb`; copied unchanged to
   `assets/models/loot/brilliant.glb` for the F5 greybox preview.
-  Blender glTF export, 30 triangles, three embedded blue materials, no external
-  textures or animations. Source scale is adjusted in the wrapper scene only.
+  Blender glTF export, 30 triangles, three embedded pale-blue materials with
+  roughness 0.08, no external textures or animations. The wrapper scene sets
+  the in-game scale.
   Creator and license were not supplied; no third-party license is inferred.
 
 ## Verified open CC0 library
