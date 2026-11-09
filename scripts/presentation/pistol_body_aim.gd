@@ -11,24 +11,24 @@ var aim_direction := Vector3.FORWARD
 var _left_shoulder: int
 var _right_shoulder: int
 var _right_hand: int
-var _pistol_in_hand: Transform3D
+var _weapon_in_hand: Transform3D
 
 
-func setup(pistol: BoneAttachment3D) -> void:
+func setup(attachment: BoneAttachment3D) -> void:
 	var skeleton := get_skeleton()
 	_left_shoulder = skeleton.find_bone(&"LeftShoulder")
 	_right_shoulder = skeleton.find_bone(&"RightShoulder")
-	_right_hand = skeleton.find_bone(pistol.bone_name)
-	_pistol_in_hand = (pistol.get_node("CartoonPistol") as Node3D).transform
+	_right_hand = skeleton.find_bone(attachment.bone_name)
+	_weapon_in_hand = (attachment.get_child(0) as Node3D).transform
 
 
 func _process_modification_with_delta(_delta: float) -> void:
 	var skeleton := get_skeleton()
 	var left := skeleton.get_bone_global_pose(_left_shoulder)
 	var right := skeleton.get_bone_global_pose(_right_shoulder)
-	var pistol := skeleton.get_bone_global_pose(_right_hand) * _pistol_in_hand
+	var weapon := skeleton.get_bone_global_pose(_right_hand) * _weapon_in_hand
 	var target := (skeleton.global_basis.inverse() * aim_direction).normalized()
-	var turn := Basis(Quaternion(-pistol.basis.z.normalized(), _limit_direction(target)))
+	var turn := Basis(Quaternion(-weapon.basis.z.normalized(), _limit_direction(target)))
 	# A shared pivot preserves the relative transform of both hands and the pistol.
 	var pivot := (left.origin + right.origin) * 0.5
 	var shoulder_turn := Transform3D(turn, pivot - turn * pivot)

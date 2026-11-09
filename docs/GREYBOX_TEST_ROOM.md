@@ -13,6 +13,9 @@ A wooden jewelry stand on `Props/NearDisplay`, to the left after Route B,
 fills twelve measured slits with random decorative rings on each room creation.
 See [Jewelry stand](JEWELRY_STAND.md) for placement, configuration and checks.
 
+The AR-15 is on the middle plinth to the right after the wide Route A doorway.
+Aim at the rifle and press **E** to equip it.
+
 The eastern display, to the right after Route B, spawns one random decorative
 necklace: emerald, diamond, ruby or sapphire. Each room creation draws again
 with equal weights. See [Necklace display](NECKLACE_DISPLAY.md) for scale,
@@ -51,7 +54,6 @@ safe using their original walk animations. Patrol movement is slowed and turns
 at collision-layer-1 obstacles instead of passing through them. The patrol
 script accepts both the raw `Walk_loop` name and the Godot-facing `Walk` name.
 It also repairs stale imported bone-track paths to the NPC's own skeleton.
-available for later behavior and animation changes.
 
 ## Physical diamond
 
@@ -61,6 +63,27 @@ to the north side of the room. Aim at the safe's front lock and press **E**.
 The handwheel turns before the door swings open. Step back if you are in its
 path. The side grab zones let players move the safe with the diamond
 loose inside.
+
+## AR-15
+
+The rifle shares the pistol controls and the player's single weapon slot.
+Left click fires, right click aims down sights, **R** changes the magazine,
+and **F** toggles semi-automatic and automatic fire. The magazine holds 20 rounds.
+Carrying the diamond or safe stows the equipped weapon until it is released.
+
+The full-body stance and 1.2-second walk come from the adjusted Blender rig.
+The first-person hands use the same grip points and follow the recoil pivot.
+The flash, light, tracer, casing and impact play locally on host shots.
+The rifle uses the existing pistol audio at a lower pitch.
+
+In packaged LAN builds, host a session on one PC and join on the other.
+Have each peer pick up the rifle in turn. Check the empty display and armed walk
+from the other PC, then check that the rifle returns when the holder leaves.
+Fire on the host to check the muzzle flash and damage. Guest firing is outside
+the current weapon prototype.
+
+The offline pickup, grips, shot, cover, reload and return path can be checked
+with `godot --headless --path . --fixed-fps 60 --script res://tests/ar15_smoke.gd`.
 
 ## Offline pistol
 

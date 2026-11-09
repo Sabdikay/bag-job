@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://scenes/objects/openable_safe.tscn" id="7_safe"]
 [ext_resource type="Script" path="res://scripts/networking/network_world.gd" id="9_network"]
 [ext_resource type="PackedScene" path="res://scenes/ui/connection_menu.tscn" id="10_menu"]
+[ext_resource type="PackedScene" path="res://scenes/objects/ar15_pickup.tscn" id="12_ar15"]
 
 [sub_resource type="Environment" id="Environment_room"]
 background_mode = 1
@@ -631,6 +632,9 @@ mesh = SubResource("Mesh_24")
 
 [node name="Collision" type="CollisionShape3D" parent="Props/MiddleDisplay" unique_id=559111119]
 shape = SubResource("Shape_24")
+
+[node name="AR15Pickup" parent="Props/MiddleDisplay" instance=ExtResource("12_ar15")]
+position = Vector3(0, 0.5, 0.26)
 
 [node name="EastDisplay" type="StaticBody3D" parent="Props" unique_id=131905275]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.7, 0.5, -3.6)

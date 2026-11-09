@@ -4,15 +4,21 @@ extends Node3D
 signal ammo_changed(ammo: int, magazine_size: int)
 signal hit_confirmed(body_part: String)
 
-@onready var pistol: CartoonPistol = $CartoonPistol
-@onready var iron_sight: Marker3D = $IronSight
-@onready var right_hand_grip: Marker3D = $RightHandGrip
-@onready var left_hand_grip: Marker3D = $LeftHandGrip
+enum Kind { PISTOL, AR15 }
+
+@onready var pistol: CartoonPistol = get_node_or_null("CartoonPistol") as CartoonPistol
+@onready var _grips: Node3D = get_node(grip_root) as Node3D
+@onready var iron_sight: Marker3D = _grips.get_node("IronSight") as Marker3D
+@onready var right_hand_grip: Marker3D = _grips.get_node("RightHandGrip") as Marker3D
+@onready var left_hand_grip: Marker3D = _grips.get_node("LeftHandGrip") as Marker3D
 @onready var shot_audio: AudioStreamPlayer3D = $ShotAudio
 @onready var cocking_audio: AudioStreamPlayer3D = $CockingAudio
 @onready var loading_audio: AudioStreamPlayer3D = $LoadingAudio
 
 @export var displayed_on_stand: bool = false
+@export var kind: Kind = Kind.PISTOL
+@export var display_name: String = "Pistol"
+@export var grip_root: NodePath = NodePath(".")
 
 var _owner: CharacterBody3D
 var _active: bool = false
@@ -35,21 +41,24 @@ const TRACER_POOL_SIZE := 8
 const IMPACT_MARK_POOL_SIZE := 24
 const BULLET_TRAVEL_TIME := 0.045
 const CASING_LIFETIME := 12.0
+const RIFLE_MUZZLE_TO_CHAMBER := 0.57
 
 
 func _ready() -> void:
-	# The frame moves with both recoil and the reload animation.
-	var frame := pistol.find_child("PistolFrame", true, false) as Node3D
-	if frame != null:
-		right_hand_grip.reparent(frame, false)
-		left_hand_grip.reparent(frame, false)
-		_grip_attachment = frame.get_parent() as BoneAttachment3D
-	pistol.gun_kick = true
-	pistol.fired.connect(_on_fired)
-	pistol.shell_ejected.connect(_on_shell_ejected)
-	pistol.ammo_changed.connect(ammo_changed.emit)
+	if pistol != null:
+		# The frame moves with both recoil and the reload animation.
+		var frame := pistol.find_child("PistolFrame", true, false) as Node3D
+		if frame != null:
+			right_hand_grip.reparent(frame, false)
+			left_hand_grip.reparent(frame, false)
+			_grip_attachment = frame.get_parent() as BoneAttachment3D
+		pistol.gun_kick = true
+		pistol.fired.connect(_on_fired)
+		pistol.shell_ejected.connect(_on_shell_ejected)
+		pistol.ammo_changed.connect(ammo_changed.emit)
 	cocking_audio.finished.connect(_on_cocking_finished)
-	call_deferred("_setup_presentation_resources")
+	if multiplayer.is_server():
+		call_deferred("_setup_presentation_resources")
 	visible = displayed_on_stand
 
 
@@ -57,13 +66,15 @@ func activate(actor: CharacterBody3D) -> void:
 	_owner = actor
 	_active = true
 	visible = true
-	pistol.ammo = pistol.magazine_size
+	if pistol != null:
+		pistol.ammo = pistol.magazine_size
 
 
 func deactivate() -> void:
 	_active = false
 	_owner = null
-	pistol.reset_state()
+	if pistol != null:
+		pistol.reset_state()
 	shot_audio.stop()
 	cocking_audio.stop()
 	loading_audio.stop()
@@ -109,76 +120,65 @@ func _on_fired(muzzle_transform: Transform3D) -> void:
 	var world := get_world_3d()
 	if world == null:
 		return
+	var muzzle := muzzle_transform.origin
+	var direction := -muzzle_transform.basis.z.normalized()
+	var rifle := kind == Kind.AR15
+	# The rifle traces from its chamber even when the muzzle is past cover.
+	var start := muzzle - direction * RIFLE_MUZZLE_TO_CHAMBER if rifle else muzzle
+	var ray_end := muzzle + direction * 100.0
 
-	var start: Vector3 = muzzle_transform.origin
-	var direction: Vector3 = -muzzle_transform.basis.z.normalized()
-	var max_range: float = 100.0
-	var ray_end: Vector3 = start + direction * max_range
-
-	# 1. Raycast against character hitboxes (Area3D on layer 2)
-	var hitbox_ray := PhysicsRayQueryParameters3D.create(start, ray_end)
-	hitbox_ray.collision_mask = 2
+	var hitbox_ray := PhysicsRayQueryParameters3D.create(start, ray_end, 2)
 	hitbox_ray.collide_with_areas = true
 	hitbox_ray.collide_with_bodies = false
-	var hitbox_hit: Dictionary = world.direct_space_state.intersect_ray(hitbox_ray)
+	var hitbox_hit := world.direct_space_state.intersect_ray(hitbox_ray)
+	var hitbox := hitbox_hit.get("collider") as DamageHitbox
+	var target := _damage_target(hitbox)
 
-	# 2. Raycast against environment/world geometry (physics bodies)
-	var world_ray := PhysicsRayQueryParameters3D.create(start, ray_end)
-	world_ray.collision_mask = EFFECT_COLLISION_MASK
-	var excludes: Array[RID] = []
-	if is_instance_valid(_owner):
-		excludes.append(_owner.get_rid())
-	world_ray.exclude = excludes
-	var world_hit: Dictionary = world.direct_space_state.intersect_ray(world_ray)
+	var world_ray := PhysicsRayQueryParameters3D.create(start, ray_end, EFFECT_COLLISION_MASK, [_owner.get_rid()])
+	var world_hit: Dictionary
+	if rifle or target != null:
+		world_hit = _trace_cover(world_ray, null if rifle else target)
+	else:
+		world_hit = world.direct_space_state.intersect_ray(world_ray)
 
-	var hit_hitbox: DamageHitbox = null
-	var endpoint: Vector3 = ray_end
-	var impact_normal: Vector3 = Vector3.UP
-	var hit_a_character: bool = false
+	var endpoint := world_hit.get("position", ray_end) as Vector3
+	if hitbox != null and start.distance_squared_to(hitbox_hit["position"]) <= start.distance_squared_to(endpoint):
+		endpoint = hitbox_hit["position"] as Vector3
+		var normal := hitbox_hit["normal"] as Vector3
+		_spawn_character_impact_mark(endpoint, normal, hitbox)
+		hitbox.register_hit(endpoint, normal)
+		if target != null:
+			var damage := 100.0 if hitbox.body_part == "head" else 20.0 * hitbox.get_damage_multiplier()
+			target.call("apply_weapon_damage", damage, hitbox.body_part)
+		hit_confirmed.emit(hitbox.body_part)
+	elif not world_hit.is_empty():
+		_spawn_impact_mark(endpoint, world_hit["normal"] as Vector3, world_hit["collider"] as Node)
 
-	if not hitbox_hit.is_empty():
-		var candidate_hitbox := hitbox_hit["collider"] as DamageHitbox
-		if candidate_hitbox != null:
-			var hb_dist: float = start.distance_to(hitbox_hit["position"] as Vector3)
-			var env_dist: float = INF
-			if not world_hit.is_empty():
-				var env_col: Node = world_hit["collider"] as Node
-				var is_same_character_col: bool = false
-				var p: Node = candidate_hitbox.get_parent()
-				while p != null:
-					if p == env_col or p.is_ancestor_of(env_col) or (env_col != null and env_col.get_parent() == p):
-						is_same_character_col = true
-						break
-					p = p.get_parent()
-				if not is_same_character_col:
-					env_dist = start.distance_to(world_hit["position"] as Vector3)
+	if not rifle or (endpoint - muzzle).dot(direction) > 0.0:
+		_spawn_bullet_tracer(muzzle, endpoint)
 
-			if hb_dist <= env_dist:
-				hit_a_character = true
-				hit_hitbox = candidate_hitbox
-				endpoint = hitbox_hit["position"] as Vector3
-				impact_normal = hitbox_hit["normal"] as Vector3
 
-	if not hit_a_character:
-		if not world_hit.is_empty():
-			endpoint = world_hit["position"] as Vector3
-			impact_normal = world_hit["normal"] as Vector3
-			_spawn_impact_mark(endpoint, impact_normal, world_hit["collider"] as Node)
+func _damage_target(node: Node) -> Node:
+	while node != null:
+		if node.has_method("apply_weapon_damage"):
+			return node
+		node = node.get_parent()
+	return null
 
-	_spawn_bullet_tracer(start, endpoint)
 
-	if hit_a_character and hit_hitbox != null:
-		_spawn_character_impact_mark(endpoint, impact_normal, hit_hitbox)
-		hit_hitbox.register_hit(endpoint, impact_normal)
-		var target: Node = hit_hitbox.get_parent()
-		while target != null:
-			if target.has_method("apply_weapon_damage"):
-				var mult: float = hit_hitbox.get_damage_multiplier()
-				var damage: float = 100.0 if hit_hitbox.body_part == "head" else (20.0 * mult)
-				target.call("apply_weapon_damage", damage, hit_hitbox.body_part)
-				break
-			target = target.get_parent()
-		hit_confirmed.emit(hit_hitbox.body_part)
+func _trace_cover(ray: PhysicsRayQueryParameters3D, only_ignore: Node = null) -> Dictionary:
+	var space := get_world_3d().direct_space_state
+	var excludes := ray.exclude
+	var hit := space.intersect_ray(ray)
+	while not hit.is_empty():
+		var actor := _damage_target(hit["collider"] as Node)
+		# Character capsules are wider than their damage areas.
+		if actor == null or (only_ignore != null and actor != only_ignore):
+			break
+		excludes.append(hit["rid"] as RID)
+		ray.exclude = excludes
+		hit = space.intersect_ray(ray)
+	return hit
 
 
 func _setup_presentation_resources() -> void:
@@ -272,7 +272,10 @@ func _on_shell_ejected(eject_transform: Transform3D) -> void:
 	if _active_casings.size() >= MAX_ACTIVE_CASINGS:
 		_remove_casing(_active_casings[0])
 	var casing := RigidBody3D.new()
-	casing.name = "PistolShellCasing"
+	var rifle := kind == Kind.AR15
+	casing.name = "AR15ShellCasing" if rifle else "PistolShellCasing"
+	if rifle:
+		casing.collision_layer = 0
 	var mesh_instance := MeshInstance3D.new()
 	mesh_instance.mesh = _casing_mesh
 	casing.add_child(mesh_instance)
@@ -280,6 +283,8 @@ func _on_shell_ejected(eject_transform: Transform3D) -> void:
 	collision.shape = _casing_shape
 	casing.add_child(collision)
 	_presentation_parent().add_child(casing)
+	if rifle and is_instance_valid(_owner):
+		casing.add_collision_exception_with(_owner)
 	casing.global_transform = eject_transform
 	casing.apply_central_impulse(
 		eject_transform.basis.x * 0.8
@@ -304,7 +309,7 @@ func _presentation_parent() -> Node:
 
 
 func _on_cocking_finished() -> void:
-	if is_active() and pistol.is_reloading():
+	if is_active() and pistol != null and pistol.is_reloading():
 		loading_audio.play()
 
 

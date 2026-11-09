@@ -16,7 +16,10 @@ const DEFAULT_PORT: int = 7777
 
 @onready var _menu: CanvasLayer = $ConnectionMenu
 @onready var _host_player: CharacterBody3D = $TestPlayer
-@onready var _pistol_stand: PistolPickup = get_node_or_null("Props/PistolStand") as PistolPickup
+@onready var _weapon_stands: Array[PistolPickup] = [
+	get_node_or_null("Props/PistolStand") as PistolPickup,
+	get_node_or_null("Props/MiddleDisplay/AR15Pickup") as PistolPickup,
+]
 
 var _steam: Object
 var _steam_peer: MultiplayerPeer
@@ -32,7 +35,8 @@ func _ready() -> void:
 	_attach_transform_synchronizer(_host_player, 1)
 	_attach_world_synchronizer($Props/Safe, [&".:position", &".:rotation", &".:opening_time"])
 	_attach_world_synchronizer($Props/Brilliant, [&".:position", &".:rotation"])
-	_attach_world_synchronizer(_pistol_stand, [&".:taken"], SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+	for stand in _weapon_stands:
+		_attach_world_synchronizer(stand, [&".:taken"], SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	_peer_players[1] = _host_player
 	_connect_multiplayer_signals()
 	_connect_menu_signals()
@@ -142,9 +146,11 @@ func invite_friends() -> void:
 		_steam.call("activateGameOverlayInviteDialog", _lobby_id)
 
 
-func leave_session(restore_pistol: bool = true) -> void:
-	if restore_pistol and is_instance_valid(_pistol_stand):
-		_pistol_stand.reset_pickup()
+func leave_session(restore_weapons: bool = true) -> void:
+	if restore_weapons:
+		for stand in _weapon_stands:
+			if is_instance_valid(stand):
+				stand.reset_pickup()
 	if _lobby_id > 0 and _steam_ready:
 		_steam.call("leaveLobby", _lobby_id)
 	_lobby_id = 0
@@ -474,8 +480,10 @@ func _remove_player(peer_id: int) -> void:
 	var player: Node = _peer_players.get(peer_id) as Node
 	_peer_players.erase(peer_id)
 	if is_instance_valid(player) and player != _host_player:
-		if multiplayer.is_server() and is_instance_valid(_pistol_stand) and _pistol_stand.is_inside_tree():
-			_pistol_stand.return_from(player)
+		if multiplayer.is_server():
+			for stand in _weapon_stands:
+				if is_instance_valid(stand) and stand.is_inside_tree():
+					stand.return_from(player)
 		player.queue_free()
 
 
@@ -507,7 +515,7 @@ func _attach_transform_synchronizer(player: CharacterBody3D, _peer_id: int = 1) 
 	configuration.add_property(NodePath(".:rotation"))
 	configuration.add_property(NodePath("Camera3D:rotation"))
 	configuration.add_property(NodePath(".:pistol_aim_offset"))
-	for path: NodePath in [NodePath(".:pistol_drawn"), NodePath(".:locomotion_animation")]:
+	for path: NodePath in [NodePath(".:pistol_drawn"), NodePath(".:locomotion_animation"), NodePath(".:equipped_weapon_kind")]:
 		configuration.add_property(path)
 		configuration.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	synchronizer.replication_config = configuration

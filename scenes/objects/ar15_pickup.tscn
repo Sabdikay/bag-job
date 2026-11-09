@@ -1,0 +1,22 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/pistol_pickup.gd" id="1_pickup"]
+[ext_resource type="PackedScene" path="res://scenes/objects/ar15_weapon.tscn" id="2_weapon"]
+
+[sub_resource type="BoxShape3D" id="Shape_pickup"]
+size = Vector3(1, 0.18, 0.46)
+
+[node name="AR15Pickup" type="Area3D"]
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+script = ExtResource("1_pickup")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.09, 0)
+shape = SubResource("Shape_pickup")
+
+[node name="Weapon" parent="." instance=ExtResource("2_weapon")]
+position = Vector3(-0.204, 0.047, 0.08)
+rotation_degrees = Vector3(0, -84, 90)
+displayed_on_stand = true

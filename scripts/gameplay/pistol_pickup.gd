@@ -1,5 +1,5 @@
 class_name PistolPickup
-extends StaticBody3D
+extends Node3D
 
 @onready var weapon: PistolWeapon = $Weapon
 @onready var _stand_transform: Transform3D = weapon.transform
@@ -13,7 +13,9 @@ var taken: bool = false:
 
 
 func get_prompt() -> String:
-	return "Pistol taken" if taken else "E — Pick up pistol"
+	return "%s taken" % weapon.display_name if taken else "E — Pick up %s" % (
+		weapon.display_name if weapon.kind == PistolWeapon.Kind.AR15 else weapon.display_name.to_lower()
+	)
 
 
 func interact(actor: CharacterBody3D) -> bool:
