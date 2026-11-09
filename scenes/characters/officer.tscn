@@ -1,53 +1,265 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="Script" path="res://scripts/character_animation.gd" id="1_animation"]
 [ext_resource type="PackedScene" path="res://assets/characters/officer/police_officer.glb" id="2_model"]
 [ext_resource type="Script" path="res://scripts/gameplay/damage_hitbox.gd" id="3_hitbox"]
+[ext_resource type="Script" path="res://scripts/gameplay/humanoid_hitbox_controller.gd" id="4_controller"]
 
-[sub_resource type="CapsuleShape3D" id="Shape_torso"]
-radius = 0.32
-height = 0.8
-[sub_resource type="SphereShape3D" id="Shape_head"]
-radius = 0.24
-[sub_resource type="CapsuleShape3D" id="Shape_legs"]
-radius = 0.24
-height = 0.9
 [sub_resource type="CapsuleShape3D" id="Shape_collision"]
 radius = 0.34
 height = 1.8
+
+[sub_resource type="SphereShape3D" id="Shape_head"]
+radius = 0.14
+
+[sub_resource type="CapsuleShape3D" id="Shape_neck"]
+radius = 0.08
+height = 0.12
+
+[sub_resource type="BoxShape3D" id="Shape_upper_torso"]
+size = Vector3(0.34, 0.2, 0.22)
+
+[sub_resource type="BoxShape3D" id="Shape_lower_torso"]
+size = Vector3(0.32, 0.22, 0.22)
+
+[sub_resource type="CapsuleShape3D" id="Shape_upper_arm"]
+radius = 0.065
+height = 0.22
+
+[sub_resource type="CapsuleShape3D" id="Shape_lower_arm"]
+radius = 0.055
+height = 0.2
+
+[sub_resource type="SphereShape3D" id="Shape_hand"]
+radius = 0.05
+
+[sub_resource type="CapsuleShape3D" id="Shape_upper_leg"]
+radius = 0.075
+height = 0.3
+
+[sub_resource type="CapsuleShape3D" id="Shape_lower_leg"]
+radius = 0.065
+height = 0.28
+
+[sub_resource type="BoxShape3D" id="Shape_foot"]
+size = Vector3(0.1, 0.08, 0.18)
+
 [node name="Officer" type="Node3D"]
 script = ExtResource("1_animation")
+
 [node name="PoliceOfficer" parent="." instance=ExtResource("2_model")]
+
 [node name="CollisionBody" type="StaticBody3D" parent="."]
 collision_layer = 1
 collision_mask = 1
+
 [node name="Shape" type="CollisionShape3D" parent="CollisionBody"]
 position = Vector3(0, 0.9, 0)
 shape = SubResource("Shape_collision")
+
 [node name="DamageHitboxes" type="Node3D" parent="."]
-[node name="Torso" type="Area3D" parent="DamageHitboxes"]
-collision_layer = 2
-collision_mask = 0
-script = ExtResource("3_hitbox")
-body_part = "torso"
-[node name="Shape" type="CollisionShape3D" parent="DamageHitboxes/Torso"]
-position = Vector3(0, 1.15, 0)
-shape = SubResource("Shape_torso")
+script = ExtResource("4_controller")
+
 [node name="Head" type="Area3D" parent="DamageHitboxes"]
 collision_layer = 2
 collision_mask = 0
 script = ExtResource("3_hitbox")
 body_part = "head"
 damage_multiplier = 2.0
+bone_name = &"Head"
+
 [node name="Shape" type="CollisionShape3D" parent="DamageHitboxes/Head"]
-position = Vector3(0, 1.82, 0)
+position = Vector3(0, 0.12, 0.02)
 shape = SubResource("Shape_head")
-[node name="Legs" type="Area3D" parent="DamageHitboxes"]
+
+[node name="Neck" type="Area3D" parent="DamageHitboxes"]
 collision_layer = 2
 collision_mask = 0
 script = ExtResource("3_hitbox")
-body_part = "legs"
+body_part = "neck"
+damage_multiplier = 1.5
+bone_name = &"Neck"
+
+[node name="Shape" type="CollisionShape3D" parent="DamageHitboxes/Neck"]
+position = Vector3(0, 0.06, 0)
+shape = SubResource("Shape_neck")
+
+[node name="UpperTorso" type="Area3D" parent="DamageHitboxes"]
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("3_hitbox")
+body_part = "upper_torso"
+damage_multiplier = 1.0
+bone_name = &"UpperChest"
+
+[node name="Shape" type="CollisionShape3D" parent="DamageHitboxes/UpperTorso"]
+position = Vector3(0, -0.02, 0)
+shape = SubResource("Shape_upper_torso")
+
+[node name="LowerTorso" type="Area3D" parent="DamageHitboxes"]
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("3_hitbox")
+body_part = "lower_torso"
+damage_multiplier = 0.9
+bone_name = &"Hips"
+
+[node name="Shape" type="CollisionShape3D" parent="DamageHitboxes/LowerTorso"]
+position = Vector3(0, 0.06, 0)
+shape = SubResource("Shape_lower_torso")
+
+[node name="LeftUpperArm" type="Area3D" parent="DamageHitboxes"]
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("3_hitbox")
+body_part = "left_arm"
 damage_multiplier = 0.75
-[node name="Shape" type="CollisionShape3D" parent="DamageHitboxes/Legs"]
-position = Vector3(0, 0.42, 0)
-shape = SubResource("Shape_legs")
+bone_name = &"LeftUpperArm"
+sub_part = "upper_arm"
+
+[node name="Shape" type="CollisionShape3D" parent="DamageHitboxes/LeftUpperArm"]
+position = Vector3(0, 0.11, 0)
+shape = SubResource("Shape_upper_arm")
+
+[node name="LeftLowerArm" type="Area3D" parent="DamageHitboxes"]
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("3_hitbox")
+body_part = "left_arm"
+damage_multiplier = 0.75
+bone_name = &"LeftLowerArm"
+sub_part = "forearm"
+
+[node name="Shape" type="CollisionShape3D" parent="DamageHitboxes/LeftLowerArm"]
+position = Vector3(0, 0.1, 0)
+shape = SubResource("Shape_lower_arm")
+
+[node name="LeftHand" type="Area3D" parent="DamageHitboxes"]
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("3_hitbox")
+body_part = "left_arm"
+damage_multiplier = 0.75
+bone_name = &"LeftHand"
+sub_part = "hand"
+
+[node name="Shape" type="CollisionShape3D" parent="DamageHitboxes/LeftHand"]
+position = Vector3(0, 0.05, 0)
+shape = SubResource("Shape_hand")
+
+[node name="RightUpperArm" type="Area3D" parent="DamageHitboxes"]
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("3_hitbox")
+body_part = "right_arm"
+damage_multiplier = 0.75
+bone_name = &"RightUpperArm"
+sub_part = "upper_arm"
+
+[node name="Shape" type="CollisionShape3D" parent="DamageHitboxes/RightUpperArm"]
+position = Vector3(0, 0.11, 0)
+shape = SubResource("Shape_upper_arm")
+
+[node name="RightLowerArm" type="Area3D" parent="DamageHitboxes"]
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("3_hitbox")
+body_part = "right_arm"
+damage_multiplier = 0.75
+bone_name = &"RightLowerArm"
+sub_part = "forearm"
+
+[node name="Shape" type="CollisionShape3D" parent="DamageHitboxes/RightLowerArm"]
+position = Vector3(0, 0.1, 0)
+shape = SubResource("Shape_lower_arm")
+
+[node name="RightHand" type="Area3D" parent="DamageHitboxes"]
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("3_hitbox")
+body_part = "right_arm"
+damage_multiplier = 0.75
+bone_name = &"RightHand"
+sub_part = "hand"
+
+[node name="Shape" type="CollisionShape3D" parent="DamageHitboxes/RightHand"]
+position = Vector3(0, 0.05, 0)
+shape = SubResource("Shape_hand")
+
+[node name="LeftUpperLeg" type="Area3D" parent="DamageHitboxes"]
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("3_hitbox")
+body_part = "left_leg"
+damage_multiplier = 0.75
+bone_name = &"LeftUpperLeg"
+sub_part = "thigh"
+
+[node name="Shape" type="CollisionShape3D" parent="DamageHitboxes/LeftUpperLeg"]
+position = Vector3(0, 0.15, 0)
+shape = SubResource("Shape_upper_leg")
+
+[node name="LeftLowerLeg" type="Area3D" parent="DamageHitboxes"]
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("3_hitbox")
+body_part = "left_leg"
+damage_multiplier = 0.75
+bone_name = &"LeftLowerLeg"
+sub_part = "lower_leg"
+
+[node name="Shape" type="CollisionShape3D" parent="DamageHitboxes/LeftLowerLeg"]
+position = Vector3(0, 0.14, 0)
+shape = SubResource("Shape_lower_leg")
+
+[node name="LeftFoot" type="Area3D" parent="DamageHitboxes"]
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("3_hitbox")
+body_part = "left_leg"
+damage_multiplier = 0.75
+bone_name = &"LeftFoot"
+sub_part = "foot"
+
+[node name="Shape" type="CollisionShape3D" parent="DamageHitboxes/LeftFoot"]
+position = Vector3(0, 0.04, 0.05)
+shape = SubResource("Shape_foot")
+
+[node name="RightUpperLeg" type="Area3D" parent="DamageHitboxes"]
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("3_hitbox")
+body_part = "right_leg"
+damage_multiplier = 0.75
+bone_name = &"RightUpperLeg"
+sub_part = "thigh"
+
+[node name="Shape" type="CollisionShape3D" parent="DamageHitboxes/RightUpperLeg"]
+position = Vector3(0, 0.15, 0)
+shape = SubResource("Shape_upper_leg")
+
+[node name="RightLowerLeg" type="Area3D" parent="DamageHitboxes"]
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("3_hitbox")
+body_part = "right_leg"
+damage_multiplier = 0.75
+bone_name = &"RightLowerLeg"
+sub_part = "lower_leg"
+
+[node name="Shape" type="CollisionShape3D" parent="DamageHitboxes/RightLowerLeg"]
+position = Vector3(0, 0.14, 0)
+shape = SubResource("Shape_lower_leg")
+
+[node name="RightFoot" type="Area3D" parent="DamageHitboxes"]
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("3_hitbox")
+body_part = "right_leg"
+damage_multiplier = 0.75
+bone_name = &"RightFoot"
+sub_part = "foot"
+
+[node name="Shape" type="CollisionShape3D" parent="DamageHitboxes/RightFoot"]
+position = Vector3(0, 0.04, 0.05)
+shape = SubResource("Shape_foot")

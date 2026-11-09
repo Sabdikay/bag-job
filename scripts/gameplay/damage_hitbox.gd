@@ -2,15 +2,36 @@ class_name DamageHitbox
 extends Area3D
 ## Damage target volume. Weapons should raycast against collision layer 2.
 
-@export_enum("head", "torso", "legs") var body_part: String = "torso"
+@export var body_part: String = "upper_torso"
 @export var damage_multiplier: float = 1.0
+@export var bone_name: StringName = &""
+@export var sub_part: String = ""
 
 signal hit_registered(body_part: String, damage_multiplier: float)
+signal hit_detailed(body_part: String, damage_multiplier: float, hit_position: Vector3, hit_normal: Vector3)
+
+var _bone_index: int = -1
+var local_transform: Transform3D = Transform3D.IDENTITY
+
+
+func _ready() -> void:
+	collision_layer = 2
+	collision_mask = 0
 
 
 func get_damage_multiplier() -> float:
 	return damage_multiplier
 
 
-func register_hit() -> void:
+func register_hit(impact_position: Vector3 = Vector3.ZERO, impact_normal: Vector3 = Vector3.UP) -> void:
 	hit_registered.emit(body_part, damage_multiplier)
+	hit_detailed.emit(body_part, damage_multiplier, impact_position, impact_normal)
+
+
+func attach_impact_mark(mark: Node3D, world_position: Vector3, world_normal: Vector3) -> void:
+	if mark.get_parent() != null:
+		mark.get_parent().remove_child(mark)
+	add_child(mark)
+	mark.global_position = world_position + world_normal * 0.003
+	var up := Vector3.RIGHT if absf(world_normal.dot(Vector3.UP)) > 0.95 else Vector3.UP
+	mark.global_basis = Basis.looking_at(world_normal, up)

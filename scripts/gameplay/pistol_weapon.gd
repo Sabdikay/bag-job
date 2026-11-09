@@ -109,33 +109,76 @@ func _on_fired(muzzle_transform: Transform3D) -> void:
 	var world := get_world_3d()
 	if world == null:
 		return
-	var ray := PhysicsRayQueryParameters3D.create(
-		muzzle_transform.origin,
-		muzzle_transform.origin - muzzle_transform.basis.z * 100.0
-	)
-	ray.collision_mask = EFFECT_COLLISION_MASK
-	ray.exclude = [_owner.get_rid()]
-	var hit: Dictionary = world.direct_space_state.intersect_ray(ray)
-	var endpoint := ray.to
-	if not hit.is_empty():
-		endpoint = hit["position"] as Vector3
-		_spawn_impact_mark(endpoint, hit["normal"] as Vector3, hit["collider"] as Node)
-	_spawn_bullet_tracer(muzzle_transform.origin, endpoint)
-	ray.collision_mask = 2
-	ray.collide_with_areas = true
-	var damage_hit: Dictionary = world.direct_space_state.intersect_ray(ray)
-	var hitbox := damage_hit.get("collider") as DamageHitbox
-	if hitbox == null:
-		return
-	hitbox.register_hit()
-	var target := hitbox.get_parent()
-	while target != null:
-		if target.has_method("apply_weapon_damage"):
-			var damage := 100.0 if hitbox.body_part == "head" else 20.0
-			target.call("apply_weapon_damage", damage, hitbox.body_part)
-			break
-		target = target.get_parent()
-	hit_confirmed.emit(hitbox.body_part)
+
+	var start: Vector3 = muzzle_transform.origin
+	var direction: Vector3 = -muzzle_transform.basis.z.normalized()
+	var max_range: float = 100.0
+	var ray_end: Vector3 = start + direction * max_range
+
+	# 1. Raycast against character hitboxes (Area3D on layer 2)
+	var hitbox_ray := PhysicsRayQueryParameters3D.create(start, ray_end)
+	hitbox_ray.collision_mask = 2
+	hitbox_ray.collide_with_areas = true
+	hitbox_ray.collide_with_bodies = false
+	var hitbox_hit: Dictionary = world.direct_space_state.intersect_ray(hitbox_ray)
+
+	# 2. Raycast against environment/world geometry (physics bodies)
+	var world_ray := PhysicsRayQueryParameters3D.create(start, ray_end)
+	world_ray.collision_mask = EFFECT_COLLISION_MASK
+	var excludes: Array[RID] = []
+	if is_instance_valid(_owner):
+		excludes.append(_owner.get_rid())
+	world_ray.exclude = excludes
+	var world_hit: Dictionary = world.direct_space_state.intersect_ray(world_ray)
+
+	var hit_hitbox: DamageHitbox = null
+	var endpoint: Vector3 = ray_end
+	var impact_normal: Vector3 = Vector3.UP
+	var hit_a_character: bool = false
+
+	if not hitbox_hit.is_empty():
+		var candidate_hitbox := hitbox_hit["collider"] as DamageHitbox
+		if candidate_hitbox != null:
+			var hb_dist: float = start.distance_to(hitbox_hit["position"] as Vector3)
+			var env_dist: float = INF
+			if not world_hit.is_empty():
+				var env_col: Node = world_hit["collider"] as Node
+				var is_same_character_col: bool = false
+				var p: Node = candidate_hitbox.get_parent()
+				while p != null:
+					if p == env_col or p.is_ancestor_of(env_col) or (env_col != null and env_col.get_parent() == p):
+						is_same_character_col = true
+						break
+					p = p.get_parent()
+				if not is_same_character_col:
+					env_dist = start.distance_to(world_hit["position"] as Vector3)
+
+			if hb_dist <= env_dist:
+				hit_a_character = true
+				hit_hitbox = candidate_hitbox
+				endpoint = hitbox_hit["position"] as Vector3
+				impact_normal = hitbox_hit["normal"] as Vector3
+
+	if not hit_a_character:
+		if not world_hit.is_empty():
+			endpoint = world_hit["position"] as Vector3
+			impact_normal = world_hit["normal"] as Vector3
+			_spawn_impact_mark(endpoint, impact_normal, world_hit["collider"] as Node)
+
+	_spawn_bullet_tracer(start, endpoint)
+
+	if hit_a_character and hit_hitbox != null:
+		_spawn_character_impact_mark(endpoint, impact_normal, hit_hitbox)
+		hit_hitbox.register_hit(endpoint, impact_normal)
+		var target: Node = hit_hitbox.get_parent()
+		while target != null:
+			if target.has_method("apply_weapon_damage"):
+				var mult: float = hit_hitbox.get_damage_multiplier()
+				var damage: float = 100.0 if hit_hitbox.body_part == "head" else (20.0 * mult)
+				target.call("apply_weapon_damage", damage, hit_hitbox.body_part)
+				break
+			target = target.get_parent()
+		hit_confirmed.emit(hit_hitbox.body_part)
 
 
 func _setup_presentation_resources() -> void:
@@ -196,6 +239,19 @@ func _spawn_bullet_tracer(start: Vector3, endpoint: Vector3) -> void:
 func _hide_tracer(tracer: MeshInstance3D) -> void:
 	if is_instance_valid(tracer):
 		tracer.visible = false
+
+
+func _spawn_character_impact_mark(impact_position: Vector3, normal: Vector3, hitbox: DamageHitbox) -> void:
+	var controller := hitbox.get_parent() as HumanoidHitboxController
+	if controller != null:
+		controller.spawn_injury_effect(impact_position, normal, hitbox)
+		return
+	if _impact_pool.is_empty():
+		return
+	var mark := _impact_pool[_impact_index]
+	_impact_index = (_impact_index + 1) % _impact_pool.size()
+	mark.visible = true
+	hitbox.attach_impact_mark(mark, impact_position, normal)
 
 
 func _spawn_impact_mark(impact_position: Vector3, normal: Vector3, collider: Node) -> void:
