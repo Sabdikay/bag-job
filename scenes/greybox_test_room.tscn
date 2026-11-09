@@ -888,7 +888,7 @@ grow_vertical = 0
 theme_override_colors/font_color = Color(0.78, 0.82, 0.83, 1)
 theme_override_font_sizes/font_size = 16
 text = "W A S D  Move     MOUSE  Look     SHIFT  Sprint     SPACE  Jump
-E  Interact     LMB  Fire / throw     RMB  Aim (hold)     R  Reload / reset     ESC  Release mouse     CLICK  Recapture"
+E  Interact     LMB  Fire / throw     RMB  Aim (hold)     R  Reload / reset     ESC  Settings / Mouse     CLICK  Recapture"
 
 [node name="Scope" type="Label" parent="HUD/Overlay" unique_id=2130391049]
 layout_mode = 0
@@ -925,3 +925,15 @@ theme_override_font_sizes/font_size = 20
 text = "+"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="SettingsButton" type="Button" parent="HUD/Overlay" unique_id=2091823741]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -470.0
+offset_top = 26.0
+offset_right = -360.0
+offset_bottom = 58.0
+grow_horizontal = 0
+text = "⚙ Settings"

@@ -18,6 +18,7 @@ signal lan_join_requested(address: String)
 @onready var _invite: Button = %Invite
 @onready var _leave: Button = %Leave
 @onready var _offline: Button = %Offline
+@onready var _settings: Button = get_node_or_null("%Settings") as Button
 @onready var _host_lan: Button = get_node_or_null("%HostLan") as Button
 @onready var _join_lan: Button = get_node_or_null("%JoinLan") as Button
 @onready var _lan_address: LineEdit = get_node_or_null("%LanAddress") as LineEdit
@@ -31,11 +32,19 @@ func _ready() -> void:
 	_join.pressed.connect(func() -> void: join_requested.emit(_lobbies.selected))
 	_invite.pressed.connect(invite_requested.emit)
 	_leave.pressed.connect(leave_requested.emit)
+	if _settings:
+		_settings.pressed.connect(_on_settings_pressed)
 	if _host_lan:
 		_host_lan.pressed.connect(lan_host_requested.emit)
 	if _join_lan and _lan_address:
 		_join_lan.pressed.connect(func() -> void: lan_join_requested.emit(_lan_address.text.strip_edges()))
 	set_session_active(false, false)
+
+
+func _on_settings_pressed() -> void:
+	var settings_menu := get_node_or_null("/root/SettingsMenu")
+	if settings_menu != null and settings_menu.has_method("open_settings"):
+		settings_menu.open_settings()
 
 
 func set_status(message: String) -> void:

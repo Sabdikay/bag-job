@@ -1,0 +1,113 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/settings_menu.gd" id="1_settings"]
+
+[node name="SettingsMenu" type="CanvasLayer"]
+layer = 50
+visible = false
+script = ExtResource("1_settings")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.03, 0.05, 0.75)
+
+[node name="CenterContainer" type="CenterContainer" parent="Backdrop"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SettingsPanel" type="PanelContainer" parent="Backdrop/CenterContainer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(460, 300)
+layout_mode = 2
+
+[node name="MarginContainer" type="MarginContainer" parent="Backdrop/CenterContainer/SettingsPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 20
+
+[node name="VBoxContainer" type="VBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.61, 0.2, 1)
+theme_override_font_sizes/font_size = 18
+text = "НАСТРОЙКИ / SETTINGS"
+
+[node name="HSeparator1" type="HSeparator" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="SectionTitle" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.88, 0.9, 1)
+theme_override_font_sizes/font_size = 14
+text = "УПРАВЛЕНИЕ ЖЕСТОМ (ФАК):"
+
+[node name="KeyRow" type="HBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="KeyLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/KeyRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Клавиша жеста:"
+
+[node name="KeyBindButton" type="Button" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/KeyRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 32)
+layout_mode = 2
+text = "[ F ]"
+
+[node name="HandsRow" type="HBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="HandsLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/HandsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Количество факов:"
+
+[node name="HandsOption" type="OptionButton" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/HandsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 32)
+layout_mode = 2
+
+[node name="StatusLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(400, 38)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.7, 0.75, 1)
+theme_override_font_sizes/font_size = 12
+text = "Нажмите на кнопку клавиши, чтобы переназначить. Настройки сохраняются автоматически."
+autowrap_mode = 2
+
+[node name="HSeparator2" type="HSeparator" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="ActionsRow" type="HBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="ResetButton" type="Button" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/ActionsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(160, 32)
+layout_mode = 2
+text = "Сброс по умолчанию"
+
+[node name="Spacer" type="Control" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/ActionsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CloseButton" type="Button" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/ActionsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 32)
+layout_mode = 2
+text = "Закрыть"

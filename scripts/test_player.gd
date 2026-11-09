@@ -188,11 +188,24 @@ func _ready() -> void:
 
 
 
+func _on_game_settings_changed() -> void:
+	if _is_local_player:
+		var game_settings := get_node_or_null("/root/GameSettings")
+		if game_settings != null:
+			taunt_hand = game_settings.get_taunt_hand_enum() as TauntHand
+
+
 func configure_network_owner(peer_id: int) -> void:
 	owner_peer_id = peer_id
 	var multiplayer_api: MultiplayerAPI = get_multiplayer()
 	_is_local_player = multiplayer_api != null and owner_peer_id == multiplayer_api.get_unique_id()
 	camera.current = _is_local_player
+	if _is_local_player:
+		var game_settings := get_node_or_null("/root/GameSettings")
+		if game_settings != null:
+			taunt_hand = game_settings.get_taunt_hand_enum() as TauntHand
+			if not game_settings.settings_changed.is_connected(_on_game_settings_changed):
+				game_settings.settings_changed.connect(_on_game_settings_changed)
 	interaction_ray.enabled = _is_local_player or (multiplayer_api != null and multiplayer_api.is_server())
 	_update_head_visibility()
 	_update_body_pistol_shadows()
@@ -583,10 +596,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not _is_local_player or _is_dead:
 		return
 	var has_drawn_pistol := _is_pistol_drawn() and _pistol != null
-	if event.is_action_pressed("ui_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if event.is_action_pressed("ui_cancel") and not event.is_echo():
+		var settings_menu := get_node_or_null("/root/SettingsMenu")
+		if settings_menu != null:
+			settings_menu.toggle_settings()
+		else:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:
+			var settings_menu := get_node_or_null("/root/SettingsMenu")
+			if settings_menu != null and settings_menu.visible:
+				return
 			if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			elif has_drawn_pistol:
@@ -613,12 +633,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("reload"):
 		if has_drawn_pistol:
 			_pistol.reload()
-	elif (event.is_action_pressed("taunt") or event.is_action_pressed("toggle_fire_mode")) and not event.is_echo():
+	elif event.is_action_pressed("taunt") and not event.is_echo():
 		if has_drawn_pistol:
 			if _pistol.is_active():
 				show_interaction_message("AUTO" if _pistol.toggle_automatic() else "SEMI")
 		else:
 			_request_taunt()
+	elif event.is_action_pressed("toggle_fire_mode") and not event.is_echo():
+		if has_drawn_pistol and _pistol.is_active():
+			show_interaction_message("AUTO" if _pistol.toggle_automatic() else "SEMI")
 	elif event.is_action_released("taunt") or event.is_action_released("toggle_fire_mode"):
 		if taunt_mode == TauntTriggerMode.HOLD:
 			_request_cancel_taunt()
@@ -896,11 +919,11 @@ func _request_throw() -> void:
 		server_throw()
 
 
-func server_taunt() -> void:
+func server_taunt(hand_mode: int = -1) -> void:
 	if _is_network_active():
-		_rpc_play_taunt.rpc()
+		_rpc_play_taunt.rpc(hand_mode)
 	else:
-		_start_taunt()
+		_start_taunt(hand_mode)
 
 
 func server_cancel_taunt() -> void:
@@ -911,8 +934,8 @@ func server_cancel_taunt() -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _rpc_play_taunt() -> void:
-	_start_taunt()
+func _rpc_play_taunt(hand_mode: int = -1) -> void:
+	_start_taunt(hand_mode)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -920,9 +943,15 @@ func _rpc_cancel_taunt() -> void:
 	_cancel_taunt()
 
 
-func _start_taunt() -> void:
+func _start_taunt(hand_mode: int = -1) -> void:
 	if _is_dead:
 		return
+	if hand_mode >= 0:
+		taunt_hand = hand_mode as TauntHand
+	elif _is_local_player:
+		var game_settings := get_node_or_null("/root/GameSettings")
+		if game_settings != null:
+			taunt_hand = game_settings.get_taunt_hand_enum() as TauntHand
 	_taunt_timer = TAUNT_DURATION
 	_is_taunting = true
 
@@ -933,10 +962,15 @@ func _cancel_taunt() -> void:
 
 
 func _request_taunt() -> void:
-	_start_taunt()
+	var hand_mode: int = taunt_hand
+	var game_settings := get_node_or_null("/root/GameSettings")
+	if game_settings != null:
+		hand_mode = game_settings.get_taunt_hand_enum()
+		taunt_hand = hand_mode as TauntHand
+	_start_taunt(hand_mode)
 	var network_world: NetworkWorld = _network_world()
 	if network_world != null and _is_network_active():
-		network_world.request_taunt()
+		network_world.request_taunt(hand_mode)
 
 
 func _request_cancel_taunt() -> void:

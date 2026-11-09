@@ -106,11 +106,11 @@ func request_throw() -> void:
 		_request_throw.rpc_id(1)
 
 
-func request_taunt() -> void:
+func request_taunt(hand_mode: int = -1) -> void:
 	if multiplayer.is_server():
-		_execute_taunt(multiplayer.get_unique_id())
+		_execute_taunt(multiplayer.get_unique_id(), hand_mode)
 	else:
-		_request_taunt.rpc_id(1)
+		_request_taunt.rpc_id(1, hand_mode)
 
 
 func request_cancel_taunt() -> void:
@@ -208,6 +208,13 @@ func _connect_menu_signals() -> void:
 		_menu.connect("lan_host_requested", host_enet)
 	if _menu.has_signal("lan_join_requested"):
 		_menu.connect("lan_join_requested", _on_lan_join_requested)
+	var hud_settings_btn := get_node_or_null("HUD/Overlay/SettingsButton") as Button
+	if hud_settings_btn:
+		hud_settings_btn.pressed.connect(func() -> void:
+			var sm := get_node_or_null("/root/SettingsMenu")
+			if sm and sm.has_method("open_settings"):
+				sm.open_settings()
+		)
 
 
 func host_enet(port: int = DEFAULT_PORT) -> Error:
@@ -367,9 +374,9 @@ func _request_throw() -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_taunt() -> void:
+func _request_taunt(hand_mode: int = -1) -> void:
 	if multiplayer.is_server():
-		_execute_taunt(multiplayer.get_remote_sender_id())
+		_execute_taunt(multiplayer.get_remote_sender_id(), hand_mode)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -406,10 +413,10 @@ func _execute_throw(peer_id: int) -> void:
 		player.call("server_throw")
 
 
-func _execute_taunt(peer_id: int) -> void:
+func _execute_taunt(peer_id: int, hand_mode: int = -1) -> void:
 	var player: CharacterBody3D = _peer_players.get(peer_id) as CharacterBody3D
 	if is_instance_valid(player):
-		player.call("server_taunt")
+		player.call("server_taunt", hand_mode)
 
 
 func _execute_cancel_taunt(peer_id: int) -> void:
