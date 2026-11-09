@@ -55,6 +55,11 @@ at collision-layer-1 obstacles instead of passing through them. The patrol
 script accepts both the raw `Walk_loop` name and the Godot-facing `Walk` name.
 It also repairs stale imported bone-track paths to the NPC's own skeleton.
 
+The safe contains the carryable diamond and a carryable money bag, with the
+diamond positioned above the bag. A separate stand in the security room holds
+a carryable banknote stack and a single carryable banknote. All three money
+props use the same host-authoritative pickup and drop flow as the diamond.
+
 ## Physical diamond
 
 The large diamond uses `scenes/objects/brilliant.tscn` and starts inside

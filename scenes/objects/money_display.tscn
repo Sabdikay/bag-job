@@ -1,0 +1,55 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/jewelry/stand.glb" id="1_model"]
+[ext_resource type="PackedScene" path="res://scenes/objects/banknote_stack.tscn" id="2_stack"]
+[ext_resource type="PackedScene" path="res://scenes/objects/banknote_single.tscn" id="3_single"]
+
+[sub_resource type="BoxShape3D" id="Shape_base"]
+size = Vector3(1.647, 0.056539, 1.602)
+
+[sub_resource type="BoxShape3D" id="Shape_west"]
+size = Vector3(0.164716, 0.132461, 1.602)
+
+[sub_resource type="BoxShape3D" id="Shape_east"]
+size = Vector3(0.164684, 0.132461, 1.602)
+
+[sub_resource type="BoxShape3D" id="Shape_north"]
+size = Vector3(1.3176, 0.132461, 0.15806)
+
+[sub_resource type="BoxShape3D" id="Shape_south"]
+size = Vector3(1.3176, 0.132461, 0.160082)
+
+[node name="MoneyDisplay" type="StaticBody3D"]
+
+[node name="Tray" type="Node3D" parent="."]
+position = Vector3(0, 0.0945, 0)
+scale = Vector3(0.45, 0.45, 0.45)
+
+[node name="Model" parent="Tray" instance=ExtResource("1_model")]
+
+[node name="BanknoteStack" parent="." instance=ExtResource("2_stack")]
+position = Vector3(-0.2, 0.14, 0)
+
+[node name="BanknoteSingle" parent="." instance=ExtResource("3_single")]
+position = Vector3(0.2, 0.145, 0.03)
+rotation_degrees = Vector3(0, 8, 0)
+
+[node name="BaseCollision" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.0282695, 0)
+shape = SubResource("Shape_base")
+
+[node name="WestCollision" type="CollisionShape3D" parent="."]
+position = Vector3(-0.741142, 0.1227695, 0)
+shape = SubResource("Shape_west")
+
+[node name="EastCollision" type="CollisionShape3D" parent="."]
+position = Vector3(0.741158, 0.1227695, 0)
+shape = SubResource("Shape_east")
+
+[node name="NorthCollision" type="CollisionShape3D" parent="."]
+position = Vector3(0.000016, 0.1227695, -0.72197)
+shape = SubResource("Shape_north")
+
+[node name="SouthCollision" type="CollisionShape3D" parent="."]
+position = Vector3(0.000016, 0.1227695, 0.720959)
+shape = SubResource("Shape_south")

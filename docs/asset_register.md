@@ -31,6 +31,13 @@ Nothing in the shortlist is approved for production merely by appearing here. Do
   the in-game scale.
   Creator and license were not supplied; no third-party license is inferred.
 
+- Money props — supplied by the user on 2026-11-09 in
+  `Money_Props_Godot.zip`; copied unchanged to
+  `assets/models/loot/money/`: `money_bag.glb`, `banknote_stack.glb`, and
+  `banknote_single.glb`. The archive describes invented BEANLAND currency,
+  embedded materials, and Godot-ready origins. Creator and license were not
+  supplied; no third-party license is inferred.
+
 ## Verified open CC0 library
 
 These archives include their own CC0 license text. They permit modification, commercial use, and repository distribution without mandatory attribution.

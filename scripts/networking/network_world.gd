@@ -35,8 +35,15 @@ func _ready() -> void:
 	_attach_transform_synchronizer(_host_player, 1)
 	_attach_world_synchronizer($Props/Safe, [&".:position", &".:rotation", &".:opening_time"])
 	_attach_world_synchronizer($Props/Brilliant, [&".:position", &".:rotation"])
+<<<<<<< HEAD
 	for stand in _weapon_stands:
 		_attach_world_synchronizer(stand, [&".:taken"], SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+=======
+	_attach_world_synchronizer($Props/MoneyBag, [&".:position", &".:rotation"])
+	_attach_world_synchronizer($Props/MoneyDisplay/BanknoteStack, [&".:position", &".:rotation"])
+	_attach_world_synchronizer($Props/MoneyDisplay/BanknoteSingle, [&".:position", &".:rotation"])
+	_attach_world_synchronizer(_pistol_stand, [&".:taken"], SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+>>>>>>> 68991d9 (Add new loot objects and associated textures)
 	_peer_players[1] = _host_player
 	_connect_multiplayer_signals()
 	_connect_menu_signals()
