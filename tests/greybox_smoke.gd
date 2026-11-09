@@ -38,6 +38,16 @@ func _run() -> void:
 		var hitboxes := actor.get_node_or_null("DamageHitboxes")
 		_check(hitboxes != null, "%s has damage hitboxes" % actor_path)
 		_check(actor.has_method("apply_weapon_damage"), "%s accepts weapon damage" % actor_path)
+		if actor_path != NodePath("TestPlayer"):
+			_check(actor.has_method("_patrol_point"), "%s has bounded patrol behavior" % actor_path)
+			var actor_animation := actor.find_child("AnimationPlayer", true, false) as AnimationPlayer
+			var walk_animation: StringName = actor.call("_resolve_animation", &"Walk_loop")
+			_check(actor_animation != null and walk_animation != StringName(),
+				"%s has a resolvable walk animation" % actor_path)
+			_check(actor_animation != null and not actor_animation.current_animation.is_empty(),
+				"%s starts an animation" % actor_path)
+			var patrol_speed: float = float(actor.get("patrol_speed"))
+			_check(patrol_speed <= 0.8, "%s patrol speed is presentation-safe" % actor_path)
 		if hitboxes != null:
 			for hitbox: Node in hitboxes.get_children():
 				_check(hitbox is DamageHitbox, "%s hitbox has damage metadata" % hitbox.name)

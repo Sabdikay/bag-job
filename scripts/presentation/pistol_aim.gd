@@ -36,7 +36,7 @@ func mount_weapon(weapon: PistolWeapon) -> void:
 func restore_weapon_shadows() -> void:
 	for part: GeometryInstance3D in _world_shadow_modes:
 		if is_instance_valid(part):
-			part.cast_shadow = _world_shadow_modes[part]
+			part.cast_shadow = _world_shadow_modes[part] as GeometryInstance3D.ShadowCastingSetting
 	_world_shadow_modes.clear()
 
 

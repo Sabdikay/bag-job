@@ -10,7 +10,7 @@ extends Area3D
 signal hit_registered(body_part: String, damage_multiplier: float)
 signal hit_detailed(body_part: String, damage_multiplier: float, hit_position: Vector3, hit_normal: Vector3)
 
-var _bone_index: int = -1
+var bone_index: int = -1
 var local_transform: Transform3D = Transform3D.IDENTITY
 
 

@@ -91,7 +91,7 @@ func _refresh_hitboxes() -> void:
 			var b_idx: int = _resolve_bone_for_hitbox(hb)
 			_bone_indices[hb] = b_idx
 			if b_idx >= 0:
-				hb._bone_index = b_idx
+				hb.bone_index = b_idx
 
 
 func _resolve_bone_for_hitbox(hitbox: DamageHitbox) -> int:

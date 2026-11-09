@@ -46,7 +46,12 @@ size = Vector3(0.11, 0.09, 0.2)
 
 [node name="SecurityGuard" type="Node3D"]
 script = ExtResource("1_animation")
-animation_name = &"IdleRadio"
+animation_name = &"Walk_loop"
+patrol_enabled = true
+patrol_speed = 0.65
+patrol_min = Vector3(0.8, 0, -8.0)
+patrol_max = Vector3(8.5, 0, -1.5)
+patrol_animation = &"Walk_loop"
 
 [node name="SecurityGuardModel" parent="." instance=ExtResource("2_model")]
 

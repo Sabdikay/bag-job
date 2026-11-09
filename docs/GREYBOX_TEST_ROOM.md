@@ -45,9 +45,12 @@ visible while looking down.
 
 The imported runtime characters are stored under
 `assets/characters/`. The playable `TestPlayer` uses the CoolGuy model and
-plays its original `Idle`, `Walk`, and `Run` animations. An Officer is placed near
-the entrance, and a Security Guard is placed beside the safe using the
-original `IdleRadio` animation. Their GLB animation libraries remain
+plays its original `Idle`, `Walk`, and `Run` animations. An Officer patrols the
+south half of the room, and a Security Guard patrols the north half around the
+safe using their original walk animations. Patrol movement is slowed and turns
+at collision-layer-1 obstacles instead of passing through them. The patrol
+script accepts both the raw `Walk_loop` name and the Godot-facing `Walk` name.
+It also repairs stale imported bone-track paths to the NPC's own skeleton.
 available for later behavior and animation changes.
 
 ## Physical diamond

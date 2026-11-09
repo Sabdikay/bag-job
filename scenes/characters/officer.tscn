@@ -46,6 +46,11 @@ size = Vector3(0.1, 0.08, 0.18)
 
 [node name="Officer" type="Node3D"]
 script = ExtResource("1_animation")
+patrol_enabled = true
+patrol_speed = 0.65
+patrol_min = Vector3(-8.5, 0, 1.5)
+patrol_max = Vector3(-0.8, 0, 8.0)
+patrol_animation = &"Walk_loop"
 
 [node name="PoliceOfficer" parent="." instance=ExtResource("2_model")]
 
