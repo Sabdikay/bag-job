@@ -10,13 +10,44 @@ const RIFLE_ADS_SIGHT_POSITION := Vector3(0.0, 0.0, -0.32)
 const ADS_FOV_REDUCTION := 8.0
 const ADS_SENSITIVITY := 0.75
 const ADS_BLEND_SPEED := 16.0
+const FREE_AIM_DEAD_ZONE := Vector2(1.25, 0.85) * (PI / 180.0)
+const CAMERA_FOLLOW_RATE := 9.0
+const WIDE_CAMERA_FOLLOW_RATE := 20.0
+const CAMERA_YAW_RESPONSE := 24.0
+const CAMERA_YAW_BRAKE_RATE := 13.0
+const MAX_CAMERA_YAW_SPEED := deg_to_rad(600.0)
+const FREE_AIM_YAW_RESPONSE := 44.0
+const FREE_AIM_YAW_RETURN_RESPONSE := 16.0
+const WIDE_BARREL_RESPONSE := 48.0
+const HIP_SWAY_TIME := 0.03
+const ADS_SWAY_TIME := 0.048
+const HIP_SWAY_LIMIT := deg_to_rad(5.0)
+const ADS_SWAY_LIMIT := deg_to_rad(6.0)
+const SWAY_RESPONSE := 70.0
+const SWAY_RECOVERY := 14.0
+const ADS_GRIP_RESPONSE_BONUS := 6.0
+const PISTOL_BARREL_RESPONSE := 36.0
+const PISTOL_GRIP_RESPONSE := 8.0
+const RIFLE_BARREL_RESPONSE := 27.0
+const RIFLE_GRIP_RESPONSE := 5.5
 
-@export var free_aim_limits_degrees := Vector2(12.0, 8.0)
+@export_range(0.0, 30.0) var free_aim_pitch_limit_degrees := 8.0
 
 @onready var _camera: Camera3D = get_parent() as Camera3D
 @onready var _base_fov: float = _camera.fov
 
-var _free_aim := Vector2.ZERO
+var _aim_target := Vector2.ZERO
+var _free_aim_yaw_target := 0.0
+var _steering_free_aim_yaw := false
+var _camera_yaw_speed := 0.0
+var _sway_motion := Vector2.ZERO
+var _turn_sway := Vector2.ZERO
+var _barrel_aim := Vector2.ZERO
+var _grip_aim := Vector2.ZERO
+var _grip_pivot := Vector3.ZERO
+var _muzzle_point := Vector3.ZERO
+var _barrel_response := PISTOL_BARREL_RESPONSE
+var _grip_response := PISTOL_GRIP_RESPONSE
 var _ads_weight: float = 0.0
 var _ads_position := Vector3.ZERO
 var _hip_position := HIP_POSITION
@@ -36,6 +67,11 @@ func mount_weapon(weapon: PistolWeapon) -> void:
 	var rifle := weapon.kind == PistolWeapon.Kind.AR15
 	var sight_position := RIFLE_ADS_SIGHT_POSITION if rifle else ADS_SIGHT_POSITION
 	_ads_position = sight_position - weapon.to_local(weapon.iron_sight.global_position)
+	_grip_pivot = weapon.to_local(weapon.right_hand_grip.global_position)
+	var muzzle := weapon.find_child("Muzzle", true, false) as Node3D
+	_muzzle_point = weapon.to_local(muzzle.global_position if muzzle != null else weapon.iron_sight.global_position)
+	_barrel_response = RIFLE_BARREL_RESPONSE if rifle else PISTOL_BARREL_RESPONSE
+	_grip_response = RIFLE_GRIP_RESPONSE if rifle else PISTOL_GRIP_RESPONSE
 	_hip_position = RIFLE_HIP_POSITION if rifle else HIP_POSITION
 	_hip_roll = RIFLE_HIP_ROLL if rifle else HIP_ROLL
 	reset_aim()
@@ -51,46 +87,145 @@ func restore_weapon_shadows() -> void:
 
 func apply_look(look_delta: Vector2, aiming: bool) -> Vector2:
 	if aiming:
-		return look_delta * ADS_SENSITIVITY
-	var next_aim := clamp_aim_offset(_free_aim + look_delta)
-	# Transfer only the movement past the weapon's limits to the camera.
-	var camera_delta := look_delta - (next_aim - _free_aim)
-	_free_aim = next_aim
-	return camera_delta
+		var ads_turn := look_delta * ADS_SENSITIVITY
+		_sway_motion -= ads_turn * ADS_SWAY_TIME
+		return ads_turn
+	var next_aim := _aim_target + look_delta
+	var yaw_limit := _screen_yaw_limit()
+	var bounded := clamp_aim_offset(next_aim, yaw_limit)
+	var pitch_overflow := next_aim.y - bounded.y
+	var weapon_turn := bounded - clamp_aim_offset(_aim_target, yaw_limit)
+	_sway_motion += (weapon_turn - Vector2(0.0, pitch_overflow)) * HIP_SWAY_TIME
+	_steering_free_aim_yaw = _steering_free_aim_yaw or not is_zero_approx(look_delta.x)
+	# Keep horizontal input past the screen edge for the camera to pick up after the barrel turns.
+	_aim_target = Vector2(next_aim.x, bounded.y)
+	return Vector2(0.0, pitch_overflow)
 
 
 func get_aim_offset() -> Vector2:
-	return _free_aim
+	return _barrel_aim
 
 
-func clamp_aim_offset(offset: Vector2) -> Vector2:
-	var limits := free_aim_limits_degrees * (PI / 180.0)
-	return offset.clamp(-limits, limits) if offset.is_finite() else Vector2.ZERO
+func follow_free_aim(delta: float, pitch_range: Vector2) -> Vector2:
+	var yaw_limit := _screen_yaw_limit()
+	var visible_yaw := clampf(_aim_target.x, -yaw_limit, yaw_limit)
+	var wide_turn := _wide_turn_weight(visible_yaw, yaw_limit)
+	var near_center := (_aim_target / FREE_AIM_DEAD_ZONE).limit_length() * FREE_AIM_DEAD_ZONE
+	var excess := _aim_target - near_center
+	var camera_delta := excess * (1.0 - exp(-CAMERA_FOLLOW_RATE * delta))
+	var target_yaw_speed := 0.0
+	if not is_zero_approx(visible_yaw):
+		var progress := _barrel_aim.x / visible_yaw
+		# Start following as the barrel moves rather than waiting for the edge.
+		var readiness := smoothstep(0.25, 0.85, progress)
+		var rate := lerpf(CAMERA_FOLLOW_RATE, WIDE_CAMERA_FOLLOW_RATE, wide_turn)
+		target_yaw_speed = clampf(excess.x * rate * readiness, -MAX_CAMERA_YAW_SPEED, MAX_CAMERA_YAW_SPEED)
+	var speed_blend := 1.0 - exp(-CAMERA_YAW_RESPONSE * delta)
+	var yaw_step := target_yaw_speed * delta + (_camera_yaw_speed - target_yaw_speed) * speed_blend / CAMERA_YAW_RESPONSE
+	_camera_yaw_speed = lerpf(_camera_yaw_speed, target_yaw_speed, speed_blend)
+	# Leave room to brake as the camera approaches the target, including on long frames.
+	var brake_step := excess.x * (1.0 - exp(-CAMERA_YAW_BRAKE_RATE * delta))
+	camera_delta.x = clampf(yaw_step, minf(brake_step, 0.0), maxf(brake_step, 0.0))
+	var brake_speed := (excess.x - camera_delta.x) * CAMERA_YAW_BRAKE_RATE
+	_camera_yaw_speed = clampf(_camera_yaw_speed, minf(brake_speed, 0.0), maxf(brake_speed, 0.0))
+	camera_delta.y = clampf(camera_delta.y, pitch_range.x, pitch_range.y)
+	# Transfer the excess angle to the camera while preserving the intended world aim.
+	_aim_target -= camera_delta
+	_sway_motion -= camera_delta * HIP_SWAY_TIME
+	return camera_delta
+
+
+func clamp_aim_offset(offset: Vector2, yaw_limit: float = PI * 0.5) -> Vector2:
+	if not offset.is_finite():
+		return Vector2.ZERO
+	var pitch_limit := deg_to_rad(free_aim_pitch_limit_degrees)
+	return offset.clamp(Vector2(-yaw_limit, -pitch_limit), Vector2(yaw_limit, pitch_limit))
 
 
 func get_aim_direction(offset: Vector2) -> Vector3:
 	return _camera.global_basis * -_aim_basis(offset).z
 
 
-func update_pose(delta: float, aiming: bool) -> void:
+func update_pose(delta: float, aiming: bool, following_camera: bool = true) -> void:
+	if delta <= 0.0:
+		return
 	var blend := 1.0 - exp(-ADS_BLEND_SPEED * delta)
 	_ads_weight = lerpf(_ads_weight, 1.0 if aiming else 0.0, blend)
+	_camera.fov = _base_fov - ADS_FOV_REDUCTION * _ads_weight
+	# Use the total mouse travel this frame to estimate turn speed.
+	var sway_limit := ADS_SWAY_LIMIT if aiming else HIP_SWAY_LIMIT
+	var sway_target := (_sway_motion / delta).limit_length(sway_limit)
+	_sway_motion = Vector2.ZERO
 	if aiming:
-		_free_aim = _free_aim.lerp(Vector2.ZERO, blend)
-	_apply_pose()
+		_aim_target = Vector2.ZERO
+	if aiming or not following_camera:
+		_camera_yaw_speed = 0.0
+	var grip_response := _grip_response + (ADS_GRIP_RESPONSE_BONUS if aiming else 0.0)
+	var sway_rate := SWAY_RECOVERY if sway_target.is_zero_approx() else SWAY_RESPONSE
+	_turn_sway = _turn_sway.lerp(sway_target, 1.0 - exp(-sway_rate * delta))
+	var yaw_limit := _screen_yaw_limit()
+	var target := clamp_aim_offset(_aim_target + _turn_sway, yaw_limit)
+	var barrel_response := lerpf(_barrel_response, WIDE_BARREL_RESPONSE, _wide_turn_weight(target.x, yaw_limit))
+	if not aiming:
+		var returning := not _steering_free_aim_yaw and absf(target.x) < absf(_free_aim_yaw_target)
+		var yaw_response := FREE_AIM_YAW_RETURN_RESPONSE if returning else FREE_AIM_YAW_RESPONSE
+		# Sample the moving target halfway through the frame so a long frame does not snap the barrel forward.
+		var half_decay := exp(-yaw_response * delta * 0.5)
+		var next_yaw := lerpf(target.x, _free_aim_yaw_target, half_decay * half_decay)
+		target.x = lerpf(target.x, _free_aim_yaw_target, half_decay)
+		_free_aim_yaw_target = next_yaw
+	_steering_free_aim_yaw = false
+	var barrel_decay := exp(-barrel_response * delta)
+	var grip_decay := exp(-grip_response * delta)
+	# Integrate the grip following the moving barrel over the frame.
+	var barrel_follow := grip_response * (grip_decay - barrel_decay) / (barrel_response - grip_response)
+	_grip_aim = _grip_aim.lerp(target, 1.0 - grip_decay) + (_barrel_aim - target) * barrel_follow
+	_barrel_aim = clamp_aim_offset(_barrel_aim.lerp(target, 1.0 - barrel_decay), yaw_limit)
+	if aiming:
+		_free_aim_yaw_target = _barrel_aim.x
+	_apply_pose(yaw_limit)
 
 
 func reset_aim() -> void:
-	_free_aim = Vector2.ZERO
+	_aim_target = Vector2.ZERO
+	_free_aim_yaw_target = 0.0
+	_steering_free_aim_yaw = false
+	_camera_yaw_speed = 0.0
+	_sway_motion = Vector2.ZERO
+	_turn_sway = Vector2.ZERO
+	_barrel_aim = Vector2.ZERO
+	_grip_aim = Vector2.ZERO
 	_ads_weight = 0.0
-	_apply_pose()
+	_camera.fov = _base_fov
+	_apply_pose(_screen_yaw_limit())
 
 
-func _apply_pose() -> void:
-	var aim_basis := _aim_basis(_free_aim)
-	position = aim_basis * _hip_position.lerp(_ads_position, _ads_weight)
-	basis = aim_basis * Basis(Vector3.BACK, lerpf(_hip_roll, 0.0, _ads_weight))
-	_camera.fov = _base_fov - ADS_FOV_REDUCTION * _ads_weight
+func _apply_pose(yaw_limit: float) -> void:
+	var roll := Basis(Vector3.BACK, lerpf(_hip_roll, 0.0, _ads_weight))
+	var pose_position := _hip_position.lerp(_ads_position, _ads_weight)
+	var grip_position := pose_position + roll * _grip_pivot
+	# Turn the rigid weapon around the grip while the grip itself catches up.
+	var aim_basis := _aim_basis(_barrel_aim)
+	var barrel_basis := aim_basis * roll
+	var origin := _aim_basis(_grip_aim) * grip_position - barrel_basis * _grip_pivot
+	var wide_turn := _wide_turn_weight(_barrel_aim.x, yaw_limit)
+	# In a wide sweep, carry the muzzle around the camera while retaining the same two-hand grip.
+	var rest_muzzle := pose_position + roll * _muzzle_point
+	var centered_muzzle := Vector3(0.0, rest_muzzle.y, -Vector2(rest_muzzle.x, rest_muzzle.z).length())
+	var muzzle_offset := barrel_basis * _muzzle_point
+	origin = origin.lerp(aim_basis * centered_muzzle - muzzle_offset, wide_turn)
+	var muzzle := origin + muzzle_offset
+	var edge := maxf(-muzzle.z, _camera.near) * tan(yaw_limit)
+	origin.x += clampf(muzzle.x, -edge, edge) - muzzle.x
+	transform = Transform3D(barrel_basis, origin)
+
+
+func _screen_yaw_limit() -> float:
+	return atan(1.0 / _camera.get_camera_projection().x.x)
+
+
+func _wide_turn_weight(yaw: float, yaw_limit: float) -> float:
+	return smoothstep(0.22, 0.95, absf(yaw) / yaw_limit)
 
 
 func _aim_basis(offset: Vector2) -> Basis:

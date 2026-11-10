@@ -56,6 +56,7 @@ var _body_hands: MeshInstance3D
 var _body_sweater: MeshInstance3D
 var _right_ik: SkeletonIK3D
 var _left_ik: SkeletonIK3D
+var _sleeve_bend: ArmMesh
 var _weapon_kind := PistolWeapon.Kind.PISTOL
 
 
@@ -71,12 +72,17 @@ func setup(source: Skeleton3D, body_hands: MeshInstance3D, body_sweater: MeshIns
 		_skeleton.set_bone_rest(bone, source.get_bone_rest(bone))
 	_skeleton.reset_bone_poses()
 	add_child(_skeleton)
-	_add_mesh(body_hands, body_hands.mesh, source)
-	_add_mesh(body_sweater, ArmMesh.sleeves(body_sweater, source), source)
+	_add_mesh(body_hands, body_hands.mesh, body_hands.skin, source)
+	_sleeve_bend = ArmMesh.new()
+	var sleeve_skin := body_sweater.skin.duplicate() as Skin if body_sweater.skin != null else null
+	var sleeves := _sleeve_bend.build_sleeves(body_sweater, _skeleton, sleeve_skin)
+	_add_mesh(body_sweater, sleeves, sleeve_skin, source)
 	_pose_fingers("Right", RIGHT_FINGERS)
 	_pose_fingers("Left", LEFT_FINGERS)
 	_right_ik = _add_ik("Right", Vector3(-0.42, 0.78, 0.15))
 	_left_ik = _add_ik("Left", Vector3(0.42, 0.78, 0.15))
+	# Skeleton modifiers run in child order, so the sleeves use the solved pose.
+	_skeleton.add_child(_sleeve_bend)
 
 
 func set_drawn(drawn: bool) -> void:
@@ -86,6 +92,7 @@ func set_drawn(drawn: bool) -> void:
 	_body_sweater.cast_shadow = shadow_mode
 	_right_ik.active = drawn
 	_left_ik.active = drawn
+	_sleeve_bend.active = drawn
 
 
 func follow(weapon: PistolWeapon) -> void:
@@ -125,11 +132,11 @@ func _set_grip(kind: PistolWeapon.Kind) -> void:
 	_left_ik.magnet = Vector3(0.40, 0.82, 0.22)
 
 
-func _add_mesh(source: MeshInstance3D, mesh: Mesh, source_skeleton: Skeleton3D) -> void:
+func _add_mesh(source: MeshInstance3D, mesh: Mesh, skin: Skin, source_skeleton: Skeleton3D) -> void:
 	var part := MeshInstance3D.new()
 	part.name = source.name
 	part.mesh = mesh
-	part.skin = source.skin
+	part.skin = skin
 	part.skeleton = NodePath("..")
 	part.transform = source_skeleton.global_transform.affine_inverse() * source.global_transform
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -1,6 +1,8 @@
 extends SceneTree
 ## Run with: godot --headless --path . --script res://tests/pistol_smoke.gd
 
+const TURN_TEST_RADIANS := 0.075
+
 var _failures: int = 0
 
 
@@ -47,19 +49,30 @@ func _check_aim(room: Node) -> void:
 	_check(crosshair.visible, "The interaction crosshair is visible before pickup")
 	_check(pickup.interact(player) and weapon.get_parent() == mount, "Pistol pickup equips the aim mount")
 	_check(not crosshair.visible, "The interaction crosshair is hidden while armed")
+	_check_camera_follow(mount, camera, weapon.pistol.muzzle)
+	_check_turn_sway(mount, camera, weapon.iron_sight)
 	var base_fov := camera.fov
 	var hip_position := mount.position
 	var camera_forward := -camera.global_basis.z
+	var rest_muzzle := weapon.pistol.get_aim_transform().origin
+	var rest_grip := weapon.right_hand_grip.global_position
 	var small_motion := Vector2(-0.06, 0.04)
 	_check(mount.apply_look(small_motion, false).is_zero_approx(), "Small motions steer the pistol without turning the camera")
-	mount.update_pose(0.0, false)
+	mount.update_pose(1.0 / 60.0, false)
+	var first_muzzle_travel := rest_muzzle.distance_to(weapon.pistol.get_aim_transform().origin)
+	var first_grip_travel := rest_grip.distance_to(weapon.right_hand_grip.global_position)
+	_check(mount.get_aim_offset().length() > 0.0 and mount.get_aim_offset().length() < small_motion.length(),
+		"The barrel starts turning immediately and eases toward the target angle")
+	_check(first_muzzle_travel > first_grip_travel * 2.0, "The muzzle leads the right-hand grip during a flick")
+	mount.update_pose(0.5, false)
+	_check(rest_grip.distance_to(weapon.right_hand_grip.global_position) > first_grip_travel * 3.0,
+		"The grip catches up after mouse motion stops")
 	var muzzle_forward := -weapon.pistol.get_aim_transform().basis.z.normalized()
 	_check(muzzle_forward.angle_to(camera_forward) > 0.04, "The muzzle can point away from the center of the camera")
-	var large_motion := Vector2(-1.0, 0.0)
-	mount.apply_look(large_motion, false)
-	_check(mount.apply_look(large_motion, false).is_equal_approx(large_motion), "Further motion at the aim limit turns the camera")
-	_check(mount.apply_look(-small_motion, false).is_zero_approx(), "Reversing direction steers the pistol back inside the aim limit")
-	mount.update_pose(0.0, false)
+	mount.reset_aim()
+	mount.apply_look(Vector2(-0.14, 0.06), false)
+	mount.update_pose(1.0 / 60.0, false)
+	mount.update_pose(1.0, false)
 	muzzle_forward = -weapon.pistol.get_aim_transform().basis.z.normalized()
 	var shots: Array[Transform3D] = []
 	weapon.pistol.fired.connect(func(muzzle: Transform3D) -> void: shots.append(muzzle))
@@ -79,6 +92,104 @@ func _check_aim(room: Node) -> void:
 	_check(mount.position.is_equal_approx(hip_position) and is_equal_approx(camera.fov, base_fov), "Releasing aim restores the hip pose and FOV")
 	_check(mount.apply_look(small_motion, false).is_zero_approx(), "Free aim resumes after release")
 	await _check_grip(room, player, mount, weapon)
+
+
+func _check_camera_follow(mount: PistolAim, camera: Camera3D, muzzle: Node3D) -> void:
+	const FRAME_TIME := 1.0 / 60.0
+	var pitch_range := Vector2(-PI, PI)
+	var turns: Array[float] = []
+	for angle: float in [0.6, 2.0, 9.0]:
+		mount.reset_aim()
+		mount.apply_look(Vector2(deg_to_rad(angle), 0.0), false)
+		var turn := 0.0
+		for frame in 4:
+			turn += mount.follow_free_aim(FRAME_TIME, pitch_range).x
+			mount.update_pose(FRAME_TIME, false)
+		turns.append(turn)
+	_check(is_zero_approx(turns[0]), "Small barrel adjustments leave the camera still")
+	_check(turns[1] > 0.0 and turns[2] > turns[1], "The camera follows faster as the barrel moves farther off center")
+	var total_yaw := turns[2]
+	for frame in 60:
+		total_yaw += mount.follow_free_aim(FRAME_TIME, pitch_range).x
+		mount.update_pose(FRAME_TIME, false)
+	_check(absf(total_yaw - deg_to_rad(7.75)) < 0.001 and mount.follow_free_aim(FRAME_TIME, pitch_range).is_zero_approx(),
+		"The camera catches up and stops with only a small free-aim zone remaining")
+	var screen := camera.get_viewport().get_visible_rect()
+	for yaw_sign: float in [-1.0, 1.0]:
+		mount.reset_aim()
+		var flick := Vector2(deg_to_rad(120.0) * yaw_sign, 0.0)
+		var immediate := mount.apply_look(flick, false)
+		var camera_turn := 0.0
+		var fastest_turn := 0.0
+		var largest_turn_change := 0.0
+		var fastest_barrel_turn := 0.0
+		var fastest_barrel_return := 0.0
+		var previous_turn := 0.0
+		var distance_to_edge := screen.size.x
+		var muzzle_start := camera.unproject_position(muzzle.global_position).x
+		var barrel_led := false
+		var edge_x := screen.position.x if yaw_sign > 0.0 else screen.end.x
+		for frame in 90:
+			var step := mount.follow_free_aim(FRAME_TIME, pitch_range).x
+			camera_turn += step
+			fastest_turn = maxf(fastest_turn, absf(step))
+			largest_turn_change = maxf(largest_turn_change, absf(step - previous_turn))
+			previous_turn = step
+			var previous_yaw := mount.get_aim_offset().x
+			mount.update_pose(FRAME_TIME, false)
+			var barrel_yaw := mount.get_aim_offset().x
+			fastest_barrel_turn = maxf(fastest_barrel_turn, absf(barrel_yaw - previous_yaw))
+			fastest_barrel_return = maxf(fastest_barrel_return, absf(previous_yaw) - absf(barrel_yaw))
+			var muzzle_x := camera.unproject_position(muzzle.global_position).x
+			distance_to_edge = minf(distance_to_edge, absf(muzzle_x - edge_x))
+			if is_zero_approx(camera_turn):
+				barrel_led = barrel_led or absf(muzzle_x - muzzle_start) > 1.0
+		_check(immediate.is_zero_approx() and barrel_led and distance_to_edge < screen.size.x * 0.05,
+			"The muzzle leads the wide flick and reaches the edge (yaw sign %.0f)" % yaw_sign)
+		_check(fastest_barrel_turn < deg_to_rad(19.0) and fastest_turn <= deg_to_rad(10.01)
+			and largest_turn_change < deg_to_rad(4.0),
+			"Wide turns build speed across frames for the muzzle and camera (yaw sign %.0f)" % yaw_sign)
+		_check(fastest_barrel_return < deg_to_rad(5.0), "The barrel eases back after a wide flick (yaw sign %.0f)" % yaw_sign)
+		_check(fastest_turn > deg_to_rad(4.0) and absf(camera_turn - deg_to_rad(118.75) * yaw_sign) < 0.001,
+			"The camera quickly picks up the rest of a wide flick (yaw sign %.0f)" % yaw_sign)
+	mount.reset_aim()
+	mount.apply_look(Vector2(0.12, -0.5), false)
+	for frame in 3:
+		mount.update_pose(FRAME_TIME, false)
+	var follow := mount.follow_free_aim(FRAME_TIME, Vector2(0.0, PI))
+	_check(follow.x > 0.0 and is_zero_approx(follow.y), "The camera can follow yaw even at its pitch limit")
+	mount.reset_aim()
+
+
+func _check_turn_sway(mount: PistolAim, camera: Camera3D, sight: Marker3D) -> void:
+	for aiming: bool in [false, true]:
+		var slow := _measure_turn(mount, camera, sight, aiming, 24)
+		var fast := _measure_turn(mount, camera, sight, aiming, 2)
+		var mode := "ADS" if aiming else "free aim"
+		_check(fast.x > slow.x * 1.15,
+			"The same mouse travel turns the barrel farther at higher speed in %s" % mode)
+		if aiming:
+			_check(fast.y > slow.y * 1.10, "A faster turn moves the sight farther from the center in ADS")
+		var rest_yaw := 0.0 if aiming else TURN_TEST_RADIANS
+		_check(absf(mount.get_aim_offset().x - rest_yaw) < 0.001,
+			"The speed-dependent offset settles after the mouse stops in %s" % mode)
+	mount.reset_aim()
+
+
+func _measure_turn(mount: PistolAim, camera: Camera3D, sight: Marker3D, aiming: bool, turn_frames: int) -> Vector2:
+	mount.reset_aim()
+	mount.update_pose(1.0, aiming)
+	var sight_x := camera.to_local(sight.global_position).x
+	var look_step := Vector2(TURN_TEST_RADIANS / turn_frames, 0.0)
+	var peak := Vector2.ZERO
+	for frame in turn_frames + 48:
+		if frame < turn_frames:
+			mount.apply_look(look_step, aiming)
+		mount.update_pose(1.0 / 60.0, aiming)
+		var yaw := mount.get_aim_offset().x
+		peak.x = maxf(peak.x, -yaw if aiming else yaw)
+		peak.y = maxf(peak.y, absf(camera.to_local(sight.global_position).x - sight_x))
+	return peak
 
 
 func _check_grip(room: Node, player: CharacterBody3D, mount: PistolAim, weapon: PistolWeapon) -> void:
@@ -105,10 +216,12 @@ func _check_grip(room: Node, player: CharacterBody3D, mount: PistolAim, weapon: 
 	await process_frame
 	await process_frame
 	_check(not mount.visible and not hands.visible, "Carrying stows the pistol and releases the grip")
+	_check(mount.get_aim_offset().is_zero_approx(), "Stowing clears the free-aim offset")
 	safe.release_carrier(player)
 	await process_frame
 	await process_frame
 	_check(mount.visible and hands.visible, "Releasing the safe restores the two-handed pistol grip")
+	_check(mount.get_aim_offset().is_zero_approx(), "Redrawing starts from the neutral aim pose")
 
 
 func _check(condition: bool, message: String) -> void:

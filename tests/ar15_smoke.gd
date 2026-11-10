@@ -52,6 +52,8 @@ func _run() -> void:
 	await _check_body_grip(body)
 	await _check_view_grip(camera, rifle, "free aim")
 	mount.apply_look(Vector2(1.0, -1.0), false)
+	await _check_view_grip(camera, rifle, "transient free aim")
+	mount.update_pose(0.75, false)
 	await _check_view_grip(camera, rifle, "limited free aim")
 
 	player.global_position = Vector3(-6.2, 0.0, -3.0)
@@ -65,6 +67,19 @@ func _run() -> void:
 	await _check_view_grip(camera, rifle, "ADS")
 	var sight := camera.to_local(rifle.iron_sight.global_position)
 	_check(Vector2(sight.x, sight.y).length() < 0.001, "Aiming centers the rifle sights")
+	for frame in 8:
+		mount.apply_look(Vector2(0.08, 0.06), true)
+		mount.update_pose(1.0 / 60.0, true)
+	var offset := mount.get_aim_offset()
+	sight = camera.to_local(rifle.iron_sight.global_position)
+	_check(offset.x < -0.02 and offset.y < -0.02 and Vector2(sight.x, sight.y).length() > 0.008,
+		"The rifle barrel and sights lag behind a fast diagonal ADS turn")
+	hands.follow(rifle)
+	await _check_view_grip(camera, rifle, "ADS during a turn")
+	for frame in 45:
+		mount.update_pose(1.0 / 60.0, true)
+	sight = camera.to_local(rifle.iron_sight.global_position)
+	_check(Vector2(sight.x, sight.y).length() < 0.001, "The rifle sights return to center after the turn")
 	mount.reset_aim()
 	player.set_process(true)
 	var muzzle := rifle.find_child("Muzzle", true, false) as Marker3D

@@ -29,6 +29,7 @@ const SAFE_GRIP_TOWARD_PLAYER_OFFSET: float = 0.18
 const TAUNT_DURATION: float = 1.8
 const TAUNT_BLEND_SPEED_IN: float = 8.5
 const TAUNT_BLEND_SPEED_OUT: float = 5.5
+const MAX_LOOK_PITCH := deg_to_rad(85.0)
 const PISTOL_LOCOMOTION := preload("res://assets/characters/cool_guy/pistol_locomotion.tres")
 const BODY_PISTOL := preload("res://scenes/objects/pistol_body.tscn")
 const VIEW_PISTOL := preload("res://scenes/objects/pistol_weapon.tscn")
@@ -282,7 +283,14 @@ func _update_pistol_presentation(delta: float) -> void:
 	if show_hands:
 		if _pistol_hands == null:
 			_setup_pistol_hands()
-		pistol_mount.update_pose(delta, _is_aiming_pistol())
+		var aiming := _is_aiming_pistol()
+		var following_camera := not aiming and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+		if following_camera:
+			var pitch_range := Vector2(-MAX_LOOK_PITCH, MAX_LOOK_PITCH) - Vector2.ONE * _look_pitch
+			var camera_delta := pistol_mount.follow_free_aim(delta, pitch_range)
+			if not camera_delta.is_zero_approx():
+				_apply_look_delta(camera_delta)
+		pistol_mount.update_pose(delta, aiming, following_camera)
 	if _pistol_hands != null:
 		if _pistol_hands.visible != show_hands:
 			_pistol_hands.set_drawn(show_hands)
@@ -674,15 +682,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		var look_delta: Vector2 = -event.relative * mouse_sensitivity
 		if has_drawn_pistol:
 			look_delta = pistol_mount.apply_look(look_delta, _is_aiming_pistol())
-		_look_yaw = wrapf(_look_yaw + look_delta.x, -PI, PI)
-		_look_pitch = clampf(
-			_look_pitch + look_delta.y,
-			deg_to_rad(-85.0),
-			deg_to_rad(85.0)
-		)
-		# Local look prediction keeps mouse input responsive; the host remains authoritative.
-		rotation.y = _look_yaw
-		camera.rotation.x = _look_pitch
+		_apply_look_delta(look_delta)
+
+
+func _apply_look_delta(look_delta: Vector2) -> void:
+	_look_yaw = wrapf(_look_yaw + look_delta.x, -PI, PI)
+	_look_pitch = clampf(_look_pitch + look_delta.y, -MAX_LOOK_PITCH, MAX_LOOK_PITCH)
+	# Local look prediction keeps mouse input responsive; the host remains authoritative.
+	rotation.y = _look_yaw
+	camera.rotation.x = _look_pitch
 
 
 func _is_pistol_drawn() -> bool:

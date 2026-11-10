@@ -1,10 +1,17 @@
 # Pistol prototype
 
 Look at the pistol stand near the jewelry display and press **E** to equip
-the pistol. Small mouse movements aim the barrel within a limited area on
-screen. The camera turns when the barrel reaches the edge of that area.
-Shots follow the direction of the muzzle in both aiming modes. The interaction
-crosshair is hidden while the pistol is drawn.
+the pistol. Small mouse movements aim the barrel while the camera stays still
+within roughly 1.25 degrees horizontally and 0.85 degrees vertically.
+As the barrel moves farther from center, the camera follows it faster. A sharp
+flick can send the muzzle to either side of the frame while the camera picks
+up speed behind it. The barrel eases back toward center as the camera finishes
+the turn. A short flick turns the barrel around the right-hand grip, then the
+grip eases toward the new aim. The AR-15 settles more slowly than the pistol.
+With the right mouse button held, the barrel and sights trail quick camera
+turns and ease back to center when the mouse stops. Shots follow the direction
+of the muzzle in both aiming modes. The interaction crosshair is hidden while
+the pistol is drawn.
 
 The first-person view uses CoolGuy's hands and sleeves. The finger pose and
 wrist targets come from the Blender grip and use the model's original scale.
