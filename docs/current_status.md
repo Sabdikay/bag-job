@@ -1,7 +1,7 @@
 # Current project status
 
-Last verified: 2026-11-04  
-Verified commit: `557d4a4`
+Last verified: 2026-11-10
+Verified baseline commit: `11f92c3`
 Active milestone: **M1 — Offline core loop**  
 Active execution plan: [`sprints/week-2.md`](sprints/week-2.md)
 
@@ -12,7 +12,12 @@ document assumes is present.
 ## Working now
 
 - The Godot project boots into the greybox showroom.
-- The local player can move, look, sprint, jump, reset and interact.
+- The local player can move, look, sprint, crouch, jump, reset and interact.
+- Crouching lowers the authoritative capsule, camera and damage volumes,
+  bends the visible legs, slows movement and prevents standing under cover.
+  Leg presentation starts from a fresh animation pose each frame and uses an
+  analytic two-bone solve with forward knees and preserved foot orientation.
+  Repeated walking, turning and crouching have a dedicated pose regression test.
 - Sprint uses the imported CoolGuy run animation rather than retiming the walk
   cycle.
 - The offline pistol supports pickup, free aim, aiming down sights with right

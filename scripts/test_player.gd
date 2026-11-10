@@ -8,6 +8,7 @@ signal player_died()
 
 @export var walk_speed: float = 4.0
 @export var sprint_speed: float = 6.5
+@export var crouch_speed: float = 2.2
 @export var acceleration: float = 20.0
 @export var jump_speed: float = 4.5
 @export var mouse_sensitivity: float = 0.002
@@ -15,6 +16,13 @@ signal player_died()
 @export var sprint_animation_speed: float = 1.0
 @export var owner_peer_id: int = 1
 @export var maximum_health: float = 100.0
+
+const STANDING_HEIGHT: float = 1.8
+const CROUCH_HEIGHT: float = 1.2
+const STANDING_CAMERA_Y: float = 1.42
+const CROUCH_CAMERA_Y: float = 0.92
+const CROUCH_TRANSITION_SPEED: float = 8.0
+const CROUCH_HIP_DROP: float = 0.48
 
 @onready var camera: Camera3D = $Camera3D
 @onready var interaction_ray: RayCast3D = $Camera3D/InteractionRay
@@ -104,11 +112,20 @@ var _bone_right_hand: int = -1
 var _bone_left_upper: int = -1
 var _bone_left_lower: int = -1
 var _bone_left_hand: int = -1
+var _bone_hips: int = -1
+var _bone_right_upper_leg: int = -1
+var _bone_right_lower_leg: int = -1
+var _bone_right_foot: int = -1
+var _bone_left_upper_leg: int = -1
+var _bone_left_lower_leg: int = -1
+var _bone_left_foot: int = -1
 var _finger_bones: Array[int] = []
 var _right_hand_ik: SkeletonIK3D
 var _left_hand_ik: SkeletonIK3D
 var _right_hand_target: Node3D
 var _left_hand_target: Node3D
+var _right_foot_target: Node3D
+var _left_foot_target: Node3D
 
 var _is_carrying: bool = false
 var _carry_weight: float = 0.0
@@ -126,6 +143,7 @@ var _interaction_message_time: float = 0.0
 var _server_movement: Vector2 = Vector2.ZERO
 var _server_sprinting: bool = false
 var _server_jumping: bool = false
+var _server_crouching: bool = false
 var _server_jump_was_pressed: bool = false
 var _look_yaw: float = 0.0
 var _look_pitch: float = 0.0
@@ -142,6 +160,11 @@ var locomotion_animation: StringName = &"Idle_loop"
 var _health: float
 var _is_dead: bool = false
 var _death_tween: Tween
+var is_crouching: bool = false
+var _crouch_weight: float = 0.0
+var _standing_collision_position: Vector3
+var _standing_camera_position: Vector3
+var _standing_hitbox_position: Vector3
 
 
 func _ready() -> void:
@@ -153,9 +176,15 @@ func _ready() -> void:
 	interaction_prompt.visible = false
 	_spawn_transform = global_transform
 	_spawn_camera_rotation = camera.rotation
+	_standing_collision_position = _collision_shape().position
+	_standing_camera_position = camera.position
+	_standing_hitbox_position = $DamageHitboxes.position
+	_collision_shape().shape = _collision_shape().shape.duplicate()
 	_look_yaw = rotation.y
 	_look_pitch = camera.rotation.x
 	_character_animation_player = find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if _character_animation_player != null:
+		_character_animation_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	_play_character_animation(&"Idle_loop")
 
 	var skeletons: Array[Node] = find_children("*", "Skeleton3D", true, false)
@@ -167,10 +196,18 @@ func _ready() -> void:
 		_bone_left_upper = _skeleton.find_bone("LeftUpperArm")
 		_bone_left_lower = _skeleton.find_bone("LeftLowerArm")
 		_bone_left_hand = _skeleton.find_bone("LeftHand")
+		_bone_hips = _skeleton.find_bone("Hips")
+		_bone_right_upper_leg = _skeleton.find_bone("RightUpperLeg")
+		_bone_right_lower_leg = _skeleton.find_bone("RightLowerLeg")
+		_bone_right_foot = _skeleton.find_bone("RightFoot")
+		_bone_left_upper_leg = _skeleton.find_bone("LeftUpperLeg")
+		_bone_left_lower_leg = _skeleton.find_bone("LeftLowerLeg")
+		_bone_left_foot = _skeleton.find_bone("LeftFoot")
 		_finger_bones.clear()
 		for bone_name: StringName in FINGER_BONE_NAMES:
 			_finger_bones.append(_skeleton.find_bone(String(bone_name)))
 		_setup_hand_ik()
+		_setup_crouch_leg_ik()
 		if pistol_mount != null and _character_animation_player != null:
 			_character_animation_player.add_animation_library(&"pistol", PISTOL_LOCOMOTION)
 			_character_animation_player.add_animation_library(&"ar15", RIFLE_LOCOMOTION)
@@ -246,6 +283,14 @@ func _process(delta: float) -> void:
 		_interaction_message = ""
 	_update_pistol_presentation(delta)
 	_update_locomotion_animation()
+	# Evaluate a fresh animation pose before procedural offsets and IK. Otherwise
+	# a foot target can sample last frame's solved pose and feed it back into IK.
+	if _skeleton != null:
+		_skeleton.clear_bones_global_pose_override()
+		_skeleton.reset_bone_poses()
+	if _character_animation_player != null:
+		_character_animation_player.advance(delta)
+	_update_crouch_presentation(delta)
 	_update_arm_animation(delta)
 	_update_hand_ik()
 
@@ -359,6 +404,18 @@ func _setup_hand_ik() -> void:
 	_left_hand_ik.target_node = NodePath("../LeftHandTarget")
 	_right_hand_ik.start()
 	_left_hand_ik.start()
+
+
+func _setup_crouch_leg_ik() -> void:
+	_right_foot_target = Node3D.new()
+	_right_foot_target.name = "RightCrouchFootTarget"
+	_right_foot_target.top_level = true
+	_skeleton.add_child(_right_foot_target)
+	_left_foot_target = Node3D.new()
+	_left_foot_target.name = "LeftCrouchFootTarget"
+	_left_foot_target.top_level = true
+	_skeleton.add_child(_left_foot_target)
+
 
 
 func _update_hand_ik() -> void:
@@ -720,22 +777,30 @@ func _collect_and_submit_input() -> void:
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		movement = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var aim_offset := pistol_mount.get_aim_offset() if pistol_mount != null and _is_pistol_drawn() else Vector2.ZERO
+	var crouching: bool = Input.is_action_pressed("crouch")
 	var network_world: NetworkWorld = _network_world()
 	if network_world != null and _is_network_active():
-		network_world.submit_player_input(movement, Input.is_action_pressed("sprint"), Input.is_action_pressed("jump"), _look_yaw, _look_pitch, aim_offset)
+		network_world.submit_player_input(
+			movement, Input.is_action_pressed("sprint"), Input.is_action_pressed("jump"),
+			_look_yaw, _look_pitch, aim_offset, crouching
+		)
 	else:
-		set_server_input(movement, Input.is_action_pressed("sprint"), Input.is_action_pressed("jump"), _look_yaw, _look_pitch, aim_offset)
+		set_server_input(
+			movement, Input.is_action_pressed("sprint"), Input.is_action_pressed("jump"),
+			_look_yaw, _look_pitch, aim_offset, crouching
+		)
 
 
 func set_server_input(
 	movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float,
-	aim_offset: Vector2 = Vector2.ZERO
+	aim_offset: Vector2 = Vector2.ZERO, crouching: bool = false
 ) -> void:
 	if not multiplayer.is_server():
 		return
 	_server_movement = movement.limit_length(1.0)
 	_server_sprinting = sprinting
 	_server_jumping = jumping
+	_server_crouching = crouching
 	rotation.y = yaw
 	camera.rotation.x = pitch
 	pistol_aim_offset = pistol_mount.clamp_aim_offset(aim_offset) if pistol_mount != null and _is_pistol_drawn() else Vector2.ZERO
@@ -747,13 +812,16 @@ func _simulate_server_movement(delta: float) -> void:
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 
+	_update_authoritative_crouch()
 	var direction: Vector3 = global_basis * Vector3(_server_movement.x, 0.0, _server_movement.y)
-	if _server_jumping and not _server_jump_was_pressed and is_on_floor():
+	if _server_jumping and not _server_jump_was_pressed and is_on_floor() and not is_crouching:
 		velocity.y = jump_speed
 	_server_jump_was_pressed = _server_jumping
 
-	var is_sprinting: bool = _server_sprinting and direction.length_squared() > 0.01
-	var speed := sprint_speed if is_sprinting else walk_speed
+	var is_sprinting: bool = (
+		_server_sprinting and not is_crouching and direction.length_squared() > 0.01
+	)
+	var speed := crouch_speed if is_crouching else (sprint_speed if is_sprinting else walk_speed)
 	if _safe_carrying:
 		speed = minf(speed, 1.5)
 	velocity.x = move_toward(velocity.x, direction.x * speed, acceleration * delta)
@@ -766,6 +834,99 @@ func _simulate_server_movement(delta: float) -> void:
 
 	if global_position.y < -5.0:
 		server_reset_to_spawn()
+
+
+func _update_authoritative_crouch() -> void:
+	var wants_crouch: bool = _server_crouching and not _safe_carrying
+	if wants_crouch:
+		_set_crouching(true)
+	elif is_crouching and _has_standing_clearance():
+		_set_crouching(false)
+
+
+func _set_crouching(crouching: bool) -> void:
+	if is_crouching == crouching:
+		return
+	is_crouching = crouching
+	var capsule := _collision_shape().shape as CapsuleShape3D
+	if capsule == null:
+		return
+	capsule.height = CROUCH_HEIGHT if crouching else STANDING_HEIGHT
+	_collision_shape().position.y = capsule.height * 0.5
+
+
+func _has_standing_clearance() -> bool:
+	var capsule := _collision_shape().shape as CapsuleShape3D
+	var headroom_shape := BoxShape3D.new()
+	var added_height: float = STANDING_HEIGHT - CROUCH_HEIGHT
+	headroom_shape.size = Vector3(capsule.radius * 1.8, added_height, capsule.radius * 1.8)
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = headroom_shape
+	query.transform = global_transform.translated_local(Vector3.UP * (CROUCH_HEIGHT + added_height * 0.5))
+	query.margin = 0.001
+	query.collision_mask = collision_mask
+	query.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+func _update_crouch_presentation(delta: float) -> void:
+	_crouch_weight = move_toward(
+		_crouch_weight, 1.0 if is_crouching else 0.0, CROUCH_TRANSITION_SPEED * delta
+	)
+	var camera_target_y: float = CROUCH_CAMERA_Y if is_crouching else STANDING_CAMERA_Y
+	camera.position.y = move_toward(camera.position.y, camera_target_y, CROUCH_TRANSITION_SPEED * delta)
+	$DamageHitboxes.position = _standing_hitbox_position + Vector3.DOWN * CROUCH_HIP_DROP * _crouch_weight
+	if _skeleton == null:
+		return
+	if _crouch_weight <= 0.0:
+		return
+	_update_crouch_foot_target(_right_foot_target, _bone_right_foot)
+	_update_crouch_foot_target(_left_foot_target, _bone_left_foot)
+	_apply_crouch_bone_position(_bone_hips, Vector3.DOWN * CROUCH_HIP_DROP, _crouch_weight)
+	_solve_crouch_leg(_bone_right_upper_leg, _bone_right_lower_leg, _bone_right_foot, _right_foot_target)
+	_solve_crouch_leg(_bone_left_upper_leg, _bone_left_lower_leg, _bone_left_foot, _left_foot_target)
+
+
+func _solve_crouch_leg(upper_idx: int, lower_idx: int, foot_idx: int, target: Node3D) -> void:
+	# A two-bone triangle has a unique forward knee plane. FABRIK's unconstrained
+	# chain can choose the opposite bend when an animated stride crosses its pole.
+	var upper: Transform3D = _skeleton.get_bone_global_pose(upper_idx)
+	var lower: Transform3D = _skeleton.get_bone_global_pose(lower_idx)
+	var foot: Transform3D = _skeleton.get_bone_global_pose(foot_idx)
+	var goal: Transform3D = _skeleton.global_transform.affine_inverse() * target.global_transform
+	var thigh_length: float = upper.origin.distance_to(lower.origin)
+	var shin_length: float = lower.origin.distance_to(foot.origin)
+	var axis: Vector3 = (goal.origin - upper.origin).normalized()
+	var distance: float = clampf(upper.origin.distance_to(goal.origin), absf(thigh_length - shin_length) + 0.0001, thigh_length + shin_length - 0.0001)
+	var forward: Vector3 = _skeleton.global_basis.inverse() * -global_basis.z
+	var pole: Vector3 = (forward - axis * forward.dot(axis)).normalized()
+	var along: float = (thigh_length * thigh_length - shin_length * shin_length + distance * distance) / (2.0 * distance)
+	var height: float = sqrt(maxf(0.0, thigh_length * thigh_length - along * along))
+	var knee: Vector3 = upper.origin + axis * along + pole * height
+	upper.basis = Basis(Quaternion((lower.origin - upper.origin).normalized(), (knee - upper.origin).normalized())) * upper.basis
+	_skeleton.set_bone_global_pose(upper_idx, upper)
+	lower = _skeleton.get_bone_global_pose(lower_idx)
+	foot = _skeleton.get_bone_global_pose(foot_idx)
+	var endpoint: Vector3 = upper.origin + axis * distance
+	lower.basis = Basis(Quaternion((foot.origin - lower.origin).normalized(), (endpoint - lower.origin).normalized())) * lower.basis
+	_skeleton.set_bone_global_pose(lower_idx, lower)
+	foot = _skeleton.get_bone_global_pose(foot_idx)
+	foot.basis = goal.basis
+	_skeleton.set_bone_global_pose(foot_idx, foot)
+
+
+func _update_crouch_foot_target(target: Node3D, bone_idx: int) -> void:
+	if target == null or bone_idx < 0:
+		return
+	var foot_pose: Transform3D = _skeleton.get_bone_global_pose(bone_idx)
+	target.global_transform = _skeleton.global_transform * foot_pose
+
+
+func _apply_crouch_bone_position(bone_idx: int, offset: Vector3, weight: float) -> void:
+	if bone_idx < 0:
+		return
+	var animation_position: Vector3 = _skeleton.get_bone_pose_position(bone_idx)
+	_skeleton.set_bone_pose_position(bone_idx, animation_position + offset * weight)
 
 
 func _update_interaction_prompt() -> void:
@@ -789,6 +950,8 @@ func _update_locomotion_animation() -> void:
 		return
 	var animation_name := locomotion_animation
 	var playback_speed := sprint_animation_speed if animation_name == &"Run_loop" else 1.0
+	if is_crouching and animation_name == &"Walk_loop":
+		playback_speed *= crouch_speed / maxf(walk_speed, 0.01)
 	if _body_pistol != null and _is_pistol_drawn():
 		if animation_name == &"Run_loop":
 			playback_speed *= sprint_speed / maxf(walk_speed, 0.01)
@@ -1054,6 +1217,12 @@ func server_reset_to_spawn() -> void:
 	_is_taunting = false
 	_safe_handle = null
 	global_transform = _spawn_transform
+	_server_crouching = false
+	_set_crouching(false)
+	_crouch_weight = 0.0
+	_collision_shape().position = _standing_collision_position
+	camera.position = _standing_camera_position
+	$DamageHitboxes.position = _standing_hitbox_position
 	camera.rotation = _spawn_camera_rotation
 	locomotion_animation = &"Idle_loop"
 	pistol_aim_offset = Vector2.ZERO

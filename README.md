@@ -40,6 +40,7 @@ Controls:
 - **WASD** — move
 - **Mouse** — look
 - **Shift** — sprint
+- **Ctrl** — crouch
 - **Space** — jump
 - **E** — interact with the diamond or another interactable
 - **R** — reset the player

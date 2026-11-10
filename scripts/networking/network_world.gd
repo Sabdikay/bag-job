@@ -129,12 +129,17 @@ func request_cancel_taunt() -> void:
 
 func submit_player_input(
 	movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float,
-	aim_offset: Vector2 = Vector2.ZERO
+	aim_offset: Vector2 = Vector2.ZERO, crouching: bool = false
 ) -> void:
 	if multiplayer.is_server():
-		_execute_player_input(multiplayer.get_unique_id(), movement, sprinting, jumping, yaw, pitch, aim_offset)
+		_execute_player_input(
+			multiplayer.get_unique_id(), movement, sprinting, jumping,
+			yaw, pitch, aim_offset, crouching
+		)
 	else:
-		_submit_player_input.rpc_id(1, movement, sprinting, jumping, yaw, pitch, aim_offset)
+		_submit_player_input.rpc_id(
+			1, movement, sprinting, jumping, yaw, pitch, aim_offset, crouching
+		)
 
 
 func request_reset() -> void:
@@ -396,10 +401,14 @@ func _request_cancel_taunt() -> void:
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func _submit_player_input(
-	movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float, aim_offset: Vector2
+	movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float,
+	aim_offset: Vector2, crouching: bool
 ) -> void:
 	if multiplayer.is_server():
-		_execute_player_input(multiplayer.get_remote_sender_id(), movement, sprinting, jumping, yaw, pitch, aim_offset)
+		_execute_player_input(
+			multiplayer.get_remote_sender_id(), movement, sprinting, jumping,
+			yaw, pitch, aim_offset, crouching
+		)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -435,13 +444,18 @@ func _execute_cancel_taunt(peer_id: int) -> void:
 
 
 func _execute_player_input(
-	peer_id: int, movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float, aim_offset: Vector2
+	peer_id: int, movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float,
+	aim_offset: Vector2, crouching: bool
 ) -> void:
 	var player: CharacterBody3D = _peer_players.get(peer_id) as CharacterBody3D
 	if not is_instance_valid(player) or not movement.is_finite() or not is_finite(yaw) or not is_finite(pitch):
 		return
 	var safe_movement: Vector2 = movement.limit_length(1.0)
-	player.call("set_server_input", safe_movement, sprinting, jumping, wrapf(yaw, -PI, PI), clampf(pitch, deg_to_rad(-85.0), deg_to_rad(85.0)), aim_offset)
+	player.call(
+		"set_server_input", safe_movement, sprinting, jumping,
+		wrapf(yaw, -PI, PI), clampf(pitch, deg_to_rad(-85.0), deg_to_rad(85.0)),
+		aim_offset, crouching
+	)
 
 
 func _execute_reset(peer_id: int) -> void:
@@ -525,7 +539,10 @@ func _attach_transform_synchronizer(player: CharacterBody3D, _peer_id: int = 1) 
 	configuration.add_property(NodePath(".:rotation"))
 	configuration.add_property(NodePath("Camera3D:rotation"))
 	configuration.add_property(NodePath(".:pistol_aim_offset"))
-	for path: NodePath in [NodePath(".:pistol_drawn"), NodePath(".:locomotion_animation"), NodePath(".:equipped_weapon_kind")]:
+	for path: NodePath in [
+		NodePath(".:pistol_drawn"), NodePath(".:locomotion_animation"),
+		NodePath(".:equipped_weapon_kind"), NodePath(".:is_crouching")
+	]:
 		configuration.add_property(path)
 		configuration.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	synchronizer.replication_config = configuration

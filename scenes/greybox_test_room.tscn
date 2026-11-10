@@ -900,7 +900,7 @@ offset_bottom = -13.0
 grow_vertical = 0
 theme_override_colors/font_color = Color(0.78, 0.82, 0.83, 1)
 theme_override_font_sizes/font_size = 16
-text = "W A S D  Move     MOUSE  Look     SHIFT  Sprint     SPACE  Jump
+text = "W A S D  Move     MOUSE  Look     SHIFT  Sprint     CTRL  Crouch     SPACE  Jump
 E  Interact     LMB  Fire / throw     RMB  Aim (hold)     R  Reload / reset     ESC  Settings / Mouse     CLICK  Recapture"
 
 [node name="Scope" type="Label" parent="HUD/Overlay" unique_id=2130391049]

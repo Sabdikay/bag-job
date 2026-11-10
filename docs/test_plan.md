@@ -15,6 +15,13 @@ Verification grows with the feature. A scene loading in the editor is not eviden
 - Test boundary values and repeated interaction.
 - Prefer deterministic rule tests without scenes when practical.
 
+Movement changes must include the dedicated crouch regression:
+
+```sh
+godot --headless --path . --fixed-fps 60 --script res://tests/crouch_smoke.gd
+godot --headless --path . --fixed-fps 60 --script res://tests/crouch_pose_regression.gd
+```
+
 ## Scenes and content
 
 - Open changed scenes and verify missing resources or broken references.
