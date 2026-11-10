@@ -24,15 +24,14 @@ func _run() -> void:
 	_view = _player.get_node("Camera3D") as Camera3D
 	_carrier = _view.get_node("LootCarrier") as LootCarrier
 	_loot = _room.get_node("Props/Brilliant") as CarryableLoot
-	for loot_path: NodePath in [
-		NodePath("Props/MoneyBag"),
-		NodePath("Props/MoneyDisplay/BanknoteStack"),
-		NodePath("Props/MoneyDisplay/BanknoteSingle")
-	]:
+	for loot_path: NodePath in [NodePath("Props/MoneyBag")]:
 		var money_loot := _room.get_node_or_null(loot_path) as CarryableLoot
 		_check(money_loot != null, "%s is carryable loot" % loot_path)
 		if money_loot != null:
 			_check(not money_loot.display_name.is_empty(), "%s has a pickup name" % loot_path)
+	for cash_name: String in ["BanknoteStack", "BanknoteSingle"]:
+		_check(_room.get_node("Props/MoneyDisplay/" + cash_name) is LooseCashPickup,
+			"Small cash uses pocket collection, not two-handed carry")
 	var money_bag := _room.get_node("Props/MoneyBag") as CarryableLoot
 	if money_bag != null:
 		_check(

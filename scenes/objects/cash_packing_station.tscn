@@ -1,0 +1,44 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/cash_packing_station.gd" id="1_rules"]
+[ext_resource type="Script" path="res://scripts/presentation/cash_packing_visual.gd" id="2_visual"]
+[ext_resource type="Script" path="res://scripts/gameplay/packed_cash_bag.gd" id="3_bag"]
+
+[sub_resource type="BoxShape3D" id="CashShape"]
+size = Vector3(0.7, 0.42, 0.5)
+
+[sub_resource type="BoxShape3D" id="BagShape"]
+size = Vector3(0.74, 0.34, 0.4)
+
+[sub_resource type="BoxShape3D" id="PlinthShape"]
+size = Vector3(1.9, 0.8, 0.95)
+
+[node name="CashPackingStation" type="StaticBody3D"]
+script = ExtResource("1_rules")
+
+[node name="CashCollision" type="CollisionShape3D" parent="."]
+position = Vector3(-0.45, 1.02, 0)
+shape = SubResource("CashShape")
+
+[node name="PlinthCollision" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.4, 0)
+shape = SubResource("PlinthShape")
+
+[node name="Duffel" type="RigidBody3D" parent="."]
+position = Vector3(0.48, 1.01, 0)
+collision_layer = 0
+freeze = true
+mass = 3.0
+continuous_cd = true
+linear_damp = 0.35
+angular_damp = 0.9
+script = ExtResource("3_bag")
+stabilize_contacts = true
+display_name = "Packed cash duffel"
+pickup_distance = 2.5
+
+[node name="Collision" type="CollisionShape3D" parent="Duffel"]
+shape = SubResource("BagShape")
+
+[node name="Presentation" type="Node3D" parent="."]
+script = ExtResource("2_visual")

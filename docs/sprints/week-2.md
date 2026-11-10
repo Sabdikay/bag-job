@@ -84,6 +84,10 @@ Acceptance criteria:
 
 ### [ ] W2-005 — Run state, results and retry
 
+Manual whole-room restart is implemented as a bounded prerequisite; see
+[`../ROUND_RESTART.md`](../ROUND_RESTART.md). The task remains open because
+extraction, run completion, results and progression are not implemented.
+
 Depends on: W2-003, W2-004
 
 Acceptance criteria:
@@ -160,6 +164,21 @@ Acceptance criteria:
 - At least one two-machine run records build, roles, latency context and result.
 
 ## Acceptance checklist
+
+### User-requested cash packing experiment — 2026-11-10
+
+Explicit bounded addition requested during M1: a nearby cash block, held
+packing with progress, and a physical duffel. This consumes prototype capacity
+before W2-003; it does not mark deposit, extraction or results complete or
+change the M1 exit criteria. Design and tests: [`../CASH_PACKING.md`](../CASH_PACKING.md).
+Team visual playtest and packaged Steam verification are still open.
+
+The requested small-cash refinement uses pocket collection for single notes
+and small bundles, while keeping large bags physical. This is not a shop or
+progression economy. Physics/authority checks and limitations are recorded
+in [`../LOOSE_CASH.md`](../LOOSE_CASH.md).
+
+## Core-loop acceptance checklist
 
 - [ ] Ordinary movement still passes the greybox smoke check.
 - [ ] Diamond pickup/drop/throw/recovery still passes.

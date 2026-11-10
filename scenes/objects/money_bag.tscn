@@ -13,6 +13,7 @@ continuous_cd = true
 linear_damp = 0.35
 angular_damp = 0.9
 script = ExtResource("2_loot")
+stabilize_contacts = true
 display_name = "Money Bag"
 pickup_distance = 3.0
 

@@ -10,6 +10,9 @@ extends CanvasLayer
 @onready var _reset_button: Button = %ResetButton
 @onready var _close_button: Button = %CloseButton
 @onready var _status_label: Label = %StatusLabel
+@onready var _restart_button: Button = %RestartRoundButton
+@onready var _restart_hint: Label = %RestartHint
+@onready var _restart_dialog: ConfirmationDialog = $RestartConfirmation
 
 var _is_listening_key: bool = false
 var _previous_mouse_mode: int = Input.MOUSE_MODE_VISIBLE
@@ -42,6 +45,8 @@ func _connect_signals() -> void:
 	_hands_option.item_selected.connect(_on_hands_selected)
 	_reset_button.pressed.connect(_on_reset_pressed)
 	_close_button.pressed.connect(close_settings)
+	_restart_button.pressed.connect(_on_restart_pressed)
+	_restart_dialog.confirmed.connect(_on_restart_confirmed)
 
 
 func _refresh_ui() -> void:
@@ -106,10 +111,12 @@ func open_settings() -> void:
 	visible = true
 	_stop_listening_key()
 	_refresh_ui()
+	_refresh_restart()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func close_settings() -> void:
+	_restart_dialog.hide()
 	visible = false
 	_stop_listening_key()
 	# If in active gameplay and connection menu is not open, return to captured mouse
@@ -131,6 +138,8 @@ func toggle_settings() -> void:
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
+	if _restart_dialog.visible:
+		return
 
 	if _is_listening_key:
 		if event is InputEventKey and event.pressed and not event.echo:
@@ -149,3 +158,34 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_cancel") and not event.is_echo():
 		close_settings()
 		get_viewport().set_input_as_handled()
+
+
+func _process(_delta: float) -> void:
+	if visible:
+		_refresh_restart()
+
+
+func _refresh_restart() -> void:
+	var world := get_tree().current_scene as NetworkWorld
+	_restart_button.disabled = world == null or not world.can_restart_round()
+	if world == null or not world.is_round_active():
+		_restart_hint.text = "Доступно после начала игры."
+	elif not world.multiplayer.is_server():
+		_restart_hint.text = "Начать заново для всех может только хост."
+	else:
+		_restart_hint.text = "Сбросить комнату и игроков. Настройки сохранятся."
+
+
+func _on_restart_pressed() -> void:
+	var world := get_tree().current_scene as NetworkWorld
+	if world == null or not world.can_restart_round():
+		return
+	_stop_listening_key()
+	_restart_dialog.dialog_text = "Вернуть деньги, сумки, сейф, оружие и игроков\nв исходное состояние?\n\n" + ("Раунд начнётся заново для всех игроков." if not world.multiplayer.multiplayer_peer is OfflineMultiplayerPeer else "Упаковку денег можно будет пройти ещё раз.")
+	_restart_dialog.popup_centered()
+
+
+func _on_restart_confirmed() -> void:
+	var world := get_tree().current_scene as NetworkWorld
+	if world != null and world.restart_round():
+		close_settings()

@@ -128,6 +128,15 @@ var _right_foot_target: Node3D
 var _left_foot_target: Node3D
 
 var _is_carrying: bool = false
+var _cash_reach_time: float = 0.0
+var pocket_cash: int = 0:
+	set(value):
+		var gained: int = value - pocket_cash
+		pocket_cash = maxi(0, value)
+		if gained > 0 and is_node_ready():
+			_cash_reach_time = 0.35
+			if _is_local_player:
+				show_interaction_message("+$%d pocketed — not secured" % gained)
 var _carry_weight: float = 0.0
 var _throw_time: float = 0.0
 var _reach_time: float = 0.0
@@ -144,6 +153,11 @@ var _server_movement: Vector2 = Vector2.ZERO
 var _server_sprinting: bool = false
 var _server_jumping: bool = false
 var _server_crouching: bool = false
+var _server_interacting: bool = false
+var _packing_input_ms: int = 0
+var _packing_station: CashPackingStation
+var _restart_input_blocked: bool = false
+var _initial_body_transform: Transform3D
 var _server_jump_was_pressed: bool = false
 var _look_yaw: float = 0.0
 var _look_pitch: float = 0.0
@@ -170,6 +184,7 @@ var _standing_hitbox_position: Vector3
 func _ready() -> void:
 	process_priority = 100
 	_health = maximum_health
+	_initial_body_transform = $CoolGuy.transform
 	_enable_player_shadows()
 	configure_network_owner(owner_peer_id)
 	interaction_ray.add_exception(self)
@@ -475,6 +490,7 @@ func _update_arm_animation(delta: float) -> void:
 
 	if _reach_time > 0.0:
 		_reach_time = maxf(0.0, _reach_time - delta)
+	_cash_reach_time = maxf(0.0, _cash_reach_time - delta)
 
 	if _taunt_timer > 0.0:
 		_taunt_timer = maxf(0.0, _taunt_timer - delta)
@@ -558,6 +574,9 @@ func _update_arm_animation(delta: float) -> void:
 	var solo_safe_pull: bool = _safe_carrying and is_instance_valid(_safe_carrier) and _safe_carrier.get_carrier_count() == 1
 	var right_blend: float = 0.0 if _safe_carrying else arm_blend
 	var left_blend: float = 0.0 if _safe_carrying else arm_blend
+	# Brief right-hand acknowledgement; the left arm never enters a cash carry pose.
+	if _cash_reach_time > 0.0 and not _safe_carrying:
+		right_blend = maxf(right_blend, sin((1.0 - _cash_reach_time / 0.35) * PI) * 0.55)
 
 	var do_right_taunt: bool = _taunt_weight > 0.001 and (taunt_hand == TauntHand.RIGHT or taunt_hand == TauntHand.BOTH) and not (_safe_carrying and (safe_right_hand or solo_safe_pull))
 	var do_left_taunt: bool = _taunt_weight > 0.001 and (taunt_hand == TauntHand.LEFT or taunt_hand == TauntHand.BOTH) and not (_safe_carrying and (safe_left_hand or solo_safe_pull))
@@ -683,7 +702,7 @@ func _update_head_visibility() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _is_local_player or _is_dead:
+	if not _is_local_player:
 		return
 	var has_drawn_pistol := _is_pistol_drawn() and _pistol != null
 	if event.is_action_pressed("ui_cancel") and not event.is_echo():
@@ -692,6 +711,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			settings_menu.toggle_settings()
 		else:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif _is_dead or _restart_input_blocked:
+		return
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			var settings_menu := get_node_or_null("/root/SettingsMenu")
@@ -753,7 +774,7 @@ func _apply_look_delta(look_delta: Vector2) -> void:
 func _is_pistol_drawn() -> bool:
 	if not multiplayer.is_server():
 		return pistol_drawn
-	return is_instance_valid(_pistol) and _pistol.is_active() and not _is_dead and not _safe_carrying and not _is_carrying
+	return is_instance_valid(_pistol) and _pistol.is_active() and not _is_dead and not _safe_carrying and not _is_carrying and not is_instance_valid(_packing_station) and _cash_reach_time <= 0.0
 
 
 func _is_aiming_pistol() -> bool:
@@ -770,30 +791,42 @@ func _physics_process(delta: float) -> void:
 			_update_interaction_prompt()
 		return
 	_simulate_server_movement(delta)
+	_update_cash_packing(delta)
 
 
 func _collect_and_submit_input() -> void:
+	if _restart_input_blocked:
+		if not Input.is_anything_pressed():
+			_restart_input_blocked = false
+		else:
+			var world := _network_world()
+			if world != null and _is_network_active():
+				world.submit_player_input(Vector2.ZERO, false, false, _look_yaw, _look_pitch)
+			else:
+				set_server_input(Vector2.ZERO, false, false, _look_yaw, _look_pitch)
+			return
 	var movement: Vector2 = Vector2.ZERO
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		movement = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var aim_offset := pistol_mount.get_aim_offset() if pistol_mount != null and _is_pistol_drawn() else Vector2.ZERO
 	var crouching: bool = Input.is_action_pressed("crouch")
+	var interacting: bool = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed("interact")
 	var network_world: NetworkWorld = _network_world()
 	if network_world != null and _is_network_active():
 		network_world.submit_player_input(
 			movement, Input.is_action_pressed("sprint"), Input.is_action_pressed("jump"),
-			_look_yaw, _look_pitch, aim_offset, crouching
+			_look_yaw, _look_pitch, aim_offset, crouching, interacting
 		)
 	else:
 		set_server_input(
 			movement, Input.is_action_pressed("sprint"), Input.is_action_pressed("jump"),
-			_look_yaw, _look_pitch, aim_offset, crouching
+			_look_yaw, _look_pitch, aim_offset, crouching, interacting
 		)
 
 
 func set_server_input(
 	movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float,
-	aim_offset: Vector2 = Vector2.ZERO, crouching: bool = false
+	aim_offset: Vector2 = Vector2.ZERO, crouching: bool = false, interacting: bool = false
 ) -> void:
 	if not multiplayer.is_server():
 		return
@@ -801,6 +834,8 @@ func set_server_input(
 	_server_sprinting = sprinting
 	_server_jumping = jumping
 	_server_crouching = crouching
+	_server_interacting = interacting
+	_packing_input_ms = Time.get_ticks_msec()
 	rotation.y = yaw
 	camera.rotation.x = pitch
 	pistol_aim_offset = pistol_mount.clamp_aim_offset(aim_offset) if pistol_mount != null and _is_pistol_drawn() else Vector2.ZERO
@@ -842,6 +877,29 @@ func _update_authoritative_crouch() -> void:
 		_set_crouching(true)
 	elif is_crouching and _has_standing_clearance():
 		_set_crouching(false)
+
+
+func can_pack_cash(station: CashPackingStation) -> bool:
+	if _is_dead or _safe_carrying or loot_carrier == null or loot_carrier.held_loot != null:
+		return false
+	if not _server_interacting or Time.get_ticks_msec() - _packing_input_ms > CashPackingStation.INPUT_TIMEOUT_MS:
+		return false
+	if camera.global_position.distance_to(station.global_position + Vector3.UP) > 2.5:
+		return false
+	interaction_ray.force_raycast_update()
+	return interaction_ray.get_collider() == station
+
+
+func _update_cash_packing(delta: float) -> void:
+	interaction_ray.force_raycast_update()
+	var target := interaction_ray.get_collider() as CashPackingStation
+	if is_instance_valid(_packing_station) and (_packing_station != target or not can_pack_cash(_packing_station)):
+		_packing_station.cancel_for(self)
+		_packing_station = null
+	if target != null and can_pack_cash(target) and target.work(self, delta):
+		_packing_station = null if target.sealed else target
+		if _pistol != null:
+			_pistol.release_trigger()
 
 
 func _set_crouching(crouching: bool) -> void:
@@ -1034,7 +1092,8 @@ func server_interact(target: Node3D) -> void:
 			loot_carrier.try_interact(target)
 			return
 	if target != null and target.has_method("interact"):
-		_reach_time = REACH_DURATION
+		if not target is LooseCashPickup:
+			_reach_time = REACH_DURATION
 		interaction_requested.emit(target)
 		target.call("interact", self)
 
@@ -1081,6 +1140,9 @@ func _die() -> void:
 	if _is_dead:
 		return
 	_is_dead = true
+	var world := _network_world()
+	if world != null:
+		world.return_pocket_cash(self)
 	_taunt_timer = 0.0
 	_taunt_weight = 0.0
 	_is_taunting = false
@@ -1201,9 +1263,76 @@ func reset_to_spawn() -> void:
 	server_reset_to_spawn()
 
 
+func restart_for_round(spawn: Transform3D) -> void:
+	# Called locally by the host-only round restart RPC, including guest visuals.
+	if _death_tween != null:
+		_death_tween.kill()
+	_is_dead = false
+	pocket_cash = 0
+	_cash_reach_time = 0.0
+	_health = maximum_health
+	health_changed.emit(_health, maximum_health)
+	$CoolGuy.transform = _initial_body_transform
+	_collision_shape().disabled = false
+	for hitbox: Node in $DamageHitboxes.get_children():
+		(hitbox as CollisionObject3D).collision_layer = 2
+	if is_instance_valid(_pistol):
+		_pistol.deactivate()
+		_pistol.clear_round_effects()
+		# On guests this is a presentation copy, not a stand-owned weapon.
+		if not multiplayer.is_server():
+			_pistol.queue_free()
+		_pistol = null
+	_spawn_transform = spawn
+	if multiplayer.is_server():
+		server_reset_to_spawn()
+	global_transform = spawn
+	velocity = Vector3.ZERO
+	_server_movement = Vector2.ZERO
+	_server_sprinting = false
+	_server_jumping = false
+	_server_jump_was_pressed = false
+	_server_crouching = false
+	_server_interacting = false
+	_packing_station = null
+	_is_carrying = false
+	_safe_carrying = false
+	_safe_carrier = null
+	_safe_handle = null
+	_carry_weight = 0.0
+	_throw_time = 0.0
+	_reach_time = 0.0
+	_taunt_timer = 0.0
+	_taunt_weight = 0.0
+	_is_taunting = false
+	_interaction_message = ""
+	_interaction_message_time = 0.0
+	is_crouching = false
+	_crouch_weight = 0.0
+	(_collision_shape().shape as CapsuleShape3D).height = STANDING_HEIGHT
+	_collision_shape().position = _standing_collision_position
+	camera.position = _standing_camera_position
+	camera.rotation = _spawn_camera_rotation
+	$DamageHitboxes.position = _standing_hitbox_position
+	_look_yaw = rotation.y
+	_look_pitch = camera.rotation.x
+	locomotion_animation = &"Idle_loop"
+	pistol_drawn = false
+	pistol_aim_offset = Vector2.ZERO
+	if pistol_mount != null:
+		pistol_mount.restore_weapon_shadows()
+		pistol_mount.reset_aim()
+	_update_pistol_presentation(0.0)
+	_restart_input_blocked = true
+
+
 func server_reset_to_spawn() -> void:
 	if not multiplayer.is_server():
 		return
+	if is_instance_valid(_packing_station):
+		_packing_station.cancel_for(self)
+	_packing_station = null
+	_server_interacting = false
 	if loot_carrier != null:
 		loot_carrier.drop()
 	if _safe_carrier != null:

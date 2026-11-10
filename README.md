@@ -43,8 +43,10 @@ Controls:
 - **Ctrl** — crouch
 - **Space** — jump
 - **E** — interact with the diamond or another interactable
+- **E on a loose note/small cash bundle** — pocket it without occupying your hands; pocket cash is not yet secured
+- **Hold E** — pack the cash block left of the safe; finish zipping, then press E on the duffel to take it
 - **R** — reset the player
-- **Esc** — release the mouse
+- **Esc** — open the settings/menu; **Игра → Начать заново** resets the room (host only online)
 - **Left click** — recapture the mouse, or throw carried loot
 
 ## Current character cast

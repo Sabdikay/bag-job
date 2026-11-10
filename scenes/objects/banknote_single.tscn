@@ -1,20 +1,18 @@
 [gd_scene load_steps=4 format=3]
 
 [ext_resource type="PackedScene" path="res://assets/models/loot/money/banknote_single.glb" id="1_model"]
-[ext_resource type="Script" path="res://scripts/gameplay/carryable_loot.gd" id="2_loot"]
+[ext_resource type="Script" path="res://scripts/gameplay/loose_cash_pickup.gd" id="2_loot"]
 
 [sub_resource type="BoxShape3D" id="Shape_banknote_single"]
-size = Vector3(0.18, 0.012, 0.08)
+size = Vector3(0.22, 0.06, 0.12)
 
-[node name="BanknoteSingle" type="RigidBody3D"]
+[node name="BanknoteSingle" type="Area3D"]
 collision_layer = 4
-mass = 0.03
-continuous_cd = true
-linear_damp = 0.3
-angular_damp = 0.8
+collision_mask = 0
+monitoring = false
 script = ExtResource("2_loot")
 display_name = "Banknote"
-pickup_distance = 3.0
+cash_amount = 100
 
 [node name="Model" parent="." instance=ExtResource("1_model")]
 

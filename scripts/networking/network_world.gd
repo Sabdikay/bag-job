@@ -4,7 +4,7 @@ extends Node3D
 
 const MAX_PLAYERS: int = 4
 const DEVELOPMENT_APP_ID: int = 480
-const PROTOCOL: String = "bag-job-w2-v4"
+const PROTOCOL: String = "bag-job-w2-v7"
 const LOBBY_TYPE_FRIENDS_ONLY: int = 1
 const LOBBY_COMPARISON_EQUAL: int = 0
 const CHAT_ROOM_ENTER_SUCCESS: int = 1
@@ -27,25 +27,93 @@ var _steam_ready: bool = false
 var _lobby_id: int = 0
 var _peer_players: Dictionary = {}
 var _lobby_results: Array[int] = []
+var round_generation: int = 0
+var _restart_pending: bool = false
 
 
 func _ready() -> void:
 	_host_player.owner_peer_id = 1
 	_host_player.set_multiplayer_authority(1)
 	_attach_transform_synchronizer(_host_player, 1)
-	_attach_world_synchronizer($Props/Safe, [&".:position", &".:rotation", &".:opening_time"])
-	_attach_world_synchronizer($Props/Brilliant, [&".:position", &".:rotation"])
-	for stand in _weapon_stands:
-		_attach_world_synchronizer(stand, [&".:taken"], SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
-	_attach_world_synchronizer($Props/MoneyBag, [&".:position", &".:rotation"])
-	_attach_world_synchronizer($Props/MoneyDisplay/BanknoteStack, [&".:position", &".:rotation"])
-	_attach_world_synchronizer($Props/MoneyDisplay/BanknoteSingle, [&".:position", &".:rotation"])
+	_bind_prop_replication()
 	_peer_players[1] = _host_player
 	_connect_multiplayer_signals()
 	_connect_menu_signals()
 	_initialize_steam()
 	if not _process_command_line_args():
 		call_deferred("_show_session_menu")
+
+
+func _bind_prop_replication() -> void:
+	_weapon_stands.assign([
+		get_node_or_null("Props/PistolStand") as PistolPickup,
+		get_node_or_null("Props/MiddleDisplay/AR15Pickup") as PistolPickup,
+	])
+	_attach_world_synchronizer($Props/Safe, [&".:position", &".:rotation", &".:opening_time"])
+	_attach_world_synchronizer($Props/Brilliant, [&".:position", &".:rotation"])
+	for stand in _weapon_stands:
+		_attach_world_synchronizer(stand, [&".:taken"], SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+	_attach_world_synchronizer($Props/MoneyBag, [&".:position", &".:rotation"])
+	_attach_world_synchronizer($Props/CashPacking, [
+		&".:packed_batches", &".:stage_progress", &".:operator_peer_id", &".:sealed"
+	])
+	_attach_world_synchronizer($Props/CashPacking/Duffel, [&".:position", &".:rotation"])
+	for cash: Node in $Props/MoneyDisplay.get_children():
+		if cash is LooseCashPickup:
+			_attach_world_synchronizer(cash, [&".:collector_peer_id"], SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+
+
+func can_restart_round() -> bool:
+	return multiplayer.is_server() and not _restart_pending and is_round_active()
+
+
+func is_round_active() -> bool:
+	var peer: MultiplayerPeer = multiplayer.multiplayer_peer
+	if peer is OfflineMultiplayerPeer:
+		# The offline room is already simulated even while the connection overlay
+		# is visible (including when Steam initialization fails).
+		return true
+	return peer != null and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+
+
+func restart_round() -> bool:
+	if not can_restart_round():
+		return false
+	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		_restart_round(round_generation + 1)
+	else:
+		_restart_round.rpc(round_generation + 1)
+	return true
+
+
+@rpc("authority", "call_local", "reliable")
+func _restart_round(generation: int) -> void:
+	if generation <= round_generation or _restart_pending:
+		return
+	_restart_pending = true
+	call_deferred("_finish_round_restart", generation)
+
+
+func _finish_round_restart(generation: int) -> void:
+	if RoundRestarter.restart(self, _peer_players, _weapon_stands):
+		round_generation = generation
+		_bind_prop_replication()
+		if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+			_menu.visible = false
+			_menu.call("set_session_active", false, false)
+		var settings := get_node_or_null("/root/SettingsMenu")
+		if settings != null and settings.visible:
+			settings.close_settings()
+		_set_status("Round restarted")
+	else:
+		push_error("Round restart failed: authored Props could not be rebuilt.")
+	_restart_pending = false
+
+
+@rpc("authority", "call_remote", "reliable")
+func _sync_round_generation(generation: int) -> void:
+	# A newly joined host may have a lower counter than the previous session.
+	round_generation = generation
 
 
 func _exit_tree() -> void:
@@ -103,42 +171,42 @@ func request_interaction(target: Node3D) -> void:
 	if multiplayer.is_server():
 		_execute_interaction(multiplayer.get_unique_id(), target_path)
 	else:
-		_request_interaction.rpc_id(1, target_path)
+		_request_interaction.rpc_id(1, target_path, round_generation)
 
 
 func request_throw() -> void:
 	if multiplayer.is_server():
 		_execute_throw(multiplayer.get_unique_id())
 	else:
-		_request_throw.rpc_id(1)
+		_request_throw.rpc_id(1, round_generation)
 
 
 func request_taunt(hand_mode: int = -1) -> void:
 	if multiplayer.is_server():
 		_execute_taunt(multiplayer.get_unique_id(), hand_mode)
 	else:
-		_request_taunt.rpc_id(1, hand_mode)
+		_request_taunt.rpc_id(1, hand_mode, round_generation)
 
 
 func request_cancel_taunt() -> void:
 	if multiplayer.is_server():
 		_execute_cancel_taunt(multiplayer.get_unique_id())
 	else:
-		_request_cancel_taunt.rpc_id(1)
+		_request_cancel_taunt.rpc_id(1, round_generation)
 
 
 func submit_player_input(
 	movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float,
-	aim_offset: Vector2 = Vector2.ZERO, crouching: bool = false
+	aim_offset: Vector2 = Vector2.ZERO, crouching: bool = false, interacting: bool = false
 ) -> void:
 	if multiplayer.is_server():
 		_execute_player_input(
 			multiplayer.get_unique_id(), movement, sprinting, jumping,
-			yaw, pitch, aim_offset, crouching
+			yaw, pitch, aim_offset, crouching, interacting, round_generation
 		)
 	else:
 		_submit_player_input.rpc_id(
-			1, movement, sprinting, jumping, yaw, pitch, aim_offset, crouching
+			1, movement, sprinting, jumping, yaw, pitch, aim_offset, crouching, interacting, round_generation
 		)
 
 
@@ -146,7 +214,7 @@ func request_reset() -> void:
 	if multiplayer.is_server():
 		_execute_reset(multiplayer.get_unique_id())
 	else:
-		_request_reset.rpc_id(1)
+		_request_reset.rpc_id(1, round_generation)
 
 
 func invite_friends() -> void:
@@ -376,44 +444,44 @@ func _on_peer_disconnected(peer_id: int) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_interaction(target_path: NodePath) -> void:
-	if multiplayer.is_server():
+func _request_interaction(target_path: NodePath, generation: int) -> void:
+	if multiplayer.is_server() and generation == round_generation and not _restart_pending:
 		_execute_interaction(multiplayer.get_remote_sender_id(), target_path)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_throw() -> void:
-	if multiplayer.is_server():
+func _request_throw(generation: int) -> void:
+	if multiplayer.is_server() and generation == round_generation and not _restart_pending:
 		_execute_throw(multiplayer.get_remote_sender_id())
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_taunt(hand_mode: int = -1) -> void:
-	if multiplayer.is_server():
+func _request_taunt(hand_mode: int, generation: int) -> void:
+	if multiplayer.is_server() and generation == round_generation and not _restart_pending:
 		_execute_taunt(multiplayer.get_remote_sender_id(), hand_mode)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_cancel_taunt() -> void:
-	if multiplayer.is_server():
+func _request_cancel_taunt(generation: int) -> void:
+	if multiplayer.is_server() and generation == round_generation and not _restart_pending:
 		_execute_cancel_taunt(multiplayer.get_remote_sender_id())
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func _submit_player_input(
 	movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float,
-	aim_offset: Vector2, crouching: bool
+	aim_offset: Vector2, crouching: bool, interacting: bool, generation: int
 ) -> void:
 	if multiplayer.is_server():
 		_execute_player_input(
 			multiplayer.get_remote_sender_id(), movement, sprinting, jumping,
-			yaw, pitch, aim_offset, crouching
+			yaw, pitch, aim_offset, crouching, interacting, generation
 		)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_reset() -> void:
-	if multiplayer.is_server():
+func _request_reset(generation: int) -> void:
+	if multiplayer.is_server() and generation == round_generation and not _restart_pending:
 		_execute_reset(multiplayer.get_remote_sender_id())
 
 
@@ -445,8 +513,10 @@ func _execute_cancel_taunt(peer_id: int) -> void:
 
 func _execute_player_input(
 	peer_id: int, movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float,
-	aim_offset: Vector2, crouching: bool
+	aim_offset: Vector2, crouching: bool, interacting: bool, generation: int
 ) -> void:
+	if generation != round_generation or _restart_pending:
+		return
 	var player: CharacterBody3D = _peer_players.get(peer_id) as CharacterBody3D
 	if not is_instance_valid(player) or not movement.is_finite() or not is_finite(yaw) or not is_finite(pitch):
 		return
@@ -454,7 +524,7 @@ func _execute_player_input(
 	player.call(
 		"set_server_input", safe_movement, sprinting, jumping,
 		wrapf(yaw, -PI, PI), clampf(pitch, deg_to_rad(-85.0), deg_to_rad(85.0)),
-		aim_offset, crouching
+		aim_offset, crouching, interacting
 	)
 
 
@@ -472,6 +542,7 @@ func _register_player() -> void:
 	print("[Multiplayer] Server received registration request from peer %d" % sender_id)
 	if sender_id <= 1 or _peer_players.has(sender_id) or _peer_players.size() >= MAX_PLAYERS:
 		return
+	_sync_round_generation.rpc_id(sender_id, round_generation)
 	for existing_peer_id: int in _peer_players.keys():
 		if existing_peer_id != 1:
 			_spawn_player.rpc_id(sender_id, existing_peer_id, _spawn_index_for(existing_peer_id))
@@ -501,7 +572,9 @@ func _remove_player_everywhere(peer_id: int) -> void:
 
 
 func _remove_player(peer_id: int) -> void:
-	var player: Node = _peer_players.get(peer_id) as Node
+	var player := _peer_players.get(peer_id) as CharacterBody3D
+	if multiplayer.is_server() and is_instance_valid(player):
+		return_pocket_cash(player)
 	_peer_players.erase(peer_id)
 	if is_instance_valid(player) and player != _host_player:
 		if multiplayer.is_server():
@@ -513,6 +586,15 @@ func _remove_player(peer_id: int) -> void:
 
 func _next_spawn_index() -> int:
 	return _peer_players.size() % maxi(1, spawn_paths.size())
+
+
+func return_pocket_cash(actor: CharacterBody3D) -> void:
+	if not multiplayer.is_server() or not is_instance_valid(actor):
+		return
+	for cash: Node in $Props/MoneyDisplay.get_children():
+		if cash is LooseCashPickup:
+			cash.return_from(actor.owner_peer_id)
+	actor.pocket_cash = 0
 
 
 func _spawn_index_for(peer_id: int) -> int:
@@ -541,7 +623,8 @@ func _attach_transform_synchronizer(player: CharacterBody3D, _peer_id: int = 1) 
 	configuration.add_property(NodePath(".:pistol_aim_offset"))
 	for path: NodePath in [
 		NodePath(".:pistol_drawn"), NodePath(".:locomotion_animation"),
-		NodePath(".:equipped_weapon_kind"), NodePath(".:is_crouching")
+		NodePath(".:equipped_weapon_kind"), NodePath(".:is_crouching"),
+		NodePath(".:pocket_cash")
 	]:
 		configuration.add_property(path)
 		configuration.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)

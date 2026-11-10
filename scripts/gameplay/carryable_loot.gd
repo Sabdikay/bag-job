@@ -11,6 +11,7 @@ const PHYSICS_LAYER: int = 1 << 2
 @export var follow_acceleration: float = 60.0
 @export var break_distance: float = 2.5
 @export var recovery_anchor: Node3D
+@export var stabilize_contacts: bool = false
 
 @onready var _collision: CollisionShape3D = $Collision
 
@@ -21,6 +22,9 @@ var _spawn_transform: Transform3D
 var _normal_gravity: float
 var _reset_requested: bool = false
 var _frozen_for_replication: bool = false
+var _sweep_radius: float = 0.5
+var _shape_half_extents: Vector3
+var _rest_time: float = 0.0
 
 
 func _ready() -> void:
@@ -28,6 +32,10 @@ func _ready() -> void:
 		global_transform = recovery_anchor.global_transform
 	_spawn_transform = global_transform
 	_normal_gravity = gravity_scale
+	if stabilize_contacts:
+		max_contacts_reported = 8
+		_shape_half_extents = _collision.shape.get_debug_mesh().get_aabb().size * 0.5
+		_sweep_radius = _shape_half_extents.length()
 	# The session can switch from offline to a guest after this node is ready.
 	if not _has_authority() and not freeze:
 		freeze = true
@@ -58,6 +66,8 @@ func _physics_process(_delta: float) -> void:
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if not _has_authority():
 		return
+	if stabilize_contacts:
+		_resolve_world_overlap(state)
 	if _reset_requested:
 		state.transform = recovery_anchor.global_transform if is_instance_valid(recovery_anchor) else _spawn_transform
 		state.linear_velocity = Vector3.ZERO
@@ -65,12 +75,113 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		_reset_requested = false
 	elif is_instance_valid(_holder) and is_instance_valid(_anchor):
 		# A bounded physical spring keeps collision response active while carried.
-		var offset: Vector3 = _anchor.global_position - state.transform.origin
+		var hold_position: Vector3 = _safe_hold_position(state) if stabilize_contacts else _anchor.global_position
+		var offset: Vector3 = hold_position - state.transform.origin
 		var desired_velocity: Vector3 = (offset * follow_speed + _holder.velocity).limit_length(12.0)
+		# Do not keep driving the spring into an existing floor/wall contact.
+		for contact: int in range(state.get_contact_count()):
+			var normal: Vector3 = (state.transform.basis * state.get_contact_local_normal(contact)).normalized()
+			var inward_speed: float = desired_velocity.dot(normal)
+			if inward_speed < 0.0:
+				desired_velocity -= normal * inward_speed
 		state.linear_velocity = state.linear_velocity.move_toward(
 			desired_velocity, follow_acceleration * state.step
 		)
 		state.angular_velocity = state.angular_velocity.move_toward(Vector3.ZERO, 20.0 * state.step)
+	if stabilize_contacts:
+		_limit_step_motion(state)
+		_settle_resting_bag(state)
+
+
+func _settle_resting_bag(state: PhysicsDirectBodyState3D) -> void:
+	if is_instance_valid(_holder) or state.linear_velocity.length() > 0.45 or state.angular_velocity.length() > 1.5:
+		_rest_time = 0.0
+		return
+	var basis: Basis = (state.transform * _collision.transform).basis
+	var support: float = absf(basis.x.y) * _shape_half_extents.x + absf(basis.y.y) * _shape_half_extents.y + absf(basis.z.y) * _shape_half_extents.z
+	var origin: Vector3 = (state.transform * _collision.transform).origin
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + Vector3.DOWN * (support + 0.015), collision_mask, [get_rid()])
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty() or (hit.normal as Vector3).y < 0.7:
+		_rest_time = 0.0
+		return
+	_rest_time += state.step
+	if _rest_time >= 0.3:
+		state.linear_velocity = Vector3.ZERO
+		state.angular_velocity = Vector3.ZERO
+		state.sleeping = true
+
+
+func _resolve_world_overlap(state: PhysicsDirectBodyState3D) -> void:
+	# Recover small rotational/impact penetrations in the physics callback.
+	# A sweep alone cannot resolve a shape that already starts inside a surface.
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _collision.shape
+	query.transform = state.transform * _collision.transform
+	query.margin = 0.001
+	query.collision_mask = collision_mask
+	var ignored: Array[RID] = [get_rid()]
+	for body: CharacterBody3D in _ignored_bodies:
+		if is_instance_valid(body):
+			ignored.append(body.get_rid())
+	query.exclude = ignored
+	var points: PackedVector3Array = get_world_3d().direct_space_state.collide_shape(query, 4)
+	var separation := Vector3.ZERO
+	for index: int in range(0, points.size() - 1, 2):
+		var candidate: Vector3 = points[index + 1] - points[index]
+		if candidate.length_squared() > separation.length_squared():
+			separation = candidate
+	var depth: float = separation.length()
+	if depth > 0.003 and depth < 0.5:
+		var normal: Vector3 = separation / depth
+		state.transform.origin += separation + normal * 0.002
+		if state.linear_velocity.dot(normal) < 0.0:
+			state.linear_velocity = state.linear_velocity.slide(normal)
+		state.angular_velocity *= 0.65
+		if normal.y > 0.7 and not is_instance_valid(_holder):
+			# Correcting penetration bypasses that frame's solver friction. Apply
+			# bounded ground friction here so a recovered bag does not keep skating.
+			state.linear_velocity = state.linear_velocity.move_toward(Vector3.ZERO, 8.0 * state.step)
+			if state.linear_velocity.length() < 0.06 and state.angular_velocity.length() < 0.06:
+				state.linear_velocity = Vector3.ZERO
+				state.angular_velocity = Vector3.ZERO
+				state.sleeping = true
+
+
+func _limit_step_motion(state: PhysicsDirectBodyState3D) -> void:
+	# CCD alone can still allow a rotating bag to penetrate before its solver
+	# catches up. Conservatively sweep this tick, with room for rotating corners.
+	if state.linear_velocity.length_squared() < 1.0:
+		return
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _collision.shape
+	query.transform = state.transform * _collision.transform
+	query.motion = state.linear_velocity * state.step
+	query.margin = 0.005 + minf(0.08, state.angular_velocity.length() * state.step * _sweep_radius)
+	query.collision_mask = collision_mask
+	var ignored: Array[RID] = [get_rid()]
+	for body: CharacterBody3D in _ignored_bodies:
+		if is_instance_valid(body):
+			ignored.append(body.get_rid())
+	query.exclude = ignored
+	var travel: PackedFloat32Array = get_world_3d().direct_space_state.cast_motion(query)
+	if travel.size() == 2 and travel[0] < 1.0:
+		state.linear_velocity *= maxf(0.0, travel[0] - 0.01)
+
+
+func _safe_hold_position(state: PhysicsDirectBodyState3D) -> Vector3:
+	# The camera anchor can be below the floor at extreme pitch while crouching.
+	# Sweep the complete collision shape, not a ray, before selecting its target.
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _collision.shape
+	query.transform = state.transform * _collision.transform
+	query.motion = _anchor.global_position - state.transform.origin
+	query.margin = 0.005
+	query.collision_mask = collision_mask
+	query.exclude = [get_rid(), _holder.get_rid()]
+	var travel: PackedFloat32Array = get_world_3d().direct_space_state.cast_motion(query)
+	var fraction: float = travel[0] if travel.size() == 2 else 0.0
+	return state.transform.origin + query.motion * fraction
 
 
 func can_pick_up(actor: CharacterBody3D, view: Camera3D) -> bool:

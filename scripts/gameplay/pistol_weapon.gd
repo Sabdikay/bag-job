@@ -90,6 +90,19 @@ func is_active() -> bool:
 	return _active and is_instance_valid(_owner)
 
 
+func clear_round_effects() -> void:
+	for mark: MeshInstance3D in _impact_pool:
+		if is_instance_valid(mark):
+			mark.queue_free()
+	for tracer: MeshInstance3D in _tracer_pool:
+		if is_instance_valid(tracer):
+			tracer.queue_free()
+	for casing_id: int in _active_casings.duplicate():
+		_remove_casing(casing_id)
+	_impact_pool.clear()
+	_tracer_pool.clear()
+
+
 func sync_hand_grips() -> void:
 	# IK samples the current animation before the deferred attachment update.
 	if _grip_attachment != null:

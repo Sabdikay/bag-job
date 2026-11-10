@@ -39,6 +39,14 @@ modelling helper. See `docs/NECKLACE_DISPLAY.md` for placement and checks.
 
 ## Physical valuables
 
+Small notes and bundles use `LooseCashPickup` query-only areas. The host
+validates collection, hides each source using its collector peer ID and
+increments that player's replicated pocket total. Death/disconnect return
+the unsecured sources; restart rebuilds them and clears totals. They do not
+use `LootCarrier` or award extraction score. Physical bags remain in the
+carry path, with opt-in shape sweeps/contact stabilization inside the physics
+integrator. See `LOOSE_CASH.md`.
+
 `scripts/gameplay/carryable_loot.gd` owns a valuable's physics, pickup reach
 and line-of-sight validation, exclusive holder, release and lost-item recovery.
 `scripts/gameplay/loot_carrier.gd` owns the player's single carry slot and the
@@ -102,6 +110,21 @@ moving beyond 1.6 m releases that handle. The host then restores movement and
 shows a release message.
 
 ## Dependency direction
+
+`RoundRestarter` reconstructs the authored `Props` branch and resets existing
+players without destroying the `NetworkWorld` session root. `NetworkWorld`
+owns the authority-only reliable restart and round generation. Gameplay intent
+is tagged with that generation to reject stale input after restart. Settings
+UI requests the operation after confirmation and enables it only for the host.
+Personal settings persist. See `ROUND_RESTART.md` for the reset contract.
+
+`CashPackingStation` owns held cash-packing checkpoints and exclusive host
+work. `PackedCashBag` unlocks its pre-existing physical body only after
+sealing; `cash_packing_visual.gd` and `cash_packing_hud.gd` read replicated
+state. The existing player input route carries a held-interact bit, and the
+host validates the current ray, reach, actor and carry state on each work
+tick. Packing awards no score and leaves extraction/run ownership separate.
+See `CASH_PACKING.md` for cancellation, reset and multiplayer checks.
 
 Character footsteps are presentation owned by the modular `Footsteps` 3D audio
 node. Private animation contact tracks (or a distance fallback) follow actual

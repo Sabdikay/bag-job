@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://scenes/objects/openable_safe.tscn" id="7_safe"]
 [ext_resource type="PackedScene" path="res://scenes/objects/money_bag.tscn" id="12_money_bag"]
 [ext_resource type="PackedScene" path="res://scenes/objects/money_display.tscn" id="13_money_display"]
+[ext_resource type="PackedScene" path="res://scenes/objects/cash_packing_station.tscn" id="14_cash_packing"]
 [ext_resource type="Script" path="res://scripts/networking/network_world.gd" id="9_network"]
 [ext_resource type="PackedScene" path="res://scenes/ui/connection_menu.tscn" id="10_menu"]
 [ext_resource type="PackedScene" path="res://scenes/objects/ar15_pickup.tscn" id="12_ar15"]
@@ -697,6 +698,9 @@ position = Vector3(7.7, 1, -3.6)
 
 [node name="Safe" parent="Props" unique_id=1053556271 instance=ExtResource("7_safe")]
 position = Vector3(0, 0, -6.5)
+
+[node name="CashPacking" parent="Props" instance=ExtResource("14_cash_packing")]
+position = Vector3(-3.1, 0, -6.1)
 
 [node name="Brilliant" parent="Props" unique_id=682169305 node_paths=PackedStringArray("recovery_anchor") instance=ExtResource("2_brilliant")]
 position = Vector3(0, 0.99, -6.05)

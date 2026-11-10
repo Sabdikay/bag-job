@@ -27,6 +27,15 @@ func _run() -> void:
 	_check(safe_sync.replication_config.has_property(NodePath(".:opening_time")),
 		"Safe opening time is replicated by the host")
 	_check(world.has_node("Props/Brilliant/NetworkState"), "Loot transform replication is configured")
+	var cash_sync := world.get_node("Props/CashPacking/NetworkState") as MultiplayerSynchronizer
+	_check(cash_sync.replication_config.has_property(NodePath(".:sealed")) and
+		cash_sync.replication_config.has_property(NodePath(".:stage_progress")),
+		"Cash packing progress and completion are replicated")
+	_check(world.has_node("Props/CashPacking/Duffel/NetworkState"), "Packed duffel transform is replicated")
+	var pocket_sync := world.get_node("TestPlayer/NetworkTransform") as MultiplayerSynchronizer
+	_check(pocket_sync.replication_config.has_property(NodePath(".:pocket_cash")), "Pocket total is host-replicated")
+	var note_sync := world.get_node("Props/MoneyDisplay/BanknoteSingle/NetworkState") as MultiplayerSynchronizer
+	_check(note_sync.replication_config.has_property(NodePath(".:collector_peer_id")), "Loose-cash collection state is host-replicated")
 	world.play_offline()
 	_check(world.multiplayer.multiplayer_peer is OfflineMultiplayerPeer, "Offline fallback remains available")
 	world.queue_free()

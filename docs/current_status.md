@@ -1,7 +1,7 @@
 # Current project status
 
 Last verified: 2026-11-10
-Verified baseline commit: `11f92c3`
+Verified baseline commit: `b9fef56`
 Active milestone: **M1 — Offline core loop**  
 Active execution plan: [`sprints/week-2.md`](sprints/week-2.md)
 
@@ -34,7 +34,17 @@ document assumes is present.
 - The showroom safe uses the animated GLB. The front lock opens the door,
   revealing the physical diamond resting inside.
 - Player hands have procedural carry presentation; the safe uses handle IK.
+- A cash block left of the safe can be packed by holding E: four saved loads,
+  then zip, then pick up/drop/throw the physical duffel. See `CASH_PACKING.md`
+  for the research, rules, verification and remaining playtest questions.
+- Individual notes/small bundles use E-to-pocket collection, a personal
+  replicated total and no physical carry pose. They remain unsecured and
+  return on death/disconnect. Money bags have opt-in contact stabilization;
+  see `LOOSE_CASH.md` for the rationale and stress checks.
 - Officer and security-guard scenes have world collision and damage hitboxes.
+- Esc / Settings has a confirmed whole-room restart: cash, loot, safe, weapons
+  and players reset while the network session and personal settings remain.
+  Only the host can restart online. See `ROUND_RESTART.md` for tests and limits.
 - Jewelry and necklace displays provide presentation-only randomized props.
 - Smoke checks exist for the greybox, diamond, safe, displays and asset lab.
 - A four-peer Steam friends-lobby/listen-server shell is present. Player input,
@@ -44,7 +54,8 @@ document assumes is present.
 ## Not implemented
 
 - Depositing a small valuable.
-- Validated safe extraction, run completion, results and retry.
+- Validated safe extraction, run completion and results. Manual whole-room
+  restart exists; a results-driven retry/progression flow is not implemented.
 - A complete pause/settings flow.
 - A verified two-machine Steam session and reconnect playtest.
 - Replication of carry presentation, extraction, score or run state.

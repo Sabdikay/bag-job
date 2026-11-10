@@ -24,6 +24,16 @@ godot --headless --path . --fixed-fps 60 --script res://tests/crouch_pose_regres
 
 ## Scenes and content
 
+Cash packing has rule and real two-process ENet checks, documented commands,
+and packaged two-machine acceptance steps in [`CASH_PACKING.md`](CASH_PACKING.md).
+Run those when changing held interactions, cash state or duffel unlock behavior.
+
+Whole-room restart checks, including repeated offline resets and host/guest
+generation handling, are documented in [`ROUND_RESTART.md`](ROUND_RESTART.md).
+
+Loose-cash collection, exactly-once accounting and physical money-bag floor
+stress checks are documented in [`LOOSE_CASH.md`](LOOSE_CASH.md).
+
 - Open changed scenes and verify missing resources or broken references.
 - Check collision layers, spawn transforms, ownership, and cleanup.
 - Confirm the level remains completable after the change.
