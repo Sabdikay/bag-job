@@ -45,6 +45,12 @@ const RIFLE_MUZZLE_TO_CHAMBER := 0.57
 
 
 func _ready() -> void:
+	if shot_audio != null:
+		shot_audio.bus = &"SFX"
+	if cocking_audio != null:
+		cocking_audio.bus = &"SFX"
+	if loading_audio != null:
+		loading_audio.bus = &"SFX"
 	if pistol != null:
 		# The frame moves with both recoil and the reload animation.
 		var frame := pistol.find_child("PistolFrame", true, false) as Node3D

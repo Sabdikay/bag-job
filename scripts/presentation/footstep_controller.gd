@@ -41,6 +41,7 @@ var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	bus = &"SFX"
 	_body = get_parent() as CharacterBody3D
 	assert(_body != null, "FootstepController must be a child of CharacterBody3D")
 	process_physics_priority = 101
