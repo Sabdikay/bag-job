@@ -192,13 +192,18 @@ func _add_event_tracks() -> void:
 
 
 func _disable_tracks(suffix: String, clips: Array) -> void:
+	var library := anim.get_animation_library(&"").duplicate() as AnimationLibrary
 	for clip in clips:
-		if not anim.has_animation(clip):
+		if not library.has_animation(clip):
 			continue
-		var a: Animation = anim.get_animation(clip)
+		var a := library.get_animation(clip).duplicate() as Animation
 		for t in a.get_track_count():
 			if str(a.track_get_path(t)).ends_with(suffix):
 				a.track_set_enabled(t, false)
+		library.remove_animation(clip)
+		library.add_animation(clip, a)
+	anim.remove_animation_library(&"")
+	anim.add_animation_library(&"", library)
 
 
 func _setup_flash() -> void:

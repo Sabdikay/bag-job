@@ -6,8 +6,9 @@ signal hit_confirmed(body_part: String)
 
 enum Kind { PISTOL, AR15 }
 
-@onready var pistol: CartoonPistol = get_node_or_null("CartoonPistol") as CartoonPistol
+@onready var motion: WeaponMotionController = $Recoil
 @onready var _grips: Node3D = get_node(grip_root) as Node3D
+@onready var pistol: CartoonPistol = _grips.get_node_or_null("CartoonPistol") as CartoonPistol
 @onready var iron_sight: Marker3D = _grips.get_node("IronSight") as Marker3D
 @onready var right_hand_grip: Marker3D = _grips.get_node("RightHandGrip") as Marker3D
 @onready var left_hand_grip: Marker3D = _grips.get_node("LeftHandGrip") as Marker3D
@@ -51,15 +52,15 @@ func _ready() -> void:
 		cocking_audio.bus = &"SFX"
 	if loading_audio != null:
 		loading_audio.bus = &"SFX"
+	motion.sight_pivot = motion.to_local(iron_sight.global_position)
 	if pistol != null:
-		# The frame moves with both recoil and the reload animation.
+		# Keep the hand targets attached to the authored reload frame.
 		var frame := pistol.find_child("PistolFrame", true, false) as Node3D
 		if frame != null:
 			right_hand_grip.reparent(frame, false)
 			left_hand_grip.reparent(frame, false)
 			_grip_attachment = frame.get_parent() as BoneAttachment3D
-		pistol.gun_kick = true
-		pistol.fired.connect(_on_fired)
+		pistol.fired.connect(_on_pistol_shot)
 		pistol.shell_ejected.connect(_on_shell_ejected)
 		pistol.ammo_changed.connect(ammo_changed.emit)
 	cocking_audio.finished.connect(_on_cocking_finished)
@@ -79,6 +80,7 @@ func activate(actor: CharacterBody3D) -> void:
 func deactivate() -> void:
 	_active = false
 	_owner = null
+	motion.reset()
 	if pistol != null:
 		pistol.reset_state()
 	shot_audio.stop()
@@ -132,10 +134,19 @@ func toggle_automatic() -> bool:
 	return pistol.automatic
 
 
-func _on_fired(muzzle_transform: Transform3D) -> void:
+func get_ballistic_transform(visible_muzzle: Transform3D) -> Transform3D:
+	return global_transform * motion.global_transform.affine_inverse() * visible_muzzle
+
+
+func _on_pistol_shot(visible_muzzle: Transform3D) -> void:
+	_on_fired(get_ballistic_transform(visible_muzzle), visible_muzzle.origin)
+
+
+func _on_fired(muzzle_transform: Transform3D, visual_origin: Vector3 = Vector3.INF) -> void:
 	if not is_active():
 		return
 	shot_audio.play()
+	motion.add_recoil()
 	var world := get_world_3d()
 	if world == null:
 		return
@@ -174,7 +185,7 @@ func _on_fired(muzzle_transform: Transform3D) -> void:
 		_spawn_impact_mark(endpoint, world_hit["normal"] as Vector3, world_hit["collider"] as Node)
 
 	if not rifle or (endpoint - muzzle).dot(direction) > 0.0:
-		_spawn_bullet_tracer(muzzle, endpoint)
+		_spawn_bullet_tracer(visual_origin if visual_origin.is_finite() else muzzle, endpoint)
 
 
 func _damage_target(node: Node) -> Node:

@@ -5,22 +5,38 @@ const SLEEVE_BONES: Array[StringName] = [
 	&"LeftUpperArm", &"LeftLowerArm", &"LeftHand",
 	&"RightUpperArm", &"RightLowerArm", &"RightHand",
 ]
+const PISTOL_REACH_RESERVE := 0.014
 
-class Elbow:
-	var lower_arm: int
+class Arm:
+	var is_left: bool
+	var upper: int
+	var lower: int
+	var hand: int
+	var shoulder: Vector3
+	var lower_rest: Transform3D
+	var hand_rest: Transform3D
+	var reach: float
+
+class Bend:
+	var joint_bone: int
 	var bend_bone: int
-	var upper_bind: int
-	var lower_bind: int
+	var start_bind: int
+	var end_bind: int
 	var bend_bind: int
+	var angle_fraction: float
 
-var _elbows: Array[Elbow] = []
+var rifle_sleeves := ArrayMesh.new()
+var pistol_sleeves := ArrayMesh.new()
+var use_pistol_sleeves := true
+var _arms: Array[Arm] = []
+var _elbows: Array[Bend] = []
+var _pistol_bends: Array[Bend] = []
 
 
-func build_sleeves(source: MeshInstance3D, skeleton: Skeleton3D, skin: Skin) -> ArrayMesh:
-	var mesh := ArrayMesh.new()
+func build_sleeves(source: MeshInstance3D, skeleton: Skeleton3D, skin: Skin) -> void:
 	var source_mesh := source.mesh as ArrayMesh
 	if source_mesh == null or skin == null:
-		return mesh
+		return
 	var sleeve_bindings := PackedByteArray()
 	var bindings_by_name: Dictionary[StringName, int] = {}
 	sleeve_bindings.resize(skin.get_bind_count())
@@ -36,20 +52,31 @@ func build_sleeves(source: MeshInstance3D, skeleton: Skeleton3D, skin: Skin) -> 
 	for side in ["Left", "Right"]:
 		var upper_name := StringName(side + "UpperArm")
 		var lower_name := StringName(side + "LowerArm")
-		if not bindings_by_name.has(upper_name) or not bindings_by_name.has(lower_name):
-			continue
-		var elbow := Elbow.new()
-		elbow.lower_arm = skeleton.find_bone(lower_name)
-		elbow.upper_bind = bindings_by_name[upper_name]
-		elbow.lower_bind = bindings_by_name[lower_name]
-		elbow.bend_bone = skeleton.get_bone_count()
-		skeleton.add_bone(side + "SleeveBend")
-		skeleton.set_bone_parent(elbow.bend_bone, skeleton.get_bone_parent(elbow.lower_arm))
-		skeleton.set_bone_rest(elbow.bend_bone, skeleton.get_bone_rest(elbow.lower_arm))
-		skeleton.reset_bone_pose(elbow.bend_bone)
-		elbow.bend_bind = skin.get_bind_count()
-		skin.add_bind(elbow.bend_bone, skin.get_bind_pose(elbow.lower_bind))
-		_elbows.append(elbow)
+		var hand_name := StringName(side + "Hand")
+		var arm := Arm.new()
+		arm.is_left = side == "Left"
+		arm.upper = skeleton.find_bone(upper_name)
+		arm.lower = skeleton.find_bone(lower_name)
+		arm.hand = skeleton.find_bone(hand_name)
+		if arm.upper >= 0 and arm.lower >= 0 and arm.hand >= 0:
+			arm.shoulder = skeleton.get_bone_global_rest(arm.upper).origin
+			arm.lower_rest = skeleton.get_bone_rest(arm.lower)
+			arm.hand_rest = skeleton.get_bone_rest(arm.hand)
+			arm.reach = arm.lower_rest.origin.length() + arm.hand_rest.origin.length() - PISTOL_REACH_RESERVE
+			_arms.append(arm)
+		if bindings_by_name.has(upper_name) and bindings_by_name.has(lower_name):
+			var upper_bind := bindings_by_name[upper_name]
+			var lower_bind := bindings_by_name[lower_name]
+			var elbow := _add_bend(skeleton, skin, side + "SleeveBend", lower_name, upper_bind, lower_bind)
+			_elbows.append(elbow)
+			# Add two steps around the existing half-angle bend for the tighter pistol pose.
+			_pistol_bends.append(_add_bend(skeleton, skin, side + "SleeveBendQuarter", lower_name,
+				upper_bind, elbow.bend_bind, 0.25))
+			_pistol_bends.append(_add_bend(skeleton, skin, side + "SleeveBendThreeQuarters", lower_name,
+				elbow.bend_bind, lower_bind, 0.75))
+		if bindings_by_name.has(lower_name) and bindings_by_name.has(hand_name):
+			_pistol_bends.append(_add_bend(skeleton, skin, side + "CuffBend", hand_name,
+				bindings_by_name[lower_name], bindings_by_name[hand_name]))
 	for surface_index in source_mesh.get_surface_count():
 		var arrays := source_mesh.surface_get_arrays(surface_index)
 		var flags := source_mesh.surface_get_format(surface_index) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
@@ -58,42 +85,104 @@ func build_sleeves(source: MeshInstance3D, skeleton: Skeleton3D, skin: Skin) -> 
 		if sleeve_indices.is_empty():
 			continue
 		arrays[Mesh.ARRAY_INDEX] = sleeve_indices
-		_apply_elbow_weights(arrays, weights_per_vertex)
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, source.get_active_material(surface_index))
-	return mesh
+		var material := source.get_active_material(surface_index)
+		_apply_bend_weights(arrays, weights_per_vertex, _elbows)
+		rifle_sleeves.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
+		rifle_sleeves.surface_set_material(rifle_sleeves.get_surface_count() - 1, material)
+		_apply_bend_weights(arrays, weights_per_vertex, _pistol_bends)
+		pistol_sleeves.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
+		pistol_sleeves.surface_set_material(pistol_sleeves.get_surface_count() - 1, material)
+
+
+func _add_bend(skeleton: Skeleton3D, skin: Skin, bone_name: String, joint_name: StringName,
+		start_bind: int, end_bind: int, angle_fraction: float = 0.5) -> Bend:
+	var bend := Bend.new()
+	bend.joint_bone = skeleton.find_bone(joint_name)
+	bend.start_bind = start_bind
+	bend.end_bind = end_bind
+	bend.angle_fraction = angle_fraction
+	bend.bend_bone = skeleton.get_bone_count()
+	skeleton.add_bone(bone_name)
+	skeleton.set_bone_parent(bend.bend_bone, skeleton.get_bone_parent(bend.joint_bone))
+	skeleton.set_bone_rest(bend.bend_bone, skeleton.get_bone_rest(bend.joint_bone))
+	skeleton.reset_bone_pose(bend.bend_bone)
+	bend.bend_bind = skin.get_bind_count()
+	skin.add_bind(bend.bend_bone, skin.get_bind_pose(end_bind))
+	return bend
+
+
+func limit_pistol_shoulder_shift(shift: float, back: Vector3, left_grip: Vector3, right_grip: Vector3) -> float:
+	var skeleton := get_skeleton()
+	var local_back := (skeleton.global_basis.inverse() * back).normalized()
+	for arm in _arms:
+		var grip := left_grip if arm.is_left else right_grip
+		var offset := skeleton.to_local(grip) - arm.shoulder
+		# Intersect the shoulder's path with the sphere it can reach from the grip.
+		var sideways := offset.slide(local_back)
+		var depth := sqrt(maxf(0.0, arm.reach * arm.reach - sideways.length_squared()))
+		shift = minf(shift, offset.dot(local_back) + depth)
+	return maxf(0.0, shift)
 
 
 func _process_modification_with_delta(_delta: float) -> void:
 	var skeleton := get_skeleton()
+	if use_pistol_sleeves:
+		for arm in _arms:
+			_align_arm_roll(skeleton, arm)
 	for elbow in _elbows:
-		var rest := skeleton.get_bone_rest(elbow.lower_arm).basis.get_rotation_quaternion()
-		var bent := skeleton.get_bone_pose_rotation(elbow.lower_arm)
-		skeleton.set_bone_pose_rotation(elbow.bend_bone, rest.slerp(bent, 0.5))
-		skeleton.set_bone_pose_position(elbow.bend_bone, skeleton.get_bone_pose_position(elbow.lower_arm))
+		_update_bend(skeleton, elbow)
+	if use_pistol_sleeves:
+		for bend in _pistol_bends:
+			_update_bend(skeleton, bend)
 
 
-func _apply_elbow_weights(arrays: Array, weights_per_vertex: int) -> void:
+func _align_arm_roll(skeleton: Skeleton3D, arm: Arm) -> void:
+	var upper := skeleton.get_bone_global_pose(arm.upper)
+	var lower := skeleton.get_bone_global_pose(arm.lower)
+	var hand := skeleton.get_bone_global_pose(arm.hand)
+	# Carry the grip's roll through the sleeve while keeping the solved joint positions.
+	lower.basis = _align_to_child(lower, hand, arm.hand_rest)
+	upper.basis = _align_to_child(upper, lower, arm.lower_rest)
+	skeleton.set_bone_global_pose(arm.upper, upper)
+	skeleton.set_bone_global_pose(arm.lower, lower)
+	skeleton.set_bone_global_pose(arm.hand, hand)
+
+
+static func _align_to_child(parent: Transform3D, child: Transform3D, child_rest: Transform3D) -> Basis:
+	var aligned := child.basis * child_rest.basis.inverse()
+	var from := (aligned * child_rest.origin).normalized()
+	var to := (child.origin - parent.origin).normalized()
+	return Basis(Quaternion(from, to)) * aligned
+
+
+func _update_bend(skeleton: Skeleton3D, bend: Bend) -> void:
+	var rest := skeleton.get_bone_rest(bend.joint_bone).basis.get_rotation_quaternion()
+	var bent := skeleton.get_bone_pose_rotation(bend.joint_bone)
+	skeleton.set_bone_pose_rotation(bend.bend_bone, rest.slerp(bent, bend.angle_fraction))
+	skeleton.set_bone_pose_position(bend.bend_bone, skeleton.get_bone_pose_position(bend.joint_bone))
+
+
+func _apply_bend_weights(arrays: Array, weights_per_vertex: int, bends: Array[Bend]) -> void:
 	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
-	for elbow in _elbows:
+	for bend in bends:
 		for first in range(0, bones.size(), weights_per_vertex):
-			var upper := -1
-			var lower := -1
+			var start := -1
+			var end := -1
 			for index in range(first, first + weights_per_vertex):
-				if bones[index] == elbow.upper_bind and weights[index] > 0.0:
-					upper = index
-				elif bones[index] == elbow.lower_bind and weights[index] > 0.0:
-					lower = index
-			if upper == -1 or lower == -1:
+				if bones[index] == bend.start_bind and weights[index] > 0.0:
+					start = index
+				elif bones[index] == bend.end_bind and weights[index] > 0.0:
+					end = index
+			if start == -1 or end == -1:
 				continue
-			# Move an equal share from each arm bone to the half-angle bone.
+			# Move an equal share from the two neighboring bones to their midpoint.
 			# Reuse the smaller slot to keep the original weight count and sum.
-			var smaller := upper if weights[upper] < weights[lower] else lower
-			var larger := lower if smaller == upper else upper
+			var smaller := start if weights[start] < weights[end] else end
+			var larger := end if smaller == start else start
 			weights[larger] -= weights[smaller]
 			weights[smaller] *= 2.0
-			bones[smaller] = elbow.bend_bind
+			bones[smaller] = bend.bend_bind
 	arrays[Mesh.ARRAY_BONES] = bones
 	arrays[Mesh.ARRAY_WEIGHTS] = weights
 

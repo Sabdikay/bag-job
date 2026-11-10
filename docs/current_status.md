@@ -24,6 +24,8 @@ document assumes is present.
   mouse, firing and reload effects, and character hitbox raycasts.
 - The pistol uses CoolGuy's hands and sleeves in a first-person view. Both
   hands follow the weapon, and carrying the diamond or safe stows it.
+- The first-person pistol and AR-15 use springs for camera lag, movement
+  inertia, stride and recoil. Each weapon has its own tuning in the Inspector.
 - The full body uses the Blender armed walk and casts the player's shadow
   with the pistol in hand. The full-body grip follows aim. The host shares
   the drawn state, movement animation and aim with guests.

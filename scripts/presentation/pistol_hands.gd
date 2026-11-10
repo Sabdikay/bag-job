@@ -4,6 +4,9 @@ extends Node3D
 
 const ArmMesh := preload("res://scripts/presentation/pistol_arm_mesh.gd")
 const RIFLE_LOCOMOTION := preload("res://assets/characters/cool_guy/ar15_locomotion.tres")
+const PISTOL_RIGHT_ELBOW := Vector3(-0.37, 0.74, 0.15)
+const PISTOL_LEFT_ELBOW := Vector3(0.37, 0.74, 0.15)
+const PISTOL_SHOULDER_SHIFT := 0.07
 const FINGER_JOINTS: Array[String] = [
 	"ThumbMetacarpal", "ThumbProximal", "ThumbDistal",
 	"IndexProximal", "IndexIntermediate", "IndexDistal",
@@ -54,6 +57,7 @@ const FINGER_POSITION_OFFSETS := {
 var _skeleton: Skeleton3D
 var _body_hands: MeshInstance3D
 var _body_sweater: MeshInstance3D
+var _sleeves: MeshInstance3D
 var _right_ik: SkeletonIK3D
 var _left_ik: SkeletonIK3D
 var _sleeve_bend: ArmMesh
@@ -75,12 +79,12 @@ func setup(source: Skeleton3D, body_hands: MeshInstance3D, body_sweater: MeshIns
 	_add_mesh(body_hands, body_hands.mesh, body_hands.skin, source)
 	_sleeve_bend = ArmMesh.new()
 	var sleeve_skin := body_sweater.skin.duplicate() as Skin if body_sweater.skin != null else null
-	var sleeves := _sleeve_bend.build_sleeves(body_sweater, _skeleton, sleeve_skin)
-	_add_mesh(body_sweater, sleeves, sleeve_skin, source)
+	_sleeve_bend.build_sleeves(body_sweater, _skeleton, sleeve_skin)
+	_sleeves = _add_mesh(body_sweater, _sleeve_bend.pistol_sleeves, sleeve_skin, source)
 	_pose_fingers("Right", RIGHT_FINGERS)
 	_pose_fingers("Left", LEFT_FINGERS)
-	_right_ik = _add_ik("Right", Vector3(-0.42, 0.78, 0.15))
-	_left_ik = _add_ik("Left", Vector3(0.42, 0.78, 0.15))
+	_right_ik = _add_ik("Right", PISTOL_RIGHT_ELBOW)
+	_left_ik = _add_ik("Left", PISTOL_LEFT_ELBOW)
 	# Skeleton modifiers run in child order, so the sleeves use the solved pose.
 	_skeleton.add_child(_sleeve_bend)
 
@@ -99,24 +103,29 @@ func follow(weapon: PistolWeapon) -> void:
 	if weapon.kind != _weapon_kind:
 		_set_grip(weapon.kind)
 	var camera := get_parent() as Camera3D
-	var center := camera.to_local(weapon.global_position)
+	var center := camera.to_local(weapon.motion.global_position)
+	weapon.sync_hand_grips()
 	# Keep the sleeves below the view and the two wrists within arm's reach.
 	if _weapon_kind == PistolWeapon.Kind.AR15:
 		position = Vector3(center.x * 0.76, center.y - 1.12, center.z + 0.10)
 	else:
 		position = Vector3(center.x * 0.68, center.y - 1.18, center.z + 0.30)
-	weapon.sync_hand_grips()
+		position.z += _sleeve_bend.limit_pistol_shoulder_shift(PISTOL_SHOULDER_SHIFT,
+			camera.global_basis.z, weapon.left_hand_grip.global_position, weapon.right_hand_grip.global_position)
 	_right_ik.target = weapon.right_hand_grip.global_transform.orthonormalized()
 	_left_ik.target = weapon.left_hand_grip.global_transform.orthonormalized()
 
 
 func _set_grip(kind: PistolWeapon.Kind) -> void:
 	_weapon_kind = kind
-	if kind == PistolWeapon.Kind.PISTOL:
+	var is_pistol := kind == PistolWeapon.Kind.PISTOL
+	_sleeve_bend.use_pistol_sleeves = is_pistol
+	_sleeves.mesh = _sleeve_bend.pistol_sleeves if is_pistol else _sleeve_bend.rifle_sleeves
+	if is_pistol:
 		_pose_fingers("Right", RIGHT_FINGERS)
 		_pose_fingers("Left", LEFT_FINGERS)
-		_right_ik.magnet = Vector3(-0.42, 0.78, 0.15)
-		_left_ik.magnet = Vector3(0.42, 0.78, 0.15)
+		_right_ik.magnet = PISTOL_RIGHT_ELBOW
+		_left_ik.magnet = PISTOL_LEFT_ELBOW
 		return
 	var pose: Animation = RIFLE_LOCOMOTION.get_animation(&"Idle")
 	for side in ["Left", "Right"]:
@@ -132,7 +141,7 @@ func _set_grip(kind: PistolWeapon.Kind) -> void:
 	_left_ik.magnet = Vector3(0.40, 0.82, 0.22)
 
 
-func _add_mesh(source: MeshInstance3D, mesh: Mesh, skin: Skin, source_skeleton: Skeleton3D) -> void:
+func _add_mesh(source: MeshInstance3D, mesh: Mesh, skin: Skin, source_skeleton: Skeleton3D) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
 	part.name = source.name
 	part.mesh = mesh
@@ -141,6 +150,7 @@ func _add_mesh(source: MeshInstance3D, mesh: Mesh, skin: Skin, source_skeleton: 
 	part.transform = source_skeleton.global_transform.affine_inverse() * source.global_transform
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_skeleton.add_child(part)
+	return part
 
 
 func _pose_fingers(side: String, offsets: Array[Quaternion]) -> void:

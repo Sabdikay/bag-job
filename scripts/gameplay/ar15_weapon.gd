@@ -4,7 +4,6 @@ extends PistolWeapon
 const MAGAZINE_SIZE := 20
 const SHOT_INTERVAL := 0.12
 
-@onready var _recoil: Node3D = $Recoil
 @onready var _muzzle: Marker3D = $Recoil/CartoonAR15/Muzzle
 @onready var _ejection: Marker3D = $Recoil/CartoonAR15/Ejection
 @onready var _flash: AR15MuzzleFlash = $Recoil/CartoonAR15/Muzzle/Flash
@@ -16,7 +15,6 @@ var automatic: bool = false
 var _held: bool = false
 var _shot_requested: bool = false
 var _cooldown: float = 0.0
-var _kick: Tween
 var _reload: Tween
 
 
@@ -32,12 +30,9 @@ func deactivate() -> void:
 	_shot_requested = false
 	_cooldown = 0.0
 	automatic = false
-	if _kick != null:
-		_kick.kill()
 	if _reload != null:
 		_reload.kill()
 	_reload = null
-	_recoil.transform = Transform3D.IDENTITY
 	_magazine.position = _magazine_rest
 	_flash.clear()
 
@@ -81,7 +76,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _fire() -> void:
-	var shot := _muzzle.global_transform.orthonormalized()
+	var visible_muzzle := _muzzle.global_transform
+	var shot := get_ballistic_transform(visible_muzzle).orthonormalized()
 	var camera := _owner.get_node_or_null("Camera3D") as Camera3D
 	if camera != null:
 		var chamber := shot.origin + shot.basis.z * RIFLE_MUZZLE_TO_CHAMBER
@@ -93,16 +89,9 @@ func _fire() -> void:
 	_cooldown = SHOT_INTERVAL
 	ammo -= 1
 	ammo_changed.emit(ammo, MAGAZINE_SIZE)
-	_on_fired(shot)
+	_on_fired(shot, visible_muzzle.origin)
 	_on_shell_ejected(_ejection.global_transform.orthonormalized())
 	_flash.burst()
-	if _kick != null:
-		_kick.kill()
-	_recoil.position.z = 0.034
-	_recoil.rotation.x = deg_to_rad(4.0)
-	_kick = create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_kick.tween_property(_recoil, "position:z", 0.0, 0.105)
-	_kick.tween_property(_recoil, "rotation:x", 0.0, 0.105)
 
 
 func _finish_reload() -> void:

@@ -40,12 +40,15 @@ var _aim_target := Vector2.ZERO
 var _free_aim_yaw_target := 0.0
 var _steering_free_aim_yaw := false
 var _camera_yaw_speed := 0.0
+var _camera_turn := Vector2.ZERO
 var _sway_motion := Vector2.ZERO
 var _turn_sway := Vector2.ZERO
 var _barrel_aim := Vector2.ZERO
 var _grip_aim := Vector2.ZERO
 var _grip_pivot := Vector3.ZERO
+var _support_grip_point := Vector3.ZERO
 var _muzzle_point := Vector3.ZERO
+var _motion: WeaponMotionController
 var _barrel_response := PISTOL_BARREL_RESPONSE
 var _grip_response := PISTOL_GRIP_RESPONSE
 var _ads_weight: float = 0.0
@@ -61,6 +64,7 @@ func mount_weapon(weapon: PistolWeapon) -> void:
 		previous_parent.remove_child(weapon)
 	add_child(weapon)
 	weapon.transform = Transform3D.IDENTITY
+	_motion = weapon.motion
 	for part: GeometryInstance3D in weapon.find_children("*", "GeometryInstance3D", true, false):
 		_world_shadow_modes[part] = part.cast_shadow
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -68,6 +72,8 @@ func mount_weapon(weapon: PistolWeapon) -> void:
 	var sight_position := RIFLE_ADS_SIGHT_POSITION if rifle else ADS_SIGHT_POSITION
 	_ads_position = sight_position - weapon.to_local(weapon.iron_sight.global_position)
 	_grip_pivot = weapon.to_local(weapon.right_hand_grip.global_position)
+	_motion.grip_pivot = _grip_pivot
+	_support_grip_point = weapon.to_local(weapon.left_hand_grip.global_position)
 	var muzzle := weapon.find_child("Muzzle", true, false) as Node3D
 	_muzzle_point = weapon.to_local(muzzle.global_position if muzzle != null else weapon.iron_sight.global_position)
 	_barrel_response = RIFLE_BARREL_RESPONSE if rifle else PISTOL_BARREL_RESPONSE
@@ -104,6 +110,10 @@ func apply_look(look_delta: Vector2, aiming: bool) -> Vector2:
 
 func get_aim_offset() -> Vector2:
 	return _barrel_aim
+
+
+func record_camera_turn(applied_turn: Vector2) -> void:
+	_camera_turn += applied_turn
 
 
 func follow_free_aim(delta: float, pitch_range: Vector2) -> Vector2:
@@ -184,6 +194,67 @@ func update_pose(delta: float, aiming: bool, following_camera: bool = true) -> v
 	if aiming:
 		_free_aim_yaw_target = _barrel_aim.x
 	_apply_pose(yaw_limit)
+	if is_instance_valid(_motion):
+		_motion.update_motion(delta, _ads_weight, _camera_turn, _camera.global_basis, global_basis)
+		_frame_weapon(yaw_limit)
+	_camera_turn = Vector2.ZERO
+
+
+func _frame_weapon(yaw_limit: float) -> void:
+	# Frame the visible gun and both grips in the camera without moving the ballistic root.
+	var recoil := _motion.get_recoil_translation()
+	var visual_yaw := WeaponMotionController.soft_limit(_barrel_aim.x, deg_to_rad(_motion.hip_visual_yaw_limit), 0.68)
+	var yaw_delta := (visual_yaw - _barrel_aim.x) * (1.0 - _ads_weight)
+	if not is_zero_approx(yaw_delta):
+		var turn := Basis(basis.inverse() * Vector3.UP, yaw_delta)
+		var grip_anchor := _motion.transform * _grip_pivot - recoil
+		_motion.transform = Transform3D(turn, grip_anchor - turn * grip_anchor) * _motion.transform
+		recoil = turn * recoil
+
+	# Reserve the framing position before the shot impulse so the kick can travel back.
+	var view_pose := transform * _motion.transform
+	view_pose.origin -= basis * recoil
+	var muzzle := view_pose * _muzzle_point
+	var grip := view_pose * _grip_pivot
+	var support := view_pose * _support_grip_point
+	# On a wide sweep the near grip can dip out of frame from perspective alone.
+	var widest_yaw := maxf(absf(_barrel_aim.x), absf(_grip_aim.x))
+	var sweep := smoothstep(0.012, 0.08, widest_yaw / yaw_limit) * (1.0 - _ads_weight)
+	var half_height_per_meter := 1.0 / _camera.get_camera_projection().y.y
+	var forward := maxf(_frame_depth_correction(muzzle, half_height_per_meter),
+		maxf(_frame_depth_correction(grip, half_height_per_meter), _frame_depth_correction(support, half_height_per_meter)))
+	forward *= sweep
+	if _motion.stock_clearance > 0.0:
+		var stock := view_pose * _motion.stock_rear_point
+		var near_stock := -stock.z - absf(view_pose.basis.x.z) * _motion.stock_half_width
+		var depth := maxf(near_stock, _camera.near)
+		var apparent_scale := _motion.stock_clearance / depth
+		var held_scale := WeaponMotionController.soft_limit(apparent_scale, 1.0, 0.82)
+		var stock_push := _motion.stock_clearance / held_scale - near_stock
+		var stock_weight := smoothstep(0.22, 0.57, widest_yaw / yaw_limit) * (1.0 - _ads_weight)
+		forward = maxf(forward, stock_push * stock_weight)
+	var half_width_per_meter := tan(yaw_limit)
+	var forward_offset := Vector3.FORWARD * forward
+	var muzzle_correction := _frame_correction(muzzle + forward_offset, half_width_per_meter, 0.92)
+	var grip_correction := _frame_correction(grip + forward_offset, half_width_per_meter, 0.78)
+	var support_correction := _frame_correction(support + forward_offset, half_width_per_meter, 0.78)
+	var left_correction := minf(minf(muzzle_correction, grip_correction), minf(support_correction, 0.0))
+	var right_correction := maxf(maxf(muzzle_correction, grip_correction), maxf(support_correction, 0.0))
+	var correction := left_correction + right_correction
+	_motion.position += basis.inverse() * Vector3(correction, 0.0, -forward)
+
+
+func _frame_correction(point: Vector3, half_width_per_meter: float, limit: float) -> float:
+	var half_width := maxf(-point.z, _camera.near) * half_width_per_meter
+	var normalized_x := point.x / half_width
+	return (WeaponMotionController.soft_limit(normalized_x, limit, 0.78) - normalized_x) * half_width
+
+
+func _frame_depth_correction(point: Vector3, half_height_per_meter: float) -> float:
+	var depth := maxf(-point.z, _camera.near)
+	var normalized_y := absf(point.y) / (depth * half_height_per_meter)
+	var framed_y := WeaponMotionController.soft_limit(normalized_y, 0.94, 0.9)
+	return depth + point.z + depth * ((normalized_y - framed_y) / maxf(framed_y, 0.001))
 
 
 func reset_aim() -> void:
@@ -191,11 +262,14 @@ func reset_aim() -> void:
 	_free_aim_yaw_target = 0.0
 	_steering_free_aim_yaw = false
 	_camera_yaw_speed = 0.0
+	_camera_turn = Vector2.ZERO
 	_sway_motion = Vector2.ZERO
 	_turn_sway = Vector2.ZERO
 	_barrel_aim = Vector2.ZERO
 	_grip_aim = Vector2.ZERO
 	_ads_weight = 0.0
+	if is_instance_valid(_motion):
+		_motion.reset()
 	_camera.fov = _base_fov
 	_apply_pose(_screen_yaw_limit())
 

@@ -110,7 +110,9 @@ func _run() -> void:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://reports/ar15/rifle-shot.png")
 	await create_timer(0.18).timeout
-	_check(not flash.visible and recoil.position.is_zero_approx(), "Flash and recoil clear after the shot")
+	_check(not flash.visible and absf(recoil.position.z) < 0.015, "Flash clears and the recoil spring is settling")
+	await create_timer(0.35).timeout
+	_check(recoil.position.length() < 0.001, "The recoil spring returns the rifle to rest")
 
 	var wall := StaticBody3D.new()
 	var collision := CollisionShape3D.new()

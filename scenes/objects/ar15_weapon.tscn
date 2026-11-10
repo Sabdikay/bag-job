@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/gameplay/ar15_weapon.gd" id="1_weapon"]
 [ext_resource type="PackedScene" path="res://assets/weapons/cartoon_ar15/cartoon_ar15.tscn" id="2_model"]
@@ -6,6 +6,7 @@
 [ext_resource type="AudioStream" path="res://assets/audio/pistol/pistol_shot.mp3" id="4_shot"]
 [ext_resource type="AudioStream" path="res://assets/audio/pistol/pistol_cocking.wav" id="5_cocking"]
 [ext_resource type="AudioStream" path="res://assets/audio/pistol/pistol_loading.wav" id="6_loading"]
+[ext_resource type="Script" path="res://scripts/presentation/weapon_motion_controller.gd" id="7_motion"]
 
 [node name="AR15Weapon" type="Node3D"]
 script = ExtResource("1_weapon")
@@ -14,6 +15,29 @@ display_name = "AR-15"
 grip_root = NodePath("Recoil/CartoonAR15")
 
 [node name="Recoil" type="Node3D" parent="."]
+script = ExtResource("7_motion")
+weapon_mass = 3.0
+position_spring_stiffness = 490.0
+position_spring_damping = 43.0
+rotation_spring_stiffness = 620.0
+rotation_spring_damping = 49.0
+movement_inertia = 1.24
+sway_amount = 0.62
+sway_response = 22.0
+sway_position_limit = 0.023
+sway_angle_limit = 2.0
+inertia_position_limits = Vector3(0.067, 0.04, 0.062)
+backward_inertia_limit = 0.033
+inertia_angle_limits = Vector3(2.6, 3.0, 1.55)
+hip_visual_yaw_limit = 44.0
+stock_rear_point = Vector3(0, 0.06, 0.231)
+stock_half_width = 0.037
+stock_clearance = 0.2
+bob_amplitude = 0.011
+bob_response = 18.0
+recoil_impulse = 2.9
+recoil_pitch_impulse = 280.0
+recoil_response = 19.0
 
 [node name="CartoonAR15" parent="Recoil" instance=ExtResource("2_model")]
 

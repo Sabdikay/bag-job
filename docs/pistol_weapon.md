@@ -5,13 +5,14 @@ the pistol. Small mouse movements aim the barrel while the camera stays still
 within roughly 1.25 degrees horizontally and 0.85 degrees vertically.
 As the barrel moves farther from center, the camera follows it faster. A sharp
 flick can send the muzzle to either side of the frame while the camera picks
-up speed behind it. The barrel eases back toward center as the camera finishes
+up speed behind it. Wide hip turns ease around the gripping hand to restrain
+the visible yaw and keep the rifle stock clear of the camera.
+The barrel eases back toward center as the camera finishes
 the turn. A short flick turns the barrel around the right-hand grip, then the
 grip eases toward the new aim. The AR-15 settles more slowly than the pistol.
 With the right mouse button held, the barrel and sights trail quick camera
-turns and ease back to center when the mouse stops. Shots follow the direction
-of the muzzle in both aiming modes. The interaction crosshair is hidden while
-the pistol is drawn.
+turns and ease back to center when the mouse stops. The interaction crosshair
+is hidden while the pistol is drawn.
 
 The first-person view uses CoolGuy's hands and sleeves. The finger pose and
 wrist targets come from the Blender grip and use the model's original scale.
@@ -39,7 +40,7 @@ stand gets its pistol back if the holder leaves the session.
 - **F** — toggle semi-automatic/automatic mode with the pistol drawn
 
 The host's pistol uses the supplied `Idle`, `Shoot`, `ShootRapid`, `Reload`,
-and `DryFire` clips, muzzle flash, recoil, and shell ejection. Firing performs
+and `DryFire` clips, muzzle flash and shell ejection. Firing performs
 a local host-authoritative raycast against the existing character damage
 hitboxes and displays the hit body part. Guest firing, ammo and damage
 replication are separate work.
@@ -55,6 +56,33 @@ and casings are capped at 8 active objects and removed after 12 seconds.
 Character targets have 100 health: torso and leg hits deal 20 damage, while a
 headshot deals 100 damage. A defeated character's hitboxes and movement
 collision are disabled and its body performs a controlled fall to the ground.
+
+## Weapon motion
+
+`WeaponMotionController` runs on the `Recoil` node in `pistol_weapon.tscn` and
+`ar15_weapon.tscn`. Separate springs handle mouse sway, acceleration, stride
+and recoil. The hands follow the grip markers through those
+offsets. Stride cadence and amplitude follow measured ground speed. At full
+ADS the visual model can move along the sight line and roll around it, which
+keeps the sights aligned while retaining some motion. The weapon root supplies
+the ballistic transform used for hits and cover checks. The visual yaw limit
+applies to wide hip turns. Tracers start at the visible muzzle.
+
+The `Recoil` node exposes these settings in the Inspector.
+
+| Setting | Effect |
+| --- | --- |
+| `weapon_mass` | Higher mass resists the same recoil impulse and increases the weight transfer from acceleration. Defaults are 1 for the pistol and 3 for the AR-15. |
+| `position_spring_stiffness`, `rotation_spring_stiffness` | Higher stiffness brings translation or rotation back sooner. |
+| `position_spring_damping`, `rotation_spring_damping` | Higher damping reduces rebound. The controller scales the coefficients with the square root of mass to retain the damping ratio. |
+| `sway_amount`, `sway_response` | Scale camera lag and set how quickly sway reacts and settles. |
+| `sway_position_limit`, `sway_angle_limit` | Set the soft limits for mouse sway in meters and degrees. |
+| `inertia_position_limits`, `backward_inertia_limit` | Limit camera-space handling offsets along each axis. The toward-camera limit leaves the shot impulse its own travel. |
+| `inertia_angle_limits`, `hip_visual_yaw_limit` | Limit added pitch, yaw and roll independently, then restrain the visible yaw of wide hip turns. |
+| `stock_clearance`, `stock_rear_point`, `stock_half_width` | Set the preferred depth and measured back edge of the rifle stock for wide turns. |
+| `movement_inertia` | Scales the response to measured acceleration and braking. |
+| `bob_amplitude`, `bob_frequency`, `bob_response` | Set stride amplitude, steps per meter and the response of the stride spring. |
+| `recoil_impulse`, `recoil_pitch_impulse`, `recoil_response` | Set the kick per shot and how quickly it returns. |
 
 ## Asset provenance
 

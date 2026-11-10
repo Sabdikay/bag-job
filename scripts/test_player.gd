@@ -764,8 +764,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _apply_look_delta(look_delta: Vector2) -> void:
+	var previous_pitch := _look_pitch
 	_look_yaw = wrapf(_look_yaw + look_delta.x, -PI, PI)
 	_look_pitch = clampf(_look_pitch + look_delta.y, -MAX_LOOK_PITCH, MAX_LOOK_PITCH)
+	if pistol_mount != null and pistol_mount.visible:
+		pistol_mount.record_camera_turn(Vector2(look_delta.x, _look_pitch - previous_pitch))
 	# Local look prediction keeps mouse input responsive; the host remains authoritative.
 	rotation.y = _look_yaw
 	camera.rotation.x = _look_pitch
@@ -786,12 +789,13 @@ func _physics_process(delta: float) -> void:
 		return
 	if _is_local_player:
 		_collect_and_submit_input()
-	if not multiplayer.is_server():
-		if _is_local_player:
-			_update_interaction_prompt()
-		return
-	_simulate_server_movement(delta)
-	_update_cash_packing(delta)
+	if multiplayer.is_server():
+		_simulate_server_movement(delta)
+		_update_cash_packing(delta)
+	elif _is_local_player:
+		_update_interaction_prompt()
+	if _is_local_player and is_instance_valid(_pistol) and _is_pistol_drawn():
+		_pistol.motion.sample_movement(global_position, not multiplayer.is_server() or is_on_floor(), delta)
 
 
 func _collect_and_submit_input() -> void:

@@ -21,7 +21,7 @@ func _run() -> void:
 	current_scene = room
 	await process_frame
 	_check(room.has_node("Props/PistolStand"), "Pistol stand is present")
-	_check(room.has_node("Props/PistolStand/Weapon/CartoonPistol"), "Pistol scene is present")
+	_check(room.has_node("Props/PistolStand/Weapon/Recoil/CartoonPistol"), "Pistol scene is present")
 	_check(room.has_node("Props/PistolStand/Weapon/ShotAudio"), "Pistol shot audio is present")
 	_check(room.has_node("Props/PistolStand/Weapon/CockingAudio"), "Pistol cocking audio is present")
 	_check(room.has_node("Props/PistolStand/Weapon/LoadingAudio"), "Pistol loading audio is present")
@@ -75,12 +75,14 @@ func _check_aim(room: Node) -> void:
 	mount.update_pose(1.0, false)
 	muzzle_forward = -weapon.pistol.get_aim_transform().basis.z.normalized()
 	var shots: Array[Transform3D] = []
-	weapon.pistol.fired.connect(func(muzzle: Transform3D) -> void: shots.append(muzzle))
+	weapon.pistol.fired.connect(func(muzzle: Transform3D) -> void: shots.append(weapon.get_ballistic_transform(muzzle)))
 	# Keep the aim check independent of audio playback during test shutdown.
 	weapon.shot_audio.stream = null
 	weapon.pull_trigger()
-	await create_timer(0.2).timeout
-	_check(shots.size() == 1 and (-shots[0].basis.z.normalized()).is_equal_approx(muzzle_forward), "The shot follows the offset barrel")
+	await create_timer(0.12).timeout
+	var direction_error := (-shots[0].basis.z.normalized()).angle_to(muzzle_forward) if not shots.is_empty() else INF
+	_check(shots.size() == 1 and direction_error < 0.001, "The shot follows the offset barrel (%d shots, %.5f rad error)" % [shots.size(), direction_error])
+	_check(weapon.motion.position.z > 0.005, "The pistol shot kicks the spring back")
 	_check(mount.apply_look(small_motion, true).length() > 0.0, "Mouse motion turns the camera inside the aim limit while aiming")
 	mount.update_pose(1.0 / 60.0, true)
 	var transition_fov := camera.fov
@@ -144,8 +146,9 @@ func _check_camera_follow(mount: PistolAim, camera: Camera3D, muzzle: Node3D) ->
 			distance_to_edge = minf(distance_to_edge, absf(muzzle_x - edge_x))
 			if is_zero_approx(camera_turn):
 				barrel_led = barrel_led or absf(muzzle_x - muzzle_start) > 1.0
-		_check(immediate.is_zero_approx() and barrel_led and distance_to_edge < screen.size.x * 0.05,
-			"The muzzle leads the wide flick and reaches the edge (yaw sign %.0f)" % yaw_sign)
+		var edge_fraction := distance_to_edge / screen.size.x
+		_check(immediate.is_zero_approx() and barrel_led and edge_fraction > 0.035 and edge_fraction < 0.26,
+			"The muzzle leads a wide flick with room at the edge (yaw sign %.0f, margin %.2f)" % [yaw_sign, edge_fraction])
 		_check(fastest_barrel_turn < deg_to_rad(19.0) and fastest_turn <= deg_to_rad(10.01)
 			and largest_turn_change < deg_to_rad(4.0),
 			"Wide turns build speed across frames for the muzzle and camera (yaw sign %.0f)" % yaw_sign)
