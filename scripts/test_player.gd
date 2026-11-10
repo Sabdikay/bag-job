@@ -32,6 +32,9 @@ const TAUNT_BLEND_SPEED_OUT: float = 5.5
 const PISTOL_LOCOMOTION := preload("res://assets/characters/cool_guy/pistol_locomotion.tres")
 const BODY_PISTOL := preload("res://scenes/objects/pistol_body.tscn")
 const VIEW_PISTOL := preload("res://scenes/objects/pistol_weapon.tscn")
+const RIFLE_LOCOMOTION := preload("res://assets/characters/cool_guy/ar15_locomotion.tres")
+const BODY_AR15 := preload("res://scenes/objects/ar15_body.tscn")
+const VIEW_AR15 := preload("res://scenes/objects/ar15_weapon.tscn")
 
 enum TauntHand { RIGHT, LEFT, BOTH }
 enum TauntTriggerMode { TIMED, HOLD }
@@ -129,8 +132,11 @@ var _pistol: PistolWeapon
 var _pistol_hands: PistolHands
 var _body_pistol: BoneAttachment3D
 var _body_pistol_aim: PistolBodyAim
+var _body_ar15: BoneAttachment3D
+var _body_ar15_aim: PistolBodyAim
 var pistol_drawn: bool = false
 var pistol_aim_offset := Vector2.ZERO
+var equipped_weapon_kind: PistolWeapon.Kind = PistolWeapon.Kind.PISTOL
 var locomotion_animation: StringName = &"Idle_loop"
 var _health: float
 var _is_dead: bool = false
@@ -166,15 +172,15 @@ func _ready() -> void:
 		_setup_hand_ik()
 		if pistol_mount != null and _character_animation_player != null:
 			_character_animation_player.add_animation_library(&"pistol", PISTOL_LOCOMOTION)
+			_character_animation_player.add_animation_library(&"ar15", RIFLE_LOCOMOTION)
 			_body_pistol = BODY_PISTOL.instantiate() as BoneAttachment3D
 			_skeleton.add_child(_body_pistol)
 			_body_pistol.find_child("AnimationPlayer", true, false).name = "PistolAnimationPlayer"
+			_body_ar15 = BODY_AR15.instantiate() as BoneAttachment3D
+			_skeleton.add_child(_body_ar15)
+			_body_pistol_aim = _setup_body_weapon_aim(_body_pistol, &"BodyPistolAim")
+			_body_ar15_aim = _setup_body_weapon_aim(_body_ar15, &"BodyAR15Aim")
 			_update_body_pistol_shadows()
-			_body_pistol_aim = PistolBodyAim.new()
-			_body_pistol_aim.name = "BodyPistolAim"
-			_body_pistol_aim.active = false
-			_skeleton.add_child(_body_pistol_aim)
-			_body_pistol_aim.setup(_body_pistol)
 
 	if loot_carrier != null:
 		loot_carrier.carry_state_changed.connect(_on_carry_state_changed)
@@ -251,12 +257,19 @@ func _update_pistol_presentation(delta: float) -> void:
 		pistol_drawn = drawn
 		if not drawn:
 			pistol_aim_offset = Vector2.ZERO
+	var rifle := equipped_weapon_kind == PistolWeapon.Kind.AR15
 	if _body_pistol != null:
-		_body_pistol.visible = drawn
+		_body_pistol.visible = drawn and not rifle
+		_body_ar15.visible = drawn and rifle
 	var show_hands := drawn and _is_local_player
-	if show_hands and _pistol == null:
+	if show_hands and not multiplayer.is_server() and (_pistol == null or _pistol.kind != equipped_weapon_kind):
 		# The server holds the actual weapon. This copy supplies the guest's view.
-		_pistol = VIEW_PISTOL.instantiate() as PistolWeapon
+		if _pistol != null:
+			pistol_mount.restore_weapon_shadows()
+			_pistol.hide()
+			_pistol.queue_free()
+		var view_scene := VIEW_AR15 if rifle else VIEW_PISTOL
+		_pistol = view_scene.instantiate() as PistolWeapon
 		pistol_mount.mount_weapon(_pistol)
 		_pistol.visible = true
 	if not show_hands and pistol_mount.visible:
@@ -276,19 +289,31 @@ func _update_pistol_presentation(delta: float) -> void:
 		if show_hands:
 			_pistol_hands.follow(_pistol)
 	if _body_pistol_aim != null:
+		_body_pistol_aim.active = drawn and not rifle
+		_body_ar15_aim.active = drawn and rifle
 		if drawn:
 			var offset := pistol_mount.get_aim_offset() if show_hands else pistol_aim_offset
-			_body_pistol_aim.aim_direction = pistol_mount.get_aim_direction(offset)
-		_body_pistol_aim.active = drawn
+			var body_aim := _body_ar15_aim if rifle else _body_pistol_aim
+			body_aim.aim_direction = pistol_mount.get_aim_direction(offset)
+
+
+func _setup_body_weapon_aim(attachment: BoneAttachment3D, node_name: StringName) -> PistolBodyAim:
+	var aim := PistolBodyAim.new()
+	aim.name = node_name
+	aim.active = false
+	_skeleton.add_child(aim)
+	aim.setup(attachment)
+	return aim
 
 
 func _update_body_pistol_shadows() -> void:
 	if _body_pistol == null:
 		return
 	var shadow_mode := GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if _is_local_player else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	for part: GeometryInstance3D in _body_pistol.find_children("*", "GeometryInstance3D", true, false):
-		if part.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-			part.cast_shadow = shadow_mode
+	for attachment: BoneAttachment3D in [_body_pistol, _body_ar15]:
+		for part: GeometryInstance3D in attachment.find_children("*", "GeometryInstance3D", true, false):
+			if part.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				part.cast_shadow = shadow_mode
 
 
 func _setup_pistol_hands() -> void:
@@ -759,7 +784,10 @@ func _update_locomotion_animation() -> void:
 	if _body_pistol != null and _is_pistol_drawn():
 		if animation_name == &"Run_loop":
 			playback_speed *= sprint_speed / maxf(walk_speed, 0.01)
-		animation_name = &"pistol/Idle" if animation_name == &"Idle_loop" else &"pistol/Walk"
+		if equipped_weapon_kind == PistolWeapon.Kind.AR15:
+			animation_name = &"ar15/Idle" if animation_name == &"Idle_loop" else &"ar15/Walk"
+		else:
+			animation_name = &"pistol/Idle" if animation_name == &"Idle_loop" else &"pistol/Walk"
 	_play_character_animation(animation_name, playback_speed)
 
 
@@ -849,9 +877,11 @@ func equip_pistol(weapon: PistolWeapon) -> void:
 	weapon.activate(self)
 	weapon.hit_confirmed.connect(_on_pistol_hit)
 	_pistol = weapon
+	equipped_weapon_kind = weapon.kind
 	_update_pistol_presentation(0.0)
-	pistol_equipped.emit()
-	show_interaction_message("Pistol equipped")
+	if weapon.kind == PistolWeapon.Kind.PISTOL:
+		pistol_equipped.emit()
+	show_interaction_message("%s equipped" % weapon.display_name)
 
 
 func unequip_pistol(weapon: PistolWeapon) -> void:

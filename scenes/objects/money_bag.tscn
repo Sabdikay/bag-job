@@ -1,0 +1,25 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/loot/money/money_bag.glb" id="1_model"]
+[ext_resource type="Script" path="res://scripts/gameplay/carryable_loot.gd" id="2_loot"]
+
+[sub_resource type="BoxShape3D" id="Shape_money_bag"]
+size = Vector3(0.54, 0.47, 0.38)
+
+[node name="MoneyBag" type="RigidBody3D"]
+collision_layer = 4
+mass = 2.0
+continuous_cd = true
+linear_damp = 0.35
+angular_damp = 0.9
+script = ExtResource("2_loot")
+display_name = "Money Bag"
+pickup_distance = 3.0
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+shape = SubResource("Shape_money_bag")
+
+[node name="DiamondSpawn" type="Marker3D" parent="."]
+position = Vector3(0, 0.52, 0)

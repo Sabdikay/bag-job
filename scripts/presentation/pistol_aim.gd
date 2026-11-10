@@ -3,7 +3,10 @@ extends Node3D
 
 const HIP_POSITION := Vector3(0.28, -0.28, -0.62)
 const HIP_ROLL := deg_to_rad(7.0)
+const RIFLE_HIP_POSITION := Vector3(0.23, -0.265, -0.36)
+const RIFLE_HIP_ROLL := deg_to_rad(4.0)
 const ADS_SIGHT_POSITION := Vector3(0.0, 0.0, -0.39)
+const RIFLE_ADS_SIGHT_POSITION := Vector3(0.0, 0.0, -0.32)
 const ADS_FOV_REDUCTION := 8.0
 const ADS_SENSITIVITY := 0.75
 const ADS_BLEND_SPEED := 16.0
@@ -16,6 +19,8 @@ const ADS_BLEND_SPEED := 16.0
 var _free_aim := Vector2.ZERO
 var _ads_weight: float = 0.0
 var _ads_position := Vector3.ZERO
+var _hip_position := HIP_POSITION
+var _hip_roll := HIP_ROLL
 var _world_shadow_modes: Dictionary[GeometryInstance3D, int] = {}
 
 
@@ -28,7 +33,11 @@ func mount_weapon(weapon: PistolWeapon) -> void:
 	for part: GeometryInstance3D in weapon.find_children("*", "GeometryInstance3D", true, false):
 		_world_shadow_modes[part] = part.cast_shadow
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_ads_position = ADS_SIGHT_POSITION - weapon.iron_sight.position
+	var rifle := weapon.kind == PistolWeapon.Kind.AR15
+	var sight_position := RIFLE_ADS_SIGHT_POSITION if rifle else ADS_SIGHT_POSITION
+	_ads_position = sight_position - weapon.to_local(weapon.iron_sight.global_position)
+	_hip_position = RIFLE_HIP_POSITION if rifle else HIP_POSITION
+	_hip_roll = RIFLE_HIP_ROLL if rifle else HIP_ROLL
 	reset_aim()
 	visible = true
 
@@ -36,7 +45,7 @@ func mount_weapon(weapon: PistolWeapon) -> void:
 func restore_weapon_shadows() -> void:
 	for part: GeometryInstance3D in _world_shadow_modes:
 		if is_instance_valid(part):
-			part.cast_shadow = _world_shadow_modes[part]
+			part.cast_shadow = _world_shadow_modes[part] as GeometryInstance3D.ShadowCastingSetting
 	_world_shadow_modes.clear()
 
 
@@ -79,8 +88,8 @@ func reset_aim() -> void:
 
 func _apply_pose() -> void:
 	var aim_basis := _aim_basis(_free_aim)
-	position = aim_basis * HIP_POSITION.lerp(_ads_position, _ads_weight)
-	basis = aim_basis * Basis(Vector3.BACK, lerpf(HIP_ROLL, 0.0, _ads_weight))
+	position = aim_basis * _hip_position.lerp(_ads_position, _ads_weight)
+	basis = aim_basis * Basis(Vector3.BACK, lerpf(_hip_roll, 0.0, _ads_weight))
 	_camera.fov = _base_fov - ADS_FOV_REDUCTION * _ads_weight
 
 

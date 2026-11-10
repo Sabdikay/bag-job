@@ -8,8 +8,11 @@
 [ext_resource type="PackedScene" path="res://scenes/objects/necklace_display.tscn" id="6_necklace"]
 [ext_resource type="PackedScene" path="res://scenes/objects/pistol_stand.tscn" id="11_pistol"]
 [ext_resource type="PackedScene" path="res://scenes/objects/openable_safe.tscn" id="7_safe"]
+[ext_resource type="PackedScene" path="res://scenes/objects/money_bag.tscn" id="12_money_bag"]
+[ext_resource type="PackedScene" path="res://scenes/objects/money_display.tscn" id="13_money_display"]
 [ext_resource type="Script" path="res://scripts/networking/network_world.gd" id="9_network"]
 [ext_resource type="PackedScene" path="res://scenes/ui/connection_menu.tscn" id="10_menu"]
+[ext_resource type="PackedScene" path="res://scenes/objects/ar15_pickup.tscn" id="12_ar15"]
 
 [sub_resource type="Environment" id="Environment_room"]
 background_mode = 1
@@ -632,6 +635,9 @@ mesh = SubResource("Mesh_24")
 [node name="Collision" type="CollisionShape3D" parent="Props/MiddleDisplay" unique_id=559111119]
 shape = SubResource("Shape_24")
 
+[node name="AR15Pickup" parent="Props/MiddleDisplay" instance=ExtResource("12_ar15")]
+position = Vector3(0, 0.5, 0.26)
+
 [node name="EastDisplay" type="StaticBody3D" parent="Props" unique_id=131905275]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.7, 0.5, -3.6)
 
@@ -655,6 +661,9 @@ position = Vector3(2.2, 1, -1.6)
 
 [node name="PistolStand" parent="Props" instance=ExtResource("11_pistol")]
 position = Vector3(4.2, 0.4, -1.6)
+
+[node name="MoneyDisplay" parent="Props" instance=ExtResource("13_money_display")]
+position = Vector3(5.5, 1, -6.5)
 
 [node name="WestCrate" type="StaticBody3D" parent="Props" unique_id=816821968]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 0.65, 7)
@@ -690,7 +699,11 @@ position = Vector3(7.7, 1, -3.6)
 position = Vector3(0, 0, -6.5)
 
 [node name="Brilliant" parent="Props" unique_id=682169305 node_paths=PackedStringArray("recovery_anchor") instance=ExtResource("2_brilliant")]
-position = Vector3(0, 0.47, -6.32)
+position = Vector3(0, 0.99, -6.05)
+recovery_anchor = NodePath("../MoneyBag/DiamondSpawn")
+
+[node name="MoneyBag" parent="Props" unique_id=682169306 node_paths=PackedStringArray("recovery_anchor") instance=ExtResource("12_money_bag")]
+position = Vector3(0, 0.47, -6.05)
 recovery_anchor = NodePath("../Safe/LootSpawn")
 
 [node name="Wayfinding" type="Node3D" parent="." unique_id=1684731691]

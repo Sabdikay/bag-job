@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/weapons/cartoon_ar15/cartoon_ar15.tscn" id="1_model"]
+
+[node name="BodyAR15" type="BoneAttachment3D"]
+visible = false
+bone_name = "RightHand"
+
+[node name="CartoonAR15" parent="." instance=ExtResource("1_model")]
+transform = Transform3D(0.9073385, -0.31701577, -0.27611256, -0.2925446, -0.0044370904, -0.95624167, 0.3019186, 0.94841003, -0.096767217, -0.025093853, 0.04237118, -0.0060807671)

@@ -4,15 +4,21 @@ extends Node3D
 signal ammo_changed(ammo: int, magazine_size: int)
 signal hit_confirmed(body_part: String)
 
-@onready var pistol: CartoonPistol = $CartoonPistol
-@onready var iron_sight: Marker3D = $IronSight
-@onready var right_hand_grip: Marker3D = $RightHandGrip
-@onready var left_hand_grip: Marker3D = $LeftHandGrip
+enum Kind { PISTOL, AR15 }
+
+@onready var pistol: CartoonPistol = get_node_or_null("CartoonPistol") as CartoonPistol
+@onready var _grips: Node3D = get_node(grip_root) as Node3D
+@onready var iron_sight: Marker3D = _grips.get_node("IronSight") as Marker3D
+@onready var right_hand_grip: Marker3D = _grips.get_node("RightHandGrip") as Marker3D
+@onready var left_hand_grip: Marker3D = _grips.get_node("LeftHandGrip") as Marker3D
 @onready var shot_audio: AudioStreamPlayer3D = $ShotAudio
 @onready var cocking_audio: AudioStreamPlayer3D = $CockingAudio
 @onready var loading_audio: AudioStreamPlayer3D = $LoadingAudio
 
 @export var displayed_on_stand: bool = false
+@export var kind: Kind = Kind.PISTOL
+@export var display_name: String = "Pistol"
+@export var grip_root: NodePath = NodePath(".")
 
 var _owner: CharacterBody3D
 var _active: bool = false
@@ -35,21 +41,24 @@ const TRACER_POOL_SIZE := 8
 const IMPACT_MARK_POOL_SIZE := 24
 const BULLET_TRAVEL_TIME := 0.045
 const CASING_LIFETIME := 12.0
+const RIFLE_MUZZLE_TO_CHAMBER := 0.57
 
 
 func _ready() -> void:
-	# The frame moves with both recoil and the reload animation.
-	var frame := pistol.find_child("PistolFrame", true, false) as Node3D
-	if frame != null:
-		right_hand_grip.reparent(frame, false)
-		left_hand_grip.reparent(frame, false)
-		_grip_attachment = frame.get_parent() as BoneAttachment3D
-	pistol.gun_kick = true
-	pistol.fired.connect(_on_fired)
-	pistol.shell_ejected.connect(_on_shell_ejected)
-	pistol.ammo_changed.connect(ammo_changed.emit)
+	if pistol != null:
+		# The frame moves with both recoil and the reload animation.
+		var frame := pistol.find_child("PistolFrame", true, false) as Node3D
+		if frame != null:
+			right_hand_grip.reparent(frame, false)
+			left_hand_grip.reparent(frame, false)
+			_grip_attachment = frame.get_parent() as BoneAttachment3D
+		pistol.gun_kick = true
+		pistol.fired.connect(_on_fired)
+		pistol.shell_ejected.connect(_on_shell_ejected)
+		pistol.ammo_changed.connect(ammo_changed.emit)
 	cocking_audio.finished.connect(_on_cocking_finished)
-	call_deferred("_setup_presentation_resources")
+	if multiplayer.is_server():
+		call_deferred("_setup_presentation_resources")
 	visible = displayed_on_stand
 
 
@@ -57,13 +66,15 @@ func activate(actor: CharacterBody3D) -> void:
 	_owner = actor
 	_active = true
 	visible = true
-	pistol.ammo = pistol.magazine_size
+	if pistol != null:
+		pistol.ammo = pistol.magazine_size
 
 
 func deactivate() -> void:
 	_active = false
 	_owner = null
-	pistol.reset_state()
+	if pistol != null:
+		pistol.reset_state()
 	shot_audio.stop()
 	cocking_audio.stop()
 	loading_audio.stop()
@@ -109,33 +120,65 @@ func _on_fired(muzzle_transform: Transform3D) -> void:
 	var world := get_world_3d()
 	if world == null:
 		return
-	var ray := PhysicsRayQueryParameters3D.create(
-		muzzle_transform.origin,
-		muzzle_transform.origin - muzzle_transform.basis.z * 100.0
-	)
-	ray.collision_mask = EFFECT_COLLISION_MASK
-	ray.exclude = [_owner.get_rid()]
-	var hit: Dictionary = world.direct_space_state.intersect_ray(ray)
-	var endpoint := ray.to
-	if not hit.is_empty():
-		endpoint = hit["position"] as Vector3
-		_spawn_impact_mark(endpoint, hit["normal"] as Vector3, hit["collider"] as Node)
-	_spawn_bullet_tracer(muzzle_transform.origin, endpoint)
-	ray.collision_mask = 2
-	ray.collide_with_areas = true
-	var damage_hit: Dictionary = world.direct_space_state.intersect_ray(ray)
-	var hitbox := damage_hit.get("collider") as DamageHitbox
-	if hitbox == null:
-		return
-	hitbox.register_hit()
-	var target := hitbox.get_parent()
-	while target != null:
-		if target.has_method("apply_weapon_damage"):
-			var damage := 100.0 if hitbox.body_part == "head" else 20.0
+	var muzzle := muzzle_transform.origin
+	var direction := -muzzle_transform.basis.z.normalized()
+	var rifle := kind == Kind.AR15
+	# The rifle traces from its chamber even when the muzzle is past cover.
+	var start := muzzle - direction * RIFLE_MUZZLE_TO_CHAMBER if rifle else muzzle
+	var ray_end := muzzle + direction * 100.0
+
+	var hitbox_ray := PhysicsRayQueryParameters3D.create(start, ray_end, 2)
+	hitbox_ray.collide_with_areas = true
+	hitbox_ray.collide_with_bodies = false
+	var hitbox_hit := world.direct_space_state.intersect_ray(hitbox_ray)
+	var hitbox := hitbox_hit.get("collider") as DamageHitbox
+	var target := _damage_target(hitbox)
+
+	var world_ray := PhysicsRayQueryParameters3D.create(start, ray_end, EFFECT_COLLISION_MASK, [_owner.get_rid()])
+	var world_hit: Dictionary
+	if rifle or target != null:
+		world_hit = _trace_cover(world_ray, null if rifle else target)
+	else:
+		world_hit = world.direct_space_state.intersect_ray(world_ray)
+
+	var endpoint := world_hit.get("position", ray_end) as Vector3
+	if hitbox != null and start.distance_squared_to(hitbox_hit["position"]) <= start.distance_squared_to(endpoint):
+		endpoint = hitbox_hit["position"] as Vector3
+		var normal := hitbox_hit["normal"] as Vector3
+		_spawn_character_impact_mark(endpoint, normal, hitbox)
+		hitbox.register_hit(endpoint, normal)
+		if target != null:
+			var damage := 100.0 if hitbox.body_part == "head" else 20.0 * hitbox.get_damage_multiplier()
 			target.call("apply_weapon_damage", damage, hitbox.body_part)
+		hit_confirmed.emit(hitbox.body_part)
+	elif not world_hit.is_empty():
+		_spawn_impact_mark(endpoint, world_hit["normal"] as Vector3, world_hit["collider"] as Node)
+
+	if not rifle or (endpoint - muzzle).dot(direction) > 0.0:
+		_spawn_bullet_tracer(muzzle, endpoint)
+
+
+func _damage_target(node: Node) -> Node:
+	while node != null:
+		if node.has_method("apply_weapon_damage"):
+			return node
+		node = node.get_parent()
+	return null
+
+
+func _trace_cover(ray: PhysicsRayQueryParameters3D, only_ignore: Node = null) -> Dictionary:
+	var space := get_world_3d().direct_space_state
+	var excludes := ray.exclude
+	var hit := space.intersect_ray(ray)
+	while not hit.is_empty():
+		var actor := _damage_target(hit["collider"] as Node)
+		# Character capsules are wider than their damage areas.
+		if actor == null or (only_ignore != null and actor != only_ignore):
 			break
-		target = target.get_parent()
-	hit_confirmed.emit(hitbox.body_part)
+		excludes.append(hit["rid"] as RID)
+		ray.exclude = excludes
+		hit = space.intersect_ray(ray)
+	return hit
 
 
 func _setup_presentation_resources() -> void:
@@ -198,6 +241,19 @@ func _hide_tracer(tracer: MeshInstance3D) -> void:
 		tracer.visible = false
 
 
+func _spawn_character_impact_mark(impact_position: Vector3, normal: Vector3, hitbox: DamageHitbox) -> void:
+	var controller := hitbox.get_parent() as HumanoidHitboxController
+	if controller != null:
+		controller.spawn_injury_effect(impact_position, normal, hitbox)
+		return
+	if _impact_pool.is_empty():
+		return
+	var mark := _impact_pool[_impact_index]
+	_impact_index = (_impact_index + 1) % _impact_pool.size()
+	mark.visible = true
+	hitbox.attach_impact_mark(mark, impact_position, normal)
+
+
 func _spawn_impact_mark(impact_position: Vector3, normal: Vector3, collider: Node) -> void:
 	if collider is DamageHitbox:
 		return
@@ -216,7 +272,10 @@ func _on_shell_ejected(eject_transform: Transform3D) -> void:
 	if _active_casings.size() >= MAX_ACTIVE_CASINGS:
 		_remove_casing(_active_casings[0])
 	var casing := RigidBody3D.new()
-	casing.name = "PistolShellCasing"
+	var rifle := kind == Kind.AR15
+	casing.name = "AR15ShellCasing" if rifle else "PistolShellCasing"
+	if rifle:
+		casing.collision_layer = 0
 	var mesh_instance := MeshInstance3D.new()
 	mesh_instance.mesh = _casing_mesh
 	casing.add_child(mesh_instance)
@@ -224,6 +283,8 @@ func _on_shell_ejected(eject_transform: Transform3D) -> void:
 	collision.shape = _casing_shape
 	casing.add_child(collision)
 	_presentation_parent().add_child(casing)
+	if rifle and is_instance_valid(_owner):
+		casing.add_collision_exception_with(_owner)
 	casing.global_transform = eject_transform
 	casing.apply_central_impulse(
 		eject_transform.basis.x * 0.8
@@ -248,7 +309,7 @@ func _presentation_parent() -> Node:
 
 
 func _on_cocking_finished() -> void:
-	if is_active() and pistol.is_reloading():
+	if is_active() and pistol != null and pistol.is_reloading():
 		loading_audio.play()
 
 

@@ -3,6 +3,7 @@ extends Node3D
 ## Camera-relative arms built from the player's existing skin and meshes.
 
 const ArmMesh := preload("res://scripts/presentation/pistol_arm_mesh.gd")
+const RIFLE_LOCOMOTION := preload("res://assets/characters/cool_guy/ar15_locomotion.tres")
 const FINGER_JOINTS: Array[String] = [
 	"ThumbMetacarpal", "ThumbProximal", "ThumbDistal",
 	"IndexProximal", "IndexIntermediate", "IndexDistal",
@@ -55,6 +56,7 @@ var _body_hands: MeshInstance3D
 var _body_sweater: MeshInstance3D
 var _right_ik: SkeletonIK3D
 var _left_ik: SkeletonIK3D
+var _weapon_kind := PistolWeapon.Kind.PISTOL
 
 
 func setup(source: Skeleton3D, body_hands: MeshInstance3D, body_sweater: MeshInstance3D) -> void:
@@ -87,13 +89,40 @@ func set_drawn(drawn: bool) -> void:
 
 
 func follow(weapon: PistolWeapon) -> void:
+	if weapon.kind != _weapon_kind:
+		_set_grip(weapon.kind)
 	var camera := get_parent() as Camera3D
 	var center := camera.to_local(weapon.global_position)
 	# Keep the sleeves below the view and the two wrists within arm's reach.
-	position = Vector3(center.x * 0.68, center.y - 1.18, center.z + 0.30)
+	if _weapon_kind == PistolWeapon.Kind.AR15:
+		position = Vector3(center.x * 0.76, center.y - 1.12, center.z + 0.10)
+	else:
+		position = Vector3(center.x * 0.68, center.y - 1.18, center.z + 0.30)
 	weapon.sync_hand_grips()
 	_right_ik.target = weapon.right_hand_grip.global_transform.orthonormalized()
 	_left_ik.target = weapon.left_hand_grip.global_transform.orthonormalized()
+
+
+func _set_grip(kind: PistolWeapon.Kind) -> void:
+	_weapon_kind = kind
+	if kind == PistolWeapon.Kind.PISTOL:
+		_pose_fingers("Right", RIGHT_FINGERS)
+		_pose_fingers("Left", LEFT_FINGERS)
+		_right_ik.magnet = Vector3(-0.42, 0.78, 0.15)
+		_left_ik.magnet = Vector3(0.42, 0.78, 0.15)
+		return
+	var pose: Animation = RIFLE_LOCOMOTION.get_animation(&"Idle")
+	for side in ["Left", "Right"]:
+		for joint in FINGER_JOINTS:
+			var bone_name: String = side + joint
+			var index := _skeleton.find_bone(bone_name)
+			var path := NodePath("CoolGuy/Skeleton3D:" + bone_name)
+			var rotation_track := pose.find_track(path, Animation.TYPE_ROTATION_3D)
+			var position_track := pose.find_track(path, Animation.TYPE_POSITION_3D)
+			_skeleton.set_bone_pose_rotation(index, pose.track_get_key_value(rotation_track, 0))
+			_skeleton.set_bone_pose_position(index, pose.track_get_key_value(position_track, 0))
+	_right_ik.magnet = Vector3(-0.43, 0.72, -0.02)
+	_left_ik.magnet = Vector3(0.40, 0.82, 0.22)
 
 
 func _add_mesh(source: MeshInstance3D, mesh: Mesh, source_skeleton: Skeleton3D) -> void:

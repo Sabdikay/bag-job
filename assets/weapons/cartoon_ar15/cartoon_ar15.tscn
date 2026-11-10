@@ -1,0 +1,22 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/weapons/cartoon_ar15/cartoon_ar15.glb" id="1_model"]
+
+[node name="CartoonAR15" type="Node3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+
+[node name="Muzzle" type="Marker3D" parent="."]
+position = Vector3(0, 0.108, -0.642)
+
+[node name="Ejection" type="Marker3D" parent="."]
+position = Vector3(0.046, 0.112, -0.142)
+
+[node name="IronSight" type="Marker3D" parent="."]
+position = Vector3(0, 0.186, -0.018)
+
+[node name="RightHandGrip" type="Marker3D" parent="."]
+transform = Transform3D(0.9073382, -0.2925446, 0.3019185, -0.3170158, -0.0044371, 0.9484097, -0.2761126, -0.9562417, -0.0967672, 0.037, -0.002, 0.033)
+
+[node name="LeftHandGrip" type="Marker3D" parent="."]
+transform = Transform3D(0.0312144, 0.4225218, -0.9058151, 0.9850054, 0.1408412, 0.0996393, 0.169676, -0.8953432, -0.4117898, -0.043, 0.044, -0.232)
