@@ -88,6 +88,7 @@ func apply_input_mapping() -> void:
 				InputMap.action_erase_event("taunt", event)
 
 	var key_event := InputEventKey.new()
+	key_event.device = -1
 	key_event.physical_keycode = taunt_key as Key
 	key_event.keycode = taunt_key as Key
 	InputMap.action_add_event("taunt", key_event)
