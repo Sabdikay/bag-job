@@ -16,7 +16,13 @@ bindings survive.
 
 - Authored `Props` are reconstructed: the safe closes and returns to its start,
   loose valuables return, cash checkpoints clear, and an empty locked duffel
-  replaces the packed/held/thrown one. NPC props and weapon stands are fresh.
+  replaces the packed/held/thrown one. Root-level NPCs implement the
+  `reset_for_round` contract, restoring authored transforms, health, death and
+  knockout state, collision, patrol state, and presentation.
+  Wound meshes are detached and freed, and pending knockout recovery from a
+  previous round is ignored. Authored local NPC transforms are converted through
+  the live world's transform; global transforms are never read from the off-tree
+  template.
 - Players release loot and handles, return to assigned spawns, recover health
   and collision, stand upright, and clear carry, crouch, aim, recoil and gestures.
 - Equipped weapons return to stands. Their old impacts, tracers and casings
@@ -28,8 +34,10 @@ bindings survive.
   cash or restart everyone.
 
 `RoundRestarter` rebuilds only the current scene's `Props` branch from an
-unentered scene instance. It does not reload the network root or run a second
-session's `_ready`. Players remain stable network entities. `NetworkWorld`
+unentered scene instance and applies the `reset_for_round` contract to
+root-level NPCs using their authored transforms. It does not reload the network
+root or run a second session's `_ready`. Players remain stable network entities.
+`NetworkWorld`
 owns the host-only reliable restart command, a monotonically increasing
 generation within the session, and rebinding prop replication. The restart
 runs deferred, outside input/physics callbacks. Duplicate clicks while queued
@@ -52,6 +60,10 @@ This checks confirmation/cancel, five repeated resets with packed cash,
 equipped weapons, held bags, displaced/open safe, dead/crouched players,
 preserved settings/transport and stable node counts. It also attempts real
 cash packing again after each restart.
+The NPC checks create actual head-wound meshes on both characters, displace
+both, kill the guard, and verify restored spawns, health, collision and removal
+of every wound across five rounds. NPC patrol processing is paused only in this
+test so movement after respawn cannot obscure the spawn-position assertion.
 
 Two terminals, in this order:
 
@@ -72,6 +84,16 @@ restart. Both players must see empty cash, closed safe, fresh weapon stands,
 cleared grips and restored spawns. Verify the guest cannot restart, settings
 persist, and joining after a restart still permits movement and interactions.
 Record transport, machines, revision and outcome in `playtest_log.md`.
+Also shoot both NPCs in the head/body, displace or kill them, and restart.
+Check on both machines that the officer and guard return to their authored
+positions with no injury marks, restored collision and resumed patrols.
+
+NPC reset fix verification (Godot 4.7.2, 2026-11-11): the extended five-round
+offline test passed, including actual wound mesh removal and stale knockout
+timer cancellation. The existing two-process ENet host/client restart tests
+both passed. This is not a two-machine Steam visual verification. Headless
+editor import exited 0 without script/import errors; its sandboxed run reported
+macOS certificate access and external editor-settings save errors.
 
 Local verification on 2026-11-10 used the Catalina-compatible Godot 4.4.1
 preview. Headless import, the five-cycle restart test, both real ENet restart

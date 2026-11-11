@@ -13,6 +13,12 @@ static func restart(world: Node3D, players: Dictionary, stands: Array[PistolPick
 	if fresh_props == null:
 		template.free()
 		return false
+	var npc_transforms: Dictionary = {}
+	for child: Node in template.get_children():
+		var npc := child as Node3D
+		if npc != null and npc.has_method("reset_for_round"):
+			# The template is outside the tree: its global transform is unavailable.
+			npc_transforms[npc.name] = world.global_transform * npc.transform
 	template.remove_child(fresh_props)
 	template.free()
 	for stand: PistolPickup in stands:
@@ -26,4 +32,8 @@ static func restart(world: Node3D, players: Dictionary, stands: Array[PistolPick
 	world.remove_child(old_props)
 	old_props.queue_free()
 	world.add_child(fresh_props)
+	for child: Node in world.get_children():
+		var npc := child as Node3D
+		if npc != null and npc.has_method("reset_for_round") and npc_transforms.has(npc.name):
+			npc.call("reset_for_round", npc_transforms[npc.name])
 	return true

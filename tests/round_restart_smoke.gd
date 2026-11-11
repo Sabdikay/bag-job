@@ -16,6 +16,10 @@ func _run() -> void:
 	_check(world.get_node("ConnectionMenu").visible, "Regression starts with the connection overlay still open")
 	_check(world.can_restart_round(), "Offline restart is available even when Steam/menu overlay remains open")
 	var actor := world.get_node("TestPlayer") as CharacterBody3D
+	var officer := world.get_node("Officer") as Node3D
+	var security_guard := world.get_node("SecurityGuard") as Node3D
+	officer.set_process(false)
+	security_guard.set_process(false)
 	actor.set_physics_process(false)
 	var settings := root.get_node("SettingsMenu")
 	var volume: float = root.get_node("GameSettings").master_volume
@@ -49,6 +53,20 @@ func _run() -> void:
 		actor.set_server_input(Vector2.ONE, true, true, 1.0, 0.5, Vector2.ZERO, true, true)
 		actor._set_crouching(true)
 		actor.apply_weapon_damage(1000.0, "head")
+		var wound_marks: Array[MeshInstance3D] = []
+		for wounded: Node in [officer, security_guard]:
+			var controller := wounded.get_node("DamageHitboxes") as HumanoidHitboxController
+			var head := controller.get_hitbox_by_part("head")
+			controller.spawn_injury_effect(head.global_position, Vector3.FORWARD, head)
+			_check(controller._wound_pool.size() == 1, "Visible head wound exists before restart")
+			wound_marks.append(controller._wound_pool[0])
+		officer.apply_weapon_damage(25.0, "torso")
+		officer.global_position += Vector3(1.5, 0, 0.5)
+		security_guard.apply_weapon_damage(1000.0, "head")
+		security_guard.position += Vector3(2, 0, 1)
+		_check(not officer.call("is_dead") and officer.call("get_health") < officer.get("maximum_health"),
+			"Wounded NPC state is present before restart")
+		_check(security_guard.call("is_dead"), "Dead NPC state is present before restart")
 		var generation: int = world.round_generation
 		_check(world.restart_round(), "Host can restart cycle %d" % cycle)
 		_check(not world.restart_round(), "Duplicate click cannot queue another restart")
@@ -69,6 +87,19 @@ func _run() -> void:
 		_check(actor.loot_carrier.held_loot == null and not actor._is_carrying, "Restart clears carried loot and grip state")
 		_check(actor._pistol == null and not world.get_node("Props/PistolStand").taken, "Weapon is returned to the fresh stand")
 		_check(actor.global_position.distance_to(world._spawn_transform(0).origin) < 0.01, "Player returns to the assigned spawn")
+		_check(not officer.call("is_dead") and officer.call("get_health") == officer.get("maximum_health"),
+			"Wounded NPC is healed after restart")
+		_check(not security_guard.call("is_dead"), "Dead NPC is revived after restart")
+		_check(security_guard.position.distance_to(Vector3(2.4, 0, -5.3)) < 0.01,
+			"Guard returns to authored spawn")
+		for wounded: Node in [officer, security_guard]:
+			_check(wounded.get_node("DamageHitboxes")._wound_pool.is_empty(), "Restart clears injury pool")
+		for mark: MeshInstance3D in wound_marks:
+			_check(not is_instance_valid(mark), "Visible wound mesh is freed")
+		_check(officer.global_position.distance_to(Vector3(-2.2, 0, 6.7)) < 0.01,
+			"Displaced NPC returns to its authored position")
+		_check((officer.get_node("CollisionBody") as CollisionObject3D).collision_layer == 1,
+			"Restart restores NPC standing collision")
 		_check(root.get_node("GameSettings").master_volume == volume, "Personal settings survive restart")
 		actor.position = Vector3(-3.55, 0, -4.2)
 		for tick: int in range(15):
@@ -87,6 +118,12 @@ func _run() -> void:
 	_check(world.round_generation == 6 and not settings.visible, "Confirm restarts and returns to gameplay")
 	_check(not world.get_node("ConnectionMenu").visible, "Offline restart also closes the stale connection overlay")
 	current_scene = null
+	# Old knockout timers must not revive a newly killed NPC in the next round.
+	officer.knockout(0.1)
+	officer.reset_for_round(officer.global_transform)
+	officer.apply_weapon_damage(1000.0, "head")
+	await create_timer(0.2).timeout
+	_check(officer.is_dead(), "Previous-round knockout timeout cannot revive a new-round death")
 	actor = null
 	world.queue_free()
 	await process_frame

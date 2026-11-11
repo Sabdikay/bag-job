@@ -17,6 +17,7 @@ var _patrol_target: Vector3
 var _patrol_corner: int = 0
 var _animation_player: AnimationPlayer
 var _patrol_animation_resolved: StringName
+var _reset_generation: int = 0
 
 
 func _ready() -> void:
@@ -172,7 +173,11 @@ func knockout(duration: float = -1.0) -> void:
 	_disable_standing_collision()
 	_animate_fall()
 	if duration > 0.0:
-		get_tree().create_timer(duration).timeout.connect(recover)
+		var generation := _reset_generation
+		get_tree().create_timer(duration).timeout.connect(func() -> void:
+			if generation == _reset_generation and not _dead:
+				recover()
+		)
 
 
 func recover() -> void:
@@ -190,6 +195,33 @@ func recover() -> void:
 	var animation_player := find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if animation_player != null and animation_player.has_animation(animation_name):
 		animation_player.play(animation_name)
+
+
+func reset_for_round(authored_transform: Transform3D) -> void:
+	_reset_generation += 1
+	var hitboxes := get_node_or_null("DamageHitboxes") as HumanoidHitboxController
+	if hitboxes != null:
+		hitboxes.clear_injury_effects()
+	if _fall_tween != null and _fall_tween.is_valid():
+		_fall_tween.kill()
+	_dead = false
+	_knocked_out = false
+	_health = maximum_health
+	global_transform = authored_transform
+	_patrol_corner = 0
+	_patrol_target = _patrol_point(_patrol_corner)
+	_enable_standing_collision()
+	var visual := _find_visual()
+	if visual != null:
+		visual.rotation = Vector3.ZERO
+	if _animation_player != null:
+		var initial_animation := patrol_animation if patrol_enabled else animation_name
+		if _patrol_animation_resolved == StringName():
+			_patrol_animation_resolved = _resolve_animation(initial_animation)
+		if _patrol_animation_resolved != StringName():
+			_animation_player.stop()
+			_animation_player.play(_patrol_animation_resolved)
+			_animation_player.advance(0.0)
 
 
 func _disable_standing_collision() -> void:

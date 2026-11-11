@@ -144,6 +144,14 @@ func sync_hitboxes() -> void:
 		hb.global_transform = sk_global * bone_pose * hb.local_transform
 
 
+func clear_injury_effects() -> void:
+	for mark: MeshInstance3D in _wound_pool:
+		if is_instance_valid(mark):
+			mark.get_parent().remove_child(mark)
+			mark.queue_free()
+	_wound_pool.clear()
+
+
 func spawn_injury_effect(impact_position: Vector3, normal: Vector3, hitbox: DamageHitbox) -> void:
 	if hitbox == null:
 		return
