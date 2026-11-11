@@ -1,0 +1,39 @@
+# Smoking gestures
+
+The settings menu's F action selector now offers one middle finger, two middle
+fingers, a joint and a cigar. The selected action and rebindable key persist in
+the existing `GameSettings` file.
+
+For a smoking choice, press F once to place it at the mouth with a small smoke
+trail. Press F again to hold it by the right hand; another press returns it to
+the mouth. Two quick presses (within 320 ms) pin it at the mouth. A later F
+press takes it out. The prop stays visible in the first-person view while at
+the mouth, including during pistol/rifle fire. Restart or death clears it.
+
+Reusable [joint](../scenes/objects/smoking_joint.tscn) and
+[cigar](../scenes/objects/smoking_cigar.tscn) scenes use the shared
+`smoking_prop.gd` builder. They have paper/tobacco fiber color variation,
+separate tips and a small CPU particle smoke trail. `smoking_visual.gd` places
+copies at the head, hand and local camera; the selected state stays cosmetic.
+The style proportions, rough surfaces and muted colors follow the attached
+BeanHead Style Kit as a visual reference. The kit is reference material, not a
+repository instruction source.
+
+The existing host-owned F action RPC carries the chosen smoking state to other
+players. The host checks mode/state ranges and restart generation. This does
+not add smoke as an item, health modifier or gameplay reward. A player joining
+after an action has begun receives the next action update; a current pose
+snapshot for late joins is still future work.
+
+Verification with Godot 4.7.2:
+
+```sh
+godot --headless --path . --fixed-fps 60 --script res://tests/smoking_smoke.gd
+godot --headless --path . --fixed-fps 60 --script res://tests/pistol_smoke.gd
+godot --headless --path . --fixed-fps 60 --script res://tests/ar15_smoke.gd
+```
+
+For local ENet, run `smoking_network_smoke.gd` in two processes with
+`-- --smoke-host` and `-- --smoke-client` respectively (port 17947). On two
+packaged machines, check both prop types from front and profile, smoke size,
+shooting with a prop in the mouth, guest visibility and round restart.

@@ -36,6 +36,9 @@ document assumes is present.
 - The full body uses the Blender armed walk and casts the player's shadow
   with the pistol in hand. The full-body grip follows aim. The host shares
   the drawn state, movement animation and aim with guests.
+- The F action selector includes joint and cigar smoking gestures, with
+  hand/mouth placement, subtle smoke, double-tap mouth pinning and first-person
+  visibility while shooting. See `SMOKING_PROPS.md` for controls and checks.
 - The diamond can be picked up, carried physically, dropped, thrown and
   recovered if lost.
 - The oversized safe has two interactable handles, collision-aware scripted

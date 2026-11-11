@@ -181,11 +181,11 @@ func request_throw() -> void:
 		_request_throw.rpc_id(1, round_generation)
 
 
-func request_taunt(hand_mode: int = -1) -> void:
+func request_taunt(hand_mode: int = -1, smoke_state: int = 0) -> void:
 	if multiplayer.is_server():
-		_execute_taunt(multiplayer.get_unique_id(), hand_mode)
+		_execute_taunt(multiplayer.get_unique_id(), hand_mode, smoke_state)
 	else:
-		_request_taunt.rpc_id(1, hand_mode, round_generation)
+		_request_taunt.rpc_id(1, hand_mode, smoke_state, round_generation)
 
 
 func request_cancel_taunt() -> void:
@@ -456,9 +456,9 @@ func _request_throw(generation: int) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_taunt(hand_mode: int, generation: int) -> void:
+func _request_taunt(hand_mode: int, smoke_state: int, generation: int) -> void:
 	if multiplayer.is_server() and generation == round_generation and not _restart_pending:
-		_execute_taunt(multiplayer.get_remote_sender_id(), hand_mode)
+		_execute_taunt(multiplayer.get_remote_sender_id(), hand_mode, smoke_state)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -499,10 +499,12 @@ func _execute_throw(peer_id: int) -> void:
 		player.call("server_throw")
 
 
-func _execute_taunt(peer_id: int, hand_mode: int = -1) -> void:
+func _execute_taunt(peer_id: int, hand_mode: int = -1, smoke_state: int = 0) -> void:
+	if hand_mode not in [0, 1, 2, 3, 4] or (hand_mode < 3 and smoke_state != 0) or smoke_state < 0 or smoke_state > 3:
+		return
 	var player: CharacterBody3D = _peer_players.get(peer_id) as CharacterBody3D
 	if is_instance_valid(player):
-		player.call("server_taunt", hand_mode)
+		player.call("server_taunt", hand_mode, smoke_state)
 
 
 func _execute_cancel_taunt(peer_id: int) -> void:

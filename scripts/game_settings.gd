@@ -14,7 +14,7 @@ const DEFAULT_SFX_VOLUME: float = 1.0
 
 # Current settings
 var taunt_key: int = DEFAULT_KEY
-var taunt_hands: int = DEFAULT_HANDS # 1 = 1 hand (Right), 2 = 2 hands (Both)
+var taunt_hands: int = DEFAULT_HANDS # 1/2 = gestures, 3 = joint, 4 = cigar
 var master_volume: float = DEFAULT_MASTER_VOLUME # 0.0 .. 1.0
 var sfx_volume: float = DEFAULT_SFX_VOLUME # 0.0 .. 1.0
 
@@ -32,7 +32,7 @@ func load_settings() -> void:
 	if err == OK:
 		taunt_key = int(config.get_value(CONTROLS_SECTION, "taunt_key", DEFAULT_KEY))
 		taunt_hands = int(config.get_value(CONTROLS_SECTION, "taunt_hands", DEFAULT_HANDS))
-		if taunt_hands != 1 and taunt_hands != 2:
+		if taunt_hands < 1 or taunt_hands > 4:
 			taunt_hands = DEFAULT_HANDS
 		master_volume = clampf(float(config.get_value(AUDIO_SECTION, "master_volume", DEFAULT_MASTER_VOLUME)), 0.0, 1.0)
 		sfx_volume = clampf(float(config.get_value(AUDIO_SECTION, "sfx_volume", DEFAULT_SFX_VOLUME)), 0.0, 1.0)
@@ -62,7 +62,7 @@ func set_taunt_key(new_key: int) -> void:
 
 
 func set_taunt_hands(new_hands: int) -> void:
-	if new_hands != 1 and new_hands != 2:
+	if new_hands < 1 or new_hands > 4:
 		return
 	taunt_hands = new_hands
 	save_settings()

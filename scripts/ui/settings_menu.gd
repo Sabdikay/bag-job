@@ -35,6 +35,8 @@ func _setup_hands_options() -> void:
 	_hands_option.clear()
 	_hands_option.add_item("1 фак (Правая рука)", 1)
 	_hands_option.add_item("2 фака (Обе руки)", 2)
+	_hands_option.add_item("Курить джойнт", 3)
+	_hands_option.add_item("Курить сигару", 4)
 
 
 func _connect_signals() -> void:

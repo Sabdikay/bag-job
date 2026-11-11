@@ -145,6 +145,12 @@ node. Private animation contact tracks (or a distance fallback) follow actual
 ground movement; the host emits cosmetic playback RPCs. See `FOOTSTEPS.md` for
 recording provenance, tuning, surface extension points and verification.
 
+The reusable joint and cigar scenes are presentation-only props. The player
+owns the selected F action state and `SmokingVisual` places scene instances on
+head/hand bones and the local camera. Settings persist the selected action;
+the existing host-controlled action RPC shares the cosmetic state. See
+`SMOKING_PROPS.md`.
+
 UI reads state and sends intent. Networking transports intent and authoritative state. Gameplay validates transitions. Presentation reacts to confirmed state. Avoid circular dependencies and global mutable state; introduce autoloads only for true application-lifetime services.
 
 ## Performance posture
