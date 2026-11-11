@@ -27,6 +27,8 @@ document assumes is present.
   clip at a higher playback rate when Run is absent.
 - The offline pistol supports pickup, free aim, aiming down sights with right
   mouse, firing and reload effects, and character hitbox raycasts.
+- Hold C to crouch. Left click fires and right click aims while crouched.
+  `crouch_fire_smoke.gd` checks the crouched trigger path.
 - The pistol uses CoolGuy's hands and sleeves in a first-person view. Both
   hands follow the weapon, and carrying the diamond or safe stows it.
 - The first-person pistol and AR-15 use springs for camera lag, movement

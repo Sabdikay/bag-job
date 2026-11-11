@@ -715,19 +715,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif _is_dead or _restart_input_blocked:
 		return
 	elif event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_LEFT:
+		if _is_fire_click(event):
 			var settings_menu := get_node_or_null("/root/SettingsMenu")
 			if settings_menu != null and settings_menu.visible:
 				return
 			if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-			elif has_drawn_pistol:
-				_pistol.pull_trigger()
 			else:
-				_request_throw()
-	elif event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if _pistol != null:
-			_pistol.release_trigger()
+				_handle_captured_fire_press()
+	elif event is InputEventMouseButton and not event.pressed and _is_fire_click(event):
+		_handle_fire_release()
 	elif event.is_action_pressed("reset_position"):
 		if has_drawn_pistol:
 			_pistol.reload()
@@ -783,6 +780,22 @@ func _is_pistol_drawn() -> bool:
 
 func _is_aiming_pistol() -> bool:
 	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed(&"aim")
+
+
+func _is_fire_click(event: InputEventMouseButton) -> bool:
+	return event.button_index == MOUSE_BUTTON_LEFT
+
+
+func _handle_captured_fire_press() -> void:
+	if _is_pistol_drawn() and _pistol != null:
+		_pistol.pull_trigger()
+	else:
+		_request_throw()
+
+
+func _handle_fire_release() -> void:
+	if _pistol != null:
+		_pistol.release_trigger()
 
 
 func _physics_process(delta: float) -> void:
@@ -1152,6 +1165,7 @@ func apply_weapon_damage(damage: float, _body_part: String) -> void:
 
 
 func _die() -> void:
+	_handle_fire_release()
 	if is_instance_valid(_dragged_corpse):
 		_dragged_corpse.stop_drag()
 	if _is_dead:
@@ -1281,6 +1295,7 @@ func reset_to_spawn() -> void:
 
 
 func restart_for_round(spawn: Transform3D) -> void:
+	_handle_fire_release()
 	if is_instance_valid(_dragged_corpse):
 		_dragged_corpse.stop_drag()
 	# Called locally by the host-only round restart RPC, including guest visuals.
