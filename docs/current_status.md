@@ -55,7 +55,8 @@ document assumes is present.
   see `LOOSE_CASH.md` for the rationale and stress checks.
 - Officer and security-guard scenes have mesh-fitted damage regions, physical
   death poses and E-to-drag corpses. Local ENet checks cover guest corpse poses,
-  host-validated dragging and restart cleanup. See `NPC_PHYSICS.md`.
+  host-validated dragging and restart cleanup. Their imported eye motion remains
+  visible while walking and stops on death. See `NPC_PHYSICS.md`.
 - Esc / Settings has a confirmed whole-room restart: cash, loot, safe, weapons
   and players reset while the network session and personal settings remain.
   Only the host can restart online. See `ROUND_RESTART.md` for tests and limits.

@@ -18,6 +18,8 @@ weapon firing and general combat replication remain separate work.
   room generation rejects old pose packets after restart, including late joins.
 - Restart stops physics, removes body interaction collision, clears wounds,
   restores the authored NPC transform/health and resumes animation/patrol.
+- While walking, both NPCs play the imported Idle eye keys over the Walk clip's
+  static eye keys. Eyes stop on death and resume after restart.
 
 ## Implementation
 
@@ -39,6 +41,9 @@ standing damage areas retain layer 2. Bones within one corpse ignore each other
 to prevent overlapping skin envelopes from fighting their joints. Floor/world
 collision stays active. Limbs may overlap one another in a collapsed pose.
 
+`npc_eye_motion.gd` is a skeleton modifier that applies only the imported Idle
+eye tracks during Walk. It leaves other bone animation and ragdoll poses alone.
+
 Godot restores animation poses outside its skeleton-modifier pass. Hit queries
 and snapshots therefore read the physical bone transforms directly during
 death. `corpse_pose.gd` applies guest poses during skinning, after animation.
@@ -56,6 +61,7 @@ Run with Godot 4.7.2:
 ```sh
 godot --headless --editor --path . --import --quit
 godot --headless --path . --fixed-fps 60 --script res://tests/npc_hitbox_smoke.gd
+godot --headless --path . --fixed-fps 60 --script res://tests/npc_eye_motion_smoke.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/npc_ragdoll_smoke.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/pistol_smoke.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/ar15_smoke.gd

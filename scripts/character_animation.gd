@@ -19,6 +19,7 @@ var _animation_player: AnimationPlayer
 var _patrol_animation_resolved: StringName
 var _reset_generation: int = 0
 var _ragdoll: HumanoidRagdoll
+var _eye_motion: NPCEyeMotion
 
 
 func _ready() -> void:
@@ -38,11 +39,21 @@ func _ready() -> void:
 	resolved_animation = _prepare_animation(resolved_animation)
 	_patrol_animation_resolved = resolved_animation
 	_animation_player.play(resolved_animation)
+	_eye_motion = NPCEyeMotion.new()
+	_eye_motion.name = "EyeMotion"
+	var hitboxes := get_node_or_null("DamageHitboxes") as HumanoidHitboxController
+	var skeleton := hitboxes.get_skeleton() if hitboxes != null else null
+	if skeleton != null:
+		skeleton.add_child(_eye_motion)
+		_eye_motion.setup(_animation_player, skeleton)
+		_eye_motion.overlay_enabled = String(resolved_animation).begins_with("Walk")
 	if patrol_enabled:
 		_patrol_target = _patrol_point(_patrol_corner)
 
 
 func _process(delta: float) -> void:
+	if _eye_motion != null and _animation_player != null:
+		_eye_motion.overlay_enabled = not _dead and not _knocked_out and String(_animation_player.current_animation).begins_with("Walk")
 	if not patrol_enabled or _dead or _knocked_out:
 		return
 	var offset := _patrol_target - position
@@ -160,6 +171,8 @@ func _die() -> void:
 	if _dead:
 		return
 	_dead = true
+	if _eye_motion != null:
+		_eye_motion.overlay_enabled = false
 	if _fall_tween != null and _fall_tween.is_valid():
 		_fall_tween.kill()
 	var animation_player := find_child("AnimationPlayer", true, false) as AnimationPlayer
@@ -173,6 +186,8 @@ func knockout(duration: float = -1.0) -> void:
 	if _dead or _knocked_out:
 		return
 	_knocked_out = true
+	if _eye_motion != null:
+		_eye_motion.overlay_enabled = false
 	var animation_player := find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if animation_player != null:
 		animation_player.stop()
@@ -187,6 +202,8 @@ func knockout(duration: float = -1.0) -> void:
 
 
 func recover() -> void:
+	if _eye_motion != null:
+		_eye_motion.overlay_enabled = false
 	if _ragdoll != null:
 		_ragdoll.stop()
 	_dead = false
@@ -232,6 +249,8 @@ func reset_for_round(authored_transform: Transform3D) -> void:
 			_animation_player.stop()
 			_animation_player.play(_patrol_animation_resolved)
 			_animation_player.advance(0.0)
+	if _eye_motion != null:
+		_eye_motion.overlay_enabled = _animation_player != null and String(_animation_player.current_animation).begins_with("Walk")
 
 
 func _disable_standing_collision() -> void:
