@@ -1,0 +1,45 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://lighting/studio_rig.gd" id="1_script"]
+[ext_resource type="Environment" path="res://lighting/studio_environment.tres" id="2_environment"]
+
+[node name="StudioRig" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = ExtResource("2_environment")
+
+[node name="Key" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-30.5, -38, 0)
+light_color = Color(1, 0.95, 0.88, 1)
+light_energy = 1.15
+light_angular_distance = 2.0
+shadow_enabled = true
+shadow_bias = 0.03
+shadow_normal_bias = 1.75
+shadow_blur = 1.5
+directional_shadow_mode = 2
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 30.0
+sky_mode = 1
+
+[node name="Fill" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-11, 52, 0)
+light_color = Color(0.82, 0.88, 1, 1)
+light_energy = 0.3
+shadow_enabled = false
+sky_mode = 1
+
+[node name="Rim" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-31.5, 165, 0)
+light_color = Color(1, 0.97, 0.92, 1)
+light_energy = 0.85
+shadow_enabled = false
+sky_mode = 1
+
+[node name="Top" type="DirectionalLight3D" parent="."]
+visible = false
+rotation_degrees = Vector3(-90, 0, 0)
+light_energy = 0.35
+shadow_enabled = false
+sky_mode = 1

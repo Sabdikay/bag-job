@@ -14,13 +14,8 @@
 [ext_resource type="Script" path="res://scripts/networking/network_world.gd" id="9_network"]
 [ext_resource type="PackedScene" path="res://scenes/ui/connection_menu.tscn" id="10_menu"]
 [ext_resource type="PackedScene" path="res://scenes/objects/ar15_pickup.tscn" id="12_ar15"]
-
-[sub_resource type="Environment" id="Environment_room"]
-background_mode = 1
-background_color = Color(0.065, 0.085, 0.11, 1)
-ambient_light_source = 2
-ambient_light_color = Color(0.77, 0.83, 0.9, 1)
-ambient_light_energy = 0.65
+[ext_resource type="PackedScene" path="res://lighting/game_lighting.tscn" id="15_lighting"]
+[ext_resource type="PackedScene" path="res://lighting/room_reflection_probe.tscn" id="16_probe"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_floor"]
 albedo_color = Color(0.19, 0.215, 0.24, 1)
@@ -210,21 +205,21 @@ script = ExtResource("9_network")
 player_scene = ExtResource("1_player")
 spawn_paths = [NodePath("PlayerSpawn"), NodePath("PartnerSpawn")]
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=562565048]
-environment = SubResource("Environment_room")
+[node name="GameLighting" parent="." instance=ExtResource("15_lighting")]
 
-[node name="Sun" type="DirectionalLight3D" parent="." unique_id=790188583]
-transform = Transform3D(0.88294756, 0.41451877, -0.22040357, 0, 0.4694716, 0.88294756, 0.46947157, -0.7795964, 0.4145188, 0, 0, 0)
-light_color = Color(1, 0.94, 0.84, 1)
-light_energy = 1.35
-shadow_enabled = true
-directional_shadow_max_distance = 65.0
+[node name="RoomReflections" type="Node3D" parent="."]
 
-[node name="FillLight" type="OmniLight3D" parent="." unique_id=578098589]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5, -2)
-light_color = Color(0.78, 0.87, 1, 1)
-light_energy = 1.2
-omni_range = 23.0
+[node name="Showroom" parent="RoomReflections" instance=ExtResource("16_probe")]
+position = Vector3(0, 1.8, -4.5)
+size = Vector3(24.4, 4, 11.4)
+interior = false
+cull_mask = 2
+
+[node name="ExitRoom" parent="RoomReflections" instance=ExtResource("16_probe")]
+position = Vector3(0, 1.8, 5.5)
+size = Vector3(24.4, 4, 9.4)
+interior = false
+cull_mask = 2
 
 [node name="Geometry" type="Node3D" parent="." unique_id=736113010]
 
@@ -232,6 +227,7 @@ omni_range = 23.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.2, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="Geometry/Floor" unique_id=1989391059]
+layers = 3
 mesh = SubResource("Mesh_1")
 
 [node name="Collision" type="CollisionShape3D" parent="Geometry/Floor" unique_id=1429956940]
@@ -241,6 +237,7 @@ shape = SubResource("Shape_1")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.2, 1.8, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="Geometry/WestWall" unique_id=1070667199]
+layers = 3
 mesh = SubResource("Mesh_2")
 
 [node name="Collision" type="CollisionShape3D" parent="Geometry/WestWall" unique_id=869106849]
@@ -250,6 +247,7 @@ shape = SubResource("Shape_2")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.2, 1.8, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="Geometry/EastWall" unique_id=1080173482]
+layers = 3
 mesh = SubResource("Mesh_2")
 
 [node name="Collision" type="CollisionShape3D" parent="Geometry/EastWall" unique_id=435861768]
@@ -259,6 +257,7 @@ shape = SubResource("Shape_2")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, -10.2)
 
 [node name="Mesh" type="MeshInstance3D" parent="Geometry/NorthWall" unique_id=1892095591]
+layers = 3
 mesh = SubResource("Mesh_3")
 
 [node name="Collision" type="CollisionShape3D" parent="Geometry/NorthWall" unique_id=806446359]
@@ -268,6 +267,7 @@ shape = SubResource("Shape_3")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, 10.2)
 
 [node name="Mesh" type="MeshInstance3D" parent="Geometry/SouthWall" unique_id=1720511120]
+layers = 3
 mesh = SubResource("Mesh_3")
 
 [node name="Collision" type="CollisionShape3D" parent="Geometry/SouthWall" unique_id=839028690]
@@ -279,6 +279,7 @@ shape = SubResource("Shape_3")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 1.8, 1)
 
 [node name="Mesh" type="MeshInstance3D" parent="Geometry/Divider/WestSegment" unique_id=1054096944]
+layers = 3
 mesh = SubResource("Mesh_4")
 
 [node name="Collision" type="CollisionShape3D" parent="Geometry/Divider/WestSegment" unique_id=338003390]
@@ -288,6 +289,7 @@ shape = SubResource("Shape_4")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, 1.8, 1)
 
 [node name="Mesh" type="MeshInstance3D" parent="Geometry/Divider/MiddleSegment" unique_id=1743190399]
+layers = 3
 mesh = SubResource("Mesh_5")
 
 [node name="Collision" type="CollisionShape3D" parent="Geometry/Divider/MiddleSegment" unique_id=1324632285]
@@ -297,6 +299,7 @@ shape = SubResource("Shape_5")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.85, 1.8, 1)
 
 [node name="Mesh" type="MeshInstance3D" parent="Geometry/Divider/EastSegment" unique_id=2048528118]
+layers = 3
 mesh = SubResource("Mesh_6")
 
 [node name="Collision" type="CollisionShape3D" parent="Geometry/Divider/EastSegment" unique_id=1071164250]
@@ -306,6 +309,7 @@ shape = SubResource("Shape_6")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 3, 1)
 
 [node name="Mesh" type="MeshInstance3D" parent="Geometry/Divider/WideLintel" unique_id=499704751]
+layers = 3
 mesh = SubResource("Mesh_7")
 
 [node name="Collision" type="CollisionShape3D" parent="Geometry/Divider/WideLintel" unique_id=1753546023]
@@ -315,6 +319,7 @@ shape = SubResource("Shape_7")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 3, 1)
 
 [node name="Mesh" type="MeshInstance3D" parent="Geometry/Divider/NarrowLintel" unique_id=1962496146]
+layers = 3
 mesh = SubResource("Mesh_8")
 
 [node name="Collision" type="CollisionShape3D" parent="Geometry/Divider/NarrowLintel" unique_id=212290821]

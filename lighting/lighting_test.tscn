@@ -1,0 +1,57 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="PackedScene" path="res://lighting/game_lighting.tscn" id="1_rig"]
+[ext_resource type="PackedScene" path="res://assets/characters/cool_guy/character.glb" id="2_character"]
+[ext_resource type="PackedScene" path="res://assets/weapons/cartoon_pistol/cartoon_pistol.glb" id="3_prop"]
+[ext_resource type="Script" path="res://lighting/lighting_test.gd" id="4_preview"]
+
+[sub_resource type="StandardMaterial3D" id="FloorMaterial"]
+albedo_color = Color(0.42, 0.44, 0.48, 1)
+roughness = 0.8
+
+[sub_resource type="PlaneMesh" id="FloorMesh"]
+material = SubResource("FloorMaterial")
+size = Vector2(200, 200)
+
+[sub_resource type="CylinderMesh" id="PlinthMesh"]
+material = SubResource("FloorMaterial")
+top_radius = 0.55
+bottom_radius = 0.55
+height = 0.8
+
+[node name="LightingTest" type="Node3D"]
+script = ExtResource("4_preview")
+
+[node name="StudioRig" parent="." instance=ExtResource("1_rig")]
+shadow_distance = 8.0
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+mesh = SubResource("FloorMesh")
+gi_mode = 1
+
+[node name="PropPlinth" type="MeshInstance3D" parent="."]
+position = Vector3(1.05, 0.4, 0)
+mesh = SubResource("PlinthMesh")
+gi_mode = 1
+
+[node name="ModelSlots" type="Node3D" parent="."]
+
+[node name="Character" type="Node3D" parent="ModelSlots"]
+position = Vector3(-0.65, 0, 0)
+
+[node name="CoolGuy" parent="ModelSlots/Character" instance=ExtResource("2_character")]
+
+[node name="Prop" type="Node3D" parent="ModelSlots"]
+position = Vector3(1.05, 1.18, 0)
+rotation_degrees = Vector3(0, -65, 0)
+scale = Vector3(3, 3, 3)
+
+[node name="Pistol" parent="ModelSlots/Prop" instance=ExtResource("3_prop")]
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(0.05, 1.6, 4.8)
+rotation_degrees = Vector3(-8, 0, 0)
+current = true
+fov = 32.0
+near = 0.05
+far = 250.0

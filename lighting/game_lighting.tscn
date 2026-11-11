@@ -1,0 +1,11 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://lighting/studio_rig.tscn" id="1_rig"]
+
+[node name="GameLighting" instance=ExtResource("1_rig")]
+fill_energy = 0.45
+rim_energy = 1.05
+exposure = 1.9
+saturation = 1.05
+shadow_distance = 30.0
+occlude_secondary_lights = true

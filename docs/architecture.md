@@ -24,6 +24,16 @@ Each replicated entity needs one clear owner, a stable network identity, and an 
 - Scripts are grouped by responsibility under `scripts/`.
 - Shared tuning should become resources only after two real consumers exist.
 
+The gameplay showroom, legacy test room, asset lab and lighting comparison use
+`lighting/game_lighting.tscn`, which centralizes the calibrated studio rig.
+Lighting belongs to the World3D, not individual actors: newly spawned shaded
+models receive it without registration or per-model scripts. New levels should
+instance that scene once, or deliberately replace its lights while retaining
+the environment. A project fallback environment supplies sky reflections and
+AgX when a scene omits its WorldEnvironment. Separate World3D viewports need
+their own rig. Greybox reflection probes capture static room geometry on visual
+layer 2 (also visible on layer 1), avoiding stale reflections of moving actors.
+
 The decorative jewelry stand composes imported GLBs, normalized ring wrapper
 scenes and twelve local markers. `scripts/presentation/slot_content_randomizer.gd`
 owns weighted visual selection, neighbour avoidance and regeneration cleanup.
@@ -135,4 +145,4 @@ UI reads state and sends intent. Networking transports intent and authoritative 
 
 ## Performance posture
 
-Target modest Windows PCs first. Use simple collision, measured physics rates, bounded spawned objects, and the Compatibility renderer. Profile before optimizing and record the tested hardware alongside performance claims.
+Target modest Windows PCs first. Use simple collision, measured physics rates and bounded spawned objects. Desktop rendering uses Forward+ for studio lighting; Mobile and Compatibility are reduced-feature options (see `decisions/ADR-002-studio-rendering.md`). Profile before optimizing and record the tested hardware alongside performance claims.

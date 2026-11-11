@@ -44,7 +44,7 @@ excluded.
 
 ## Technical direction
 
-- Godot 4.7.2 with typed GDScript and the Compatibility renderer
+- Godot 4.7.2 with typed GDScript and desktop Forward+ rendering; see ADR-002
 - `CharacterBody3D` player controller
 - Host-authoritative ENet multiplayer
 - Simple collision shapes and built-in Jolt physics

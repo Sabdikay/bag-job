@@ -12,6 +12,11 @@ document assumes is present.
 ## Working now
 
 - The Godot project boots into the greybox showroom.
+- The gameplay showroom, legacy test room and asset lab share the calibrated
+  `lighting/game_lighting.tscn` rig. Existing and later-spawned shaded models
+  receive the same world lighting; the gameplay room has two reflection probes.
+  All gameplay rig lights cast shadows to prevent light leaking through safe
+  walls. The guard GLB has a reusable matte clothing import adjustment.
 - The local player can move, look, sprint, crouch, jump, reset and interact.
 - Crouching lowers the authoritative capsule, camera and damage volumes,
   bends the visible legs, slows movement and prevents standing under cover.
@@ -68,9 +73,10 @@ document assumes is present.
 
 ## Known decisions and constraints
 
-- Godot 4.7.2, typed GDScript and the Compatibility renderer are the project
-  target. Local fallback testing on another engine version is not release
-  verification.
+- Godot 4.7.2, typed GDScript and desktop Forward+ are the project
+  target; see `decisions/ADR-002-studio-rendering.md` and `../lighting/README.md`.
+  Mobile/Compatibility remain reduced-feature options. Local fallback testing
+  on another engine version is not release verification.
 - The multiplayer implementation uses Steam lobbies/transport with a
   host-authoritative listen server; see `steam_multiplayer.md`.
 - The host must validate carry assignment, loot, extraction and results.
