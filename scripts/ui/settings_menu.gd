@@ -1,6 +1,5 @@
 extends CanvasLayer
 
-@onready var _panel: PanelContainer = %SettingsPanel
 @onready var _master_slider: HSlider = %MasterSlider
 @onready var _master_val_label: Label = %MasterValLabel
 @onready var _sfx_slider: HSlider = %SfxSlider
@@ -125,7 +124,7 @@ func close_settings() -> void:
 	if not in_menu:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	else:
-		Input.mouse_mode = _previous_mouse_mode
+		Input.mouse_mode = _previous_mouse_mode as Input.MouseMode
 
 
 func toggle_settings() -> void:

@@ -79,7 +79,7 @@ func _build_duffel() -> void:
 	for index: int in range(4):
 		var note := NOTES.instantiate() as Node3D
 		_bag.add_child(note)
-		note.position = Vector3((index % 2 - 0.5) * 0.19, 0.155, (index / 2 - 0.5) * 0.08)
+		note.position = Vector3((index % 2 - 0.5) * 0.19, 0.155, (floori(index / 2.0) - 0.5) * 0.08)
 		_fill.append(note)
 	var tag := BoxMesh.new()
 	tag.size = Vector3(0.15, 0.08, 0.01)
@@ -102,7 +102,7 @@ func _process(_delta: float) -> void:
 	var batches: int = _station.packed_batches
 	var progress: float = _station.stage_progress
 	for index: int in range(_notes.size()):
-		var batch: int = index / 9
+		var batch: int = floori(index / 9.0)
 		var note: Node3D = _notes[index]
 		note.visible = batch >= batches and not _station.sealed
 		note.position = _origins[index]

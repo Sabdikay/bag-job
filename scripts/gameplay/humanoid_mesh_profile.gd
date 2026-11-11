@@ -34,7 +34,7 @@ static func build(skeleton: Skeleton3D, hitboxes: Array[DamageHitbox]) -> Dictio
 			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
 			if bones.is_empty():
 				continue
-			var stride: int = bones.size() / vertices.size()
+			var stride: int = floori(float(bones.size()) / float(vertices.size()))
 			var rest_vertices := PackedVector3Array()
 			rest_vertices.resize(vertices.size())
 			var vertex_regions := PackedInt32Array()
