@@ -97,8 +97,8 @@ func _settle_resting_bag(state: PhysicsDirectBodyState3D) -> void:
 	if is_instance_valid(_holder) or state.linear_velocity.length() > 0.45 or state.angular_velocity.length() > 1.5:
 		_rest_time = 0.0
 		return
-	var basis: Basis = (state.transform * _collision.transform).basis
-	var support: float = absf(basis.x.y) * _shape_half_extents.x + absf(basis.y.y) * _shape_half_extents.y + absf(basis.z.y) * _shape_half_extents.z
+	var support_basis: Basis = (state.transform * _collision.transform).basis
+	var support: float = absf(support_basis.x.y) * _shape_half_extents.x + absf(support_basis.y.y) * _shape_half_extents.y + absf(support_basis.z.y) * _shape_half_extents.z
 	var origin: Vector3 = (state.transform * _collision.transform).origin
 	var query := PhysicsRayQueryParameters3D.create(origin, origin + Vector3.DOWN * (support + 0.015), collision_mask, [get_rid()])
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)

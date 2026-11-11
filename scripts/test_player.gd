@@ -154,6 +154,7 @@ var _server_sprinting: bool = false
 var _server_jumping: bool = false
 var _server_crouching: bool = false
 var _server_interacting: bool = false
+var _dragged_corpse: Node3D
 var _packing_input_ms: int = 0
 var _packing_station: CashPackingStation
 var _restart_input_blocked: bool = false
@@ -994,6 +995,8 @@ func _apply_crouch_bone_position(bone_idx: int, offset: Vector3, weight: float) 
 func _update_interaction_prompt() -> void:
 	var target: Node3D = interaction_ray.get_collider() as Node3D
 	var prompt: String = ""
+	if is_instance_valid(_dragged_corpse):
+		prompt = "E — Release body"
 	if _interaction_message_time > 0.0:
 		prompt = _interaction_message
 	if loot_carrier != null:
@@ -1012,6 +1015,11 @@ func _update_locomotion_animation() -> void:
 		return
 	var animation_name := locomotion_animation
 	var playback_speed := sprint_animation_speed if animation_name == &"Run_loop" else 1.0
+	# Some approved CoolGuy exports only contain Idle/Walk. Retiming Walk is
+	# intentional until a dedicated Run clip is present; don't freeze locomotion.
+	if animation_name == &"Run_loop" and _resolve_animation_name(animation_name) == StringName():
+		animation_name = &"Walk_loop"
+		playback_speed = sprint_speed / maxf(walk_speed, 0.01)
 	if is_crouching and animation_name == &"Walk_loop":
 		playback_speed *= crouch_speed / maxf(walk_speed, 0.01)
 	if _body_pistol != null and _is_pistol_drawn():
@@ -1084,6 +1092,9 @@ func _request_interaction() -> void:
 func server_interact(target: Node3D) -> void:
 	if not multiplayer.is_server():
 		return
+	if is_instance_valid(_dragged_corpse):
+		_dragged_corpse.stop_drag()
+		return
 	if target != null and not _is_valid_interaction_target(target):
 		return
 	if _safe_carrier != null:
@@ -1141,6 +1152,8 @@ func apply_weapon_damage(damage: float, _body_part: String) -> void:
 
 
 func _die() -> void:
+	if is_instance_valid(_dragged_corpse):
+		_dragged_corpse.stop_drag()
 	if _is_dead:
 		return
 	_is_dead = true
@@ -1268,6 +1281,8 @@ func reset_to_spawn() -> void:
 
 
 func restart_for_round(spawn: Transform3D) -> void:
+	if is_instance_valid(_dragged_corpse):
+		_dragged_corpse.stop_drag()
 	# Called locally by the host-only round restart RPC, including guest visuals.
 	if _death_tween != null:
 		_death_tween.kill()

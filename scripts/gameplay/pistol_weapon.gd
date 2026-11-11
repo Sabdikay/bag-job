@@ -160,16 +160,29 @@ func _on_fired(muzzle_transform: Transform3D, visual_origin: Vector3 = Vector3.I
 	var hitbox_ray := PhysicsRayQueryParameters3D.create(start, ray_end, 2)
 	hitbox_ray.collide_with_areas = true
 	hitbox_ray.collide_with_bodies = false
+	var exclusions: Array[RID] = []
+	for area: Node in _owner.find_children("*", "Area3D", true, false):
+		exclusions.append((area as Area3D).get_rid())
+	var surface_hit: Dictionary = {}
+	for controller: Node in get_tree().get_nodes_in_group("humanoid_hit_surfaces"):
+		if (controller as Node3D).get_world_3d() != world:
+			continue
+		for area: DamageHitbox in controller._hitboxes:
+			exclusions.append(area.get_rid())
+		var candidate: Dictionary = controller.intersect_shot(start, ray_end)
+		if not candidate.is_empty() and (surface_hit.is_empty() or start.distance_squared_to(candidate.position) < start.distance_squared_to(surface_hit.position)):
+			surface_hit = candidate
+	hitbox_ray.exclude = exclusions
 	var hitbox_hit := world.direct_space_state.intersect_ray(hitbox_ray)
+	if not surface_hit.is_empty() and (hitbox_hit.is_empty() or start.distance_squared_to(surface_hit.position) < start.distance_squared_to(hitbox_hit.position)):
+		hitbox_hit = surface_hit
 	var hitbox := hitbox_hit.get("collider") as DamageHitbox
 	var target := _damage_target(hitbox)
 
 	var world_ray := PhysicsRayQueryParameters3D.create(start, ray_end, EFFECT_COLLISION_MASK, [_owner.get_rid()])
 	var world_hit: Dictionary
-	if rifle or target != null:
-		world_hit = _trace_cover(world_ray, null if rifle else target)
-	else:
-		world_hit = world.direct_space_state.intersect_ray(world_ray)
+	# Movement capsules are not visible skin and must not catch missed shots.
+	world_hit = _trace_cover(world_ray)
 
 	var endpoint := world_hit.get("position", ray_end) as Vector3
 	if hitbox != null and start.distance_squared_to(hitbox_hit["position"]) <= start.distance_squared_to(endpoint):
@@ -180,6 +193,9 @@ func _on_fired(muzzle_transform: Transform3D, visual_origin: Vector3 = Vector3.I
 		if target != null:
 			var damage := 100.0 if hitbox.body_part == "head" else 20.0 * hitbox.get_damage_multiplier()
 			target.call("apply_weapon_damage", damage, hitbox.body_part)
+			var ragdoll := target.get_node_or_null("Ragdoll") as HumanoidRagdoll
+			if ragdoll != null:
+				ragdoll.apply_shot_impulse.call_deferred(hitbox.bone_index, direction * 2.0)
 		hit_confirmed.emit(hitbox.body_part)
 	elif not world_hit.is_empty():
 		_spawn_impact_mark(endpoint, world_hit["normal"] as Vector3, world_hit["collider"] as Node)

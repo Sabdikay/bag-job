@@ -18,9 +18,13 @@ var _patrol_corner: int = 0
 var _animation_player: AnimationPlayer
 var _patrol_animation_resolved: StringName
 var _reset_generation: int = 0
+var _ragdoll: HumanoidRagdoll
 
 
 func _ready() -> void:
+	_ragdoll = HumanoidRagdoll.new()
+	_ragdoll.name = "Ragdoll"
+	add_child(_ragdoll)
 	_health = maximum_health
 	_animation_player = find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if _animation_player == null:
@@ -93,18 +97,18 @@ func _resolve_animation(requested: StringName) -> StringName:
 	return StringName()
 
 
-func _prepare_animation(animation_name: StringName) -> StringName:
-	var source_animation := _animation_player.get_animation(animation_name)
+func _prepare_animation(clip_name: StringName) -> StringName:
+	var source_animation := _animation_player.get_animation(clip_name)
 	if source_animation == null:
-		return animation_name
+		return clip_name
 	var skeleton := _animation_player.get_parent().find_child("Skeleton3D", true, false) as Skeleton3D
 	if skeleton == null:
-		return animation_name
+		return clip_name
 	var animation_root := _animation_player.get_parent()
 	var skeleton_path := animation_root.get_path_to(skeleton)
 	var repaired_animation := source_animation.duplicate() as Animation
 	if repaired_animation == null:
-		return animation_name
+		return clip_name
 	var repaired_track_count := 0
 	for track_index in range(repaired_animation.get_track_count()):
 		var track_path := repaired_animation.track_get_path(track_index)
@@ -119,11 +123,11 @@ func _prepare_animation(animation_name: StringName) -> StringName:
 		repaired_animation.track_set_path(track_index, repaired_path)
 		repaired_track_count += 1
 	if repaired_track_count == 0:
-		return animation_name
+		return clip_name
 	var library := _animation_player.get_animation_library(&"")
 	if library == null:
 		library = AnimationLibrary.new()
-	var repaired_name := StringName("%s_runtime" % animation_name)
+	var repaired_name := StringName("%s_runtime" % clip_name)
 	if library.has_animation(repaired_name):
 		library.remove_animation(repaired_name)
 	library.add_animation(repaired_name, repaired_animation)
@@ -156,11 +160,13 @@ func _die() -> void:
 	if _dead:
 		return
 	_dead = true
+	if _fall_tween != null and _fall_tween.is_valid():
+		_fall_tween.kill()
 	var animation_player := find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if animation_player != null:
-		animation_player.stop()
+		animation_player.pause()
 	_disable_standing_collision()
-	_animate_fall()
+	_ragdoll.start.call_deferred()
 
 
 func knockout(duration: float = -1.0) -> void:
@@ -181,6 +187,8 @@ func knockout(duration: float = -1.0) -> void:
 
 
 func recover() -> void:
+	if _ragdoll != null:
+		_ragdoll.stop()
 	_dead = false
 	_knocked_out = false
 	_health = maximum_health
@@ -198,6 +206,8 @@ func recover() -> void:
 
 
 func reset_for_round(authored_transform: Transform3D) -> void:
+	if _ragdoll != null:
+		_ragdoll.stop()
 	_reset_generation += 1
 	var hitboxes := get_node_or_null("DamageHitboxes") as HumanoidHitboxController
 	if hitboxes != null:

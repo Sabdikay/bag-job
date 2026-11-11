@@ -1,6 +1,6 @@
 # Current project status
 
-Last verified: 2026-11-10
+Last verified: 2026-11-11
 Verified baseline commit: `b9fef56`
 Active milestone: **M1 — Offline core loop**  
 Active execution plan: [`sprints/week-2.md`](sprints/week-2.md)
@@ -23,8 +23,8 @@ document assumes is present.
   Leg presentation starts from a fresh animation pose each frame and uses an
   analytic two-bone solve with forward knees and preserved foot orientation.
   Repeated walking, turning and crouching have a dedicated pose regression test.
-- Sprint uses the imported CoolGuy run animation rather than retiming the walk
-  cycle.
+- Sprint prefers an imported Run clip and falls back to the existing Walk
+  clip at a higher playback rate when Run is absent.
 - The offline pistol supports pickup, free aim, aiming down sights with right
   mouse, firing and reload effects, and character hitbox raycasts.
 - The pistol uses CoolGuy's hands and sleeves in a first-person view. Both
@@ -48,7 +48,9 @@ document assumes is present.
   replicated total and no physical carry pose. They remain unsecured and
   return on death/disconnect. Money bags have opt-in contact stabilization;
   see `LOOSE_CASH.md` for the rationale and stress checks.
-- Officer and security-guard scenes have world collision and damage hitboxes.
+- Officer and security-guard scenes have mesh-fitted damage regions, physical
+  death poses and E-to-drag corpses. Local ENet checks cover guest corpse poses,
+  host-validated dragging and restart cleanup. See `NPC_PHYSICS.md`.
 - Esc / Settings has a confirmed whole-room restart: cash, loot, safe, weapons
   and players reset while the network session and personal settings remain.
   Only the host can restart online. See `ROUND_RESTART.md` for tests and limits.
@@ -66,7 +68,8 @@ document assumes is present.
 - A complete pause/settings flow.
 - A verified two-machine Steam session and reconnect playtest.
 - Replication of carry presentation, extraction, score or run state.
-- Guest firing and replication of ammo, health, death and weapon damage.
+- Guest firing and general replication of ammo, player health/death and weapon
+  damage/wound cosmetics. NPC corpse poses are replicated separately.
 - Packaged two-machine multiplayer validation.
 - A dedicated first-person arms viewmodel for unarmed actions and carrying.
 - Separate hand motion to handle the pistol magazine during reload.

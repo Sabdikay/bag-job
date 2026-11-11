@@ -103,3 +103,10 @@ verified registration restores the new host's generation. Graphical inspection
 covered the menu, confirmation and a successful accepted restart.
 Some fast headless exits retain the previously recorded `PagedAllocator`
 cleanup diagnostic. Steam/two-machine and target 4.7.2 checks remain open.
+
+NPC physics extension (2026-11-11): restart also stops physical-bone simulation,
+clears guest corpse pose overrides, removes corpse interaction collision and
+releases any active drag before restoring the NPC. `npc_ragdoll_smoke.gd`
+checks death/reset in the same frame; `npc_ragdoll_network_smoke.gd` checks a
+shared restart during guest dragging and rejection of old pose snapshots.
+See `NPC_PHYSICS.md` for usage and packaged validation steps.

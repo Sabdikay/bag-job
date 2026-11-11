@@ -86,12 +86,16 @@ pose updates the player shadow without introducing a second first-person rig.
 
 Character damage volumes live under each persona's `DamageHitboxes` node.
 `DamageHitbox` areas use collision layer 2 and expose a body-part name plus
-damage multiplier for future host-authoritative weapon queries. They are
+damage multiplier for host-authoritative weapon queries. They are
 separate from movement collision and do not apply damage themselves; weapon
 systems must validate the hit on the host.
 Officer and security personas also have separate layer-1 static capsule
 collision bodies, so moving gameplay bodies such as the safe cannot pass
-through their visual models or damage areas.
+through their visual models or damage areas. Fatal damage replaces those
+standing capsules with a constrained physical-bone corpse. Mesh-derived
+triangle surfaces provide shot impacts; physical bones provide fallen hit
+poses and host-owned dragging. Guests apply authoritative corpse snapshots
+during skinning. See `NPC_PHYSICS.md` for layers, reset and validation.
 
 The oversized safe is owned by `scripts/gameplay/carryable_safe.gd`. Exactly
 two player actors that expose `set_safe_carrying()` may occupy its two handle

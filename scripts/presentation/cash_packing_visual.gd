@@ -86,7 +86,7 @@ func _build_duffel() -> void:
 	_mesh(tag, Vector3(0, 0.015, 0.19), Color("e3ad46"), _bag)
 
 
-func _mesh(mesh: Mesh, position: Vector3, color: Color, parent: Node3D) -> MeshInstance3D:
+func _mesh(mesh: Mesh, mesh_position: Vector3, color: Color, parent: Node3D) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	var material := StandardMaterial3D.new()
@@ -94,7 +94,7 @@ func _mesh(mesh: Mesh, position: Vector3, color: Color, parent: Node3D) -> MeshI
 	material.roughness = 0.9
 	instance.material_override = material
 	parent.add_child(instance)
-	instance.position = position
+	instance.position = mesh_position
 	return instance
 
 
