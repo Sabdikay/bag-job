@@ -16,6 +16,19 @@
 [ext_resource type="PackedScene" path="res://scenes/objects/ar15_pickup.tscn" id="12_ar15"]
 [ext_resource type="PackedScene" path="res://lighting/game_lighting.tscn" id="15_lighting"]
 [ext_resource type="PackedScene" path="res://lighting/room_reflection_probe.tscn" id="16_probe"]
+[ext_resource type="PackedScene" path="res://scenes/guard_combat_lab.tscn" id="17_guards"]
+
+[sub_resource type="BoxMesh" id="GuardDoorMesh"]
+size = Vector3(0.4, 3.6, 5.9)
+
+[sub_resource type="BoxShape3D" id="GuardDoorShape"]
+size = Vector3(0.4, 3.6, 5.9)
+
+[sub_resource type="BoxMesh" id="GuardDoorSouthMesh"]
+size = Vector3(0.4, 3.6, 11.9)
+
+[sub_resource type="BoxShape3D" id="GuardDoorSouthShape"]
+size = Vector3(0.4, 3.6, 11.9)
 
 [sub_resource type="StandardMaterial3D" id="Mat_floor"]
 albedo_color = Color(0.19, 0.215, 0.24, 1)
@@ -244,14 +257,26 @@ mesh = SubResource("Mesh_2")
 shape = SubResource("Shape_2")
 
 [node name="EastWall" type="StaticBody3D" parent="Geometry" unique_id=1194439948]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.2, 1.8, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.2, 1.8, -7.45)
 
 [node name="Mesh" type="MeshInstance3D" parent="Geometry/EastWall" unique_id=1080173482]
 layers = 3
-mesh = SubResource("Mesh_2")
+mesh = SubResource("GuardDoorMesh")
+material_override = SubResource("Mat_wall")
 
 [node name="Collision" type="CollisionShape3D" parent="Geometry/EastWall" unique_id=435861768]
-shape = SubResource("Shape_2")
+shape = SubResource("GuardDoorShape")
+
+[node name="EastWallSouth" type="StaticBody3D" parent="Geometry"]
+position = Vector3(12.2, 1.8, 4.45)
+
+[node name="Mesh" type="MeshInstance3D" parent="Geometry/EastWallSouth"]
+layers = 3
+mesh = SubResource("GuardDoorSouthMesh")
+material_override = SubResource("Mat_wall")
+
+[node name="Collision" type="CollisionShape3D" parent="Geometry/EastWallSouth"]
+shape = SubResource("GuardDoorSouthShape")
 
 [node name="NorthWall" type="StaticBody3D" parent="Geometry" unique_id=1639458159]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, -10.2)
@@ -622,6 +647,18 @@ cast_shadow = 0
 mesh = SubResource("Mesh_22")
 
 [node name="Props" type="Node3D" parent="." unique_id=1980667335]
+
+[node name="GuardRoom" parent="Props" instance=ExtResource("17_guards")]
+position = Vector3(24.2, 0, 0)
+embedded = true
+
+[node name="GuardRoomSign" type="Label3D" parent="Props"]
+position = Vector3(11.7, 2.6, -3)
+rotation_degrees = Vector3(0, -90, 0)
+no_depth_test = false
+double_sided = false
+text = "COMBAT TEST ROOM\nOFFLINE ONLY"
+font_size = 30
 
 [node name="WestDisplay" type="StaticBody3D" parent="Props" unique_id=1218593654]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.8, 0.5, -6.5)

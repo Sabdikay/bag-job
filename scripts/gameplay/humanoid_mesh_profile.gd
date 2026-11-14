@@ -95,8 +95,17 @@ static func build(skeleton: Skeleton3D, hitboxes: Array[DamageHitbox]) -> Dictio
 		if hull != null and hull.get_surface_count() > 0:
 			shape.points = hull.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		shapes[bone_name_text] = shape
-		var surface := TriangleMesh.new()
-		if surface.create_from_faces(PackedVector3Array(faces[bone_name_text])):
+		var triangle_vertices := PackedVector3Array(faces[bone_name_text])
+		if triangle_vertices.size() < 3:
+			continue
+		var triangle_arrays: Array = []
+		triangle_arrays.resize(Mesh.ARRAY_MAX)
+		triangle_arrays[Mesh.ARRAY_VERTEX] = triangle_vertices
+		var triangle_source := ArrayMesh.new()
+		triangle_source.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, triangle_arrays)
+		var surface := triangle_source.generate_triangle_mesh()
+		if surface != null:
 			shape.set_meta("hit_surface", surface)
+			shape.set_meta("hit_faces", triangle_vertices)
 	_cache[key] = shapes
 	return shapes

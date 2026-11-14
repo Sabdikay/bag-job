@@ -1,6 +1,6 @@
 # Current project status
 
-Last verified: 2026-11-11
+Last verified: 2026-11-13
 Verified baseline commit: `b9fef56`
 Active milestone: **M1 — Offline core loop**  
 Active execution plan: [`sprints/week-2.md`](sprints/week-2.md)
@@ -10,6 +10,23 @@ agents. It describes what is present in the repository, not what a planning
 document assumes is present.
 
 ## Working now
+
+- The normal showroom has a walk-through eastern annex for offline guard
+  combat. Two existing skins patrol, investigate and fire using muzzle
+  occlusion checks. Crouched guards stand/reposition when cover blocks shots.
+  Animation-to-corpse handoff restores bone segment lengths. AI, pose, death,
+  annex/restart and existing NPC ragdoll smoke checks pass on the iMac 4.4.1
+  fallback; both corpse captures were inspected. The standalone combat lab
+  remains a regression harness. Online enemy replication and target-version
+  acceptance remain unverified. See `GUARD_AI.md`.
+  The annex shares a world-space navigation bake with the showroom; guards
+  retain 18-second last-seen search memory and can pursue through the doorway.
+  A scripted pursuit/reacquisition regression covers this route. Shared
+  coplanar walls/floors were removed and room boundaries aligned.
+  Guards patrol unarmed, draw over 0.6 seconds on confirmed detection and
+  retain the pistol during search. Animation sampling uses one manual clock;
+  grip aim no longer feeds back from the moved muzzle. Draw and grip stability
+  have a dedicated regression test.
 
 - The Godot project boots into the greybox showroom.
 - The gameplay showroom, legacy test room and asset lab share the calibrated
@@ -23,6 +40,10 @@ document assumes is present.
   Leg presentation starts from a fresh animation pose each frame and uses an
   analytic two-bone solve with forward knees and preserved foot orientation.
   Repeated walking, turning and crouching have a dedicated pose regression test.
+  Camera/body now share a 0.2-second eased transition; pistol and AR-15 wrist
+  IK targets are calculated after the camera moves, removing one-frame lag.
+  Repeated gesture/weapon transitions are checked at 30/60/144 simulated FPS;
+  see `CROUCH_TRANSITIONS.md` for evidence and verification limits.
 - Sprint prefers an imported Run clip and falls back to the existing Walk
   clip at a higher playback rate when Run is absent.
 - The offline pistol supports pickup, free aim, aiming down sights with right

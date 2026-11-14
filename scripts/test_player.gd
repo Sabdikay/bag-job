@@ -21,7 +21,7 @@ const STANDING_HEIGHT: float = 1.8
 const CROUCH_HEIGHT: float = 1.2
 const STANDING_CAMERA_Y: float = 1.42
 const CROUCH_CAMERA_Y: float = 0.92
-const CROUCH_TRANSITION_SPEED: float = 8.0
+const CROUCH_TRANSITION_SPEED: float = 5.0
 const CROUCH_HIP_DROP: float = 0.48
 
 @onready var camera: Camera3D = $Camera3D
@@ -181,6 +181,7 @@ var _is_dead: bool = false
 var _death_tween: Tween
 var is_crouching: bool = false
 var _crouch_weight: float = 0.0
+var _crouch_blend: float = 0.0
 var _standing_collision_position: Vector3
 var _standing_camera_position: Vector3
 var _standing_hitbox_position: Vector3
@@ -305,7 +306,6 @@ func _process(delta: float) -> void:
 	_interaction_message_time = maxf(0.0, _interaction_message_time - delta)
 	if _interaction_message_time <= 0.0:
 		_interaction_message = ""
-	_update_pistol_presentation(delta)
 	_update_locomotion_animation()
 	# Evaluate a fresh animation pose before procedural offsets and IK. Otherwise
 	# a foot target can sample last frame's solved pose and feed it back into IK.
@@ -315,6 +315,9 @@ func _process(delta: float) -> void:
 	if _character_animation_player != null:
 		_character_animation_player.advance(delta)
 	_update_crouch_presentation(delta)
+	# Camera height must be final before the viewmodel caches world-space
+	# hand IK targets. Updating it afterwards left wrists one frame behind.
+	_update_pistol_presentation(delta)
 	_update_arm_animation(delta)
 	_update_hand_ik()
 
@@ -957,11 +960,13 @@ func _has_standing_clearance() -> bool:
 
 
 func _update_crouch_presentation(delta: float) -> void:
-	_crouch_weight = move_toward(
-		_crouch_weight, 1.0 if is_crouching else 0.0, CROUCH_TRANSITION_SPEED * delta
+	_crouch_blend = move_toward(
+		_crouch_blend, 1.0 if is_crouching else 0.0, CROUCH_TRANSITION_SPEED * delta
 	)
-	var camera_target_y: float = CROUCH_CAMERA_Y if is_crouching else STANDING_CAMERA_Y
-	camera.position.y = move_toward(camera.position.y, camera_target_y, CROUCH_TRANSITION_SPEED * delta)
+	_crouch_weight = smoothstep(0.0, 1.0, _crouch_blend)
+	# One eased phase for camera and body: independent metres/second ramps
+	# made the camera finish before the arms attached to the pelvis.
+	camera.position.y = lerpf(STANDING_CAMERA_Y, CROUCH_CAMERA_Y, _crouch_weight)
 	$DamageHitboxes.position = _standing_hitbox_position + Vector3.DOWN * CROUCH_HIP_DROP * _crouch_weight
 	if _skeleton == null:
 		return
@@ -1385,6 +1390,7 @@ func restart_for_round(spawn: Transform3D) -> void:
 	_interaction_message_time = 0.0
 	is_crouching = false
 	_crouch_weight = 0.0
+	_crouch_blend = 0.0
 	(_collision_shape().shape as CapsuleShape3D).height = STANDING_HEIGHT
 	_collision_shape().position = _standing_collision_position
 	camera.position = _standing_camera_position
@@ -1426,6 +1432,7 @@ func server_reset_to_spawn() -> void:
 	_server_crouching = false
 	_set_crouching(false)
 	_crouch_weight = 0.0
+	_crouch_blend = 0.0
 	_collision_shape().position = _standing_collision_position
 	camera.position = _standing_camera_position
 	$DamageHitboxes.position = _standing_hitbox_position

@@ -180,6 +180,12 @@ in [`../LOOSE_CASH.md`](../LOOSE_CASH.md).
 
 ## Core-loop acceptance checklist
 
+### User-requested offline guard annex — 2026-11-13
+
+Bounded combat experiment: a connected showroom room, guard corpse handoff
+correction and muzzle-aware cover firing. This does not complete M1 or add
+networked enemies. Evidence and remaining acceptance: [`../GUARD_AI.md`](../GUARD_AI.md).
+
 - [ ] Ordinary movement still passes the greybox smoke check.
 - [ ] Diamond pickup/drop/throw/recovery still passes.
 - [ ] Safe stops at solid world geometry.

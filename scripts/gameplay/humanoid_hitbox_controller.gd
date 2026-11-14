@@ -192,7 +192,11 @@ func intersect_shot(from: Vector3, to: Vector3) -> Dictionary:
 		# Sample the current skeleton pose directly, not last physics frame's area.
 		var pose: Transform3D = _skeleton.global_transform * _current_bone_pose(hitbox.bone_index)
 		var inverse: Transform3D = pose.affine_inverse()
-		var hit: Dictionary = surface.intersect_segment(inverse * from, inverse * to)
+		var hit: Dictionary = {}
+		if surface.has_method("intersect_segment"):
+			hit = surface.call("intersect_segment", inverse * from, inverse * to)
+		else:
+			hit = _intersect_faces(shape.get_meta("hit_faces", PackedVector3Array()), inverse * from, inverse * to)
 		if hit.is_empty():
 			continue
 		var point: Vector3 = pose * (hit.position as Vector3)
@@ -203,6 +207,20 @@ func intersect_shot(from: Vector3, to: Vector3) -> Dictionary:
 			if normal.dot(to - from) > 0.0:
 				normal = -normal
 			nearest = {"collider": hitbox, "position": point, "normal": normal}
+	return nearest
+
+
+func _intersect_faces(faces: PackedVector3Array, from: Vector3, to: Vector3) -> Dictionary:
+	var nearest: Dictionary = {}
+	var distance: float = INF
+	for index in range(0, faces.size() - 2, 3):
+		var point: Variant = Geometry3D.segment_intersects_triangle(from, to, faces[index], faces[index + 1], faces[index + 2])
+		if point == null:
+			continue
+		var candidate := from.distance_squared_to(point)
+		if candidate < distance:
+			distance = candidate
+			nearest = {"position": point, "normal": (faces[index + 1] - faces[index]).cross(faces[index + 2] - faces[index]).normalized()}
 	return nearest
 
 

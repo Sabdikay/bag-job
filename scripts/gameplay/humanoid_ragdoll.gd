@@ -76,6 +76,13 @@ func start() -> void:
 	if _active or not multiplayer.is_server() or not _actor.get("_dead"):
 		return
 	_active = true
+	# A paused animation does not restore translations written by procedural
+	# aim/crouch. Those offsets would become permanent lengths of un-simulated
+	# intermediary bones (especially shoulders), stretching the fallen skin.
+	# Freeze rotations, but restore anatomical segment lengths before handoff.
+	for index in _skeleton.get_bone_count():
+		if _skeleton.get_bone_parent(index) >= 0 and _skeleton.get_bone_name(index) != "Hips":
+			_skeleton.set_bone_pose_position(index, _skeleton.get_bone_rest(index).origin)
 	for body: PhysicalBone3D in _bodies:
 		body.collision_layer = CORPSE_LAYER
 	_simulator.physical_bones_start_simulation()
