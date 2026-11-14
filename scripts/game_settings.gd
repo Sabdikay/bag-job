@@ -1,22 +1,60 @@
 extends Node
 
 signal settings_changed()
+signal graphics_settings_changed()
 
 const SETTINGS_FILE_PATH := "user://game_settings.cfg"
 const CONTROLS_SECTION := "controls"
 const AUDIO_SECTION := "audio"
+const GRAPHICS_SECTION := "graphics"
 
-# Default values
+# Audio & Controls Defaults
 const DEFAULT_KEY: int = KEY_F
 const DEFAULT_HANDS: int = 2
 const DEFAULT_MASTER_VOLUME: float = 1.0
 const DEFAULT_SFX_VOLUME: float = 1.0
 
-# Current settings
+# Graphics Enums
+enum GraphicsPreset { LOW, MEDIUM, HIGH, CUSTOM }
+enum ShadowQuality { OFF, LOW, MEDIUM, HIGH }
+enum AntiAliasing { DISABLED, FXAA, MSAA_2X, MSAA_2X_FXAA }
+
+# Graphics Defaults (Defaulting to MEDIUM for smooth 60 FPS on laptops/integrated GPUs)
+const DEFAULT_GRAPHICS_PRESET: int = GraphicsPreset.MEDIUM
+const DEFAULT_RENDER_SCALE: float = 0.85
+const DEFAULT_FSR_ENABLED: bool = true
+const DEFAULT_SHADOW_QUALITY: int = ShadowQuality.MEDIUM
+const DEFAULT_SSAO: bool = true
+const DEFAULT_SSIL: bool = false
+const DEFAULT_GLOW: bool = true
+const DEFAULT_SECONDARY_SHADOWS: bool = false
+const DEFAULT_AA: int = AntiAliasing.FXAA
+const DEFAULT_MAX_FPS: int = 60
+const DEFAULT_SHOW_FPS: bool = false
+
+# Current settings - Controls & Audio
 var taunt_key: int = DEFAULT_KEY
 var taunt_hands: int = DEFAULT_HANDS # 1/2 = gestures, 3 = joint, 4 = cigar
 var master_volume: float = DEFAULT_MASTER_VOLUME # 0.0 .. 1.0
 var sfx_volume: float = DEFAULT_SFX_VOLUME # 0.0 .. 1.0
+
+# Current settings - Graphics
+var graphics_preset: int = DEFAULT_GRAPHICS_PRESET
+var render_scale: float = DEFAULT_RENDER_SCALE
+var fsr_enabled: bool = DEFAULT_FSR_ENABLED
+var shadow_quality: int = DEFAULT_SHADOW_QUALITY
+var ssao_enabled: bool = DEFAULT_SSAO
+var ssil_enabled: bool = DEFAULT_SSIL
+var glow_enabled: bool = DEFAULT_GLOW
+var secondary_shadows_enabled: bool = DEFAULT_SECONDARY_SHADOWS
+var anti_aliasing: int = DEFAULT_AA
+var max_fps: int = DEFAULT_MAX_FPS
+var show_fps: bool = DEFAULT_SHOW_FPS
+
+# FPS HUD element
+var _fps_canvas_layer: CanvasLayer
+var _fps_label: Label
+var _fps_update_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -24,6 +62,42 @@ func _ready() -> void:
 	load_settings()
 	apply_input_mapping()
 	apply_audio_settings()
+	_setup_fps_overlay()
+	call_deferred("apply_graphics_settings")
+
+
+func _process(delta: float) -> void:
+	if show_fps and _fps_label != null and _fps_canvas_layer != null and _fps_canvas_layer.visible:
+		_fps_update_timer += delta
+		if _fps_update_timer >= 0.25:
+			_fps_update_timer = 0.0
+			var current_fps := Engine.get_frames_per_second()
+			_fps_label.text = "FPS: %d" % current_fps
+			if current_fps >= 50:
+				_fps_label.add_theme_color_override("font_color", Color(0.2, 0.95, 0.4, 0.9))
+			elif current_fps >= 30:
+				_fps_label.add_theme_color_override("font_color", Color(0.95, 0.85, 0.2, 0.9))
+			else:
+				_fps_label.add_theme_color_override("font_color", Color(0.95, 0.3, 0.2, 0.9))
+
+
+func _setup_fps_overlay() -> void:
+	_fps_canvas_layer = CanvasLayer.new()
+	_fps_canvas_layer.name = "FPSOverlay"
+	_fps_canvas_layer.layer = 125
+	_fps_canvas_layer.visible = show_fps
+	add_child(_fps_canvas_layer)
+
+	_fps_label = Label.new()
+	_fps_label.name = "FPSLabel"
+	_fps_label.text = "FPS: --"
+	_fps_label.offset_left = 18.0
+	_fps_label.offset_top = 88.0
+	_fps_label.offset_right = 160.0
+	_fps_label.offset_bottom = 112.0
+	_fps_label.add_theme_font_size_override("font_size", 13)
+	_fps_label.add_theme_color_override("font_color", Color(0.2, 0.95, 0.4, 0.9))
+	_fps_canvas_layer.add_child(_fps_label)
 
 
 func load_settings() -> void:
@@ -36,11 +110,34 @@ func load_settings() -> void:
 			taunt_hands = DEFAULT_HANDS
 		master_volume = clampf(float(config.get_value(AUDIO_SECTION, "master_volume", DEFAULT_MASTER_VOLUME)), 0.0, 1.0)
 		sfx_volume = clampf(float(config.get_value(AUDIO_SECTION, "sfx_volume", DEFAULT_SFX_VOLUME)), 0.0, 1.0)
+
+		graphics_preset = int(config.get_value(GRAPHICS_SECTION, "preset", DEFAULT_GRAPHICS_PRESET))
+		render_scale = clampf(float(config.get_value(GRAPHICS_SECTION, "render_scale", DEFAULT_RENDER_SCALE)), 0.5, 1.0)
+		fsr_enabled = bool(config.get_value(GRAPHICS_SECTION, "fsr_enabled", DEFAULT_FSR_ENABLED))
+		shadow_quality = clampi(int(config.get_value(GRAPHICS_SECTION, "shadow_quality", DEFAULT_SHADOW_QUALITY)), 0, 3)
+		ssao_enabled = bool(config.get_value(GRAPHICS_SECTION, "ssao_enabled", DEFAULT_SSAO))
+		ssil_enabled = bool(config.get_value(GRAPHICS_SECTION, "ssil_enabled", DEFAULT_SSIL))
+		glow_enabled = bool(config.get_value(GRAPHICS_SECTION, "glow_enabled", DEFAULT_GLOW))
+		secondary_shadows_enabled = bool(config.get_value(GRAPHICS_SECTION, "secondary_shadows", DEFAULT_SECONDARY_SHADOWS))
+		anti_aliasing = clampi(int(config.get_value(GRAPHICS_SECTION, "anti_aliasing", DEFAULT_AA)), 0, 3)
+		max_fps = int(config.get_value(GRAPHICS_SECTION, "max_fps", DEFAULT_MAX_FPS))
+		show_fps = bool(config.get_value(GRAPHICS_SECTION, "show_fps", DEFAULT_SHOW_FPS))
 	else:
 		taunt_key = DEFAULT_KEY
 		taunt_hands = DEFAULT_HANDS
 		master_volume = DEFAULT_MASTER_VOLUME
 		sfx_volume = DEFAULT_SFX_VOLUME
+		graphics_preset = DEFAULT_GRAPHICS_PRESET
+		render_scale = DEFAULT_RENDER_SCALE
+		fsr_enabled = DEFAULT_FSR_ENABLED
+		shadow_quality = DEFAULT_SHADOW_QUALITY
+		ssao_enabled = DEFAULT_SSAO
+		ssil_enabled = DEFAULT_SSIL
+		glow_enabled = DEFAULT_GLOW
+		secondary_shadows_enabled = DEFAULT_SECONDARY_SHADOWS
+		anti_aliasing = DEFAULT_AA
+		max_fps = DEFAULT_MAX_FPS
+		show_fps = DEFAULT_SHOW_FPS
 
 
 func save_settings() -> void:
@@ -49,6 +146,18 @@ func save_settings() -> void:
 	config.set_value(CONTROLS_SECTION, "taunt_hands", taunt_hands)
 	config.set_value(AUDIO_SECTION, "master_volume", master_volume)
 	config.set_value(AUDIO_SECTION, "sfx_volume", sfx_volume)
+
+	config.set_value(GRAPHICS_SECTION, "preset", graphics_preset)
+	config.set_value(GRAPHICS_SECTION, "render_scale", render_scale)
+	config.set_value(GRAPHICS_SECTION, "fsr_enabled", fsr_enabled)
+	config.set_value(GRAPHICS_SECTION, "shadow_quality", shadow_quality)
+	config.set_value(GRAPHICS_SECTION, "ssao_enabled", ssao_enabled)
+	config.set_value(GRAPHICS_SECTION, "ssil_enabled", ssil_enabled)
+	config.set_value(GRAPHICS_SECTION, "glow_enabled", glow_enabled)
+	config.set_value(GRAPHICS_SECTION, "secondary_shadows", secondary_shadows_enabled)
+	config.set_value(GRAPHICS_SECTION, "anti_aliasing", anti_aliasing)
+	config.set_value(GRAPHICS_SECTION, "max_fps", max_fps)
+	config.set_value(GRAPHICS_SECTION, "show_fps", show_fps)
 	config.save(SETTINGS_FILE_PATH)
 
 
@@ -83,13 +192,186 @@ func set_sfx_volume(new_vol: float) -> void:
 	settings_changed.emit()
 
 
+# --- Graphics Configuration API ---
+
+func apply_preset(preset_idx: int) -> void:
+	graphics_preset = preset_idx
+	match preset_idx:
+		GraphicsPreset.LOW:
+			render_scale = 0.75
+			fsr_enabled = true
+			shadow_quality = ShadowQuality.LOW
+			ssao_enabled = false
+			ssil_enabled = false
+			glow_enabled = false
+			secondary_shadows_enabled = false
+			anti_aliasing = AntiAliasing.FXAA
+		GraphicsPreset.MEDIUM:
+			render_scale = 0.85
+			fsr_enabled = true
+			shadow_quality = ShadowQuality.MEDIUM
+			ssao_enabled = true
+			ssil_enabled = false
+			glow_enabled = true
+			secondary_shadows_enabled = false
+			anti_aliasing = AntiAliasing.FXAA
+		GraphicsPreset.HIGH:
+			render_scale = 1.0
+			fsr_enabled = false
+			shadow_quality = ShadowQuality.HIGH
+			ssao_enabled = true
+			ssil_enabled = true
+			glow_enabled = true
+			secondary_shadows_enabled = true
+			anti_aliasing = AntiAliasing.MSAA_2X_FXAA
+		GraphicsPreset.CUSTOM:
+			pass
+	apply_graphics_settings()
+	save_settings()
+	settings_changed.emit()
+
+
+func set_render_scale(scale_val: float) -> void:
+	render_scale = clampf(scale_val, 0.5, 1.0)
+	fsr_enabled = render_scale < 0.999
+	_check_custom_preset()
+	apply_graphics_settings()
+	save_settings()
+	settings_changed.emit()
+
+
+func set_shadow_quality(quality: int) -> void:
+	shadow_quality = clampi(quality, 0, 3)
+	_check_custom_preset()
+	apply_graphics_settings()
+	save_settings()
+	settings_changed.emit()
+
+
+func set_ssao_enabled(enabled: bool) -> void:
+	ssao_enabled = enabled
+	_check_custom_preset()
+	apply_graphics_settings()
+	save_settings()
+	settings_changed.emit()
+
+
+func set_ssil_enabled(enabled: bool) -> void:
+	ssil_enabled = enabled
+	_check_custom_preset()
+	apply_graphics_settings()
+	save_settings()
+	settings_changed.emit()
+
+
+func set_glow_enabled(enabled: bool) -> void:
+	glow_enabled = enabled
+	_check_custom_preset()
+	apply_graphics_settings()
+	save_settings()
+	settings_changed.emit()
+
+
+func set_anti_aliasing(aa_mode: int) -> void:
+	anti_aliasing = clampi(aa_mode, 0, 3)
+	_check_custom_preset()
+	apply_graphics_settings()
+	save_settings()
+	settings_changed.emit()
+
+
+func set_max_fps(fps: int) -> void:
+	max_fps = fps
+	apply_graphics_settings()
+	save_settings()
+	settings_changed.emit()
+
+
+func set_show_fps(enabled: bool) -> void:
+	show_fps = enabled
+	if _fps_canvas_layer != null:
+		_fps_canvas_layer.visible = show_fps
+	save_settings()
+	settings_changed.emit()
+
+
+func _check_custom_preset() -> void:
+	# Check if current combination matches any preset exactly
+	if is_equal_approx(render_scale, 0.75) and fsr_enabled and shadow_quality == ShadowQuality.LOW and not ssao_enabled and not ssil_enabled and not glow_enabled and not secondary_shadows_enabled and anti_aliasing == AntiAliasing.FXAA:
+		graphics_preset = GraphicsPreset.LOW
+	elif is_equal_approx(render_scale, 0.85) and fsr_enabled and shadow_quality == ShadowQuality.MEDIUM and ssao_enabled and not ssil_enabled and glow_enabled and not secondary_shadows_enabled and anti_aliasing == AntiAliasing.FXAA:
+		graphics_preset = GraphicsPreset.MEDIUM
+	elif is_equal_approx(render_scale, 1.0) and not fsr_enabled and shadow_quality == ShadowQuality.HIGH and ssao_enabled and ssil_enabled and glow_enabled and secondary_shadows_enabled and anti_aliasing == AntiAliasing.MSAA_2X_FXAA:
+		graphics_preset = GraphicsPreset.HIGH
+	else:
+		graphics_preset = GraphicsPreset.CUSTOM
+
+
+func apply_graphics_settings() -> void:
+	var vp := get_viewport()
+	if vp != null:
+		if fsr_enabled and render_scale < 0.999:
+			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+			vp.scaling_3d_scale = render_scale
+			vp.fsr_sharpness = 0.2
+		else:
+			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+			vp.scaling_3d_scale = 1.0
+
+		match anti_aliasing:
+			AntiAliasing.DISABLED:
+				vp.msaa_3d = Viewport.MSAA_DISABLED
+				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+			AntiAliasing.FXAA:
+				vp.msaa_3d = Viewport.MSAA_DISABLED
+				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+			AntiAliasing.MSAA_2X:
+				vp.msaa_3d = Viewport.MSAA_2X
+				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+			AntiAliasing.MSAA_2X_FXAA:
+				vp.msaa_3d = Viewport.MSAA_2X
+				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+
+	match shadow_quality:
+		ShadowQuality.OFF:
+			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
+			RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
+		ShadowQuality.LOW:
+			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
+			RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
+		ShadowQuality.MEDIUM:
+			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+			RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+		ShadowQuality.HIGH:
+			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
+			RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
+
+	Engine.max_fps = max_fps
+	if _fps_canvas_layer != null:
+		_fps_canvas_layer.visible = show_fps
+	graphics_settings_changed.emit()
+
+
 func reset_to_defaults() -> void:
 	taunt_key = DEFAULT_KEY
 	taunt_hands = DEFAULT_HANDS
 	master_volume = DEFAULT_MASTER_VOLUME
 	sfx_volume = DEFAULT_SFX_VOLUME
+	graphics_preset = DEFAULT_GRAPHICS_PRESET
+	render_scale = DEFAULT_RENDER_SCALE
+	fsr_enabled = DEFAULT_FSR_ENABLED
+	shadow_quality = DEFAULT_SHADOW_QUALITY
+	ssao_enabled = DEFAULT_SSAO
+	ssil_enabled = DEFAULT_SSIL
+	glow_enabled = DEFAULT_GLOW
+	secondary_shadows_enabled = DEFAULT_SECONDARY_SHADOWS
+	anti_aliasing = DEFAULT_AA
+	max_fps = DEFAULT_MAX_FPS
+	show_fps = DEFAULT_SHOW_FPS
+
 	apply_input_mapping()
 	apply_audio_settings()
+	apply_graphics_settings()
 	save_settings()
 	settings_changed.emit()
 
@@ -139,3 +421,4 @@ func apply_audio_settings() -> void:
 		else:
 			AudioServer.set_bus_mute(sfx_idx, false)
 			AudioServer.set_bus_volume_db(sfx_idx, linear_to_db(sfx_volume))
+

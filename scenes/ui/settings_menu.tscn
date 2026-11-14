@@ -25,15 +25,15 @@ grow_vertical = 2
 
 [node name="SettingsPanel" type="PanelContainer" parent="Backdrop/CenterContainer"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(490, 380)
+custom_minimum_size = Vector2(560, 480)
 layout_mode = 2
 
 [node name="MarginContainer" type="MarginContainer" parent="Backdrop/CenterContainer/SettingsPanel"]
 layout_mode = 2
 theme_override_constants/margin_left = 22
-theme_override_constants/margin_top = 20
+theme_override_constants/margin_top = 18
 theme_override_constants/margin_right = 22
-theme_override_constants/margin_bottom = 20
+theme_override_constants/margin_bottom = 18
 
 [node name="VBoxContainer" type="VBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer"]
 layout_mode = 2
@@ -45,24 +45,39 @@ theme_override_colors/font_color = Color(0.95, 0.61, 0.2, 1)
 theme_override_font_sizes/font_size = 18
 text = "МЕНЮ / НАСТРОЙКИ"
 
-[node name="HSeparator1" type="HSeparator" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
+[node name="TabContainer" type="TabContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
 layout_mode = 2
+size_flags_vertical = 3
+current_tab = 0
 
-[node name="AudioSectionTitle" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
+[node name="TabGame" type="MarginContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="GameVBox" type="VBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="AudioSectionTitle" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.85, 0.88, 0.9, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 13
 text = "ГРОМКОСТЬ ЗВУКА:"
 
-[node name="MasterRow" type="HBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
+[node name="MasterRow" type="HBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox"]
 layout_mode = 2
 
-[node name="MasterLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/MasterRow"]
+[node name="MasterLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox/MasterRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Общая громкость:"
 
-[node name="MasterSlider" type="HSlider" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/MasterRow"]
+[node name="MasterSlider" type="HSlider" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox/MasterRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(170, 24)
 layout_mode = 2
@@ -72,22 +87,22 @@ max_value = 100.0
 step = 1.0
 value = 100.0
 
-[node name="MasterValLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/MasterRow"]
+[node name="MasterValLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox/MasterRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(46, 0)
 layout_mode = 2
 horizontal_alignment = 2
 text = "100%"
 
-[node name="SfxRow" type="HBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
+[node name="SfxRow" type="HBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox"]
 layout_mode = 2
 
-[node name="SfxLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/SfxRow"]
+[node name="SfxLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox/SfxRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Эффекты (выстрелы, шаги):"
 
-[node name="SfxSlider" type="HSlider" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/SfxRow"]
+[node name="SfxSlider" type="HSlider" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox/SfxRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(170, 24)
 layout_mode = 2
@@ -97,59 +112,200 @@ max_value = 100.0
 step = 1.0
 value = 100.0
 
-[node name="SfxValLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/SfxRow"]
+[node name="SfxValLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox/SfxRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(46, 0)
 layout_mode = 2
 horizontal_alignment = 2
 text = "100%"
 
-[node name="HSeparator2" type="HSeparator" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
+[node name="HSeparator1" type="HSeparator" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox"]
 layout_mode = 2
 
-[node name="SectionTitle" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
+[node name="SectionTitle" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.85, 0.88, 0.9, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 13
 text = "ДЕЙСТВИЕ НА F:"
 
-[node name="KeyRow" type="HBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
+[node name="KeyRow" type="HBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox"]
 layout_mode = 2
 
-[node name="KeyLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/KeyRow"]
+[node name="KeyLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox/KeyRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Клавиша действия:"
 
-[node name="KeyBindButton" type="Button" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/KeyRow"]
+[node name="KeyBindButton" type="Button" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox/KeyRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(180, 32)
 layout_mode = 2
 text = "[ F ]"
 
-[node name="HandsRow" type="HBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
+[node name="HandsRow" type="HBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox"]
 layout_mode = 2
 
-[node name="HandsLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/HandsRow"]
+[node name="HandsLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox/HandsRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Выбрать действие:"
 
-[node name="HandsOption" type="OptionButton" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/HandsRow"]
+[node name="HandsOption" type="OptionButton" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox/HandsRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(180, 32)
 layout_mode = 2
 
+[node name="HSeparator2" type="HSeparator" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox"]
+layout_mode = 2
+
+[node name="GameTitle" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.88, 0.9, 1)
+theme_override_font_sizes/font_size = 13
+text = "ИГРОВАЯ СЕССИЯ:"
+
+[node name="RestartRoundButton" type="Button" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 34)
+text = "Начать раунд заново"
+
+[node name="RestartHint" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Сбросить комнату и игроков. Настройки сохранятся."
+
+[node name="TabGraphics" type="MarginContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="GraphicsVBox" type="VBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PresetRow" type="HBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox"]
+layout_mode = 2
+
+[node name="PresetLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox/PresetRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Пресет качества:"
+
+[node name="PresetOption" type="OptionButton" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox/PresetRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(230, 30)
+layout_mode = 2
+
+[node name="ScaleRow" type="HBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox"]
+layout_mode = 2
+
+[node name="ScaleLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox/ScaleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Масштаб 3D (AMD FSR):"
+
+[node name="ScaleOption" type="OptionButton" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox/ScaleRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(230, 30)
+layout_mode = 2
+
+[node name="ShadowsRow" type="HBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox"]
+layout_mode = 2
+
+[node name="ShadowsLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox/ShadowsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Качество теней:"
+
+[node name="ShadowsOption" type="OptionButton" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox/ShadowsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(230, 30)
+layout_mode = 2
+
+[node name="AaRow" type="HBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox"]
+layout_mode = 2
+
+[node name="AaLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox/AaRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Сглаживание (Anti-Aliasing):"
+
+[node name="AntiAliasingOption" type="OptionButton" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox/AaRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(230, 30)
+layout_mode = 2
+
+[node name="EffectsLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.88, 0.9, 1)
+theme_override_font_sizes/font_size = 12
+text = "ДОПОЛНИТЕЛЬНЫЕ ЭФФЕКТЫ:"
+
+[node name="EffectsGrid" type="GridContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox"]
+layout_mode = 2
+columns = 2
+
+[node name="SsaoCheck" type="CheckBox" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox/EffectsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Затенение SSAO"
+
+[node name="SsilCheck" type="CheckBox" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox/EffectsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Непрямой свет SSIL"
+
+[node name="GlowCheck" type="CheckBox" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox/EffectsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Свечение Glow"
+
+[node name="SecondaryShadowsCheck" type="CheckBox" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox/EffectsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Доп. тени (Fill/Rim)"
+
+[node name="HSeparatorPerf" type="HSeparator" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox"]
+layout_mode = 2
+
+[node name="PerfRow" type="HBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox"]
+layout_mode = 2
+
+[node name="MaxFpsLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox/PerfRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Лимит FPS:"
+
+[node name="MaxFpsOption" type="OptionButton" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox/PerfRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(100, 30)
+layout_mode = 2
+
+[node name="ShowFpsCheck" type="CheckBox" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox/PerfRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Счетчик FPS"
+
 [node name="StatusLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(400, 34)
+custom_minimum_size = Vector2(400, 24)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.65, 0.7, 0.75, 1)
 theme_override_font_sizes/font_size = 12
 text = "Настройки сохраняются автоматически."
 autowrap_mode = 2
 
-[node name="HSeparator3" type="HSeparator" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
+[node name="HSeparatorBottom" type="HSeparator" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
 layout_mode = 2
 
 [node name="ActionsRow" type="HBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
@@ -170,25 +326,6 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(120, 32)
 layout_mode = 2
 text = "Закрыть"
-
-[node name="GameSeparator" type="HSeparator" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
-layout_mode = 2
-
-[node name="GameTitle" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
-layout_mode = 2
-text = "ИГРА"
-
-[node name="RestartRoundButton" type="Button" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
-unique_name_in_owner = true
-layout_mode = 2
-custom_minimum_size = Vector2(0, 36)
-text = "Начать заново"
-
-[node name="RestartHint" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 12
-text = "Сбросить комнату и игроков. Настройки сохранятся."
 
 [node name="RestartConfirmation" type="ConfirmationDialog" parent="."]
 title = "Начать заново?"
