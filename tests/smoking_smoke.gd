@@ -22,6 +22,7 @@ func _run() -> void:
 	for frame: int in 300:
 		await physics_frame
 	assert(npc_smoking._lower_weight < 0.01 and npc_smoking._ik.interpolation < 0.01, "Officer returns the cigar and releases his hand")
+	assert(officer_prop.smoke.emitting, "Living smoking NPC continues emitting smoke through the cycle")
 	assert(officer_prop.smoke.mesh is QuadMesh, "Smoke uses soft textured wisps rather than solid spheres")
 	assert(officer_prop.smoke.color_ramp.sample(0.2).r < 0.5, "Cigar smoke is darker gray")
 	var settings: Node = root.get_node("GameSettings")
@@ -39,10 +40,12 @@ func _run() -> void:
 	player._unhandled_input(f)
 	assert(player._smoke_state == SmokingVisual.MOUTH and visual._mouth.visible, "First F puts the joint in the mouth")
 	assert(visual._mouth.smoke.emitting and visual._view.visible, "Joint smoke and first-person mouth prop appear")
+	assert(visual._view.smoke.emitting, "Local character has camera-visible smoke")
 	assert(visual._mouth.smoke.color_ramp.sample(0.2).r > 0.85, "Joint smoke is pale white")
 	player._last_smoke_tap_ms = -1000
 	player._unhandled_input(f)
 	assert(player._smoke_state == SmokingVisual.HAND and visual._hand.visible, "Next F removes the joint to the hand")
+	assert(visual._hand.smoke.emitting and visual._view.smoke.emitting, "Held prop emits smoke externally and in first person")
 	player._unhandled_input(f)
 	player._unhandled_input(f)
 	assert(player._smoke_state == SmokingVisual.PINNED and visual._mouth.visible, "Double F leaves the joint in the mouth")

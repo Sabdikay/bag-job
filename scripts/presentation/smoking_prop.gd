@@ -53,8 +53,8 @@ func _ready() -> void:
 	add_child(tip)
 	smoke = CPUParticles3D.new()
 	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	smoke.amount = 42
-	smoke.lifetime = 2.4
+	smoke.amount = 26
+	smoke.lifetime = 2.8
 	smoke.emitting = false
 	smoke.direction = Vector3.UP
 	smoke.spread = 18.0
@@ -70,7 +70,7 @@ func _ready() -> void:
 	var fade := Gradient.new()
 	fade.offsets = PackedFloat32Array([0.0, 0.12, 0.55, 1.0])
 	var tint := Color(0.42, 0.43, 0.45) if cigar else Color(0.92, 0.94, 0.95)
-	fade.colors = PackedColorArray([Color(tint, 0), Color(tint, 0.24), Color(tint, 0.10), Color(tint, 0)])
+	fade.colors = PackedColorArray([Color(tint, 0), Color(tint, 0.38), Color(tint, 0.18), Color(tint, 0)])
 	smoke.color_ramp = fade
 	var expansion := Curve.new()
 	expansion.add_point(Vector2(0, 0.12))
@@ -80,7 +80,7 @@ func _ready() -> void:
 	smoke.local_coords = false
 	smoke.position.y = body.height
 	var puff := QuadMesh.new()
-	puff.size = Vector2(0.075, 0.12)
+	puff.size = Vector2(0.10, 0.12)
 	var puff_material := ShaderMaterial.new()
 	var shader := Shader.new()
 	shader.code = """shader_type spatial;
@@ -88,6 +88,8 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 uniform sampler2D wisp;
 uniform vec3 smoke_tint = vec3(0.9);
 void vertex() {
+ float angle = INSTANCE_CUSTOM.x;
+ VERTEX.xy = mat2(vec2(cos(angle), sin(angle)), vec2(-sin(angle), cos(angle))) * VERTEX.xy;
  vec3 scale = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
  MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * scale.x, INV_VIEW_MATRIX[1] * scale.y, INV_VIEW_MATRIX[2] * scale.z, MODEL_MATRIX[3]);
 }
@@ -140,10 +142,16 @@ static func _smoke_texture() -> Texture2D:
 	for y: int in 96:
 		for x: int in 96:
 			var uv := Vector2(x - 47.5, y - 47.5) / 47.5
-			var edge := pow(maxf(0.0, 1.0 - uv.length_squared()), 2.0)
-			var curl := sin(uv.y * 7.0 + noise.get_noise_2d(x, y) * 3.0) * 0.28
-			var strand := exp(-pow((uv.x - curl) * 3.0, 2.0))
-			var density := clampf(0.5 + noise.get_noise_2d(x, y), 0, 1)
-			image.set_pixel(x, y, Color(1, 1, 1, edge * strand * density))
+			# Rounded overlapping lobes keep a readable cartoon silhouette, with
+			# a soft curl and fine variation so repeated sprites do not look solid.
+			var puff_a := exp(-((uv - Vector2(-0.18, -0.12)) * 2.1).length_squared())
+			var puff_b := exp(-((uv - Vector2(0.24, 0.08)) * 2.7).length_squared())
+			var puff_c := exp(-((uv - Vector2(-0.04, 0.36)) * 3.2).length_squared())
+			var edge := 1.0 - smoothstep(0.65, 1.0, uv.length())
+			var curl := sin(uv.y * 5.0 + uv.x * 3.0) * 0.18
+			var strand := exp(-pow((uv.x - curl) * 4.0, 2.0)) * 0.18
+			var density := 0.8 + noise.get_noise_2d(x, y) * 0.2
+			var alpha := clampf((maxf(puff_a, maxf(puff_b, puff_c)) + strand) * edge * density, 0, 1)
+			image.set_pixel(x, y, Color(1, 1, 1, alpha))
 	_wisp_texture = ImageTexture.create_from_image(image)
 	return _wisp_texture

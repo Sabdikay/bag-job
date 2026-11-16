@@ -48,3 +48,8 @@ right arm, lower the cigar, pause, then return and release it. Death disables
 the arm IK and emission. The adjustable mouth anchor is inside the lip surface.
 Smoke uses rotating, expanding billboard wisps with a procedural feathered noise
 texture and lifetime opacity fade: pale white for joints and darker gray for cigars.
+
+Smoke styling uses soft overlapping round lobes mixed with a curled wisp,
+random rotation, gradual expansion and opacity fade. The same shared prop
+emits for the NPC, player world model and local camera view, including while
+held away from the lips. Joint smoke stays pale; cigar smoke stays darker gray.

@@ -35,6 +35,7 @@ func _run() -> void:
 				sent = true
 			elif host and guest._smoke_state == SmokingVisual.PINNED and not restarted:
 				_check(guest._smoking_visual._mouth.visible, "Host sees guest's pinned joint")
+				_check(guest._smoking_visual._mouth.smoke.emitting, "Host sees smoke emission on the guest model")
 				_check(world.restart_round(), "Host restarts the shared room")
 				restarted = true
 			elif world.round_generation == 1:
@@ -42,12 +43,12 @@ func _run() -> void:
 				if restart_ticks == 1:
 					_check(guest._smoke_state == SmokingVisual.OFF, "Restart clears guest smoke on both peers")
 				finished = true
-				if not host:
+				if host:
+					# Let the guest receive and acknowledge the reliable restart.
+					await create_timer(1.0).timeout
+				else:
 					await create_timer(0.5).timeout
 				break
-				# Keep the host alive long enough for the guest to process restart.
-				if restart_ticks > 180:
-					break
 		await create_timer(0.016).timeout
 	_check(finished, "Smoking network scenario completes")
 	settings.taunt_hands = original
