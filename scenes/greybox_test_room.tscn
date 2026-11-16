@@ -18,6 +18,8 @@
 [ext_resource type="PackedScene" path="res://lighting/room_reflection_probe.tscn" id="16_probe"]
 [ext_resource type="PackedScene" path="res://scenes/guard_combat_lab.tscn" id="17_guards"]
 
+[ext_resource type="Script" path="res://scripts/presentation/npc_smoking.gd" id="18_smoking"]
+
 [sub_resource type="BoxMesh" id="GuardDoorMesh"]
 size = Vector3(0.4, 3.6, 5.9)
 
@@ -851,6 +853,9 @@ interaction_crosshair = NodePath("../HUD/Overlay/Crosshair")
 
 [node name="Officer" parent="." unique_id=348798839 instance=ExtResource("3_officer")]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -2.2, 0, 6.7)
+
+[node name="Smoking" type="Node" parent="Officer"]
+script = ExtResource("18_smoking")
 
 [node name="SecurityGuard" parent="." unique_id=234012929 instance=ExtResource("4_security")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.4, 0, -5.3)

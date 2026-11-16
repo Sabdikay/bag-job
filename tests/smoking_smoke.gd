@@ -10,6 +10,20 @@ func _run() -> void:
 	root.add_child(world)
 	current_scene = world
 	world.play_offline()
+	var officer := world.get_node("Officer")
+	assert(officer.has_node("Smoking"), "First-room officer wears the cigar")
+	var officer_prop: SmokingProp = officer.get_node("Smoking")._prop
+	assert(officer_prop != null and officer_prop.kind == 1, "Officer cigar binds to his head")
+	var npc_smoking: Node = officer.get_node("Smoking")
+	assert(npc_smoking.mouth_position.z < 0.13, "Cigar mouth end penetrates the face surface instead of hovering outside")
+	for frame: int in 360:
+		await physics_frame
+	assert(npc_smoking._lower_weight > 0.95 and npc_smoking._ik.interpolation > 0.95, "Officer holds the cigar away from his mouth with the arm engaged")
+	for frame: int in 300:
+		await physics_frame
+	assert(npc_smoking._lower_weight < 0.01 and npc_smoking._ik.interpolation < 0.01, "Officer returns the cigar and releases his hand")
+	assert(officer_prop.smoke.mesh is QuadMesh, "Smoke uses soft textured wisps rather than solid spheres")
+	assert(officer_prop.smoke.color_ramp.sample(0.2).r < 0.5, "Cigar smoke is darker gray")
 	var settings: Node = root.get_node("GameSettings")
 	var original_selection: int = settings.taunt_hands
 	var menu := root.get_node("SettingsMenu")
@@ -25,6 +39,7 @@ func _run() -> void:
 	player._unhandled_input(f)
 	assert(player._smoke_state == SmokingVisual.MOUTH and visual._mouth.visible, "First F puts the joint in the mouth")
 	assert(visual._mouth.smoke.emitting and visual._view.visible, "Joint smoke and first-person mouth prop appear")
+	assert(visual._mouth.smoke.color_ramp.sample(0.2).r > 0.85, "Joint smoke is pale white")
 	player._last_smoke_tap_ms = -1000
 	player._unhandled_input(f)
 	assert(player._smoke_state == SmokingVisual.HAND and visual._hand.visible, "Next F removes the joint to the hand")
@@ -44,6 +59,13 @@ func _run() -> void:
 	settings.taunt_hands = 4
 	player._unhandled_input(f)
 	assert(player._smoke_kind == 4 and visual._mouth.visible and visual._mouth.kind == 1, "F selects the cigar asset")
+	for frame: int in 35:
+		await process_frame
+	assert(visual._view.transform.basis.y.z < -0.9, "Ember points away from the camera, not into the mouth")
+	assert(visual._view.position.distance_to(SmokingVisual.VIEW_MOUTH) < 0.001, "Mouth transition settles at the lips")
+	var ember := visual._view.get_node("Ember") as MeshInstance3D
+	assert(ember.position.y > 0.10, "Burning end is separated from the mouth origin")
+	assert((visual._view.transform * ember.position).z < visual._view.position.z, "Ember is farther from the eye than the mouth end")
 	player.restart_for_round(player.global_transform)
 	assert(player._smoke_state == SmokingVisual.OFF and not visual._mouth.visible, "Restart clears the smoking prop")
 	settings.taunt_hands = original_selection

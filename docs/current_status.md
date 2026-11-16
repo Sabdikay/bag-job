@@ -60,6 +60,9 @@ document assumes is present.
 - The F action selector includes joint and cigar smoking gestures, with
   hand/mouth placement, subtle smoke, double-tap mouth pinning and first-person
   visibility while shooting. See `SMOKING_PROPS.md` for controls and checks.
+  Smoking props now ease between hand and lips with the ember pointing outward;
+  the first-room officer periodically takes his cigar out and returns it using
+  right-arm IK. Joint/cigar smoke uses pale/dark textured wisps.
 - The diamond can be picked up, carried physically, dropped, thrown and
   recovered if lost.
 - The oversized safe has two interactable handles, collision-aware scripted

@@ -1,6 +1,6 @@
 class_name SmokingProp
 extends Node3D
-## Reusable small prop: paper joint or wrapped tobacco cigar.
+## Origin is the unlit mouth end; +Y runs toward the ember.
 
 @export_enum("Joint", "Cigar") var kind: int = 0
 static var _fiber_textures: Dictionary = {}
@@ -19,6 +19,7 @@ func _ready() -> void:
 	body.height = 0.105 if cigar else 0.09
 	body.radial_segments = 12
 	var body_mesh := MeshInstance3D.new()
+	body_mesh.position.y = body.height * 0.5
 	body_mesh.mesh = body
 	body_mesh.material_override = paper
 	add_child(body_mesh)
@@ -34,7 +35,7 @@ func _ready() -> void:
 		band_material.albedo_color = Color(0.41, 0.17, 0.09)
 		band_material.roughness = 0.68
 		band_mesh.material_override = band_material
-		band_mesh.position.y = -0.025
+		band_mesh.position.y = 0.0275
 		add_child(band_mesh)
 	var ember := SphereMesh.new()
 	ember.radius = 0.0105 if cigar else 0.0045
@@ -47,29 +48,57 @@ func _ready() -> void:
 	ember_material.emission = Color(0.8, 0.18, 0.03)
 	ember_material.emission_energy_multiplier = 0.5
 	tip.material_override = ember_material
-	tip.position.y = body.height * 0.5
+	tip.name = "Ember"
+	tip.position.y = body.height
 	add_child(tip)
 	smoke = CPUParticles3D.new()
-	smoke.amount = 9
-	smoke.lifetime = 1.0
+	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	smoke.amount = 42
+	smoke.lifetime = 2.4
 	smoke.emitting = false
 	smoke.direction = Vector3.UP
-	smoke.spread = 20.0
-	smoke.gravity = Vector3(0.0, 0.11, 0.0)
-	smoke.initial_velocity_min = 0.05
-	smoke.initial_velocity_max = 0.10
-	smoke.scale_amount_min = 0.22
-	smoke.scale_amount_max = 0.55
-	smoke.color = Color(0.72, 0.75, 0.76, 0.14)
+	smoke.spread = 18.0
+	smoke.gravity = Vector3(0.018, 0.065, 0.0)
+	smoke.initial_velocity_min = 0.018
+	smoke.initial_velocity_max = 0.035
+	smoke.scale_amount_min = 0.35
+	smoke.scale_amount_max = 0.7
+	smoke.angle_min = -180.0
+	smoke.angle_max = 180.0
+	smoke.angular_velocity_min = -25.0
+	smoke.angular_velocity_max = 25.0
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.12, 0.55, 1.0])
+	var tint := Color(0.42, 0.43, 0.45) if cigar else Color(0.92, 0.94, 0.95)
+	fade.colors = PackedColorArray([Color(tint, 0), Color(tint, 0.24), Color(tint, 0.10), Color(tint, 0)])
+	smoke.color_ramp = fade
+	var expansion := Curve.new()
+	expansion.add_point(Vector2(0, 0.12))
+	expansion.add_point(Vector2(0.45, 0.55))
+	expansion.add_point(Vector2(1, 1))
+	smoke.scale_amount_curve = expansion
 	smoke.local_coords = false
-	smoke.position.y = body.height * 0.5
-	var puff := SphereMesh.new()
-	puff.radius = 0.012
-	puff.height = 0.024
-	var puff_material := StandardMaterial3D.new()
-	puff_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	puff_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	puff_material.albedo_color = Color(0.8, 0.83, 0.85, 0.14)
+	smoke.position.y = body.height
+	var puff := QuadMesh.new()
+	puff.size = Vector2(0.075, 0.12)
+	var puff_material := ShaderMaterial.new()
+	var shader := Shader.new()
+	shader.code = """shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+uniform sampler2D wisp;
+uniform vec3 smoke_tint = vec3(0.9);
+void vertex() {
+ vec3 scale = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
+ MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * scale.x, INV_VIEW_MATRIX[1] * scale.y, INV_VIEW_MATRIX[2] * scale.z, MODEL_MATRIX[3]);
+}
+void fragment() {
+ ALBEDO = smoke_tint;
+ ALPHA = texture(wisp, UV).a * COLOR.a;
+}
+"""
+	puff_material.shader = shader
+	puff_material.set_shader_parameter("wisp", _smoke_texture())
+	puff_material.set_shader_parameter("smoke_tint", Vector3(tint.r, tint.g, tint.b))
 	puff.material = puff_material
 	smoke.mesh = puff
 	add_child(smoke)
@@ -95,3 +124,26 @@ static func _fiber_texture(prop_kind: int) -> Texture2D:
 	var texture := ImageTexture.create_from_image(image)
 	_fiber_textures[prop_kind] = texture
 	return texture
+
+
+static var _wisp_texture: Texture2D
+
+
+static func _smoke_texture() -> Texture2D:
+	if _wisp_texture != null:
+		return _wisp_texture
+	var image := Image.create(96, 96, false, Image.FORMAT_RGBA8)
+	var noise := FastNoiseLite.new()
+	noise.seed = 152
+	noise.frequency = 0.065
+	noise.fractal_octaves = 4
+	for y: int in 96:
+		for x: int in 96:
+			var uv := Vector2(x - 47.5, y - 47.5) / 47.5
+			var edge := pow(maxf(0.0, 1.0 - uv.length_squared()), 2.0)
+			var curl := sin(uv.y * 7.0 + noise.get_noise_2d(x, y) * 3.0) * 0.28
+			var strand := exp(-pow((uv.x - curl) * 3.0, 2.0))
+			var density := clampf(0.5 + noise.get_noise_2d(x, y), 0, 1)
+			image.set_pixel(x, y, Color(1, 1, 1, edge * strand * density))
+	_wisp_texture = ImageTexture.create_from_image(image)
+	return _wisp_texture

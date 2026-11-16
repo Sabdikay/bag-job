@@ -37,3 +37,14 @@ For local ENet, run `smoking_network_smoke.gd` in two processes with
 `-- --smoke-host` and `-- --smoke-client` respectively (port 17947). On two
 packaged machines, check both prop types from front and profile, smoke size,
 shooting with a prop in the mouth, guest visibility and round restart.
+
+The prop origin is the unlit lip end, with the ember along local +Y. Camera
+placement points that axis forward and slightly down; hand/mouth changes ease
+over 0.48 seconds. The first-room officer wears a head-attached cigar through
+`npc_smoking.gd`; its smoke stops on death/knockout and returns after reset.
+
+The officer uses a 12-second cosmetic cycle: rest at the lips, reach with the
+right arm, lower the cigar, pause, then return and release it. Death disables
+the arm IK and emission. The adjustable mouth anchor is inside the lip surface.
+Smoke uses rotating, expanding billboard wisps with a procedural feathered noise
+texture and lifetime opacity fade: pale white for joints and darker gray for cigars.

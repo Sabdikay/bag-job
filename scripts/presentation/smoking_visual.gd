@@ -17,6 +17,10 @@ var _hand_attachment: BoneAttachment3D
 var _camera: Camera3D
 var _kind: int = 0
 var _state: int = OFF
+var _motion: Tween
+var _mouth_weight: float = 0.0
+const VIEW_MOUTH := Vector3(0.025, -0.065, -0.07)
+const VIEW_HAND := Vector3(0.24, -0.26, -0.43)
 
 
 func setup(skeleton: Skeleton3D, camera: Camera3D) -> void:
@@ -43,10 +47,11 @@ func show_state(kind: int, state: int) -> void:
 			_head_attachment.add_child(_mouth)
 			_hand_attachment.add_child(_hand)
 			_camera.add_child(_view)
-			_mouth.position = Vector3(0.0, 0.06, 0.14)
-			_mouth.rotation_degrees.x = 75.0
+			_mouth.position = Vector3(0.025, 0.06, 0.14)
+			_mouth.rotation_degrees.x = 100.0
 			_hand.position = Vector3(0.0, 0.05, 0.0)
 			_hand.rotation_degrees = Vector3(0.0, 0.0, 70.0)
+	var previous_state := _state
 	_state = state
 	if _mouth == null:
 		return
@@ -54,14 +59,39 @@ func show_state(kind: int, state: int) -> void:
 	_mouth.visible = in_mouth
 	_hand.visible = state == HAND
 	_view.visible = _camera.current and state != OFF
-	_view.position = Vector3(-0.035, -0.21, -0.38) if in_mouth else Vector3(0.24, -0.26, -0.43)
-	_view.rotation_degrees = Vector3(75, 0, 0) if in_mouth else Vector3(0, 0, 70)
+	if _motion != null and _motion.is_valid():
+		_motion.kill()
+	var target_position := VIEW_MOUTH if in_mouth else VIEW_HAND
+	# Camera looks down -Z: the burning +Y end must point away from the face.
+	var target_rotation := Vector3(-100, -8, -8) if in_mouth else Vector3(-30, 0, -55)
+	if state == OFF:
+		_view.position = VIEW_HAND
+		_view.rotation_degrees = Vector3(-30, 0, -55)
+	elif previous_state != state:
+		if previous_state == OFF:
+			_view.position = VIEW_HAND
+			_view.rotation_degrees = Vector3(-30, 0, -55)
+		_motion = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_motion.tween_property(_view, "position", target_position, 0.48)
+		_motion.tween_property(_view, "rotation_degrees", target_rotation, 0.48)
+		_motion.tween_property(self, "_mouth_weight", 1.0 if in_mouth else 0.0, 0.48)
 	_mouth.set_lit(in_mouth)
 	_hand.set_lit(state == HAND)
 	_view.set_lit(_view.visible)
 
 
+func _process(_delta: float) -> void:
+	if _mouth == null or _state == OFF:
+		return
+	var mouth_pose := Transform3D(Basis.from_euler(Vector3(deg_to_rad(100), 0, 0)), Vector3(0.025, 0.06, 0.14))
+	var hand_pose := Transform3D(Basis.from_euler(Vector3(0, 0, deg_to_rad(70))), Vector3(0, 0.05, 0))
+	var pose := (_hand_attachment.global_transform * hand_pose).interpolate_with(_head_attachment.global_transform * mouth_pose, _mouth_weight)
+	_mouth.global_transform = pose
+	_hand.global_transform = pose
+
+
 func reset() -> void:
+	_mouth_weight = 0.0
 	show_state(_kind, OFF)
 
 
