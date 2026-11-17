@@ -17,19 +17,19 @@ const DEFAULT_SFX_VOLUME: float = 1.0
 # Graphics Enums
 enum GraphicsPreset { LOW, MEDIUM, HIGH, CUSTOM }
 enum ShadowQuality { OFF, LOW, MEDIUM, HIGH }
-enum AntiAliasing { DISABLED, FXAA, MSAA_2X, MSAA_2X_FXAA }
+enum AntiAliasing { DISABLED, FXAA, MSAA_2X, MSAA_2X_FXAA, TAA, TAA_FXAA }
 
-# Graphics Defaults (Defaulting to MEDIUM for smooth 60 FPS on laptops/integrated GPUs)
-const DEFAULT_GRAPHICS_PRESET: int = GraphicsPreset.MEDIUM
-const DEFAULT_RENDER_SCALE: float = 0.85
-const DEFAULT_FSR_ENABLED: bool = true
-const DEFAULT_SHADOW_QUALITY: int = ShadowQuality.MEDIUM
+# Graphics Defaults (Defaulting to HIGH for clean, native, artifact-free visuals)
+const DEFAULT_GRAPHICS_PRESET: int = GraphicsPreset.HIGH
+const DEFAULT_RENDER_SCALE: float = 1.0
+const DEFAULT_FSR_ENABLED: bool = false
+const DEFAULT_SHADOW_QUALITY: int = ShadowQuality.HIGH
 const DEFAULT_SSAO: bool = true
-const DEFAULT_SSIL: bool = false
+const DEFAULT_SSIL: bool = true
 const DEFAULT_GLOW: bool = true
-const DEFAULT_SECONDARY_SHADOWS: bool = false
-const DEFAULT_AA: int = AntiAliasing.FXAA
-const DEFAULT_MAX_FPS: int = 60
+const DEFAULT_SECONDARY_SHADOWS: bool = true
+const DEFAULT_AA: int = AntiAliasing.TAA_FXAA
+const DEFAULT_MAX_FPS: int = 0
 const DEFAULT_SHOW_FPS: bool = false
 
 # Current settings - Controls & Audio
@@ -119,7 +119,7 @@ func load_settings() -> void:
 		ssil_enabled = bool(config.get_value(GRAPHICS_SECTION, "ssil_enabled", DEFAULT_SSIL))
 		glow_enabled = bool(config.get_value(GRAPHICS_SECTION, "glow_enabled", DEFAULT_GLOW))
 		secondary_shadows_enabled = bool(config.get_value(GRAPHICS_SECTION, "secondary_shadows", DEFAULT_SECONDARY_SHADOWS))
-		anti_aliasing = clampi(int(config.get_value(GRAPHICS_SECTION, "anti_aliasing", DEFAULT_AA)), 0, 3)
+		anti_aliasing = clampi(int(config.get_value(GRAPHICS_SECTION, "anti_aliasing", DEFAULT_AA)), 0, AntiAliasing.TAA_FXAA)
 		max_fps = int(config.get_value(GRAPHICS_SECTION, "max_fps", DEFAULT_MAX_FPS))
 		show_fps = bool(config.get_value(GRAPHICS_SECTION, "show_fps", DEFAULT_SHOW_FPS))
 	else:
@@ -223,7 +223,7 @@ func apply_preset(preset_idx: int) -> void:
 			ssil_enabled = true
 			glow_enabled = true
 			secondary_shadows_enabled = true
-			anti_aliasing = AntiAliasing.MSAA_2X_FXAA
+			anti_aliasing = AntiAliasing.TAA_FXAA
 		GraphicsPreset.CUSTOM:
 			pass
 	apply_graphics_settings()
@@ -231,9 +231,9 @@ func apply_preset(preset_idx: int) -> void:
 	settings_changed.emit()
 
 
-func set_render_scale(scale_val: float) -> void:
+func set_render_scale(scale_val: float, use_fsr: bool = false) -> void:
 	render_scale = clampf(scale_val, 0.5, 1.0)
-	fsr_enabled = render_scale < 0.999
+	fsr_enabled = (use_fsr and render_scale < 0.999) if use_fsr else (render_scale < 0.999)
 	_check_custom_preset()
 	apply_graphics_settings()
 	save_settings()
@@ -301,7 +301,7 @@ func _check_custom_preset() -> void:
 		graphics_preset = GraphicsPreset.LOW
 	elif is_equal_approx(render_scale, 0.85) and fsr_enabled and shadow_quality == ShadowQuality.MEDIUM and ssao_enabled and not ssil_enabled and glow_enabled and not secondary_shadows_enabled and anti_aliasing == AntiAliasing.FXAA:
 		graphics_preset = GraphicsPreset.MEDIUM
-	elif is_equal_approx(render_scale, 1.0) and not fsr_enabled and shadow_quality == ShadowQuality.HIGH and ssao_enabled and ssil_enabled and glow_enabled and secondary_shadows_enabled and anti_aliasing == AntiAliasing.MSAA_2X_FXAA:
+	elif is_equal_approx(render_scale, 1.0) and not fsr_enabled and shadow_quality == ShadowQuality.HIGH and ssao_enabled and ssil_enabled and glow_enabled and secondary_shadows_enabled and (anti_aliasing == AntiAliasing.TAA_FXAA or anti_aliasing == AntiAliasing.MSAA_2X_FXAA or anti_aliasing == AntiAliasing.TAA):
 		graphics_preset = GraphicsPreset.HIGH
 	else:
 		graphics_preset = GraphicsPreset.CUSTOM
@@ -313,23 +313,35 @@ func apply_graphics_settings() -> void:
 		if fsr_enabled and render_scale < 0.999:
 			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 			vp.scaling_3d_scale = render_scale
-			vp.fsr_sharpness = 0.2
+			vp.fsr_sharpness = 0.5
 		else:
 			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 			vp.scaling_3d_scale = 1.0
 
 		match anti_aliasing:
 			AntiAliasing.DISABLED:
+				vp.use_taa = false
 				vp.msaa_3d = Viewport.MSAA_DISABLED
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 			AntiAliasing.FXAA:
+				vp.use_taa = false
 				vp.msaa_3d = Viewport.MSAA_DISABLED
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 			AntiAliasing.MSAA_2X:
+				vp.use_taa = false
 				vp.msaa_3d = Viewport.MSAA_2X
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 			AntiAliasing.MSAA_2X_FXAA:
+				vp.use_taa = false
 				vp.msaa_3d = Viewport.MSAA_2X
+				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+			AntiAliasing.TAA:
+				vp.use_taa = true
+				vp.msaa_3d = Viewport.MSAA_DISABLED
+				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+			AntiAliasing.TAA_FXAA:
+				vp.use_taa = true
+				vp.msaa_3d = Viewport.MSAA_DISABLED
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 
 	match shadow_quality:
@@ -340,11 +352,21 @@ func apply_graphics_settings() -> void:
 			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
 			RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
 		ShadowQuality.MEDIUM:
-			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
-			RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
+			RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
 		ShadowQuality.HIGH:
-			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
-			RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
+			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
+			RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
+
+	if shadow_quality >= ShadowQuality.HIGH or graphics_preset == GraphicsPreset.HIGH:
+		RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_HIGH, false, 0.5, 4, 50.0, 300.0)
+		RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_HIGH, false, 0.5, 4, 50.0, 300.0)
+	elif shadow_quality >= ShadowQuality.MEDIUM:
+		RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_MEDIUM, false, 0.5, 3, 50.0, 300.0)
+		RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_MEDIUM, false, 0.5, 3, 50.0, 300.0)
+	else:
+		RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_LOW, true, 0.5, 2, 50.0, 300.0)
+		RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_LOW, true, 0.5, 2, 50.0, 300.0)
 
 	Engine.max_fps = max_fps
 	if _fps_canvas_layer != null:

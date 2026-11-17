@@ -115,6 +115,12 @@ lights_and_shadows/positional_shadow/soft_shadow_filter_quality=4
 anti_aliasing/quality/msaa_3d=2
 anti_aliasing/quality/screen_space_aa=1
 environment/defaults/default_environment="res://lighting/studio_environment.tres"
+environment/ssao/quality=3
+environment/ssao/half_size=false
+environment/ssao/blur_passes=4
+environment/ssil/quality=3
+environment/ssil/half_size=false
+environment/ssil/blur_passes=4
 
 [steam]
 

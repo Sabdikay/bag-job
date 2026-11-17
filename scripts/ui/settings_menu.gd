@@ -83,9 +83,11 @@ func _setup_graphics_options() -> void:
 
 	_aa_option.clear()
 	_aa_option.add_item("Выключено", 0)
-	_aa_option.add_item("FXAA (Рекомендуется)", 1)
-	_aa_option.add_item("MSAA 2x", 2)
+	_aa_option.add_item("FXAA (Быстрое)", 1)
+	_aa_option.add_item("MSAA 2x (Геометрия)", 2)
 	_aa_option.add_item("MSAA 2x + FXAA", 3)
+	_aa_option.add_item("TAA (Без шума и сетки)", 4)
+	_aa_option.add_item("TAA + FXAA (Максимальное)", 5)
 
 	_max_fps_option.clear()
 	_max_fps_option.add_item("30 FPS", 30)

@@ -42,6 +42,15 @@ func _run() -> void:
 	_check(settings.ssao_enabled == true, "HIGH SSAO enabled")
 	_check(settings.ssil_enabled == true, "HIGH SSIL enabled")
 	_check(settings.secondary_shadows_enabled == true, "HIGH secondary shadows enabled")
+	_check(settings.anti_aliasing == 5, "HIGH anti-aliasing is TAA_FXAA")
+
+	# Test set_render_scale with 2 arguments (from UI dropdown) and 1 argument
+	settings.set_render_scale(0.85, true)
+	_check(is_equal_approx(settings.render_scale, 0.85), "set_render_scale with 2 args")
+	_check(settings.fsr_enabled == true, "fsr enabled when scale < 1.0")
+	settings.set_render_scale(1.0)
+	_check(is_equal_approx(settings.render_scale, 1.0), "set_render_scale with 1 arg")
+	_check(settings.fsr_enabled == false, "fsr disabled when scale is 1.0")
 
 	# Test MEDIUM preset
 	settings.apply_preset(1) # MEDIUM
@@ -87,7 +96,7 @@ func _run() -> void:
 	_check(preset_option != null and preset_option.item_count == 4, "PresetOption populated")
 	_check(scale_option != null and scale_option.item_count == 5, "ScaleOption populated")
 	_check(shadows_option != null and shadows_option.item_count == 4, "ShadowsOption populated")
-	_check(aa_option != null and aa_option.item_count == 4, "AntiAliasingOption populated")
+	_check(aa_option != null and aa_option.item_count == 6, "AntiAliasingOption populated")
 	_check(ssao_check != null, "SsaoCheck exists")
 	_check(ssil_check != null, "SsilCheck exists")
 
