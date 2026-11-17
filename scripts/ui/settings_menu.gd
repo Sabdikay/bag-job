@@ -38,6 +38,7 @@ const TEST_ROOMS := [
 @onready var _max_fps_option: OptionButton = %MaxFpsOption
 @onready var _show_fps_check: CheckBox = %ShowFpsCheck
 
+var _session_button: Button
 var _is_listening_key: bool = false
 var _previous_mouse_mode: Input.MouseMode = Input.MOUSE_MODE_VISIBLE
 var _return_scene: String = TEST_ROOMS[0]
@@ -56,6 +57,15 @@ func _ready() -> void:
 	_setup_hands_options()
 	_setup_graphics_options()
 	_connect_signals()
+	_session_button = Button.new()
+	_session_button.text = "Lobby / Multiplayer"
+	_travel_button.get_parent().add_child(_session_button)
+	_session_button.pressed.connect(func() -> void:
+		var world := get_tree().current_scene as NetworkWorld
+		if world != null:
+			close_settings()
+			world._show_session_menu()
+	)
 	_refresh_ui()
 	if _settings != null:
 		_settings.settings_changed.connect(_refresh_ui)
@@ -383,6 +393,7 @@ func _input(event: InputEvent) -> void:
 
 func _process(_delta: float) -> void:
 	if visible and not _loading:
+		_session_button.visible = get_tree().current_scene is NetworkWorld
 		_refresh_restart()
 
 

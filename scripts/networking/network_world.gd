@@ -11,6 +11,7 @@ const CHAT_ROOM_ENTER_SUCCESS: int = 1
 const RESULT_OK: int = 1
 const DEFAULT_PORT: int = 7777
 
+@export var start_offline: bool = false
 @export var player_scene: PackedScene
 @export var spawn_paths: Array[NodePath] = []
 
@@ -29,6 +30,7 @@ var _peer_players: Dictionary = {}
 var _lobby_results: Array[int] = []
 var round_generation: int = 0
 var _restart_pending: bool = false
+var _initial_choice_pending: bool = true
 static var _steam_initialized: bool = false
 
 
@@ -42,7 +44,16 @@ func _ready() -> void:
 	_connect_menu_signals()
 	_initialize_steam()
 	if not _process_command_line_args():
-		call_deferred("_show_session_menu")
+		call_deferred("_start_initial_session")
+
+
+func _start_initial_session() -> void:
+	if not _initial_choice_pending:
+		return
+	if start_offline:
+		play_offline()
+	else:
+		_show_session_menu()
 
 
 func _bind_prop_replication() -> void:
@@ -231,6 +242,7 @@ func invite_friends() -> void:
 
 
 func leave_session(restore_weapons: bool = true) -> void:
+	_initial_choice_pending = false
 	if restore_weapons:
 		for stand in _weapon_stands:
 			if is_instance_valid(stand):
@@ -300,6 +312,9 @@ func _connect_menu_signals() -> void:
 		_menu.connect("lan_host_requested", host_enet)
 	if _menu.has_signal("lan_join_requested"):
 		_menu.connect("lan_join_requested", _on_lan_join_requested)
+	var session_button := get_node_or_null("HUD/Overlay/SessionButton") as Button
+	if session_button != null:
+		session_button.pressed.connect(_show_session_menu)
 	var hud_settings_btn := get_node_or_null("HUD/Overlay/SettingsButton") as Button
 	if hud_settings_btn:
 		hud_settings_btn.pressed.connect(func() -> void:

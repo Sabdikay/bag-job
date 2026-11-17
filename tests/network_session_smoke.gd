@@ -15,12 +15,18 @@ func _run() -> void:
 		return
 	var world: NetworkWorld = scene.instantiate() as NetworkWorld
 	root.add_child(world)
+	current_scene = world
 	await process_frame
 	_check(NetworkWorld.MAX_PLAYERS == 4, "Session capacity is four peers")
 	_check(world.player_scene != null, "Remote player scene is configured")
 	_check(world.spawn_paths.size() >= 2, "At least two player spawns are configured")
 	_check(world.has_node("ConnectionMenu"), "Session menu is present")
-	_check(world.is_waiting_for_session_choice(), "The initial session menu blocks gameplay input")
+	_check(not world.is_waiting_for_session_choice(), "First room starts playable in offline mode")
+	var settings := root.get_node("SettingsMenu")
+	settings.open_settings()
+	settings._session_button.pressed.emit()
+	_check(not settings.visible, "Opening the lobby closes settings")
+	_check(world.is_waiting_for_session_choice(), "Lobby button opens the session menu")
 	_check(world.has_node("TestPlayer/NetworkTransform"), "Host player transform replication is configured")
 	_check(world.get_node("TestPlayer/NetworkTransform").get_multiplayer_authority() == 1, "Host owns player replication")
 	_check(world.has_node("Props/Safe/NetworkState"), "Safe transform replication is configured")

@@ -76,7 +76,8 @@ it down. The cases are arranged in rows and each can be moved separately.
 A resting case stays in place when its glazing breaks. Shop furniture uses
 the two-handed grip and weight rules shared with Test Room.
 Furniture uses the existing physical carry slot with an upright
-floor-level hold point. The greybox remains the default scene and the current
+floor-level hold point. The greybox remains the default scene, starts offline with captured input,
+and exposes session selection through the Lobby button in the HUD and settings. The current
 Steam lobby stays in Test Room.
 
 Auirel's architecture and world collision use the enlarged 99.6 × 60 m
@@ -192,3 +193,9 @@ UI reads state and sends intent. Networking transports intent and authoritative 
 ## Performance posture
 
 Target modest Windows PCs first. Use simple collision, measured physics rates and bounded spawned objects. Desktop rendering uses Forward+ for studio lighting; Mobile and Compatibility are reduced-feature options (see `decisions/ADR-002-studio-rendering.md`). Profile before optimizing and record the tested hardware alongside performance claims.
+
+`scenes/main.tscn` is a compatibility entry point that instances the playable
+greybox room. Running it with F6 uses the same player/session setup as F5;
+it no longer composes the obsolete player and unconnected connection menu.
+Shared guard navigation parses after a frame boundary and bakes asynchronously,
+keeping startup out of deferred progress-dialog callbacks.

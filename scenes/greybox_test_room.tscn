@@ -23,6 +23,8 @@
 
 [ext_resource type="PackedScene" path="res://scenes/characters/bouncer.tscn" id="19_bouncer"]
 
+[ext_resource type="PackedScene" path="res://scenes/characters/sales_assistant.tscn" id="20_assistant"]
+
 [sub_resource type="BoxMesh" id="GuardDoorMesh"]
 size = Vector3(0.4, 3.6, 5.9)
 
@@ -221,6 +223,7 @@ size = Vector3(0.45, 0.5, 0.45)
 [node name="GreyboxTestRoom" type="Node3D" unique_id=1756525207]
 script = ExtResource("9_network")
 player_scene = ExtResource("1_player")
+start_offline = true
 spawn_paths = [NodePath("PlayerSpawn"), NodePath("PartnerSpawn")]
 
 [node name="GameLighting" parent="." instance=ExtResource("15_lighting")]
@@ -854,7 +857,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 7.5)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.05, 7.5)
 
 [node name="TestPlayer" parent="." unique_id=2045697598 node_paths=PackedStringArray("interaction_crosshair") instance=ExtResource("1_player")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.30816188, 0.39926654, 7.199453)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 7.5)
 interaction_crosshair = NodePath("../HUD/Overlay/Crosshair")
 
 [node name="Officer" parent="." unique_id=348798839 instance=ExtResource("3_officer")]
@@ -868,6 +871,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.4, 0, -5.3)
 
 [node name="Bouncer" parent="." instance=ExtResource("19_bouncer")]
 position = Vector3(5.5, 0, 8.9)
+
+[node name="SalesAssistant" parent="." instance=ExtResource("20_assistant")]
+position = Vector3(8.5, 0, 4.5)
+rotation = Vector3(0, -1.5707963, 0)
 
 [node name="OverviewCamera" type="Camera3D" parent="." unique_id=1603000625]
 transform = Transform3D(0.73981565, -0.42305797, 0.5231584, 0, 0.7775727, 0.628793, -0.6728096, -0.46519092, 0.57526046, 20, 25, 22)
@@ -1011,3 +1018,16 @@ offset_right = -360.0
 offset_bottom = 58.0
 grow_horizontal = 0
 text = "⚙ Settings"
+
+
+[node name="SessionButton" type="Button" parent="HUD/Overlay"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -590.0
+offset_top = 26.0
+offset_right = -480.0
+offset_bottom = 58.0
+grow_horizontal = 0
+text = "Lobby"

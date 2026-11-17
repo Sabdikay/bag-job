@@ -28,7 +28,12 @@ document assumes is present.
   grip aim no longer feeds back from the moved muzzle. Draw and grip stability
   have a dedicated regression test.
 
-- The Godot project boots into the greybox showroom.
+- Both F5 and the legacy `scenes/main.tscn` F6 entry point start the same playable room.
+- The Godot project boots directly into playable offline Test Room at its
+  authored player spawn. Lobby in the HUD or Esc settings reopens session selection.
+- Sales Assistant stands in the eastern aisle of Test Room with her imported
+  idle, shared humanoid hit detection, death physics and restart contract.
+  Her reusable scene is `scenes/characters/sales_assistant.tscn`.
 - The Bouncer character patrols the front aisle using the shared NPC controller,
   mesh-fitted hitboxes, ragdoll death and round reset. Its reusable scene is
   `scenes/characters/bouncer.tscn`; `bouncer_smoke.gd` checks the room integration.
@@ -139,8 +144,8 @@ document assumes is present.
 ## Current risks
 
 - M0 clean-clone verification is not recorded for all three developers.
-- `scenes/greybox_test_room.tscn` is the active vertical slice while the older
-  `scenes/main.tscn` and `scenes/levels/test_room.tscn` path still exists.
+- `scenes/greybox_test_room.tscn` is the active vertical slice; `scenes/main.tscn`
+  aliases it. The old `scenes/levels/test_room.tscn` remains a non-playable room component.
 - Unarmed and carry actions still use the full-body player mesh in first
   person, which can cause visual artifacts at extreme camera pitch.
 - Steam behavior remains unverified on two real accounts/machines. The local

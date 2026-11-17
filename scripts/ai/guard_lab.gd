@@ -37,12 +37,12 @@ func _ready() -> void:
 		# opening. An annex-only mesh made guards stop at the doorway.
 		region.top_level = true
 		region.global_transform = Transform3D.IDENTITY
-		_bake_shared_navigation.call_deferred(region)
+		_bake_shared_navigation(region)
 	else:
 		for child: Node in get_children():
 			if child is StaticBody3D:
 				child.reparent(region)
-		region.bake_navigation_mesh(false)
+		region.bake_navigation_mesh(true)
 	for point: Vector3 in [Vector3(-6, 0, -5.2), Vector3(-7.6, 0, -3), Vector3(6, 0, 0.8), Vector3(7.6, 0, 3)]:
 		var marker := Marker3D.new()
 		marker.position = point
@@ -51,9 +51,14 @@ func _ready() -> void:
 	_setup_actors.call_deferred()
 
 func _bake_shared_navigation(region: NavigationRegion3D) -> void:
+	# Parsing may use an editor progress task; never start it during a deferred
+	# message-queue flush. Baking runs on a worker so room input stays responsive.
+	await get_tree().process_frame
+	if not is_instance_valid(region) or not is_inside_tree():
+		return
 	var source := NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(region.navigation_mesh, source, get_tree().current_scene)
-	NavigationServer3D.bake_from_source_geometry_data(region.navigation_mesh, source)
+	NavigationServer3D.bake_from_source_geometry_data_async(region.navigation_mesh, source)
 
 func _setup_actors() -> void:
 	# Enemy replication is not implemented. Keep geometry identical online,
