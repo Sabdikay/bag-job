@@ -186,7 +186,11 @@ func intersect_shot(from: Vector3, to: Vector3) -> Dictionary:
 	var distance: float = INF
 	for hitbox: DamageHitbox in _hitboxes:
 		var shape: Shape3D = (hitbox.get_node("Shape") as CollisionShape3D).shape
-		var surface := shape.get_meta("hit_surface", null) as TriangleMesh
+		# Unweighted regions can retain their authored collision shape without
+		# a triangle surface. A null get_meta default still logs a missing key.
+		if shape == null or not shape.has_meta("hit_surface"):
+			continue
+		var surface := shape.get_meta("hit_surface") as TriangleMesh
 		if surface == null:
 			continue
 		# Sample the current skeleton pose directly, not last physics frame's area.
