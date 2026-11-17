@@ -19,6 +19,7 @@ var _kind: int = 0
 var _state: int = OFF
 var _motion: Tween
 var _mouth_weight: float = 0.0
+const OWNER_HIDDEN_LAYER := 1 << 19
 const VIEW_MOUTH := Vector3(0.025, -0.065, -0.07)
 const VIEW_HAND := Vector3(0.24, -0.26, -0.43)
 
@@ -75,12 +76,14 @@ func show_state(kind: int, state: int) -> void:
 		_motion.tween_property(_view, "position", target_position, 0.48)
 		_motion.tween_property(_view, "rotation_degrees", target_rotation, 0.48)
 		_motion.tween_property(self, "_mouth_weight", 1.0 if in_mouth else 0.0, 0.48)
+	_update_owner_layers()
 	_mouth.set_lit(in_mouth)
 	_hand.set_lit(state == HAND)
 	_view.set_lit(_view.visible)
 
 
 func _process(_delta: float) -> void:
+	_update_owner_layers()
 	if _mouth == null or _state == OFF:
 		return
 	var mouth_pose := Transform3D(Basis.from_euler(Vector3(deg_to_rad(100), 0, 0)), Vector3(0.025, 0.06, 0.14))
@@ -106,3 +109,16 @@ func _clear_props() -> void:
 
 func _exit_tree() -> void:
 	_clear_props()
+
+
+func _update_owner_layers() -> void:
+	if _mouth == null:
+		return
+	# Only the owning camera excludes this actor's external copies. Other
+	# players retain their normal layer and remain visible to that camera.
+	var local_view := _camera.current
+	_camera.cull_mask &= ~OWNER_HIDDEN_LAYER
+	for prop: SmokingProp in [_mouth, _hand]:
+		for geometry: GeometryInstance3D in prop.find_children("*", "GeometryInstance3D", true, false):
+			geometry.layers = OWNER_HIDDEN_LAYER if local_view else 1
+	_view.visible = local_view and _state != OFF

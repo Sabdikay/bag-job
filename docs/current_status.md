@@ -62,7 +62,9 @@ document assumes is present.
   visibility while shooting. See `SMOKING_PROPS.md` for controls and checks.
   Smoking props now ease between hand and lips with the ember pointing outward;
   the first-room officer periodically takes his cigar out and returns it using
-  right-arm IK. Joint/cigar smoke uses pale/dark textured wisps.
+  right-arm IK and a finger pinch. Joint/cigar smoke uses pale/dark textured wisps.
+  The owner sees one smoking prop; rifles keep it at the mouth and pistols
+  allow the hand/mouth toggle.
 - The diamond can be picked up, carried physically, dropped, thrown and
   recovered if lost.
 - The oversized safe has two interactable handles, collision-aware scripted

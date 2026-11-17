@@ -331,6 +331,8 @@ func _update_pistol_presentation(delta: float) -> void:
 		if not drawn:
 			pistol_aim_offset = Vector2.ZERO
 	var rifle := equipped_weapon_kind == PistolWeapon.Kind.AR15
+	if drawn and rifle and _smoke_state == SmokingVisual.HAND:
+		_start_taunt(_smoke_kind, SmokingVisual.MOUTH)
 	if _body_pistol != null:
 		_body_pistol.visible = drawn and not rifle
 		_body_ar15.visible = drawn and rifle
@@ -1260,6 +1262,8 @@ func _start_taunt(hand_mode: int = -1, smoke_state: int = 0) -> void:
 	if hand_mode == 3 or hand_mode == 4:
 		_smoke_kind = hand_mode
 		_smoke_state = clampi(smoke_state, SmokingVisual.OFF, SmokingVisual.PINNED)
+		if _smoke_state == SmokingVisual.HAND and equipped_weapon_kind == PistolWeapon.Kind.AR15 and _is_pistol_drawn():
+			_smoke_state = SmokingVisual.MOUTH
 		if _smoking_visual != null:
 			_smoking_visual.show_state(_smoke_kind, _smoke_state)
 		_taunt_timer = 0.0

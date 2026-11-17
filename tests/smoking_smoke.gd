@@ -19,6 +19,7 @@ func _run() -> void:
 	for frame: int in 360:
 		await physics_frame
 	assert(npc_smoking._lower_weight > 0.95 and npc_smoking._ik.interpolation > 0.95, "Officer holds the cigar away from his mouth with the arm engaged")
+	assert(npc_smoking._ik.override_tip_basis and npc_smoking._grip.grip > 0.95, "NPC uses an oriented wrist and finger pinch while holding the cigar")
 	for frame: int in 300:
 		await physics_frame
 	assert(npc_smoking._lower_weight < 0.01 and npc_smoking._ik.interpolation < 0.01, "Officer returns the cigar and releases his hand")
@@ -39,6 +40,8 @@ func _run() -> void:
 	settings.taunt_hands = 3
 	player._unhandled_input(f)
 	assert(player._smoke_state == SmokingVisual.MOUTH and visual._mouth.visible, "First F puts the joint in the mouth")
+	for geometry: GeometryInstance3D in visual._mouth.find_children("*", "GeometryInstance3D", true, false):
+		assert((geometry.layers & player.camera.cull_mask) == 0, "Owner camera cannot see the duplicate body prop or its smoke")
 	assert(visual._mouth.smoke.emitting and visual._view.visible, "Joint smoke and first-person mouth prop appear")
 	assert(visual._view.smoke.emitting, "Local character has camera-visible smoke")
 	assert(visual._mouth.smoke.color_ramp.sample(0.2).r > 0.85, "Joint smoke is pale white")
@@ -69,6 +72,17 @@ func _run() -> void:
 	var ember := visual._view.get_node("Ember") as MeshInstance3D
 	assert(ember.position.y > 0.10, "Burning end is separated from the mouth origin")
 	assert((visual._view.transform * ember.position).z < visual._view.position.z, "Ember is farther from the eye than the mouth end")
+	player._last_smoke_tap_ms = -1000
+	player._unhandled_input(f)
+	assert(player._smoke_state == SmokingVisual.HAND, "Pistol allows taking the cigar out")
+	var rifle_pickup := world.get_node("Props/MiddleDisplay/AR15Pickup") as PistolPickup
+	player.unequip_pistol(gun)
+	player.equip_pistol(rifle_pickup.weapon)
+	player._update_pistol_presentation(0.016)
+	assert(player._smoke_state == SmokingVisual.MOUTH, "Drawing a rifle returns a held cigar to the mouth")
+	player._last_smoke_tap_ms = -1000
+	player._unhandled_input(f)
+	assert(player._smoke_state != SmokingVisual.HAND, "Rifle keeps both hands free of the cigar")
 	player.restart_for_round(player.global_transform)
 	assert(player._smoke_state == SmokingVisual.OFF and not visual._mouth.visible, "Restart clears the smoking prop")
 	settings.taunt_hands = original_selection

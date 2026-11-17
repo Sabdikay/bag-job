@@ -53,3 +53,9 @@ Smoke styling uses soft overlapping round lobes mixed with a curled wisp,
 random rotation, gradual expansion and opacity fade. The same shared prop
 emits for the NPC, player world model and local camera view, including while
 held away from the lips. Joint smoke stays pale; cigar smoke stays darker gray.
+
+The owner camera hides only its own external prop on visual layer 20, avoiding
+a second cigar/joint when looking down; remote models remain visible. Rifle
+users keep smoking props at the mouth while both hands hold the weapon; pistol
+users can still take them out. NPC wrist orientation and finger pinch follow
+the cigar during the take-out cycle.
