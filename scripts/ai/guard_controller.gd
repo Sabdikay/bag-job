@@ -294,7 +294,16 @@ func _fire(muzzle: Transform3D) -> void:
 	var query := PhysicsRayQueryParameters3D.create(muzzle.origin, muzzle.origin + (aim - muzzle.origin).normalized() * sight_range, 1, [get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.get("collider") == target:
-		target.call("apply_weapon_damage", 12.0, "torso")
+		var controller := target.get_node_or_null("DamageHitboxes") as HumanoidHitboxController
+		if controller == null:
+			target.call("apply_weapon_damage", 12.0, "torso")
+			return
+		var surface := controller.intersect_shot(query.from, query.to)
+		if not surface.is_empty():
+			var region := surface.collider as DamageHitbox
+			controller.spawn_injury_effect(surface.position, surface.normal, region)
+			region.register_hit(surface.position, surface.normal)
+			target.call("apply_weapon_damage", 12.0 * region.get_damage_multiplier(), region.body_part)
 
 func apply_weapon_damage(damage: float, body_part: String) -> void:
 	# Makes the outer movement capsule recognizable to the shared weapon tracer.

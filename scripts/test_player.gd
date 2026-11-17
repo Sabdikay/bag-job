@@ -186,6 +186,8 @@ var equipped_weapon_kind: PistolWeapon.Kind = PistolWeapon.Kind.PISTOL
 var locomotion_animation: StringName = &"Idle_loop"
 var furniture_path := NodePath()
 var _furniture_ik_weight: float = 0.0
+var _damage_feedback: CanvasLayer
+var _injuries: BulletInjuries
 var _health: float
 var _is_dead: bool = false
 var _death_tween: Tween
@@ -206,6 +208,13 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	process_priority = 100
+	_injuries = BulletInjuries.new()
+	_injuries.name = "BulletInjuries"
+	add_child(_injuries)
+	_injuries.setup(get_node("DamageHitboxes"))
+	_damage_feedback = preload("res://scripts/presentation/damage_feedback.gd").new()
+	add_child(_damage_feedback)
+	_injuries.fatal_bleeding.connect(func() -> void: apply_weapon_damage(_health, "bleed_out"))
 	_health = maximum_health
 	if _body_model != null:
 		_initial_body_transform = _body_model.transform
@@ -1297,10 +1306,12 @@ func _on_pistol_hit(body_part: String) -> void:
 	show_interaction_message("Hit %s" % body_part)
 
 
-func apply_weapon_damage(damage: float, _body_part: String) -> void:
+func apply_weapon_damage(damage: float, body_part: String) -> void:
 	if not multiplayer.is_server() or _is_dead:
 		return
-	_health = maxf(_health - damage, 0.0)
+	_health = _injuries.damage_health(_health, damage, body_part)
+	if _is_local_player:
+		_damage_feedback.pulse()
 	health_changed.emit(_health, maximum_health)
 	if _health <= 0.0:
 		_die()
@@ -1314,6 +1325,7 @@ func _die() -> void:
 	if _is_dead:
 		return
 	_is_dead = true
+	_injuries.stop_bleeding()
 	if loot_carrier != null:
 		if loot_carrier.held_loot is PhysicalFurniture:
 			loot_carrier.drop()
@@ -1473,6 +1485,8 @@ func reset_to_spawn() -> void:
 
 
 func restart_for_round(spawn: Transform3D) -> void:
+	_injuries.clear()
+	_damage_feedback.clear()
 	_handle_fire_release()
 	_clear_smoking()
 	if is_instance_valid(_dragged_corpse):

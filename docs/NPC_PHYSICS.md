@@ -21,6 +21,28 @@ weapon firing and general combat replication remain separate work.
 - While walking, both NPCs play the imported Idle eye keys over the Walk clip's
   static eye keys. Eyes stop on death and resume after restart.
 
+## Bullet injuries
+
+Player and NPC damage now share `BulletInjuries`. A damaging neck hit starts a
+host-owned random 10–15 second bleed clock, keeps health at least 1 for that
+hit, and causes death at expiry. Repeat neck hits do not extend the clock.
+Other lethal hits still kill immediately. Death stops droplet emission; round
+restart clears all wound nodes and the clock. NPC recovery also clears them.
+This is a game rule, not a physiological simulation or a treatment mechanic.
+
+`BulletWound` adds a small irregular surface stain and short gravity-driven
+blood droplets at the actual impact. Neck wounds pulse until death. Each actor
+keeps at most 16 wounds. The local player receives a brief peripheral hit tint.
+The player now instances `humanoid_damage_hitboxes.tscn` with the same fitted,
+skeleton-following anatomical regions as the NPCs, including a separate neck.
+Guard shots classify the struck skin region instead of always reporting torso.
+
+Damage remains host-owned. Existing limitations on guest firing and replicated
+player health, death and wound cosmetics remain; this slice does not add them.
+
+Verification: `tests/bullet_injuries_smoke.gd` checks every persona and the player,
+neck survival, delayed death, repeat hits, reset cancellation and other lethal hits.
+
 ## Implementation
 
 `humanoid_mesh_profile.gd` derives cached bone-local convex volumes and triangle

@@ -97,6 +97,11 @@ document assumes is present.
   replicated total and no physical carry pose. They remain unsecured and
   return on death/disconnect. Money bags have opt-in contact stabilization;
   see `LOOSE_CASH.md` for the rationale and stress checks.
+- Player and all NPC personas have bounded bullet wound/bleeding effects. Neck
+  hits cause fatal bleeding after 10–15 seconds instead of immediate death;
+  reset clears the clock and wounds. Player hit regions now follow the skeleton,
+  and guard shots classify actual skin hits. Local hit feedback is a brief tint.
+  See `NPC_PHYSICS.md` for host/online limits and verification.
 - Officer and security-guard scenes have mesh-fitted damage regions, physical
   death poses and E-to-drag corpses. Local ENet checks cover guest corpse poses,
   host-validated dragging and restart cleanup. Their imported eye motion remains
