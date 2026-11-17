@@ -32,7 +32,9 @@ This is a game rule, not a physiological simulation or a treatment mechanic.
 
 `BulletWound` adds a small irregular surface stain and short gravity-driven
 blood droplets at the actual impact. Neck wounds pulse until death. Each actor
-keeps at most 16 wounds. The local player receives a brief peripheral hit tint.
+keeps at most 16 wounds. The local player receives a red screen-edge hit flash lasting about 1.3 seconds;
+repeat shots strengthen/refresh it, the aiming center stays clear, and restart
+clears it immediately. `damage_feedback_smoke.gd` checks its lifecycle.
 The player now instances `humanoid_damage_hitboxes.tscn` with the same fitted,
 skeleton-following anatomical regions as the NPCs, including a separate neck.
 Guard shots classify the struck skin region instead of always reporting torso.

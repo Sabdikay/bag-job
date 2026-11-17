@@ -100,7 +100,8 @@ document assumes is present.
 - Player and all NPC personas have bounded bullet wound/bleeding effects. Neck
   hits cause fatal bleeding after 10–15 seconds instead of immediate death;
   reset clears the clock and wounds. Player hit regions now follow the skeleton,
-  and guard shots classify actual skin hits. Local hit feedback is a brief tint.
+  and guard shots classify actual skin hits. Local hits produce a strong red screen-edge flash with a clear center,
+  refreshed by repeat hits and cleared immediately on restart.
   See `NPC_PHYSICS.md` for host/online limits and verification.
 - Officer and security-guard scenes have mesh-fitted damage regions, physical
   death poses and E-to-drag corpses. Local ENet checks cover guest corpse poses,
