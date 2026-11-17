@@ -235,6 +235,19 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(230, 30)
 layout_mode = 2
 
+[node name="ShadowFilterRow" type="HBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox"]
+layout_mode = 2
+
+[node name="ShadowFilterLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox/ShadowFilterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Сглаживание теней:"
+
+[node name="ShadowFilterOption" type="OptionButton" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox/ShadowFilterRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(230, 30)
+layout_mode = 2
+
 [node name="AaRow" type="HBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox"]
 layout_mode = 2
 

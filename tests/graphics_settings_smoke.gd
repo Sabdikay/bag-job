@@ -30,6 +30,7 @@ func _run() -> void:
 	_check(is_equal_approx(settings.render_scale, 0.75), "LOW render scale is 0.75")
 	_check(settings.fsr_enabled == true, "LOW FSR enabled")
 	_check(settings.shadow_quality == 1, "LOW shadow quality is 1 (LOW)")
+	_check(settings.shadow_filter_quality == RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, "LOW uses its preset shadow filter")
 	_check(settings.ssao_enabled == false, "LOW SSAO disabled")
 	_check(settings.ssil_enabled == false, "LOW SSIL disabled")
 	_check(settings.secondary_shadows_enabled == false, "LOW secondary shadows disabled")
@@ -39,6 +40,7 @@ func _run() -> void:
 	_check(settings.graphics_preset == 2, "HIGH preset set")
 	_check(is_equal_approx(settings.render_scale, 1.0), "HIGH render scale is 1.0")
 	_check(settings.shadow_quality == 3, "HIGH shadow quality is 3 (HIGH)")
+	_check(settings.shadow_filter_quality == RenderingServer.SHADOW_QUALITY_SOFT_HIGH, "HIGH uses its preset shadow filter")
 	_check(settings.ssao_enabled == true, "HIGH SSAO enabled")
 	_check(settings.ssil_enabled == true, "HIGH SSIL enabled")
 	_check(settings.secondary_shadows_enabled == true, "HIGH secondary shadows enabled")
@@ -58,6 +60,7 @@ func _run() -> void:
 	_check(is_equal_approx(settings.render_scale, 0.85), "MEDIUM render scale is 0.85")
 	_check(settings.fsr_enabled == true, "MEDIUM FSR enabled")
 	_check(settings.shadow_quality == 2, "MEDIUM shadow quality is 2 (MEDIUM)")
+	_check(settings.shadow_filter_quality == RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, "MEDIUM uses its preset shadow filter")
 	_check(settings.ssao_enabled == true, "MEDIUM SSAO enabled")
 	_check(settings.ssil_enabled == false, "MEDIUM SSIL disabled")
 	_check(settings.secondary_shadows_enabled == false, "MEDIUM secondary shadows disabled")
@@ -89,6 +92,7 @@ func _run() -> void:
 	var preset_option: OptionButton = menu.get_node_or_null("%PresetOption")
 	var scale_option: OptionButton = menu.get_node_or_null("%ScaleOption")
 	var shadows_option: OptionButton = menu.get_node_or_null("%ShadowsOption")
+	var shadow_filter_option: OptionButton = menu.get_node_or_null("%ShadowFilterOption")
 	var aa_option: OptionButton = menu.get_node_or_null("%AntiAliasingOption")
 	var ssao_check: CheckBox = menu.get_node_or_null("%SsaoCheck")
 	var ssil_check: CheckBox = menu.get_node_or_null("%SsilCheck")
@@ -110,6 +114,10 @@ func _run() -> void:
 			scale_option.item_selected.emit(index)
 			_check(is_equal_approx(menu_settings.render_scale, percent / 100.0), "Menu applies %d%% render scale" % percent)
 			_check(menu_settings.fsr_enabled == (percent < 100), "Menu applies the expected FSR state at %d%%" % percent)
+
+	_check(shadow_filter_option != null and shadow_filter_option.item_count == 6, "Shadow filter options are populated")
+	if shadow_filter_option != null:
+		_check_shadow_filter(menu_settings, shadow_filter_option)
 
 	if secondary_shadows_check != null:
 		menu_settings.apply_preset(2) # HIGH
@@ -141,6 +149,32 @@ func _run() -> void:
 			push_error(failure)
 		print("Graphics settings smoke test FAILED with %d errors" % _failures.size())
 		quit(1)
+
+
+func _check_shadow_filter(settings: Node, option: OptionButton) -> void:
+	settings.apply_preset(1) # MEDIUM
+	_check(option.get_selected_id() == RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, "Menu reflects the preset shadow filter")
+	var ultra := RenderingServer.SHADOW_QUALITY_SOFT_ULTRA
+	var ultra_index := option.get_item_index(ultra)
+	option.select(ultra_index)
+	option.item_selected.emit(ultra_index)
+	_check(settings.shadow_filter_quality == ultra, "Menu applies Ultra shadow filtering")
+	_check(settings.shadow_quality == 2 and settings.graphics_preset == 3, "Filtering changes independently of shadow quality")
+
+	settings.set_shadow_quality(0)
+	_check(option.disabled, "Shadow smoothing control is disabled when shadows are off")
+	settings.load_settings()
+	_check(settings.shadow_filter_quality == ultra, "The shadow filter survives saving and reloading")
+	settings.set_shadow_quality(2)
+	_check(not option.disabled and option.get_selected_id() == ultra, "Turning shadows back on restores the chosen filter")
+
+	settings.apply_preset(1) # MEDIUM
+	var config := ConfigFile.new()
+	_check(config.load("user://game_settings.cfg") == OK, "Profile loads for legacy shadow filter check")
+	config.erase_section_key("graphics", "shadow_filter_quality")
+	_check(config.save("user://game_settings.cfg") == OK, "Legacy profile fixture is saved")
+	settings.load_settings()
+	_check(settings.shadow_filter_quality == RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, "Legacy profile inherits the filter for its shadow quality")
 
 
 func _check(condition: bool, message: String) -> void:

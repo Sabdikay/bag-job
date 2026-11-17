@@ -29,6 +29,7 @@ const TEST_ROOMS := [
 @onready var _preset_option: OptionButton = %PresetOption
 @onready var _scale_option: OptionButton = %ScaleOption
 @onready var _shadows_option: OptionButton = %ShadowsOption
+@onready var _shadow_filter_option: OptionButton = %ShadowFilterOption
 @onready var _aa_option: OptionButton = %AntiAliasingOption
 @onready var _ssao_check: CheckBox = %SsaoCheck
 @onready var _ssil_check: CheckBox = %SsilCheck
@@ -92,7 +93,15 @@ func _setup_graphics_options() -> void:
 	_shadows_option.add_item("Выключены (Макс. FPS)", 0)
 	_shadows_option.add_item("Низкие (2 каскада, быстрые)", 1)
 	_shadows_option.add_item("Средние (4 каскада)", 2)
-	_shadows_option.add_item("Высокие (Ультра фильтрация)", 3)
+	_shadows_option.add_item("Высокие", 3)
+
+	_shadow_filter_option.clear()
+	_shadow_filter_option.add_item("Резкие края", RenderingServer.SHADOW_QUALITY_HARD)
+	_shadow_filter_option.add_item("Минимальное", RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
+	_shadow_filter_option.add_item("Низкое", RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	_shadow_filter_option.add_item("Среднее", RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
+	_shadow_filter_option.add_item("Высокое", RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
+	_shadow_filter_option.add_item("Ультра", RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
 
 	_aa_option.clear()
 	_aa_option.add_item("Выключено", 0)
@@ -125,6 +134,7 @@ func _connect_signals() -> void:
 	_preset_option.item_selected.connect(_on_preset_selected)
 	_scale_option.item_selected.connect(_on_scale_selected)
 	_shadows_option.item_selected.connect(_on_shadows_selected)
+	_shadow_filter_option.item_selected.connect(_on_shadow_filter_selected)
 	_aa_option.item_selected.connect(_on_aa_selected)
 	_ssao_check.toggled.connect(_on_ssao_toggled)
 	_ssil_check.toggled.connect(_on_ssil_toggled)
@@ -180,6 +190,9 @@ func _refresh_ui() -> void:
 	if shadow_idx >= 0:
 		_shadows_option.selected = shadow_idx
 
+	_shadow_filter_option.select(_shadow_filter_option.get_item_index(_settings.shadow_filter_quality))
+	_shadow_filter_option.disabled = _settings.shadow_quality == 0
+
 	var aa_idx := _aa_option.get_item_index(_settings.anti_aliasing)
 	if aa_idx >= 0:
 		_aa_option.selected = aa_idx
@@ -223,6 +236,12 @@ func _on_shadows_selected(index: int) -> void:
 		return
 	var quality := _shadows_option.get_item_id(index)
 	_settings.set_shadow_quality(quality)
+
+
+func _on_shadow_filter_selected(index: int) -> void:
+	if _suppress_graphics_callbacks or _settings == null:
+		return
+	_settings.set_shadow_filter_quality(_shadow_filter_option.get_item_id(index))
 
 
 func _on_aa_selected(index: int) -> void:

@@ -50,6 +50,10 @@ directions, energies and exposure are unchanged. Extra shadow passes have a
 performance cost; retain them around enclosed objects instead of using
 unshadowed fill to brighten an interior.
 
+The open-ceiling Test Room floor receives shadows. Excluding its flat mesh
+from the shadow map removes the serrated line at the base of the walls under
+the three overhead lights.
+
 The guard's clothing receives an import-time matte finish through
 `assets/characters/security_guard/material_finish_import.gd`: roughness at least
 0.80, dielectric specular 0.25, no metallic/clearcoat coating. It adjusts only
@@ -156,6 +160,12 @@ The project stays on **Godot 4.7.2** (the resources use AgX, requiring 4.4+).
 Desktop defaults to Forward+, with 4x MSAA plus FXAA, a 4096 directional shadow
 atlas, and High directional/positional soft-shadow filters. This supersedes the
 earlier Compatibility policy; see `../docs/decisions/ADR-002-studio-rendering.md`.
+
+In the Graphics tab, **Shadow smoothing** selects the edge filter for
+directional, omni, and spot shadows independently of shadow quality. Choose
+Ultra for the highest sample count. Presets restore their original filters,
+and existing profiles inherit the filter for their saved shadow quality.
+[Godot shadow filter quality](https://docs.godotengine.org/en/4.7/classes/class_renderingserver.html#enum-renderingserver-shadowquality)
 
 Mobile and Compatibility can load the rig. It disables SSAO, SSIL, SSR and
 SDFGI outside Forward+. Compatibility ignores FXAA and retains MSAA; native
