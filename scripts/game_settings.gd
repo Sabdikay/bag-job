@@ -272,6 +272,14 @@ func set_glow_enabled(enabled: bool) -> void:
 	settings_changed.emit()
 
 
+func set_secondary_shadows_enabled(enabled: bool) -> void:
+	secondary_shadows_enabled = enabled
+	_check_custom_preset()
+	apply_graphics_settings()
+	save_settings()
+	settings_changed.emit()
+
+
 func set_anti_aliasing(aa_mode: int) -> void:
 	anti_aliasing = clampi(aa_mode, 0, 3)
 	_check_custom_preset()

@@ -213,7 +213,6 @@ func _on_fired(
 		return
 	var muzzle := muzzle_transform.origin
 	var direction := -muzzle_transform.basis.z.normalized()
-	var rifle := kind == Kind.AR15
 	var start := _get_bore_start(muzzle, direction, eye)
 	var ray_end := muzzle + direction * 100.0
 

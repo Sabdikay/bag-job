@@ -213,8 +213,7 @@ func _on_scale_selected(index: int) -> void:
 		return
 	var pct := _scale_option.get_item_id(index)
 	var scale_val := float(pct) / 100.0
-	var use_fsr := scale_val < 0.999
-	_settings.set_render_scale(scale_val, use_fsr)
+	_settings.set_render_scale(scale_val)
 
 
 func _on_shadows_selected(index: int) -> void:

@@ -83,6 +83,7 @@ func _run() -> void:
 	var aa_option: OptionButton = menu.get_node_or_null("%AntiAliasingOption")
 	var ssao_check: CheckBox = menu.get_node_or_null("%SsaoCheck")
 	var ssil_check: CheckBox = menu.get_node_or_null("%SsilCheck")
+	var secondary_shadows_check: CheckBox = menu.get_node_or_null("%SecondaryShadowsCheck")
 
 	_check(preset_option != null and preset_option.item_count == 4, "PresetOption populated")
 	_check(scale_option != null and scale_option.item_count == 5, "ScaleOption populated")
@@ -90,6 +91,32 @@ func _run() -> void:
 	_check(aa_option != null and aa_option.item_count == 4, "AntiAliasingOption populated")
 	_check(ssao_check != null, "SsaoCheck exists")
 	_check(ssil_check != null, "SsilCheck exists")
+	_check(secondary_shadows_check != null, "SecondaryShadowsCheck exists")
+
+	var menu_settings := root.get_node("GameSettings")
+	if scale_option != null:
+		for percent: int in [85, 75, 60, 50, 100]:
+			var index := scale_option.get_item_index(percent)
+			scale_option.select(index)
+			scale_option.item_selected.emit(index)
+			_check(is_equal_approx(menu_settings.render_scale, percent / 100.0), "Menu applies %d%% render scale" % percent)
+			_check(menu_settings.fsr_enabled == (percent < 100), "Menu applies the expected FSR state at %d%%" % percent)
+
+	if secondary_shadows_check != null:
+		menu_settings.apply_preset(2) # HIGH
+		var lighting := preload("res://lighting/game_lighting.tscn").instantiate()
+		root.add_child(lighting)
+		var fill := lighting.get_node("Fill") as DirectionalLight3D
+		var rim := lighting.get_node("Rim") as DirectionalLight3D
+		for enabled: bool in [false, true]:
+			secondary_shadows_check.button_pressed = enabled
+			_check(menu_settings.secondary_shadows_enabled == enabled, "Menu sets secondary shadows to %s" % enabled)
+			_check(fill.visible == enabled and rim.visible == enabled, "Game lighting applies Fill/Rim state %s" % enabled)
+			_check(menu_settings.graphics_preset == (2 if enabled else 3), "Menu updates the graphics preset after changing secondary shadows")
+			var config := ConfigFile.new()
+			_check(config.load("user://game_settings.cfg") == OK
+				and config.get_value("graphics", "secondary_shadows") == enabled, "Secondary shadows state is saved")
+		lighting.queue_free()
 
 	# Clean up
 	menu.queue_free()
