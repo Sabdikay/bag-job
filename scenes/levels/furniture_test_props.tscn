@@ -1,0 +1,117 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/physical_furniture.gd" id="1_furniture"]
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/visitor_chair.glb" id="2_chair"]
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/office_desk.glb" id="3_table"]
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/case_entry.glb" id="4_case"]
+
+[sub_resource type="BoxShape3D" id="ChairShape"]
+size = Vector3(0.52, 0.89, 0.574)
+
+[sub_resource type="BoxShape3D" id="TableShape"]
+size = Vector3(2.18, 0.78, 1.07)
+
+[sub_resource type="BoxShape3D" id="CaseShape"]
+size = Vector3(1.774, 1.324, 0.834)
+
+[sub_resource type="PhysicsMaterial" id="Feet"]
+friction = 0.55
+rough = true
+
+[node name="Furniture" type="Node3D"]
+
+[node name="Chair" type="RigidBody3D" parent="." node_paths=PackedStringArray("grip_points")]
+position = Vector3(-5.5, 0.004, 5.65)
+collision_layer = 5
+collision_mask = 5
+mass = 7.0
+physics_material_override = SubResource("Feet")
+script = ExtResource("1_furniture")
+display_name = "Chair"
+grip_points = [NodePath("FrontGrip"), NodePath("BackGrip")]
+movement_resistance = 0.85
+grip_strength_required = 5.0
+throw_speed = 5.0
+
+[node name="Model" parent="Chair" instance=ExtResource("2_chair")]
+
+[node name="Collision" type="CollisionShape3D" parent="Chair"]
+position = Vector3(0, 0.445, -0.027)
+shape = SubResource("ChairShape")
+
+[node name="FrontGrip" type="Marker3D" parent="Chair"]
+position = Vector3(0, 0.49, 0.24)
+
+[node name="LeftGrip" type="Marker3D" parent="Chair/FrontGrip"]
+position = Vector3(-0.157, 0.026, 0.064)
+
+[node name="RightGrip" type="Marker3D" parent="Chair/FrontGrip"]
+position = Vector3(0.157, 0.026, 0.064)
+
+[node name="BackGrip" type="Marker3D" parent="Chair"]
+position = Vector3(0, 0.889, -0.306)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="LeftGrip" type="Marker3D" parent="Chair/BackGrip"]
+position = Vector3(-0.156, 0.026, 0.064)
+
+[node name="RightGrip" type="Marker3D" parent="Chair/BackGrip"]
+position = Vector3(0.156, 0.026, 0.064)
+
+[node name="Table" type="RigidBody3D" parent="."]
+position = Vector3(-7.7, 0.004, 3.75)
+collision_layer = 5
+collision_mask = 5
+mass = 26.0
+physics_material_override = SubResource("Feet")
+script = ExtResource("1_furniture")
+display_name = "Table"
+movement_resistance = 1.2
+grip_strength_required = 14.0
+throwable = false
+
+[node name="Model" parent="Table" instance=ExtResource("3_table")]
+
+[node name="Collision" type="CollisionShape3D" parent="Table"]
+position = Vector3(0, 0.39, 0.005)
+shape = SubResource("TableShape")
+
+[node name="DisplayCase" type="RigidBody3D" parent="." node_paths=PackedStringArray("grip_points")]
+position = Vector3(-10.25, 0.004, 4.0)
+collision_layer = 5
+collision_mask = 5
+mass = 76.0
+physics_material_override = SubResource("Feet")
+script = ExtResource("1_furniture")
+display_name = "Display case"
+can_be_lifted = false
+keep_upright = true
+grip_points = [NodePath("FrontGrip"), NodePath("BackGrip")]
+movement_resistance = 1.7
+grip_strength_required = 27.0
+throwable = false
+
+[node name="Model" parent="DisplayCase" instance=ExtResource("4_case")]
+
+[node name="Collision" type="CollisionShape3D" parent="DisplayCase"]
+position = Vector3(0, 0.662, 0)
+shape = SubResource("CaseShape")
+
+[node name="FrontGrip" type="Marker3D" parent="DisplayCase"]
+position = Vector3(0, 0.812, 0.412)
+
+[node name="LeftGrip" type="Marker3D" parent="DisplayCase/FrontGrip"]
+position = Vector3(-0.222, 0.026, 0.064)
+
+[node name="RightGrip" type="Marker3D" parent="DisplayCase/FrontGrip"]
+position = Vector3(0.222, 0.026, 0.064)
+
+[node name="BackGrip" type="Marker3D" parent="DisplayCase"]
+position = Vector3(0, 0.812, -0.412)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="LeftGrip" type="Marker3D" parent="DisplayCase/BackGrip"]
+position = Vector3(-0.222, 0.026, 0.064)
+
+[node name="RightGrip" type="Marker3D" parent="DisplayCase/BackGrip"]
+position = Vector3(0.222, 0.026, 0.064)

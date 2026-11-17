@@ -85,19 +85,24 @@ func _check_springs() -> void:
 
 	motion.reset()
 	motion.backward_inertia_limit = 0.005
+	motion.recoil_yaw_randomness = 0.0
+	motion.recoil_roll_impulse = 0.0
+	motion.camera_yaw_randomness = 0.0
 	motion.add_recoil()
 	motion.update_motion(1.0 / 30.0, 0.0, Vector2.ZERO, Basis.IDENTITY, Basis.IDENTITY)
 	var light_kick := motion.position.z
 	_check(light_kick > 0.01, "The depth limit on handling motion leaves room for the shot impulse")
 	motion.update_motion(2.0 / 15.0, 0.0, Vector2.ZERO, Basis.IDENTITY, Basis.IDENTITY)
 	var long_frame_pose := motion.transform
+	var long_frame_camera := motion.get_camera_recoil_basis()
 	for fps: int in [30, 60, 144]:
 		motion.reset()
 		motion.add_recoil()
 		for frame in roundi(fps / 6.0):
 			motion.update_motion(1.0 / fps, 0.0, Vector2.ZERO, Basis.IDENTITY, Basis.IDENTITY)
-		_check(motion.transform.is_equal_approx(long_frame_pose),
-			"Recoil at %d FPS agrees with the long-frame solution" % fps)
+		_check(motion.transform.is_equal_approx(long_frame_pose)
+			and motion.get_camera_recoil_basis().is_equal_approx(long_frame_camera),
+			"Weapon and camera recoil at %d FPS agree with the long-frame solution" % fps)
 	motion.reset()
 	motion.weapon_mass = 3.0
 	motion.add_recoil()
@@ -119,24 +124,59 @@ func _bob_travel(motion: WeaponMotionController, speed: float) -> float:
 
 
 func _check_ads(camera: Camera3D, aim: PistolAim, weapon: PistolWeapon) -> void:
+	var label := weapon.display_name
+	var motion := weapon.motion
 	aim.reset_aim()
 	aim.update_pose(2.0, true)
 	var muzzle := weapon.find_child("Muzzle", true, false) as Node3D
-	var before := weapon.get_ballistic_transform(muzzle.global_transform)
-	var sight := weapon.iron_sight.global_position
-	var camera_pose := camera.global_transform
-	weapon.motion.add_recoil()
-	for frame in 6:
-		weapon.motion.sample_movement(Vector3(0.03, 0.0, -0.04) * frame, true, STEP)
-		aim.record_camera_turn(Vector2(-0.06, 0.04))
-		aim.update_pose(STEP, true)
-	var shot := weapon.get_ballistic_transform(muzzle.global_transform)
-	var sight_shift := weapon.iron_sight.global_position - sight
-	_check(camera.global_transform.is_equal_approx(camera_pose) and shot.is_equal_approx(before),
-		"%s view motion preserves the camera and ballistic transforms" % weapon.display_name)
-	_check(absf(sight_shift.z) > 0.001 and Vector2(sight_shift.x, sight_shift.y).length() < 0.0001
-		and muzzle.global_basis.z.angle_to(shot.basis.z) < 0.0001,
-		"%s ADS still moves while the sights and shot direction stay aligned" % weapon.display_name)
+	var before := camera.global_transform.affine_inverse() * weapon.get_ballistic_transform(muzzle.global_transform)
+	var sight := camera.to_local(weapon.iron_sight.global_position)
+	var sight_on_screen := camera.unproject_position(weapon.iron_sight.global_position)
+	var fov := camera.fov
+	motion.add_recoil()
+	aim.update_pose(0.05, true)
+	var camera_kick := motion.get_camera_recoil_basis()
+	camera.basis = camera_kick
+	var shot := camera.global_transform.affine_inverse() * weapon.get_ballistic_transform(muzzle.global_transform)
+	var sight_shift := camera.to_local(weapon.iron_sight.global_position) - sight
+	var weapon_pitch := motion.rotation.x
+	var camera_pitch := camera_kick.get_euler().x
+	_check(sight_shift.y > 0.004 and sight_shift.z > 0.015
+		and camera.unproject_position(weapon.iron_sight.global_position).y < sight_on_screen.y - 2.0,
+		"%s kicks back and lifts its sights on screen in ADS" % label)
+	_check(camera_pitch > deg_to_rad(0.15) and camera_pitch < weapon_pitch * 0.35 and is_equal_approx(camera.fov, fov),
+		"%s gives the camera a smaller kick without changing ADS zoom" % label)
+	_check(shot.is_equal_approx(before), "%s shot trajectory follows the camera without inheriting visual weapon recoil" % label)
+
+	var ads_kick := motion.get_recoil_translation().z
+	aim.update_pose(0.025, true)
+	var remaining_kick := motion.get_recoil_translation().z
+	motion.add_recoil()
+	_check(is_equal_approx(motion.get_recoil_translation().z, remaining_kick), "%s adds its next impulse without snapping" % label)
+	aim.update_pose(0.05, true)
+	_check(motion.get_recoil_translation().z > ads_kick and motion.get_camera_recoil_basis().get_euler().x > camera_pitch,
+		"%s stacks successive shots on the weapon and camera springs" % label)
+
+	var before_release := camera.to_local(weapon.iron_sight.global_position)
+	aim.update_pose(0.001, false)
+	_check(camera.to_local(weapon.iron_sight.global_position).distance_to(before_release) < 0.012,
+		"%s blends out of ADS with recoil in flight" % label)
+	aim.update_pose(0.04, false)
+	var before_reaim := camera.to_local(weapon.iron_sight.global_position)
+	aim.update_pose(0.001, true)
+	_check(camera.to_local(weapon.iron_sight.global_position).distance_to(before_reaim) < 0.012,
+		"%s blends back into ADS without a transform jump" % label)
+	aim.update_pose(0.5, true)
+	camera.basis = motion.get_camera_recoil_basis()
+	_check(camera.basis.is_equal_approx(Basis.IDENTITY) and camera.to_local(weapon.iron_sight.global_position).distance_to(sight) < 0.001,
+		"%s settles back to centered ADS after the burst" % label)
+
+	aim.reset_aim()
+	motion.add_recoil()
+	aim.update_pose(0.05, false)
+	_check(motion.get_recoil_translation().z > ads_kick * 1.1 and motion.get_camera_recoil_basis().get_euler().x > camera_pitch * 1.1,
+		"%s has a stronger weapon and camera impulse from the hip" % label)
+	camera.basis = Basis.IDENTITY
 
 
 func _check_framing(camera: Camera3D, aim: PistolAim, weapon: PistolWeapon) -> void:

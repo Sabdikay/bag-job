@@ -47,6 +47,43 @@ and four normalized necklace scenes. Each room creation draws one decorative
 variant with equal weights. Wrappers own scale, seating and hiding the exported
 modelling helper. See `docs/NECKLACE_DISPLAY.md` for placement and checks.
 
+Auirel's rear door uses the standard aim-and-press-E interaction on either
+leaf. The host advances both hinges and pauses the swing when a body blocks it.
+The door scene synchronizes its target and current pose. To try it locally,
+open `scenes/levels/auirel_rear_exit_preview.tscn` and run that scene with F6.
+
+The full Auirel walkthrough is a separate offline scene at
+`scenes/levels/auirel.tscn`. Choose **Auirel · Прогулка** in the startup menu
+or **Esc → Игра и Звук → Перейти в Auirel** while playing Test Room.
+The settings overlay loads the destination asynchronously and
+offers a return trip. Equipped weapons, magazine ammo and fire mode carry
+over in both directions. Both entrances start closed. Aim at a leaf and press E
+to open or close it. A shot can shatter the glass in either front leaf. The
+brass frames stay solid and still swing. Aim at a storefront pane or display
+case and press E or shoot to break its glass. Aim at a revealed ring tray and
+press E to bag all its rings. The district spawns one physical duffel on clear
+floor near the player and records that tray's ring count in the bag. If there
+is no clear floor nearby, the tray remains available. E equips the duffel on
+the player's back, leaving both hands free to use the equipped weapon or move
+furniture. With hands free, hold G for 0.65 seconds to throw the duffel in the
+aim direction. A circle shows the charge and releasing G early cancels it.
+The handles and shoulder strap simulate gravity, inertia, and contact and
+settle when the bag rests on the floor. The showroom uses the existing game
+necklace models on smaller angled cushions. Press E to collect a necklace
+and leave the cushion in place.
+Aim at furniture or a case's base to grab it with E and press E again to set
+it down. The cases are arranged in rows and each can be moved separately.
+A resting case stays in place when its glazing breaks. Shop furniture uses
+the two-handed grip and weight rules shared with Test Room.
+Furniture uses the existing physical carry slot with an upright
+floor-level hold point. The greybox remains the default scene and the current
+Steam lobby stays in Test Room.
+
+Auirel's architecture and world collision use the enlarged 99.6 × 60 m
+footprint. The shop footprint is 21.6 × 14.4 m. Furniture and player physics
+keep their original dimensions, with furniture placed against the updated
+walls and doorways as needed.
+
 ## Physical valuables
 
 Small notes and bundles use `LooseCashPickup` query-only areas. The host
@@ -79,10 +116,9 @@ reach impulse, then blends the existing CoolGuy arm and finger bones toward a
 grip pose. It always blends from the imported animation pose each frame, so
 idle and walk animation remain the base and release does not leave bones stuck.
 
-Sprint presentation is also presentation-only: Shift selects the existing
-walk animation at a higher playback rate while movement speed increases. The
-CoolGuy geometry is explicitly kept shadow-casting, so the animated full-body
-pose updates the player shadow without introducing a second first-person rig.
+While sprinting unarmed, the player uses the retargeted CoolGuy run clip and
+falls back to a faster walk when no run clip is available. The CoolGuy geometry
+casts the shadow from the animated full-body pose.
 
 Character damage volumes live under each persona's `DamageHitboxes` node.
 `DamageHitbox` areas use collision layer 2 and expose a body-part name plus

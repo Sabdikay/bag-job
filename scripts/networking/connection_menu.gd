@@ -10,6 +10,8 @@ signal leave_requested
 signal lan_host_requested
 signal lan_join_requested(address: String)
 
+@export var show_auirel: bool = false
+
 @onready var _status: Label = %Status
 @onready var _host: Button = %Host
 @onready var _refresh: Button = %Refresh
@@ -18,6 +20,7 @@ signal lan_join_requested(address: String)
 @onready var _invite: Button = %Invite
 @onready var _leave: Button = %Leave
 @onready var _offline: Button = %Offline
+@onready var _auirel: Button = %Auirel
 @onready var _settings: Button = get_node_or_null("%Settings") as Button
 @onready var _host_lan: Button = get_node_or_null("%HostLan") as Button
 @onready var _join_lan: Button = get_node_or_null("%JoinLan") as Button
@@ -27,6 +30,7 @@ signal lan_join_requested(address: String)
 
 func _ready() -> void:
 	_offline.pressed.connect(offline_requested.emit)
+	_auirel.pressed.connect(_on_auirel_pressed)
 	_host.pressed.connect(host_requested.emit)
 	_refresh.pressed.connect(refresh_requested.emit)
 	_join.pressed.connect(func() -> void: join_requested.emit(_lobbies.selected))
@@ -45,6 +49,12 @@ func _on_settings_pressed() -> void:
 	var settings_menu := get_node_or_null("/root/SettingsMenu")
 	if settings_menu != null and settings_menu.has_method("open_settings"):
 		settings_menu.open_settings()
+
+
+func _on_auirel_pressed() -> void:
+	var settings_menu := get_node_or_null("/root/SettingsMenu")
+	if settings_menu != null:
+		settings_menu.travel_between_levels()
 
 
 func set_status(message: String) -> void:
@@ -71,5 +81,6 @@ func set_session_active(active: bool, is_host: bool) -> void:
 	_refresh.visible = not active
 	_join.visible = not active
 	_lobbies.visible = not active
+	_auirel.visible = show_auirel and not active
 	if _lan_actions:
 		_lan_actions.visible = not active

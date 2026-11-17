@@ -1,0 +1,78 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/objects/openable_safe.tscn" id="1_safe"]
+
+[sub_resource type="BoxShape3D" id="Shape_floor"]
+size = Vector3(1.08, 0.0825, 1.08)
+
+[sub_resource type="BoxShape3D" id="Shape_roof"]
+size = Vector3(1.08, 0.0849, 1.08)
+
+[sub_resource type="BoxShape3D" id="Shape_left_wall"]
+size = Vector3(0.1011, 0.6807, 1.08)
+
+[sub_resource type="BoxShape3D" id="Shape_right_wall"]
+size = Vector3(0.1119, 0.6807, 1.08)
+
+[sub_resource type="BoxShape3D" id="Shape_back_wall"]
+size = Vector3(0.867, 0.6807, 0.108)
+
+[sub_resource type="BoxShape3D" id="Shape_door"]
+size = Vector3(0.86052, 0.67638, 0.03126)
+
+[sub_resource type="BoxShape3D" id="Shape_lock"]
+size = Vector3(0.54, 0.432, 0.126)
+
+[sub_resource type="BoxShape3D" id="Shape_handle"]
+size = Vector3(0.036, 0.192, 0.3)
+
+[node name="Safe" instance=ExtResource("1_safe")]
+
+[node name="Model" parent="." index="0"]
+position = Vector3(0, 0.0405, 0)
+scale = Vector3(0.27, 0.27, 0.27)
+
+[node name="FloorCollision" parent="." index="1"]
+position = Vector3(0, 0.04365, 0)
+shape = SubResource("Shape_floor")
+
+[node name="RoofCollision" parent="." index="2"]
+position = Vector3(0, 0.80805, 0)
+shape = SubResource("Shape_roof")
+
+[node name="LeftWallCollision" parent="." index="3"]
+position = Vector3(-0.48945, 0.42525, 0)
+shape = SubResource("Shape_left_wall")
+
+[node name="RightWallCollision" parent="." index="4"]
+position = Vector3(0.48405, 0.42525, 0)
+shape = SubResource("Shape_right_wall")
+
+[node name="BackWallCollision" parent="." index="5"]
+position = Vector3(-0.0054, 0.42525, -0.486)
+shape = SubResource("Shape_back_wall")
+
+[node name="DoorCollision" parent="." index="6"]
+position = Vector3(-0.0054, 0.42525, 0.524358)
+shape = SubResource("Shape_door")
+
+[node name="Lock" parent="." index="7"]
+position = Vector3(-0.021, 0.48, 0.594)
+
+[node name="Collision" parent="Lock" index="0"]
+shape = SubResource("Shape_lock")
+
+[node name="LootSpawn" parent="." index="8"]
+position = Vector3(0, 0.282, 0.108)
+
+[node name="LeftHandle" parent="Handles" index="0"]
+position = Vector3(-0.546, 0.66, 0)
+
+[node name="Collision" parent="Handles/LeftHandle" index="0"]
+shape = SubResource("Shape_handle")
+
+[node name="RightHandle" parent="Handles" index="1"]
+position = Vector3(0.546, 0.66, 0)
+
+[node name="Collision" parent="Handles/RightHandle" index="0"]
+shape = SubResource("Shape_handle")

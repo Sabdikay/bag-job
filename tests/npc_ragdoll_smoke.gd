@@ -25,7 +25,8 @@ func _run() -> void:
 	player.set_physics_process(false)
 	player.set_process(false)
 	player.position = Vector3(0, 0, 5)
-	# The source GLB has no Run_loop: sprint must still have an animation.
+	# Exercise a rig without the dedicated sprint clip.
+	player._character_animation_player.remove_animation_library(&"sprint")
 	player.locomotion_animation = &"Run_loop"
 	player._update_locomotion_animation()
 	_check(player._character_animation_player.current_animation == player._resolve_animation_name(&"Walk_loop"), "Missing run clip falls back to the real walk clip")

@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Brass"]
+albedo_color = Color(0.46, 0.29, 0.13, 1)
+metallic = 0.4
+roughness = 0.39
+
+[sub_resource type="StandardMaterial3D" id="Velvet"]
+albedo_color = Color(0.048, 0.103, 0.099, 1)
+roughness = 0.91
+
+[sub_resource type="BoxMesh" id="Foot"]
+material = SubResource("Brass")
+size = Vector3(0.36, 0.027, 0.36)
+
+[sub_resource type="PrismMesh" id="Wedge"]
+material = SubResource("Velvet")
+left_to_right = 0.0
+size = Vector3(0.309, 0.309, 0.28)
+
+[sub_resource type="BoxMesh" id="Pad"]
+material = SubResource("Velvet")
+size = Vector3(0.337, 0.024, 0.46)
+
+[node name="AuirelNecklaceStand" type="Node3D"]
+
+[node name="Foot" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.0135, -0.02)
+mesh = SubResource("Foot")
+
+[node name="Support" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.1765, -0.0155)
+rotation = Vector3(0, -1.570796, 0)
+mesh = SubResource("Wedge")
+
+[node name="Cushion" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.198, -0.02)
+rotation = Vector3(0.785398, 0, 0)
+mesh = SubResource("Pad")
+
+[node name="NecklaceMount" type="Node3D" parent="Cushion"]
+position = Vector3(0, 0.013, 0)
+scale = Vector3(0.35, 0.35, 0.35)

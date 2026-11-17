@@ -1,5 +1,12 @@
 extends CanvasLayer
 
+const AUIREL := "res://scenes/levels/auirel.tscn"
+const TEST_ROOMS := [
+	"res://scenes/greybox_test_room.tscn",
+	"res://scenes/levels/test_room.tscn",
+	"res://scenes/main.tscn",
+]
+
 @onready var _tab_container: TabContainer = %TabContainer
 @onready var _master_slider: HSlider = %MasterSlider
 @onready var _master_val_label: Label = %MasterValLabel
@@ -13,6 +20,10 @@ extends CanvasLayer
 @onready var _restart_button: Button = %RestartRoundButton
 @onready var _restart_hint: Label = %RestartHint
 @onready var _restart_dialog: ConfirmationDialog = $RestartConfirmation
+@onready var _travel_button: Button = %TravelButton
+@onready var _loading_overlay: Control = $LoadingOverlay
+@onready var _loading_title: Label = %LoadingTitle
+@onready var _loading_progress: ProgressBar = %LoadingProgress
 
 # Graphics UI
 @onready var _preset_option: OptionButton = %PresetOption
@@ -27,7 +38,9 @@ extends CanvasLayer
 @onready var _show_fps_check: CheckBox = %ShowFpsCheck
 
 var _is_listening_key: bool = false
-var _previous_mouse_mode: int = Input.MOUSE_MODE_VISIBLE
+var _previous_mouse_mode: Input.MouseMode = Input.MOUSE_MODE_VISIBLE
+var _return_scene: String = TEST_ROOMS[0]
+var _loading: bool = false
 var _suppress_graphics_callbacks: bool = false
 
 var _settings: Node:
@@ -106,6 +119,7 @@ func _connect_signals() -> void:
 	_close_button.pressed.connect(close_settings)
 	_restart_button.pressed.connect(_on_restart_pressed)
 	_restart_dialog.confirmed.connect(_on_restart_confirmed)
+	_travel_button.pressed.connect(travel_between_levels)
 
 	# Graphics signals
 	_preset_option.item_selected.connect(_on_preset_selected)
@@ -201,8 +215,7 @@ func _on_scale_selected(index: int) -> void:
 		return
 	var pct := _scale_option.get_item_id(index)
 	var scale_val := float(pct) / 100.0
-	var use_fsr := scale_val < 0.999
-	_settings.set_render_scale(scale_val, use_fsr)
+	_settings.set_render_scale(scale_val)
 
 
 func _on_shadows_selected(index: int) -> void:
@@ -294,6 +307,8 @@ func _on_reset_pressed() -> void:
 
 
 func open_settings() -> void:
+	if _loading:
+		return
 	_previous_mouse_mode = Input.mouse_mode
 	visible = true
 	_stop_listening_key()
@@ -303,6 +318,8 @@ func open_settings() -> void:
 
 
 func close_settings() -> void:
+	if _loading:
+		return
 	_restart_dialog.hide()
 	visible = false
 	_stop_listening_key()
@@ -322,7 +339,7 @@ func toggle_settings() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not visible:
+	if not visible or _loading:
 		return
 	if _restart_dialog.visible:
 		return
@@ -346,12 +363,18 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
-	if visible:
+	if visible and not _loading:
 		_refresh_restart()
 
 
 func _refresh_restart() -> void:
-	var world := get_tree().current_scene as NetworkWorld
+	var scene := get_tree().current_scene
+	var world := scene as NetworkWorld
+	var path := scene.scene_file_path if scene != null else ""
+	_travel_button.visible = path == AUIREL or path in TEST_ROOMS
+	_travel_button.disabled = not _can_travel_offline()
+	_travel_button.text = "Вернуться в Test Room" if path == AUIREL else "Перейти в Auirel"
+	_travel_button.tooltip_text = "Переход доступен в локальной игре." if _travel_button.disabled else ""
 	_restart_button.disabled = world == null or not world.can_restart_round()
 	if world == null or not world.is_round_active():
 		_restart_hint.text = "Доступно после начала игры."
@@ -374,3 +397,68 @@ func _on_restart_confirmed() -> void:
 	var world := get_tree().current_scene as NetworkWorld
 	if world != null and world.restart_round():
 		close_settings()
+
+
+func _can_travel_offline() -> bool:
+	var peer := multiplayer.multiplayer_peer
+	return peer == null or peer is OfflineMultiplayerPeer
+
+
+func travel_between_levels() -> void:
+	var tree := get_tree()
+	if _loading or tree.current_scene == null or not _can_travel_offline():
+		return
+	var origin := tree.current_scene.scene_file_path
+	if origin != AUIREL and origin not in TEST_ROOMS:
+		return
+	var destination := _return_scene if origin == AUIREL else AUIREL
+	if origin != AUIREL:
+		_return_scene = origin
+	var request := ResourceLoader.load_threaded_request(destination, "PackedScene")
+	if request != OK:
+		if not visible:
+			open_settings()
+		_status_label.text = "Не удалось начать загрузку."
+		return
+	var was_paused := tree.paused
+	tree.paused = true
+	_loading = true
+	$Backdrop.hide()
+	_loading_overlay.show()
+	visible = true
+	_loading_title.text = "Загрузка Auirel…" if destination == AUIREL else "Загрузка Test Room…"
+	_loading_progress.value = 0.0
+	await tree.process_frame
+	var progress: Array = []
+	var status := ResourceLoader.load_threaded_get_status(destination, progress)
+	while status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		if not progress.is_empty():
+			_loading_progress.value = float(progress[0]) * 100.0
+		await tree.process_frame
+		status = ResourceLoader.load_threaded_get_status(destination, progress)
+	var error := ERR_CANT_OPEN
+	if status == ResourceLoader.THREAD_LOAD_LOADED:
+		_loading_progress.value = 100.0
+		var scene := ResourceLoader.load_threaded_get(destination) as PackedScene
+		if scene != null:
+			var player := tree.current_scene.get_node_or_null("TestPlayer")
+			var weapon: PistolWeapon.TravelState
+			if player != null:
+				weapon = player.call("capture_travel_weapon")
+			error = tree.change_scene_to_packed(scene)
+			if error == OK:
+				await tree.scene_changed
+				if destination in TEST_ROOMS and tree.current_scene is NetworkWorld:
+					await tree.process_frame
+					(tree.current_scene as NetworkWorld).play_offline()
+				var arriving_player := tree.current_scene.get_node_or_null("TestPlayer")
+				if weapon != null and arriving_player != null:
+					arriving_player.call("restore_travel_weapon", weapon, tree.current_scene)
+	tree.paused = was_paused
+	_loading = false
+	_loading_overlay.hide()
+	$Backdrop.show()
+	if error == OK:
+		visible = false
+	else:
+		_status_label.text = "Не удалось загрузить локацию."

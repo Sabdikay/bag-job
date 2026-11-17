@@ -97,7 +97,7 @@ not features shipped in this change.
 - Presentation reads host state. The HUD has five stages: four loads and
   zip. Notes travel into the opening, the stack shrinks and the bag fills.
   Packer identity/progress/sealed state and bag transforms are replicated.
-- Current protocol is `bag-job-w2-v7`: packing intent, restart generation and
+- Protocol v7 added packing intent, restart generation and
   pocket-cash replication are part of the session contract.
   All participants need this version.
 

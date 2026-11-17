@@ -53,7 +53,7 @@ func _run() -> void:
 				if connected_frames > 55:
 					_check(guest.pocket_cash == cash.cash_amount, "Guest observes the host's pocket total without duplicate credit")
 					_check(not cash.visible and cash.collision_layer == 0, "Collected cash disappears on the guest")
-					_check(guest.loot_carrier.held_loot == null and not guest._is_carrying,
+					_check(not guest.loot_carrier.has_load() and not guest._hands_occupied,
 						"Guest has no fake two-handed note carry")
 					_check(not cash.interact(guest), "Client cannot grant pocket cash directly")
 					final_verified = true

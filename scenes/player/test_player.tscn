@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/test_player.gd" id="1_controller"]
 [ext_resource type="Script" path="res://scripts/gameplay/loot_carrier.gd" id="2_carrier"]
@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://scripts/presentation/pistol_aim.gd" id="6_pistol_aim"]
 [ext_resource type="Script" path="res://scripts/ui/cash_packing_hud.gd" id="7_packing_hud"]
 [ext_resource type="Script" path="res://scripts/ui/pocket_cash_hud.gd" id="8_pocket_hud"]
+[ext_resource type="Script" path="res://scripts/ui/duffel_throw_indicator.gd" id="9_duffel_throw"]
 
 [sub_resource type="CapsuleShape3D" id="Capsule_player"]
 radius = 0.3
@@ -41,6 +42,10 @@ position = Vector3(0, 0.9, 0)
 shape = SubResource("Capsule_player")
 [node name="CoolGuy" parent="." instance=ExtResource("3_cool_guy")]
 rotation_degrees = Vector3(0, 180, 0)
+
+[node name="DuffelBackMount" type="Marker3D" parent="."]
+position = Vector3(0, 0.88, 0.275)
+rotation_degrees = Vector3(0, 0, 24)
 
 [node name="Camera3D" type="Camera3D" parent="."]
 position = Vector3(0, 1.42, -0.22)
@@ -102,6 +107,17 @@ theme_override_font_sizes/font_size = 20
 theme_override_styles/normal = SubResource("StyleBox_prompt")
 text = "E — Pick up Diamond"
 horizontal_alignment = 1
+
+[node name="DuffelThrowIndicator" type="Control" parent="InteractionUI"]
+visible = false
+anchor_left = 0.5
+anchor_right = 0.5
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_top = 58.0
+offset_bottom = 58.0
+mouse_filter = 2
+script = ExtResource("9_duffel_throw")
 
 [node name="Footsteps" type="AudioStreamPlayer3D" parent="."]
 position = Vector3(0, 0.12, 0)

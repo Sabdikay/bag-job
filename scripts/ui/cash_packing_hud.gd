@@ -79,7 +79,7 @@ func _process(_delta: float) -> void:
 	elif actor.camera.global_position.distance_to(station.global_position + Vector3.UP) > 2.5:
 		_title.text = "STEP CLOSER"
 		_detail.text = "Get within reach of the cash, then hold E"
-	elif actor.loot_carrier.held_loot != null or actor._safe_carrying:
+	elif actor.loot_carrier.has_load() or actor._safe_carrying:
 		_title.text = "FREE YOUR HANDS"
 		_detail.text = "Put down what you are carrying first"
 	elif station.operator_peer_id != 0 and station.operator_peer_id != actor.owner_peer_id:

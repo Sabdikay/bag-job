@@ -9,6 +9,7 @@ func _run() -> void:
 	var world := (load("res://scenes/greybox_test_room.tscn") as PackedScene).instantiate() as NetworkWorld
 	root.add_child(world)
 	current_scene = world
+	await process_frame
 	world.play_offline()
 	var officer := world.get_node("Officer")
 	assert(officer.has_node("Smoking"), "First-room officer wears the cigar")

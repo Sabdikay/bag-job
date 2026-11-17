@@ -138,7 +138,7 @@ func _resolve_bone_for_hitbox(hitbox: DamageHitbox) -> int:
 
 
 func sync_hitboxes() -> void:
-	if _skeleton == null or _hitboxes.is_empty():
+	if not is_instance_valid(_skeleton) or not _skeleton.is_inside_tree() or _hitboxes.is_empty():
 		return
 
 	_skeleton.force_update_transform()

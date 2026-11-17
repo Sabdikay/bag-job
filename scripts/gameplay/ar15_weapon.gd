@@ -2,7 +2,21 @@ class_name AR15Weapon
 extends PistolWeapon
 
 const MAGAZINE_SIZE := 20
-const SHOT_INTERVAL := 0.12
+const ROUNDS_PER_MINUTE := 800
+const SHOT_INTERVAL := 60.0 / ROUNDS_PER_MINUTE
+const SPRAY_STRENGTH := 0.70
+const HIP_SPRAY_MULTIPLIER := 1.55
+const SPRAY_RISE_TIME := 0.060
+const SPRAY_RECOVERY_START := 0.105
+const SPRAY_RECOVERY_END := 0.34
+# Cumulative yaw and pitch in degrees for each shot in a full magazine.
+const SPRAY_PATTERN: Array[Vector2] = [
+	Vector2(0.00, 0.00), Vector2(0.25, 0.58), Vector2(0.65, 1.15), Vector2(1.06, 1.82),
+	Vector2(1.40, 2.50), Vector2(1.64, 3.12), Vector2(1.48, 3.66), Vector2(1.05, 4.07),
+	Vector2(0.40, 4.36), Vector2(-0.40, 4.58), Vector2(-1.16, 4.75), Vector2(-1.76, 4.84),
+	Vector2(-2.04, 4.92), Vector2(-1.93, 5.00), Vector2(-1.42, 5.06), Vector2(-0.70, 5.00),
+	Vector2(0.12, 4.90), Vector2(0.88, 4.98), Vector2(1.42, 5.10), Vector2(1.64, 5.02),
+]
 
 @onready var _muzzle: Marker3D = $Recoil/CartoonAR15/Muzzle
 @onready var _ejection: Marker3D = $Recoil/CartoonAR15/Ejection
@@ -16,6 +30,9 @@ var _held: bool = false
 var _shot_requested: bool = false
 var _cooldown: float = 0.0
 var _reload: Tween
+var _spray_step: int = 0
+var _spray_start := Vector2.ZERO
+var _spray_elapsed: float = SPRAY_RECOVERY_END
 
 
 func activate(actor: CharacterBody3D) -> void:
@@ -24,11 +41,23 @@ func activate(actor: CharacterBody3D) -> void:
 	ammo_changed.emit(ammo, MAGAZINE_SIZE)
 
 
+func capture_travel_state() -> TravelState:
+	return TravelState.new(kind, ammo, automatic)
+
+
+func restore_travel_state(state: TravelState) -> void:
+	ammo = clampi(state.ammo, 0, MAGAZINE_SIZE)
+	automatic = state.automatic
+	_reset_spray()
+	ammo_changed.emit(ammo, MAGAZINE_SIZE)
+
+
 func deactivate() -> void:
 	super.deactivate()
 	release_trigger()
 	_shot_requested = false
 	_cooldown = 0.0
+	_reset_spray()
 	automatic = false
 	if _reload != null:
 		_reload.kill()
@@ -68,30 +97,64 @@ func toggle_automatic() -> bool:
 func _physics_process(delta: float) -> void:
 	if not is_active():
 		return
-	_cooldown = maxf(0.0, _cooldown - delta)
+	if _spray_step > 0:
+		_spray_elapsed += delta
+		if _spray_elapsed >= SPRAY_RECOVERY_END or not is_visible_in_tree():
+			_reset_spray()
+		else:
+			var mode_scale := lerpf(HIP_SPRAY_MULTIPLIER, 1.0, motion.ads_weight)
+			motion.aim_recoil = _get_spray_offset() * (PI / 180.0) * SPRAY_STRENGTH * mode_scale
+	if _cooldown > 0.0:
+		_cooldown -= delta
+		if is_zero_approx(_cooldown):
+			_cooldown = 0.0
 	var wants_shot := _shot_requested or (automatic and _held)
 	_shot_requested = false
 	if wants_shot and ammo > 0 and _reload == null and _cooldown <= 0.0 and is_visible_in_tree():
 		_fire()
+	_cooldown = maxf(0.0, _cooldown)
+
+
+func get_ballistic_transform(visible_muzzle: Transform3D) -> Transform3D:
+	var shot := super.get_ballistic_transform(visible_muzzle)
+	shot.basis = global_basis * motion.get_aim_recoil_basis() * global_basis.inverse() * shot.basis
+	return shot
 
 
 func _fire() -> void:
 	var visible_muzzle := _muzzle.global_transform
 	var shot := get_ballistic_transform(visible_muzzle).orthonormalized()
 	var camera := _owner.get_node_or_null("Camera3D") as Camera3D
-	if camera != null:
-		var chamber := shot.origin + shot.basis.z * RIFLE_MUZZLE_TO_CHAMBER
+	var eye := camera.global_position if camera != null else Vector3.INF
+	if eye.is_finite():
+		var start := _get_bore_start(shot.origin, -shot.basis.z, eye)
 		var cover := PhysicsRayQueryParameters3D.create(
-			camera.global_position, chamber, EFFECT_COLLISION_MASK, [_owner.get_rid()]
+			eye, start, EFFECT_COLLISION_MASK, [_owner.get_rid()]
 		)
 		if not _trace_cover(cover).is_empty():
 			return
-	_cooldown = SHOT_INTERVAL
+	# Carry the fraction of a physics tick that elapsed after the shot was due.
+	_cooldown += SHOT_INTERVAL
+	_spray_start = _get_spray_offset()
+	_spray_step = mini(_spray_step + 1, SPRAY_PATTERN.size() - 1)
+	_spray_elapsed = 0.0
 	ammo -= 1
 	ammo_changed.emit(ammo, MAGAZINE_SIZE)
-	_on_fired(shot, visible_muzzle.origin)
+	_on_fired(shot, visible_muzzle.origin, eye)
 	_on_shell_ejected(_ejection.global_transform.orthonormalized())
 	_flash.burst()
+
+
+func _get_spray_offset() -> Vector2:
+	var offset := _spray_start.lerp(SPRAY_PATTERN[_spray_step], smoothstep(0.0, SPRAY_RISE_TIME, _spray_elapsed))
+	return offset * (1.0 - smoothstep(SPRAY_RECOVERY_START, SPRAY_RECOVERY_END, _spray_elapsed))
+
+
+func _reset_spray() -> void:
+	_spray_step = 0
+	_spray_start = Vector2.ZERO
+	_spray_elapsed = SPRAY_RECOVERY_END
+	motion.aim_recoil = Vector2.ZERO
 
 
 func _finish_reload() -> void:

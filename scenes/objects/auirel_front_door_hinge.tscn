@@ -1,0 +1,33 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Bronze"]
+albedo_color = Color(0.51, 0.33, 0.16, 1)
+metallic = 0.48
+roughness = 0.34
+
+[sub_resource type="CylinderMesh" id="Barrel"]
+material = SubResource("Bronze")
+top_radius = 0.086
+bottom_radius = 0.086
+height = 0.245
+radial_segments = 12
+rings = 0
+
+[sub_resource type="CylinderMesh" id="Cap"]
+material = SubResource("Bronze")
+top_radius = 0.097
+bottom_radius = 0.097
+height = 0.038
+radial_segments = 12
+rings = 0
+
+[node name="HingeHardware" type="MeshInstance3D"]
+mesh = SubResource("Barrel")
+
+[node name="TopCap" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.1225, 0)
+mesh = SubResource("Cap")
+
+[node name="BottomCap" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.1225, 0)
+mesh = SubResource("Cap")

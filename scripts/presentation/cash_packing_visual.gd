@@ -79,14 +79,15 @@ func _build_duffel() -> void:
 	for index: int in range(4):
 		var note := NOTES.instantiate() as Node3D
 		_bag.add_child(note)
-		note.position = Vector3((index % 2 - 0.5) * 0.19, 0.155, (floori(index / 2.0) - 0.5) * 0.08)
+		var row := floori(index / 2.0)
+		note.position = Vector3((index % 2 - 0.5) * 0.19, 0.155, (row - 0.5) * 0.08)
 		_fill.append(note)
 	var tag := BoxMesh.new()
 	tag.size = Vector3(0.15, 0.08, 0.01)
 	_mesh(tag, Vector3(0, 0.015, 0.19), Color("e3ad46"), _bag)
 
 
-func _mesh(mesh: Mesh, mesh_position: Vector3, color: Color, parent: Node3D) -> MeshInstance3D:
+func _mesh(mesh: Mesh, local_position: Vector3, color: Color, parent: Node3D) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	var material := StandardMaterial3D.new()
@@ -94,7 +95,7 @@ func _mesh(mesh: Mesh, mesh_position: Vector3, color: Color, parent: Node3D) -> 
 	material.roughness = 0.9
 	instance.material_override = material
 	parent.add_child(instance)
-	instance.position = mesh_position
+	instance.position = local_position
 	return instance
 
 
@@ -102,7 +103,7 @@ func _process(_delta: float) -> void:
 	var batches: int = _station.packed_batches
 	var progress: float = _station.stage_progress
 	for index: int in range(_notes.size()):
-		var batch: int = floori(index / 9.0)
+		var batch := floori(index / 9.0)
 		var note: Node3D = _notes[index]
 		note.visible = batch >= batches and not _station.sealed
 		note.position = _origins[index]

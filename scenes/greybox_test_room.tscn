@@ -16,6 +16,7 @@
 [ext_resource type="PackedScene" path="res://scenes/objects/ar15_pickup.tscn" id="12_ar15"]
 [ext_resource type="PackedScene" path="res://lighting/game_lighting.tscn" id="15_lighting"]
 [ext_resource type="PackedScene" path="res://lighting/room_reflection_probe.tscn" id="16_probe"]
+[ext_resource type="PackedScene" path="res://scenes/levels/furniture_test_props.tscn" id="17_furniture"]
 [ext_resource type="PackedScene" path="res://scenes/guard_combat_lab.tscn" id="17_guards"]
 
 [ext_resource type="Script" path="res://scripts/presentation/npc_smoking.gd" id="18_smoking"]
@@ -652,6 +653,8 @@ mesh = SubResource("Mesh_22")
 
 [node name="Props" type="Node3D" parent="." unique_id=1980667335]
 
+[node name="Furniture" parent="Props" instance=ExtResource("17_furniture")]
+
 [node name="GuardRoom" parent="Props" instance=ExtResource("17_guards")]
 position = Vector3(24.2, 0, 0)
 embedded = true
@@ -874,6 +877,7 @@ far = 150.0
 [node name="HUD" type="CanvasLayer" parent="." unique_id=819227850]
 
 [node name="ConnectionMenu" parent="." instance=ExtResource("10_menu")]
+show_auirel = true
 
 [node name="Overlay" type="Control" parent="HUD" unique_id=1479738048]
 layout_mode = 3
