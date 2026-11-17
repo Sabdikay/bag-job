@@ -414,7 +414,7 @@ func _update_pistol_presentation(delta: float) -> void:
 			var camera_delta := pistol_mount.follow_free_aim(delta, pitch_range)
 			if not camera_delta.is_zero_approx():
 				_apply_look_delta(camera_delta)
-		pistol_mount.update_pose(delta, aiming, following_camera)
+		pistol_mount.update_pose(delta, aiming, following_camera, _pistol.get_reload_hand_weight())
 	if show_hands or was_showing_hands:
 		_apply_camera_pose(_look_pitch)
 	if _pistol_hands != null:

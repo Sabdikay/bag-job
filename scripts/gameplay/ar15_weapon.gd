@@ -30,6 +30,11 @@ var _held: bool = false
 var _shot_requested: bool = false
 var _cooldown: float = 0.0
 var _reload: Tween
+const RELOAD_DURATION := 0.77
+const RELOAD_GRIP_BASIS := Basis(
+	Vector3(0.9868067, 0.1360673, 0.0877395),
+	Vector3(0.0951608, -0.0490192, -0.9942543),
+	Vector3(-0.1309845, 0.9894861, -0.0613208))
 var _spray_step: int = 0
 var _spray_start := Vector2.ZERO
 var _spray_elapsed: float = SPRAY_RECOVERY_END
@@ -81,11 +86,25 @@ func reload() -> void:
 		return
 	_play_cocking()
 	_reload = create_tween()
-	_reload.tween_property(_magazine, "position", _magazine_rest + Vector3.DOWN * 0.20, 0.24)
-	_reload.tween_interval(0.28)
+	_reload.tween_interval(0.10) # Reach the magazine before it leaves the well.
+	_reload.tween_property(_magazine, "position", _magazine_rest + Vector3.DOWN * 0.14, 0.20).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_reload.tween_interval(0.18)
 	_reload.tween_callback(loading_audio.play)
-	_reload.tween_property(_magazine, "position", _magazine_rest, 0.25)
+	_reload.tween_property(_magazine, "position", _magazine_rest, 0.19).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_reload.tween_interval(0.10) # Release the seated magazine and recover support.
 	_reload.tween_callback(_finish_reload)
+
+
+func get_reload_hand_weight() -> float:
+	if _reload == null:
+		return 0.0
+	var time := _reload.get_total_elapsed_time()
+	return smoothstep(0.0, 0.10, time) * (1.0 - smoothstep(0.67, RELOAD_DURATION, time))
+
+
+func get_reload_hand_target() -> Transform3D:
+	return Transform3D((_grips.global_basis * RELOAD_GRIP_BASIS).orthonormalized(),
+		_magazine.global_transform * Vector3(-0.045, -0.045, 0.025))
 
 
 func toggle_automatic() -> bool:
