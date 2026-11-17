@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/auirel_breakable_window.gd" id="1_window"]
+
+[sub_resource type="StandardMaterial3D" id="Glazing"]
+transparency = 1
+albedo_color = Color(0.86, 0.95, 0.93, 0.2)
+roughness = 0.13
+
+[sub_resource type="BoxMesh" id="PaneMesh"]
+resource_local_to_scene = true
+material = SubResource("Glazing")
+size = Vector3(3.516, 3.012, 0.0528)
+
+[sub_resource type="BoxShape3D" id="PaneShape"]
+resource_local_to_scene = true
+size = Vector3(3.516, 3.108, 0.126)
+
+[node name="StorefrontWindow" type="StaticBody3D"]
+collision_mask = 0
+script = ExtResource("1_window")
+
+[node name="Pane" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = SubResource("PaneMesh")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+position = Vector3(0, -0.012, 0.012)
+shape = SubResource("PaneShape")

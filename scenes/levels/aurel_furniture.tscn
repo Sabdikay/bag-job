@@ -1,0 +1,291 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/case_ring_island.glb" id="1_case_ring_island"]
+[ext_resource type="PackedScene" path="res://scenes/objects/aurel_ring_tray.tscn" id="2_ring_tray"]
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/case_entry.glb" id="3_case_entry"]
+[ext_resource type="PackedScene" path="res://scenes/objects/necklaces/auirel_emerald_display.tscn" id="4_necklace_stand_emerald"]
+[ext_resource type="PackedScene" path="res://scenes/objects/necklaces/auirel_diamond_display.tscn" id="5_necklace_stand_diamond"]
+[ext_resource type="PackedScene" path="res://scenes/objects/necklaces/auirel_ruby_display.tscn" id="6_necklace_stand_ruby"]
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/case_window.glb" id="7_case_window"]
+[ext_resource type="PackedScene" path="res://scenes/objects/necklaces/auirel_sapphire_display.tscn" id="8_necklace_stand_sapphire"]
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/case_signature.glb" id="9_case_signature"]
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/case_wall.glb" id="10_case_wall"]
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/case_necklace_tower.glb" id="11_case_necklace_tower"]
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/cash_wrap.glb" id="12_cash_wrap"]
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/office_desk.glb" id="13_office_desk"]
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/desk_monitor.glb" id="14_desk_monitor"]
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/desk_keyboard.glb" id="15_desk_keyboard"]
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/desk_lamp.glb" id="16_desk_lamp"]
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/desk_documents.glb" id="17_desk_documents"]
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/office_chair.glb" id="18_office_chair"]
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/visitor_chair.glb" id="19_visitor_chair"]
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/office_credenza.glb" id="20_office_credenza"]
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/file_cabinet.glb" id="21_file_cabinet"]
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/office_bookcase.glb" id="22_office_bookcase"]
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/office_plant.glb" id="23_office_plant"]
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/wall_clock.glb" id="24_wall_clock"]
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/wall_board.glb" id="25_wall_board"]
+[ext_resource type="PackedScene" path="res://scenes/objects/auirel_office_safe.tscn" id="office_safe"]
+[ext_resource type="PackedScene" path="res://scenes/objects/auirel_rear_doors.tscn" id="rear_doors"]
+[ext_resource type="Script" path="res://scripts/gameplay/auirel_furniture_layout.gd" id="layout"]
+
+[node name="AuirelFurniture" type="Node3D"]
+script = ExtResource("layout")
+
+[node name="Showroom" type="Node3D" parent="."]
+
+[node name="Office" type="Node3D" parent="."]
+
+[node name="WestRingIsland" parent="Showroom" instance=ExtResource("1_case_ring_island")]
+position = Vector3(-4.85, 0.1608, -8.1)
+
+[node name="WestRingTrayA" parent="Showroom/WestRingIsland" instance=ExtResource("2_ring_tray")]
+position = Vector3(-0.64, 0.849, -0.03)
+
+[node name="WestRingTrayB" parent="Showroom/WestRingIsland" instance=ExtResource("2_ring_tray")]
+position = Vector3(0.64, 0.849, -0.03)
+
+[node name="WestEntryDisplay" parent="Showroom" instance=ExtResource("3_case_entry")]
+position = Vector3(-2.61, 0.1608, -8.1)
+
+[node name="WestEntryStand1" parent="Showroom/WestEntryDisplay" instance=ExtResource("4_necklace_stand_emerald")]
+position = Vector3(-0.47, 0.799, 0)
+
+[node name="WestEntryStand2" parent="Showroom/WestEntryDisplay" instance=ExtResource("5_necklace_stand_diamond")]
+position = Vector3(0, 0.799, 0)
+
+[node name="WestEntryStand3" parent="Showroom/WestEntryDisplay" instance=ExtResource("6_necklace_stand_ruby")]
+position = Vector3(0.47, 0.799, 0)
+
+[node name="WestOuterDisplay" parent="Showroom" instance=ExtResource("3_case_entry")]
+position = Vector3(-7.09, 0.1608, -8.1)
+
+[node name="SapphireStand" parent="Showroom/WestOuterDisplay" instance=ExtResource("8_necklace_stand_sapphire")]
+position = Vector3(-0.47, 0.799, 0)
+
+[node name="RubyStand" parent="Showroom/WestOuterDisplay" instance=ExtResource("6_necklace_stand_ruby")]
+position = Vector3(0, 0.799, 0)
+
+[node name="EmeraldStand" parent="Showroom/WestOuterDisplay" instance=ExtResource("4_necklace_stand_emerald")]
+position = Vector3(0.47, 0.799, 0)
+
+[node name="EastRingIsland" parent="Showroom" instance=ExtResource("1_case_ring_island")]
+position = Vector3(4.85, 0.1608, -8.1)
+
+[node name="EastRingTrayA" parent="Showroom/EastRingIsland" instance=ExtResource("2_ring_tray")]
+position = Vector3(-0.64, 0.849, -0.03)
+
+[node name="EastRingTrayB" parent="Showroom/EastRingIsland" instance=ExtResource("2_ring_tray")]
+position = Vector3(0.64, 0.849, -0.03)
+
+[node name="EastEntryDisplay" parent="Showroom" instance=ExtResource("3_case_entry")]
+position = Vector3(2.61, 0.1608, -8.1)
+
+[node name="EastEntryStand1" parent="Showroom/EastEntryDisplay" instance=ExtResource("4_necklace_stand_emerald")]
+position = Vector3(-0.47, 0.799, 0)
+
+[node name="EastEntryStand2" parent="Showroom/EastEntryDisplay" instance=ExtResource("5_necklace_stand_diamond")]
+position = Vector3(0, 0.799, 0)
+
+[node name="EastEntryStand3" parent="Showroom/EastEntryDisplay" instance=ExtResource("6_necklace_stand_ruby")]
+position = Vector3(0.47, 0.799, 0)
+
+[node name="EastOuterDisplay" parent="Showroom" instance=ExtResource("3_case_entry")]
+position = Vector3(7.09, 0.1608, -8.1)
+
+[node name="RubyStand" parent="Showroom/EastOuterDisplay" instance=ExtResource("6_necklace_stand_ruby")]
+position = Vector3(-0.47, 0.799, 0)
+
+[node name="SapphireStand" parent="Showroom/EastOuterDisplay" instance=ExtResource("8_necklace_stand_sapphire")]
+position = Vector3(0, 0.799, 0)
+
+[node name="DiamondStand" parent="Showroom/EastOuterDisplay" instance=ExtResource("5_necklace_stand_diamond")]
+position = Vector3(0.47, 0.799, 0)
+
+[node name="WestWindowDisplay" parent="Showroom" instance=ExtResource("7_case_window")]
+position = Vector3(-7.8, 0.1608, -5.456)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="WestWindowStand1" parent="Showroom/WestWindowDisplay" instance=ExtResource("8_necklace_stand_sapphire")]
+position = Vector3(-0.64, 0.559, 0)
+
+[node name="WestWindowStand2" parent="Showroom/WestWindowDisplay" instance=ExtResource("6_necklace_stand_ruby")]
+position = Vector3(0, 0.559, 0)
+
+[node name="WestWindowStand3" parent="Showroom/WestWindowDisplay" instance=ExtResource("4_necklace_stand_emerald")]
+position = Vector3(0.64, 0.559, 0)
+
+[node name="EastWindowDisplay" parent="Showroom" instance=ExtResource("7_case_window")]
+position = Vector3(7.8, 0.1608, -5.456)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="EastWindowStand1" parent="Showroom/EastWindowDisplay" instance=ExtResource("8_necklace_stand_sapphire")]
+position = Vector3(-0.64, 0.559, 0)
+
+[node name="EastWindowStand2" parent="Showroom/EastWindowDisplay" instance=ExtResource("6_necklace_stand_ruby")]
+position = Vector3(0, 0.559, 0)
+
+[node name="EastWindowStand3" parent="Showroom/EastWindowDisplay" instance=ExtResource("4_necklace_stand_emerald")]
+position = Vector3(0.64, 0.559, 0)
+
+[node name="WestInnerWindowDisplay" parent="Showroom" instance=ExtResource("7_case_window")]
+position = Vector3(-5.15, 0.1608, -5.456)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="LeftTray" parent="Showroom/WestInnerWindowDisplay" instance=ExtResource("2_ring_tray")]
+position = Vector3(-0.62, 0.559, 0)
+
+[node name="RightTray" parent="Showroom/WestInnerWindowDisplay" instance=ExtResource("2_ring_tray")]
+position = Vector3(0.62, 0.559, 0)
+
+[node name="EastInnerWindowDisplay" parent="Showroom" instance=ExtResource("7_case_window")]
+position = Vector3(5.15, 0.1608, -5.456)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="LeftTray" parent="Showroom/EastInnerWindowDisplay" instance=ExtResource("2_ring_tray")]
+position = Vector3(-0.62, 0.559, 0)
+
+[node name="RightTray" parent="Showroom/EastInnerWindowDisplay" instance=ExtResource("2_ring_tray")]
+position = Vector3(0.62, 0.559, 0)
+
+[node name="SignatureCollection" parent="Showroom" instance=ExtResource("9_case_signature")]
+position = Vector3(0, 0.1608, -12.12)
+
+[node name="SignatureStand1" parent="Showroom/SignatureCollection" instance=ExtResource("6_necklace_stand_ruby")]
+position = Vector3(-0.66, 0.809, 0)
+
+[node name="SignatureStand2" parent="Showroom/SignatureCollection" instance=ExtResource("4_necklace_stand_emerald")]
+position = Vector3(0, 0.809, 0)
+
+[node name="SignatureStand3" parent="Showroom/SignatureCollection" instance=ExtResource("5_necklace_stand_diamond")]
+position = Vector3(0.66, 0.809, 0)
+
+[node name="WestSignatureDisplay" parent="Showroom" instance=ExtResource("10_case_wall")]
+position = Vector3(-2.565, 0.1608, -12.12)
+
+[node name="LeftTray" parent="Showroom/WestSignatureDisplay" instance=ExtResource("2_ring_tray")]
+position = Vector3(-0.51, 0.859, 0)
+
+[node name="RightTray" parent="Showroom/WestSignatureDisplay" instance=ExtResource("2_ring_tray")]
+position = Vector3(0.51, 0.859, 0)
+
+[node name="EastSignatureDisplay" parent="Showroom" instance=ExtResource("10_case_wall")]
+position = Vector3(2.565, 0.1608, -12.12)
+
+[node name="LeftTray" parent="Showroom/EastSignatureDisplay" instance=ExtResource("2_ring_tray")]
+position = Vector3(-0.51, 0.859, 0)
+
+[node name="RightTray" parent="Showroom/EastSignatureDisplay" instance=ExtResource("2_ring_tray")]
+position = Vector3(0.51, 0.859, 0)
+
+[node name="WestWallDisplay" parent="Showroom" instance=ExtResource("10_case_wall")]
+position = Vector3(-9.70, 0.1608, -8.316)
+rotation = Vector3(0, 1.570796, 0)
+
+[node name="WestWallTrayA" parent="Showroom/WestWallDisplay" instance=ExtResource("2_ring_tray")]
+position = Vector3(-0.51, 0.859, -0.018)
+
+[node name="WestWallTrayB" parent="Showroom/WestWallDisplay" instance=ExtResource("2_ring_tray")]
+position = Vector3(0.51, 0.859, -0.018)
+
+[node name="WestWallRearDisplay" parent="Showroom" instance=ExtResource("10_case_wall")]
+position = Vector3(-9.70, 0.1608, -10.55)
+rotation = Vector3(0, 1.570796, 0)
+
+[node name="LeftTray" parent="Showroom/WestWallRearDisplay" instance=ExtResource("2_ring_tray")]
+position = Vector3(-0.51, 0.859, 0)
+
+[node name="RightTray" parent="Showroom/WestWallRearDisplay" instance=ExtResource("2_ring_tray")]
+position = Vector3(0.51, 0.859, 0)
+
+[node name="EastWallDisplay" parent="Showroom" instance=ExtResource("10_case_wall")]
+position = Vector3(9.70, 0.1608, -9.20)
+rotation = Vector3(0, -1.570796, 0)
+
+[node name="EastWallTrayA" parent="Showroom/EastWallDisplay" instance=ExtResource("2_ring_tray")]
+position = Vector3(-0.51, 0.859, -0.018)
+
+[node name="EastWallTrayB" parent="Showroom/EastWallDisplay" instance=ExtResource("2_ring_tray")]
+position = Vector3(0.51, 0.859, -0.018)
+
+[node name="NecklaceTower1" parent="Showroom" instance=ExtResource("11_case_necklace_tower")]
+position = Vector3(9.70, 0.1608, -10.77)
+rotation = Vector3(0, -1.570796, 0)
+
+[node name="TowerStand1" parent="Showroom/NecklaceTower1" instance=ExtResource("8_necklace_stand_sapphire")]
+position = Vector3(0, 0.959, 0)
+
+[node name="NecklaceTower2" parent="Showroom" instance=ExtResource("11_case_necklace_tower")]
+position = Vector3(9.70, 0.1608, -13.494)
+rotation = Vector3(0, -1.570796, 0)
+
+[node name="TowerStand2" parent="Showroom/NecklaceTower2" instance=ExtResource("4_necklace_stand_emerald")]
+position = Vector3(0, 0.959, 0)
+
+[node name="NecklaceTower3" parent="Showroom" instance=ExtResource("11_case_necklace_tower")]
+position = Vector3(9.70, 0.1608, -11.678)
+rotation = Vector3(0, -1.570796, 0)
+
+[node name="DiamondStand" parent="Showroom/NecklaceTower3" instance=ExtResource("5_necklace_stand_diamond")]
+position = Vector3(0, 0.959, 0)
+
+[node name="NecklaceTower4" parent="Showroom" instance=ExtResource("11_case_necklace_tower")]
+position = Vector3(9.70, 0.1608, -12.586)
+rotation = Vector3(0, -1.570796, 0)
+
+[node name="RubyStand" parent="Showroom/NecklaceTower4" instance=ExtResource("6_necklace_stand_ruby")]
+position = Vector3(0, 0.959, 0)
+
+[node name="CashWrap" parent="Showroom" instance=ExtResource("12_cash_wrap")]
+position = Vector3(-7.968, 0.1608, -11.45)
+
+[node name="OfficeDesk" parent="Office" instance=ExtResource("13_office_desk")]
+position = Vector3(-3.468, 0.1608, -15.288)
+
+[node name="OfficeMonitor" parent="Office/OfficeDesk" instance=ExtResource("14_desk_monitor")]
+position = Vector3(-0.33, 0.782, -0.176)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="OfficeKeyboard" parent="Office/OfficeDesk" instance=ExtResource("15_desk_keyboard")]
+position = Vector3(-0.31, 0.782, -0.006)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="OfficeLamp" parent="Office/OfficeDesk" instance=ExtResource("16_desk_lamp")]
+position = Vector3(0.818, 0.782, -0.243)
+
+[node name="DeskDocuments" parent="Office/OfficeDesk" instance=ExtResource("17_desk_documents")]
+position = Vector3(0.49, 0.782, 0.159)
+
+[node name="DeskChair" parent="Office" instance=ExtResource("18_office_chair")]
+position = Vector3(-3.468, 0.1608, -16.228)
+
+[node name="VisitorChair" parent="Office" instance=ExtResource("19_visitor_chair")]
+position = Vector3(-3.388, 0.1608, -14.208)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="OfficeCredenza" parent="Office" instance=ExtResource("20_office_credenza")]
+position = Vector3(-0.288, 0.1608, -13.54)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="OfficeFilingCabinet" parent="Office" instance=ExtResource("21_file_cabinet")]
+position = Vector3(2.246, 0.1608, -14.46)
+rotation = Vector3(0, -1.570796, 0)
+
+[node name="OfficeBookcase" parent="Office" instance=ExtResource("22_office_bookcase")]
+position = Vector3(-0.516, 0.1608, -18.262)
+
+[node name="OfficePlant" parent="Office" instance=ExtResource("23_office_plant")]
+position = Vector3(-9.584, 0.1608, -18.042)
+
+[node name="OfficeWallClock" parent="Office" instance=ExtResource("24_wall_clock")]
+position = Vector3(-7.152, 2.0668, -18.503)
+
+[node name="OfficeNoticeBoard" parent="Office" instance=ExtResource("25_wall_board")]
+position = Vector3(-3.516, 1.7568, -18.503)
+
+[node name="Safe" parent="Office" instance=ExtResource("office_safe")]
+position = Vector3(-7.38, 0.1608, -17.982)
+
+[node name="RearExitDoors" parent="." instance=ExtResource("rear_doors")]
+position = Vector3(7.38, 0.1608, -18.96)
+starts_open = false

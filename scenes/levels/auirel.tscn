@@ -1,0 +1,256 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/auirel_architecture.glb" id="1_architecture"]
+[ext_resource type="PackedScene" path="res://scenes/levels/auirel_world_collision.tscn" id="2_collision"]
+[ext_resource type="PackedScene" path="res://scenes/levels/aurel_furniture.tscn" id="3_furniture"]
+[ext_resource type="PackedScene" path="res://scenes/objects/auirel_front_doors.tscn" id="4_front"]
+[ext_resource type="PackedScene" path="res://scenes/player/test_player.tscn" id="5_player"]
+[ext_resource type="PackedScene" path="res://scenes/objects/pistol_stand.tscn" id="6_weapon"]
+[ext_resource type="Script" path="res://scripts/gameplay/auirel_level.gd" id="7_level"]
+[ext_resource type="PackedScene" path="res://scenes/objects/auirel_breakable_window.tscn" id="8_window"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial"]
+sky_top_color = Color(0.36, 0.51, 0.7, 1)
+sky_horizon_color = Color(0.75, 0.82, 0.88, 1)
+ground_bottom_color = Color(0.31, 0.32, 0.35, 1)
+ground_horizon_color = Color(0.61, 0.66, 0.71, 1)
+sun_angle_max = 12.0
+
+[sub_resource type="Sky" id="Sky"]
+sky_material = SubResource("SkyMaterial")
+
+[sub_resource type="Environment" id="Environment"]
+background_mode = 2
+sky = SubResource("Sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.83, 0.81, 0.78, 1)
+ambient_light_sky_contribution = 0.35
+ambient_light_energy = 0.46
+reflected_light_source = 2
+tonemap_mode = 4
+tonemap_exposure = 1.05
+ssao_enabled = true
+ssao_radius = 1.4
+ssao_intensity = 1.55
+ssil_enabled = true
+ssil_intensity = 0.65
+glow_enabled = true
+glow_intensity = 0.11
+adjustment_enabled = true
+adjustment_contrast = 1.07
+adjustment_saturation = 1.09
+
+[sub_resource type="StandardMaterial3D" id="StandMaterial"]
+albedo_color = Color(0.16, 0.23, 0.22, 1)
+roughness = 0.67
+metallic = 0.17
+
+[sub_resource type="StyleBoxFlat" id="TallyBackground"]
+bg_color = Color(0.044, 0.063, 0.064, 0.88)
+content_margin_left = 15.0
+content_margin_top = 8.0
+content_margin_right = 15.0
+content_margin_bottom = 8.0
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_left = 6
+corner_radius_bottom_right = 6
+
+[node name="Auirel" type="Node3D"]
+script = ExtResource("7_level")
+
+[node name="Architecture" parent="." instance=ExtResource("1_architecture")]
+
+[node name="WorldCollision" parent="." instance=ExtResource("2_collision")]
+
+[node name="Furniture" parent="." instance=ExtResource("3_furniture")]
+playable = true
+
+[node name="JewelryBags" type="Node3D" parent="."]
+
+[node name="FrontDoors" parent="." instance=ExtResource("4_front")]
+position = Vector3(0, 0.1608, -4.668)
+
+[node name="StorefrontWindows" type="Node3D" parent="."]
+
+[node name="WestOuter" parent="StorefrontWindows" instance=ExtResource("8_window")]
+position = Vector3(-8.25, 2.268, -4.656)
+
+[node name="WestInner" parent="StorefrontWindows" instance=ExtResource("8_window")]
+position = Vector3(-4.32, 2.268, -4.656)
+pane_width = 3.216
+
+[node name="WestSidelight" parent="StorefrontWindows" instance=ExtResource("8_window")]
+position = Vector3(-1.962, 2.268, -4.656)
+pane_width = 0.396
+
+[node name="EastSidelight" parent="StorefrontWindows" instance=ExtResource("8_window")]
+position = Vector3(1.962, 2.268, -4.656)
+pane_width = 0.396
+
+[node name="EastInner" parent="StorefrontWindows" instance=ExtResource("8_window")]
+position = Vector3(4.32, 2.268, -4.656)
+pane_width = 3.216
+
+[node name="EastOuter" parent="StorefrontWindows" instance=ExtResource("8_window")]
+position = Vector3(8.25, 2.268, -4.656)
+
+[node name="PistolStand" parent="." instance=ExtResource("6_weapon")]
+position = Vector3(-5.04, 0.544, -3.096)
+
+[node name="Mesh" parent="PistolStand" index="0"]
+material_override = SubResource("StandMaterial")
+
+[node name="TestPlayer" parent="." node_paths=PackedStringArray("interaction_crosshair") instance=ExtResource("5_player")]
+position = Vector3(-0.564, 0.184, -2.616)
+interaction_crosshair = NodePath("../HUD/Crosshair")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment")
+
+[node name="AfternoonSun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-53, -26, 0)
+light_color = Color(1, 0.87, 0.72, 1)
+light_energy = 1.48
+light_angular_distance = 2.2
+shadow_enabled = true
+directional_shadow_max_distance = 84
+
+[node name="InteriorLights" type="Node3D" parent="."]
+
+[node name="PendantWestEntry" type="OmniLight3D" parent="InteriorLights"]
+position = Vector3(-5.1, 3.792, -7.32)
+light_color = Color(1, 0.84, 0.65, 1)
+light_energy = 1.95
+omni_range = 6
+omni_attenuation = 1.15
+shadow_enabled = true
+
+[node name="PendantCenterEntry" type="OmniLight3D" parent="InteriorLights"]
+position = Vector3(0, 3.792, -7.32)
+light_color = Color(1, 0.86, 0.7, 1)
+light_energy = 1.88
+omni_range = 6
+omni_attenuation = 1.15
+shadow_enabled = true
+
+[node name="PendantEastEntry" type="OmniLight3D" parent="InteriorLights"]
+position = Vector3(5.1, 3.792, -7.32)
+light_color = Color(1, 0.84, 0.65, 1)
+light_energy = 1.95
+omni_range = 6
+omni_attenuation = 1.15
+shadow_enabled = true
+
+[node name="PendantWestRear" type="OmniLight3D" parent="InteriorLights"]
+position = Vector3(-5.1, 3.792, -11.136)
+light_color = Color(1, 0.84, 0.65, 1)
+light_energy = 1.8
+omni_range = 5.52
+omni_attenuation = 1.15
+shadow_enabled = true
+
+[node name="PendantCenterRear" type="OmniLight3D" parent="InteriorLights"]
+position = Vector3(0, 3.792, -11.136)
+light_color = Color(1, 0.86, 0.68, 1)
+light_energy = 1.85
+omni_range = 5.76
+omni_attenuation = 1.15
+shadow_enabled = true
+
+[node name="PendantEastRear" type="OmniLight3D" parent="InteriorLights"]
+position = Vector3(5.1, 3.792, -11.136)
+light_color = Color(1, 0.84, 0.65, 1)
+light_energy = 1.78
+omni_range = 6.12
+omni_attenuation = 1.15
+shadow_enabled = true
+
+[node name="WestWindow" type="OmniLight3D" parent="InteriorLights"]
+position = Vector3(-7.188, 3.3, -5.772)
+light_color = Color(1, 0.88, 0.69, 1)
+light_energy = 0.62
+omni_range = 4.08
+omni_attenuation = 1.15
+
+[node name="EastWindow" type="OmniLight3D" parent="InteriorLights"]
+position = Vector3(7.188, 3.3, -5.772)
+light_color = Color(1, 0.88, 0.69, 1)
+light_energy = 0.62
+omni_range = 4.08
+omni_attenuation = 1.15
+
+[node name="OfficeWest" type="OmniLight3D" parent="InteriorLights"]
+position = Vector3(-7.68, 4.788, -16.38)
+light_color = Color(1, 0.9, 0.75, 1)
+light_energy = 2.15
+omni_range = 6.36
+omni_attenuation = 1.15
+shadow_enabled = true
+
+[node name="OfficeDesk" type="OmniLight3D" parent="InteriorLights"]
+position = Vector3(-3.48, 4.788, -16.38)
+light_color = Color(1, 0.91, 0.78, 1)
+light_energy = 1.85
+omni_range = 6.12
+omni_attenuation = 1.15
+shadow_enabled = true
+
+[node name="OfficeFile" type="OmniLight3D" parent="InteriorLights"]
+position = Vector3(0.756, 4.788, -16.38)
+light_color = Color(1, 0.92, 0.8, 1)
+light_energy = 1.65
+omni_range = 5.04
+omni_attenuation = 1.15
+shadow_enabled = true
+
+[node name="ServiceLight" type="OmniLight3D" parent="InteriorLights"]
+position = Vector3(7.2, 4.776, -16.38)
+light_color = Color(0.82, 0.94, 1, 1)
+light_energy = 1.78
+omni_range = 5.88
+omni_attenuation = 1.15
+shadow_enabled = true
+
+[node name="RearExitLight" type="OmniLight3D" parent="InteriorLights"]
+position = Vector3(7.38, 3.612, -19.536)
+light_color = Color(1, 0.85, 0.67, 1)
+light_energy = 0.95
+omni_range = 5.28
+omni_attenuation = 1.15
+shadow_enabled = true
+
+[node name="ShowroomReflections" type="ReflectionProbe" parent="."]
+position = Vector3(0, 2.52, -8.916)
+size = Vector3(20.4, 4.86, 8.436)
+origin_offset = Vector3(0, 0.288, 0)
+box_projection = true
+interior = true
+enable_shadows = true
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="JewelryCount" type="Label" parent="HUD"]
+offset_left = 24.0
+offset_top = 24.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("TallyBackground")
+
+[node name="Crosshair" type="Label" parent="HUD"]
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -9.0
+offset_top = -13.0
+offset_right = 9.0
+offset_bottom = 13.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.94, 0.96, 0.94, 0.88)
+theme_override_font_sizes/font_size = 20
+text = "+"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[editable path="PistolStand"]

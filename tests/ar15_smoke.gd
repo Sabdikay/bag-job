@@ -57,7 +57,7 @@ func _run() -> void:
 	await _check_view_grip(camera, rifle, "limited free aim")
 
 	player.global_position = Vector3(-6.2, 0.0, -3.0)
-	camera.rotation = Vector3.ZERO
+	player.call("_apply_look_delta", Vector2(0.0, -float(player.get("_look_pitch"))))
 	player.set("locomotion_animation", &"Idle_loop")
 	mount.reset_aim()
 	player.set_process(false)
@@ -102,6 +102,9 @@ func _run() -> void:
 	await physics_frame
 	_check(rifle.ammo == AR15Weapon.MAGAZINE_SIZE - 1, "A semi-auto tap consumes one round")
 	_check(flash.visible and recoil.position.z > 0.0, "The shot triggers a flash and recoil")
+	var casing := room.get_node_or_null("AR15ShellCasing") as RigidBody3D
+	_check(casing != null and casing.linear_velocity.dot(camera.global_basis.x) > 1.0,
+		"The rifle casing clears the sights to the right")
 	_check(hits == [torso.body_part] and is_equal_approx(float(officer.call("get_health")), health_before - 20.0 * torso.damage_multiplier),
 		"The rifle damages the new NPC torso hitbox along the muzzle line")
 	_check(torso.get_child_count() > 1, "The rifle attaches the new injury effect to the NPC")
@@ -109,6 +112,7 @@ func _run() -> void:
 		room.get_node("HUD").hide()
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://reports/ar15/rifle-shot.png")
+	await _check_view_grip(camera, rifle, "hip-fire recoil")
 	await create_timer(0.18).timeout
 	_check(not flash.visible and absf(recoil.position.z) < 0.015, "Flash clears and the recoil spring is settling")
 	await create_timer(0.35).timeout
@@ -135,13 +139,22 @@ func _run() -> void:
 	await create_timer(0.85).timeout
 	_check(rifle.ammo == AR15Weapon.MAGAZINE_SIZE, "Reload restores the magazine")
 	_check(rifle.toggle_automatic(), "The fire mode switches to automatic")
+	var burst_ticks: Array[int] = []
+	var record_shot := func(_ammo: int, _capacity: int) -> void:
+		burst_ticks.append(Engine.get_physics_frames())
+	rifle.ammo_changed.connect(record_shot)
 	rifle.pull_trigger()
-	await create_timer(0.39).timeout
+	await create_timer(0.97).timeout
 	rifle.release_trigger()
+	rifle.ammo_changed.disconnect(record_shot)
+	var expected_ticks := (burst_ticks.size() - 1) * Engine.physics_ticks_per_second * 60.0 / 800.0
+	_check(burst_ticks.size() >= 12 and absf(burst_ticks.back() - burst_ticks.front() - expected_ticks) <= 1.0,
+		"Automatic fire averages 800 rounds per minute across physics ticks")
 	var remaining := rifle.ammo
 	await create_timer(0.17).timeout
 	_check(remaining <= AR15Weapon.MAGAZINE_SIZE - 3 and remaining == rifle.ammo,
 		"Automatic fire cycles while held and stops on release")
+	await _check_spray(room, player, camera, mount, rifle, muzzle)
 	var safe := room.get_node("Props/Safe") as CarryableSafe
 	var handle := safe.get_handle(&"RightHandle")
 	player.global_position = handle.global_position - Vector3.UP
@@ -162,6 +175,72 @@ func _run() -> void:
 	await process_frame
 	print("AR-15 smoke check: %s" % ("PASS" if _failures == 0 else "%d FAILURES" % _failures))
 	quit(0 if _failures == 0 else 1)
+
+
+func _check_spray(room: NetworkWorld, player: CharacterBody3D, camera: Camera3D, mount: PistolAim,
+		rifle: AR15Weapon, muzzle: Marker3D) -> void:
+	player.set_process(false)
+	player.global_position = Vector3(-6.2, 0.0, -3.0)
+	camera.rotation = Vector3.ZERO
+	var wall := StaticBody3D.new()
+	var collision := CollisionShape3D.new()
+	var slab := BoxShape3D.new()
+	slab.size = Vector3(2.2, 2.4, 0.10)
+	collision.shape = slab
+	wall.add_child(collision)
+	room.add_child(wall)
+	wall.global_position = camera.to_global(Vector3(0.0, 0.15, -2.1))
+	await physics_frame
+	await physics_frame
+	var impact_pool: Array[MeshInstance3D] = rifle.get("_impact_pool")
+	var ads_climb := 0.0
+	for aiming: bool in [true, false]:
+		rifle.restore_travel_state(PistolWeapon.TravelState.new(PistolWeapon.Kind.AR15, AR15Weapon.MAGAZINE_SIZE, true))
+		mount.reset_aim()
+		mount.update_pose(2.0, aiming)
+		var impact_start: int = rifle.get("_impact_index")
+		var impacts: Array[Vector3] = []
+		var visible_pitch: Array[float] = []
+		rifle.pull_trigger()
+		for frame in 90:
+			await physics_frame
+			mount.update_pose(1.0 / 60.0, aiming)
+			var fired := AR15Weapon.MAGAZINE_SIZE - rifle.ammo
+			if fired > impacts.size():
+				var mark := impact_pool[(impact_start + impacts.size()) % impact_pool.size()]
+				impacts.append(camera.to_local(mark.global_position))
+				visible_pitch.append(camera.global_basis.y.dot(-muzzle.global_basis.z))
+			if impacts.size() == 15:
+				break
+		rifle.release_trigger()
+		var label := "ADS" if aiming else "Hip fire"
+		_check(impacts.size() == 15, "%s fires a 15-shot test burst" % label)
+		if impacts.size() == 15:
+			var climb := impacts[9].y - impacts[0].y
+			var left := impacts[0].x - impacts[5].x
+			var right := impacts[12].x - impacts[0].x
+			_check(impacts.all(func(impact: Vector3) -> bool: return absf(impact.z + 2.044) < 0.02),
+				"%s puts all test rounds into the wall" % label)
+			var max_climb := 0.075 if aiming else 0.110
+			_check(climb > 0.045 and climb < max_climb and left > 0.015 and right > 0.015,
+				"%s wall impacts climb and sweep in both directions (%.3f m up, %.3f m left, %.3f m right)" % [label, climb, left, right])
+			if aiming:
+				ads_climb = climb
+			else:
+				_check(climb > ads_climb * 1.35, "Hip fire climbs farther than ADS")
+			_check(visible_pitch[9] > visible_pitch[0] + 0.030,
+				"%s barrel rises along with the spray" % label)
+			await create_timer(0.38).timeout
+			var recovery_index: int = rifle.get("_impact_index")
+			rifle.pull_trigger()
+			rifle.release_trigger()
+			await physics_frame
+			await physics_frame
+			_check(camera.to_local(impact_pool[recovery_index].global_position).distance_to(impacts[0]) < 0.005,
+				"%s returns the next shot to the opening point after a pause" % label)
+	wall.queue_free()
+	mount.reset_aim()
+	player.set_process(true)
 
 
 func _check_view_grip(camera: Camera3D, rifle: AR15Weapon, mode: String) -> void:

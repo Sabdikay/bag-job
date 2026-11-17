@@ -16,6 +16,7 @@
 [ext_resource type="PackedScene" path="res://scenes/objects/ar15_pickup.tscn" id="12_ar15"]
 [ext_resource type="PackedScene" path="res://lighting/game_lighting.tscn" id="15_lighting"]
 [ext_resource type="PackedScene" path="res://lighting/room_reflection_probe.tscn" id="16_probe"]
+[ext_resource type="PackedScene" path="res://scenes/levels/furniture_test_props.tscn" id="17_furniture"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_floor"]
 albedo_color = Color(0.19, 0.215, 0.24, 1)
@@ -623,6 +624,8 @@ mesh = SubResource("Mesh_22")
 
 [node name="Props" type="Node3D" parent="." unique_id=1980667335]
 
+[node name="Furniture" parent="Props" instance=ExtResource("17_furniture")]
+
 [node name="WestDisplay" type="StaticBody3D" parent="Props" unique_id=1218593654]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.8, 0.5, -6.5)
 
@@ -827,6 +830,7 @@ far = 150.0
 [node name="HUD" type="CanvasLayer" parent="." unique_id=819227850]
 
 [node name="ConnectionMenu" parent="." instance=ExtResource("10_menu")]
+show_auirel = true
 
 [node name="Overlay" type="Control" parent="HUD" unique_id=1479738048]
 layout_mode = 3

@@ -75,11 +75,10 @@ Manually listen with W/A/S/D, Shift and Space; stop, push into a wall and step
 off a ledge. Adjust the gain against music and effects on the intended speakers.
 Two-machine RPC audibility remains a separate multiplayer playtest.
 
-The available cached character has Idle/Walk and no Run animation; the existing
-player emits `Player animation 'Run_loop' was not found` while sprinting. Audio
-still follows actual sprint speed. This component does not replace that asset
-or hide its existing warning. Restricted Windows runs may also report a system
-root-certificate-store error unrelated to audio.
+CoolGuy's unarmed sprint uses `sprint_locomotion.tres`, retargeted from the
+`run` clip in Popyca's CC0 Blocky Characters Free Sample (`blocky_03_knight.glb`).
+The player adds the library before the footsteps node installs its contact
+tracks.
 
 Verified 2026-11-05 with Godot `4.7.2.stable.steam.ed1daf0bf`: headless import
 completed without script errors; `footstep_smoke.gd` passed. The greybox test
@@ -90,5 +89,4 @@ all four supplied files. No listening or two-machine session was performed.
 
 Replacement OGG set verified 2026-11-05: all ten copied files match source
 SHA-256 hashes, import completed with looping disabled, and the footstep smoke
-test passed with the recording-length cadence cap. The existing Run warning
-and restricted Windows certificate-store error remain unchanged.
+test passed with the recording-length cadence cap.

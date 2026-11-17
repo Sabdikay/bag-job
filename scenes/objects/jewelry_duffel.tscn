@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/jewelry_duffel.gd" id="1_body"]
+[ext_resource type="PackedScene" path="res://assets/models/loot/jewelry_duffel/jewelry_duffel.glb" id="2_model"]
+[ext_resource type="Script" path="res://scripts/presentation/duffel_straps.gd" id="3_straps"]
+
+[sub_resource type="ConvexPolygonShape3D" id="Shape_duffel"]
+points = PackedVector3Array(-0.378, -0.0775, -0.0572, -0.378, -0.0775, 0.0572, -0.378, -0.04505, 0.09075, -0.378, 0.02975, 0.09075, -0.378, 0.082, 0.05335, -0.378, 0.082, -0.05335, -0.378, 0.02975, -0.09075, -0.378, -0.04505, -0.09075, -0.33, -0.133, -0.09568, -0.33, -0.133, 0.09568, -0.33, -0.07872, 0.1518, -0.33, 0.0464, 0.1518, -0.33, 0.1338, 0.08924, -0.33, 0.1338, -0.08924, -0.33, 0.0464, -0.1518, -0.33, -0.07872, -0.1518, -0.285, -0.145, -0.104, -0.285, -0.145, 0.104, -0.285, -0.086, 0.165, -0.285, 0.05, 0.165, -0.285, 0.145, 0.097, -0.285, 0.145, -0.097, -0.285, 0.05, -0.165, -0.285, -0.086, -0.165, 0.285, -0.145, -0.104, 0.285, -0.145, 0.104, 0.285, -0.086, 0.165, 0.285, 0.05, 0.165, 0.285, 0.145, 0.097, 0.285, 0.145, -0.097, 0.285, 0.05, -0.165, 0.285, -0.086, -0.165, 0.33, -0.133, -0.09568, 0.33, -0.133, 0.09568, 0.33, -0.07872, 0.1518, 0.33, 0.0464, 0.1518, 0.33, 0.1338, 0.08924, 0.33, 0.1338, -0.08924, 0.33, 0.0464, -0.1518, 0.33, -0.07872, -0.1518, 0.378, -0.0775, -0.0572, 0.378, -0.0775, 0.0572, 0.378, -0.04505, 0.09075, 0.378, 0.02975, 0.09075, 0.378, 0.082, 0.05335, 0.378, 0.082, -0.05335, 0.378, 0.02975, -0.09075, 0.378, -0.04505, -0.09075, -0.402, 0.016, 0.018, 0.402, 0.016, 0.018)
+
+[node name="JewelryDuffel" type="RigidBody3D"]
+collision_layer = 4
+collision_mask = 5
+mass = 2.0
+continuous_cd = true
+linear_damp = 0.35
+angular_damp = 1.1
+script = ExtResource("1_body")
+display_name = "Jewelry Bag"
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+shape = SubResource("Shape_duffel")
+
+[node name="Visual" type="Node3D" parent="."]
+position = Vector3(0, -0.145, 0)
+script = ExtResource("3_straps")
+
+[node name="Model" parent="Visual" instance=ExtResource("2_model")]

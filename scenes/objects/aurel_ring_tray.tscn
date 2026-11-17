@@ -1,0 +1,55 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/ring_tray.glb" id="1_tray"]
+[ext_resource type="Script" path="res://scripts/presentation/slot_content_randomizer.gd" id="2_slots"]
+[ext_resource type="PackedScene" path="res://scenes/objects/rings/gold_ring.tscn" id="3_ring"]
+[ext_resource type="PackedScene" path="res://scenes/objects/rings/silver_ring.tscn" id="4_ring"]
+[ext_resource type="PackedScene" path="res://scenes/objects/rings/sapphire_ring.tscn" id="5_ring"]
+[ext_resource type="PackedScene" path="res://scenes/objects/rings/ruby_ring.tscn" id="6_ring"]
+[ext_resource type="PackedScene" path="res://scenes/objects/rings/emerald_ring.tscn" id="7_ring"]
+
+[node name="AuirelRingTray" type="Node3D"]
+
+[node name="Tray" parent="." instance=ExtResource("1_tray")]
+
+[node name="Slots" type="Node3D" parent="."]
+scale = Vector3(0.55, 0.55, 0.55)
+script = ExtResource("2_slots")
+model_scenes = Array[PackedScene]([ExtResource("3_ring"), ExtResource("4_ring"), ExtResource("5_ring"), ExtResource("6_ring"), ExtResource("7_ring")])
+neighbour_distance = 0.38
+
+[node name="RingSlot_01" type="Marker3D" parent="Slots"]
+position = Vector3(-0.545455, 0.116364, 0.250909)
+
+[node name="RingSlot_02" type="Marker3D" parent="Slots"]
+position = Vector3(-0.181818, 0.116364, 0.250909)
+
+[node name="RingSlot_03" type="Marker3D" parent="Slots"]
+position = Vector3(0.181818, 0.116364, 0.250909)
+
+[node name="RingSlot_04" type="Marker3D" parent="Slots"]
+position = Vector3(0.545455, 0.116364, 0.250909)
+
+[node name="RingSlot_05" type="Marker3D" parent="Slots"]
+position = Vector3(-0.545455, 0.116364, 0)
+
+[node name="RingSlot_06" type="Marker3D" parent="Slots"]
+position = Vector3(-0.181818, 0.116364, 0)
+
+[node name="RingSlot_07" type="Marker3D" parent="Slots"]
+position = Vector3(0.181818, 0.116364, 0)
+
+[node name="RingSlot_08" type="Marker3D" parent="Slots"]
+position = Vector3(0.545455, 0.116364, 0)
+
+[node name="RingSlot_09" type="Marker3D" parent="Slots"]
+position = Vector3(-0.545455, 0.116364, -0.250909)
+
+[node name="RingSlot_10" type="Marker3D" parent="Slots"]
+position = Vector3(-0.181818, 0.116364, -0.250909)
+
+[node name="RingSlot_11" type="Marker3D" parent="Slots"]
+position = Vector3(0.181818, 0.116364, -0.250909)
+
+[node name="RingSlot_12" type="Marker3D" parent="Slots"]
+position = Vector3(0.545455, 0.116364, -0.250909)

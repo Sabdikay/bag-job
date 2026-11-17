@@ -107,7 +107,7 @@ func _run() -> void:
 	station.reset_packing()
 	await physics_frame
 	_check(not station.sealed and station.packed_batches == 0 and bag.freeze, "Run reset restores the empty station")
-	_check(player.loot_carrier.held_loot == null and not player._is_carrying, "Reset while held clears the player's carry presentation")
+	_check(not player.loot_carrier.has_load() and not player._hands_occupied, "Reset while held clears the player's carry presentation")
 	current_scene = null
 	player = null
 	station = null

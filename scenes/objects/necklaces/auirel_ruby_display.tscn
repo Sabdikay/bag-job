@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/objects/necklaces/auirel_necklace_stand.tscn" id="1_stand"]
+[ext_resource type="PackedScene" path="res://scenes/objects/necklaces/ruby_necklace.tscn" id="2_necklace"]
+
+[node name="RubyDisplay" instance=ExtResource("1_stand")]
+
+[node name="Necklace" parent="Cushion/NecklaceMount" instance=ExtResource("2_necklace")]

@@ -21,7 +21,7 @@ func interact(actor: CharacterBody3D) -> bool:
 		return false
 	if not is_instance_valid(actor) or actor._is_dead or actor._safe_carrying:
 		return false
-	if actor.loot_carrier == null or actor.loot_carrier.held_loot != null:
+	if actor.loot_carrier == null or actor.loot_carrier.has_load():
 		return false
 	if actor.camera.global_position.distance_to(global_position) > 2.5 or not actor._is_valid_interaction_target(self):
 		return false

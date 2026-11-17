@@ -23,8 +23,7 @@ document assumes is present.
   Leg presentation starts from a fresh animation pose each frame and uses an
   analytic two-bone solve with forward knees and preserved foot orientation.
   Repeated walking, turning and crouching have a dedicated pose regression test.
-- Sprint uses the imported CoolGuy run animation rather than retiming the walk
-  cycle.
+- Unarmed sprint plays a dedicated run animation retargeted to the CoolGuy rig.
 - The offline pistol supports pickup, free aim, aiming down sights with right
   mouse, firing and reload effects, and character hitbox raycasts.
 - The pistol uses CoolGuy's hands and sleeves in a first-person view. Both
@@ -41,6 +40,9 @@ document assumes is present.
 - The showroom safe uses the animated GLB. The front lock opens the door,
   revealing the physical diamond resting inside.
 - Player hands have procedural carry presentation; the safe uses handle IK.
+- Test Room has a chair, table and display case for two-handed physical
+  furniture interaction. Auirel uses the same lift and drag rules. See
+  [Physical furniture](PHYSICAL_FURNITURE.md).
 - A cash block left of the safe can be packed by holding E: four saved loads,
   then zip, then pick up/drop/throw the physical duffel. See `CASH_PACKING.md`
   for the research, rules, verification and remaining playtest questions.
@@ -53,6 +55,11 @@ document assumes is present.
   and players reset while the network session and personal settings remain.
   Only the host can restart online. See `ROUND_RESTART.md` for tests and limits.
 - Jewelry and necklace displays provide presentation-only randomized props.
+- Auirel is a separate offline walkthrough reached from the startup menu or
+  Test Room's settings menu. It includes closed operable doors, breakable
+  storefront panes, front door glass and jewelry cases, one carryable duffel
+  worn on the player's back with simulated straps per collected ring tray, individual necklace pickup,
+  and movable shop and office furniture.
 - Smoke checks exist for the greybox, diamond, safe, displays and asset lab.
 - A four-peer Steam friends-lobby/listen-server shell is present. Player input,
   interactions and throws route through the host; Steam two-machine behavior
@@ -65,7 +72,7 @@ document assumes is present.
   restart exists; a results-driven retry/progression flow is not implemented.
 - A complete pause/settings flow.
 - A verified two-machine Steam session and reconnect playtest.
-- Replication of carry presentation, extraction, score or run state.
+- Replication of safe and small-loot carry presentation, extraction, score or run state.
 - Guest firing and replication of ammo, health, death and weapon damage.
 - Packaged two-machine multiplayer validation.
 - A dedicated first-person arms viewmodel for unarmed actions and carrying.

@@ -20,6 +20,7 @@ func _run() -> void:
 	_check(world.player_scene != null, "Remote player scene is configured")
 	_check(world.spawn_paths.size() >= 2, "At least two player spawns are configured")
 	_check(world.has_node("ConnectionMenu"), "Session menu is present")
+	_check(world.is_waiting_for_session_choice(), "The initial session menu blocks gameplay input")
 	_check(world.has_node("TestPlayer/NetworkTransform"), "Host player transform replication is configured")
 	_check(world.get_node("TestPlayer/NetworkTransform").get_multiplayer_authority() == 1, "Host owns player replication")
 	_check(world.has_node("Props/Safe/NetworkState"), "Safe transform replication is configured")
@@ -38,6 +39,7 @@ func _run() -> void:
 	_check(note_sync.replication_config.has_property(NodePath(".:collector_peer_id")), "Loose-cash collection state is host-replicated")
 	world.play_offline()
 	_check(world.multiplayer.multiplayer_peer is OfflineMultiplayerPeer, "Offline fallback remains available")
+	_check(not world.is_waiting_for_session_choice(), "Play offline enables gameplay input")
 	world.queue_free()
 	await process_frame
 	_finish()

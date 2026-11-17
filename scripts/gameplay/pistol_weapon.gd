@@ -6,6 +6,16 @@ signal hit_confirmed(body_part: String)
 
 enum Kind { PISTOL, AR15 }
 
+class TravelState extends RefCounted:
+	var kind: Kind
+	var ammo: int
+	var automatic: bool
+
+	func _init(weapon_kind: Kind, rounds: int, fire_mode: bool) -> void:
+		kind = weapon_kind
+		ammo = rounds
+		automatic = fire_mode
+
 @onready var motion: WeaponMotionController = $Recoil
 @onready var _grips: Node3D = get_node(grip_root) as Node3D
 @onready var pistol: CartoonPistol = _grips.get_node_or_null("CartoonPistol") as CartoonPistol
@@ -60,6 +70,10 @@ func _ready() -> void:
 			right_hand_grip.reparent(frame, false)
 			left_hand_grip.reparent(frame, false)
 			_grip_attachment = frame.get_parent() as BoneAttachment3D
+		# Use the authored slide cycle and spawn one world-space casing at its eject event.
+		var animated_casing := pistol.find_child("ShellCasing", true, false) as MeshInstance3D
+		if animated_casing != null:
+			animated_casing.hide()
 		pistol.fired.connect(_on_pistol_shot)
 		pistol.shell_ejected.connect(_on_shell_ejected)
 		pistol.ammo_changed.connect(ammo_changed.emit)
@@ -90,6 +104,16 @@ func deactivate() -> void:
 
 func is_active() -> bool:
 	return _active and is_instance_valid(_owner)
+
+
+func capture_travel_state() -> TravelState:
+	return TravelState.new(kind, pistol.ammo, pistol.automatic)
+
+
+func restore_travel_state(state: TravelState) -> void:
+	pistol.ammo = clampi(state.ammo, 0, pistol.magazine_size)
+	pistol.automatic = state.automatic
+	pistol.ammo_changed.emit(pistol.ammo, pistol.magazine_size)
 
 
 func clear_round_effects() -> void:
@@ -139,10 +163,23 @@ func get_ballistic_transform(visible_muzzle: Transform3D) -> Transform3D:
 
 
 func _on_pistol_shot(visible_muzzle: Transform3D) -> void:
-	_on_fired(get_ballistic_transform(visible_muzzle), visible_muzzle.origin)
+	if not is_active():
+		return
+	var camera := _owner.get_node_or_null("Camera3D") as Camera3D
+	var eye := camera.global_position if camera != null else Vector3.INF
+	_on_fired(get_ballistic_transform(visible_muzzle), visible_muzzle.origin, eye)
 
 
-func _on_fired(muzzle_transform: Transform3D, visual_origin: Vector3 = Vector3.INF) -> void:
+func _get_bore_start(muzzle: Vector3, direction: Vector3, eye: Vector3) -> Vector3:
+	# Trace along the bore back to eye depth to catch surfaces the muzzle has passed through.
+	var eye_depth := (muzzle - eye).dot(direction) if eye.is_finite() else 0.0
+	var chamber_depth := RIFLE_MUZZLE_TO_CHAMBER if kind == Kind.AR15 else 0.0
+	return muzzle - direction * maxf(eye_depth, chamber_depth)
+
+
+func _on_fired(
+	muzzle_transform: Transform3D, visual_origin: Vector3 = Vector3.INF, eye: Vector3 = Vector3.INF
+) -> void:
 	if not is_active():
 		return
 	shot_audio.play()
@@ -153,8 +190,7 @@ func _on_fired(muzzle_transform: Transform3D, visual_origin: Vector3 = Vector3.I
 	var muzzle := muzzle_transform.origin
 	var direction := -muzzle_transform.basis.z.normalized()
 	var rifle := kind == Kind.AR15
-	# The rifle traces from its chamber even when the muzzle is past cover.
-	var start := muzzle - direction * RIFLE_MUZZLE_TO_CHAMBER if rifle else muzzle
+	var start := _get_bore_start(muzzle, direction, eye)
 	var ray_end := muzzle + direction * 100.0
 
 	var hitbox_ray := PhysicsRayQueryParameters3D.create(start, ray_end, 2)
@@ -182,9 +218,17 @@ func _on_fired(muzzle_transform: Transform3D, visual_origin: Vector3 = Vector3.I
 			target.call("apply_weapon_damage", damage, hitbox.body_part)
 		hit_confirmed.emit(hitbox.body_part)
 	elif not world_hit.is_empty():
-		_spawn_impact_mark(endpoint, world_hit["normal"] as Vector3, world_hit["collider"] as Node)
+		var collider := world_hit["collider"] as Node
+		var display := collider as AuirelDisplayCase
+		var window := collider as AuirelBreakableWindow
+		var door := collider as AuirelFrontDoorLeaf
+		var shattered := (display != null and display.break_from_hit(world_hit["shape"])) \
+			or (window != null and window.break_glass()) \
+			or (door != null and door.break_from_hit(world_hit["shape"]))
+		if not shattered:
+			_spawn_impact_mark(endpoint, world_hit["normal"] as Vector3, collider)
 
-	if not rifle or (endpoint - muzzle).dot(direction) > 0.0:
+	if (endpoint - muzzle).dot(direction) > 0.0:
 		_spawn_bullet_tracer(visual_origin if visual_origin.is_finite() else muzzle, endpoint)
 
 
@@ -228,18 +272,21 @@ func _setup_presentation_resources() -> void:
 	_impact_material.albedo_color = Color(0.03, 0.02, 0.015)
 	_impact_material.roughness = 1.0
 	_impact_mesh.material = _impact_material
+	var rifle := kind == Kind.AR15
+	var casing_radius := 0.006 if rifle else 0.0055
+	var casing_length := 0.043 if rifle else 0.020
 	_casing_mesh = CylinderMesh.new()
-	_casing_mesh.top_radius = 0.018
-	_casing_mesh.bottom_radius = 0.018
-	_casing_mesh.height = 0.055
+	_casing_mesh.top_radius = casing_radius
+	_casing_mesh.bottom_radius = casing_radius
+	_casing_mesh.height = casing_length
 	_casing_material = StandardMaterial3D.new()
 	_casing_material.albedo_color = Color(0.72, 0.42, 0.08)
 	_casing_material.metallic = 0.7
 	_casing_material.roughness = 0.3
 	_casing_mesh.material = _casing_material
 	_casing_shape = CylinderShape3D.new()
-	_casing_shape.radius = 0.018
-	_casing_shape.height = 0.055
+	_casing_shape.radius = casing_radius
+	_casing_shape.height = casing_length
 	for _index in TRACER_POOL_SIZE:
 		var tracer := MeshInstance3D.new()
 		tracer.mesh = _tracer_mesh
@@ -299,13 +346,16 @@ func _spawn_impact_mark(impact_position: Vector3, normal: Vector3, collider: Nod
 
 
 func _on_shell_ejected(eject_transform: Transform3D) -> void:
+	if not is_active() or _casing_mesh == null:
+		return
 	if _active_casings.size() >= MAX_ACTIVE_CASINGS:
 		_remove_casing(_active_casings[0])
 	var casing := RigidBody3D.new()
 	var rifle := kind == Kind.AR15
 	casing.name = "AR15ShellCasing" if rifle else "PistolShellCasing"
-	if rifle:
-		casing.collision_layer = 0
+	casing.collision_layer = 0
+	casing.mass = 0.008 if rifle else 0.005
+	casing.continuous_cd = true
 	var mesh_instance := MeshInstance3D.new()
 	mesh_instance.mesh = _casing_mesh
 	casing.add_child(mesh_instance)
@@ -313,14 +363,11 @@ func _on_shell_ejected(eject_transform: Transform3D) -> void:
 	collision.shape = _casing_shape
 	casing.add_child(collision)
 	_presentation_parent().add_child(casing)
-	if rifle and is_instance_valid(_owner):
-		casing.add_collision_exception_with(_owner)
-	casing.global_transform = eject_transform
-	casing.apply_central_impulse(
-		eject_transform.basis.x * 0.8
-		+ eject_transform.basis.y * 0.35
-		+ Vector3(0.0, 0.2, 0.0)
-	)
+	casing.add_collision_exception_with(_owner)
+	casing.global_transform = eject_transform.orthonormalized()
+	var eject_basis := casing.global_basis
+	casing.linear_velocity = eject_basis.x * 2.4 + Vector3.UP * 1.05 - global_basis.z * 0.25
+	casing.angular_velocity = eject_basis.x * 8.0 + eject_basis.z * 14.0
 	var casing_id := casing.get_instance_id()
 	_active_casings.append(casing_id)
 	get_tree().create_timer(CASING_LIFETIME).timeout.connect(_remove_casing.bind(casing_id))

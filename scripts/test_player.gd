@@ -16,6 +16,7 @@ signal player_died()
 @export var sprint_animation_speed: float = 1.0
 @export var owner_peer_id: int = 1
 @export var maximum_health: float = 100.0
+@export_range(1.0, 100.0, 0.5) var furniture_grip_strength: float = 36.0
 
 const STANDING_HEIGHT: float = 1.8
 const CROUCH_HEIGHT: float = 1.2
@@ -29,6 +30,10 @@ const CROUCH_HIP_DROP: float = 0.48
 @onready var interaction_prompt: Label = $InteractionUI/InteractionPrompt
 @onready var loot_carrier: LootCarrier = get_node_or_null("Camera3D/LootCarrier") as LootCarrier
 @onready var pistol_mount: PistolAim = get_node_or_null("Camera3D/PistolMount") as PistolAim
+@onready var _body_model: Node3D = get_node_or_null("CoolGuy")
+@onready var _damage_hitboxes: Node3D = get_node_or_null("DamageHitboxes")
+@onready var _duffel_mount: Marker3D = get_node_or_null("DuffelBackMount")
+@onready var _duffel_standing_y: float = _duffel_mount.position.y if _duffel_mount != null else 0.0
 
 const THROW_DURATION: float = 0.35
 const REACH_DURATION: float = 0.32
@@ -38,6 +43,7 @@ const TAUNT_DURATION: float = 1.8
 const TAUNT_BLEND_SPEED_IN: float = 8.5
 const TAUNT_BLEND_SPEED_OUT: float = 5.5
 const MAX_LOOK_PITCH := deg_to_rad(85.0)
+const SPRINT_LOCOMOTION := preload("res://assets/characters/cool_guy/sprint_locomotion.tres")
 const PISTOL_LOCOMOTION := preload("res://assets/characters/cool_guy/pistol_locomotion.tres")
 const BODY_PISTOL := preload("res://scenes/objects/pistol_body.tscn")
 const VIEW_PISTOL := preload("res://scenes/objects/pistol_weapon.tscn")
@@ -99,6 +105,8 @@ const FINGER_CURLS: Array[float] = [
 	0.58, 0.8, 0.6,
 	0.55, 0.75, 0.55,
 ]
+# Proximal, intermediate and distal curl around the edge of a board.
+const FURNITURE_FINGER_CURL := Vector3(23.0, 47.0, 24.0)
 
 var _spawn_transform: Transform3D
 var _spawn_camera_rotation: Vector3
@@ -127,7 +135,7 @@ var _left_hand_target: Node3D
 var _right_foot_target: Node3D
 var _left_foot_target: Node3D
 
-var _is_carrying: bool = false
+var _hands_occupied: bool = false
 var _cash_reach_time: float = 0.0
 var pocket_cash: int = 0:
 	set(value):
@@ -171,6 +179,8 @@ var pistol_drawn: bool = false
 var pistol_aim_offset := Vector2.ZERO
 var equipped_weapon_kind: PistolWeapon.Kind = PistolWeapon.Kind.PISTOL
 var locomotion_animation: StringName = &"Idle_loop"
+var furniture_path := NodePath()
+var _furniture_ik_weight: float = 0.0
 var _health: float
 var _is_dead: bool = false
 var _death_tween: Tween
@@ -181,10 +191,18 @@ var _standing_camera_position: Vector3
 var _standing_hitbox_position: Vector3
 
 
+func _enter_tree() -> void:
+	_character_animation_player = find_child("AnimationPlayer", true, false) as AnimationPlayer
+	# Footsteps installs its contact tracks in the child _ready() callback.
+	if _character_animation_player != null and _resolve_animation_name(&"Run_loop").is_empty():
+		_character_animation_player.add_animation_library(&"sprint", SPRINT_LOCOMOTION)
+
+
 func _ready() -> void:
 	process_priority = 100
 	_health = maximum_health
-	_initial_body_transform = $CoolGuy.transform
+	if _body_model != null:
+		_initial_body_transform = _body_model.transform
 	_enable_player_shadows()
 	configure_network_owner(owner_peer_id)
 	interaction_ray.add_exception(self)
@@ -193,11 +211,11 @@ func _ready() -> void:
 	_spawn_camera_rotation = camera.rotation
 	_standing_collision_position = _collision_shape().position
 	_standing_camera_position = camera.position
-	_standing_hitbox_position = $DamageHitboxes.position
+	if _damage_hitboxes != null:
+		_standing_hitbox_position = _damage_hitboxes.position
 	_collision_shape().shape = _collision_shape().shape.duplicate()
 	_look_yaw = rotation.y
 	_look_pitch = camera.rotation.x
-	_character_animation_player = find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if _character_animation_player != null:
 		_character_animation_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	_play_character_animation(&"Idle_loop")
@@ -274,7 +292,9 @@ func configure_network_owner(peer_id: int) -> void:
 
 
 func _on_carry_state_changed(is_carrying: bool) -> void:
-	_is_carrying = is_carrying
+	_hands_occupied = is_carrying
+	var furniture := loot_carrier.held_loot as PhysicalFurniture
+	furniture_path = get_path_to(furniture) if furniture != null else NodePath()
 
 
 func _on_loot_thrown() -> void:
@@ -298,6 +318,8 @@ func _process(delta: float) -> void:
 		_interaction_message = ""
 	_update_pistol_presentation(delta)
 	_update_locomotion_animation()
+	var furniture := _held_furniture()
+	_update_furniture_body(furniture, delta)
 	# Evaluate a fresh animation pose before procedural offsets and IK. Otherwise
 	# a foot target can sample last frame's solved pose and feed it back into IK.
 	if _skeleton != null:
@@ -306,8 +328,35 @@ func _process(delta: float) -> void:
 	if _character_animation_player != null:
 		_character_animation_player.advance(delta)
 	_update_crouch_presentation(delta)
+	_update_hand_ik(furniture, delta)
 	_update_arm_animation(delta)
-	_update_hand_ik()
+
+
+func _held_furniture() -> PhysicalFurniture:
+	if furniture_path.is_empty():
+		return null
+	return get_node_or_null(furniture_path) as PhysicalFurniture
+
+
+func get_furniture_grip_strength() -> float:
+	return furniture_grip_strength
+
+
+func _update_furniture_body(furniture: PhysicalFurniture, delta: float) -> void:
+	if _body_model == null:
+		return
+	var target := _initial_body_transform
+	if furniture != null:
+		var toward := furniture.grip_center() - global_position
+		var yaw := atan2(-toward.x, -toward.z) - global_rotation.y
+		target.basis = target.basis.rotated(Vector3.UP, yaw)
+		toward.y = 0.0
+		target.origin += global_basis.inverse() * toward.normalized() * 0.12
+		if furniture.hold_mode == PhysicalFurniture.Mode.DRAG:
+			target.origin.y -= 0.08
+	elif _is_dead or _body_model.transform.is_equal_approx(target):
+		return
+	_body_model.transform = _body_model.transform.interpolate_with(target, minf(delta * 12.0, 1.0))
 
 
 func _update_pistol_presentation(delta: float) -> void:
@@ -333,7 +382,8 @@ func _update_pistol_presentation(delta: float) -> void:
 		_pistol = view_scene.instantiate() as PistolWeapon
 		pistol_mount.mount_weapon(_pistol)
 		_pistol.visible = true
-	if not show_hands and pistol_mount.visible:
+	var was_showing_hands := pistol_mount.visible
+	if not show_hands and was_showing_hands:
 		if _pistol != null:
 			_pistol.release_trigger()
 		pistol_mount.reset_aim()
@@ -351,6 +401,8 @@ func _update_pistol_presentation(delta: float) -> void:
 			if not camera_delta.is_zero_approx():
 				_apply_look_delta(camera_delta)
 		pistol_mount.update_pose(delta, aiming, following_camera)
+	if show_hands or was_showing_hands:
+		_apply_camera_pose(_look_pitch)
 	if _pistol_hands != null:
 		if _pistol_hands.visible != show_hands:
 			_pistol_hands.set_drawn(show_hands)
@@ -433,8 +485,19 @@ func _setup_crouch_leg_ik() -> void:
 
 
 
-func _update_hand_ik() -> void:
+func _update_hand_ik(furniture: PhysicalFurniture, delta: float) -> void:
 	if _right_hand_ik == null or _left_hand_ik == null:
+		return
+	var right_grip := furniture.hand_grip(true) if furniture != null else null
+	var left_grip := furniture.hand_grip(false) if furniture != null else null
+	var gripping := right_grip != null and left_grip != null
+	_furniture_ik_weight = move_toward(_furniture_ik_weight, 1.0 if gripping else 0.0, delta * 10.0)
+	if gripping:
+		_right_hand_target.global_transform = _furniture_wrist_pose(right_grip, true)
+		_left_hand_target.global_transform = _furniture_wrist_pose(left_grip, false)
+	if _furniture_ik_weight > 0.0 and not _safe_carrying and not _is_pistol_drawn():
+		_right_hand_ik.set_influence(_furniture_ik_weight)
+		_left_hand_ik.set_influence(_furniture_ik_weight)
 		return
 	var safe_right_hand: bool = _safe_handle != null and _safe_handle.name == "RightHandle"
 	var safe_left_hand: bool = _safe_handle != null and _safe_handle.name == "LeftHandle"
@@ -457,6 +520,18 @@ func _update_hand_ik() -> void:
 	_left_hand_ik.set_influence(1.0 if solo_safe_pull or safe_left_hand else 0.0)
 
 
+func _furniture_wrist_pose(grip: Node3D, right_hand: bool) -> Transform3D:
+	# The imported rig points its fingers along +Y. The right palm faces -X,
+	# and the left palm faces +X. Lay both palms over the prop's local edge.
+	var grip_basis := grip.global_basis.orthonormalized()
+	var outward := grip_basis.z
+	var up := grip_basis.y
+	var fingers := (-outward + up * 0.06).normalized()
+	var palm := (up + outward * 0.06).normalized()
+	var wrist_x := palm if right_hand else -palm
+	return Transform3D(Basis(wrist_x, fingers, wrist_x.cross(fingers)), grip.global_position)
+
+
 func _update_hand_target(target: Node3D, handle: Node3D) -> void:
 	if not is_instance_valid(handle):
 		return
@@ -477,13 +552,14 @@ func _update_hand_target(target: Node3D, handle: Node3D) -> void:
 		+ outward_direction * SAFE_GRIP_OUTWARD_OFFSET
 		+ toward_player * SAFE_GRIP_TOWARD_PLAYER_OFFSET
 	)
+	target.global_basis = Basis.IDENTITY
 
 
 func _update_arm_animation(delta: float) -> void:
 	if _skeleton == null:
 		return
 
-	if _is_carrying:
+	if _hands_occupied:
 		_carry_weight = move_toward(_carry_weight, 1.0, delta * 6.0)
 	else:
 		_carry_weight = move_toward(_carry_weight, 0.0, delta * 7.0)
@@ -652,6 +728,14 @@ func _update_arm_animation(delta: float) -> void:
 			continue
 		var is_right_finger: bool = index < 15
 		var finger_idx_in_hand: int = index % 15
+		if _furniture_ik_weight > 0.0 and not _safe_carrying:
+			var joint := finger_idx_in_hand % 3
+			var curl := FURNITURE_FINGER_CURL[joint]
+			if finger_idx_in_hand < 3:
+				# Bring the thumb across the lip rather than into the palm.
+				curl = Vector3(19.0, 24.0, 12.0)[joint]
+			_set_finger_bone_rotation(bone_idx, Vector3(deg_to_rad(-curl), 0, 0), _furniture_ik_weight)
+			continue
 		var hand_taunting: bool = do_right_taunt if is_right_finger else do_left_taunt
 
 		if hand_taunting and _taunt_weight > 0.001:
@@ -703,6 +787,9 @@ func _update_head_visibility() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not _is_local_player:
+		return
+	var world := _network_world()
+	if world != null and world.is_waiting_for_session_choice() and not event.is_action_pressed("ui_cancel"):
 		return
 	var has_drawn_pistol := _is_pistol_drawn() and _pistol != null
 	if event.is_action_pressed("ui_cancel") and not event.is_echo():
@@ -771,13 +858,20 @@ func _apply_look_delta(look_delta: Vector2) -> void:
 		pistol_mount.record_camera_turn(Vector2(look_delta.x, _look_pitch - previous_pitch))
 	# Local look prediction keeps mouse input responsive; the host remains authoritative.
 	rotation.y = _look_yaw
-	camera.rotation.x = _look_pitch
+	_apply_camera_pose(_look_pitch)
+
+
+func _apply_camera_pose(pitch: float) -> void:
+	var look_basis := Basis.from_euler(Vector3(pitch, _spawn_camera_rotation.y, _spawn_camera_rotation.z))
+	if _is_local_player and pistol_mount != null and pistol_mount.visible and is_instance_valid(_pistol):
+		look_basis *= _pistol.motion.get_camera_recoil_basis()
+	camera.basis = look_basis
 
 
 func _is_pistol_drawn() -> bool:
 	if not multiplayer.is_server():
 		return pistol_drawn
-	return is_instance_valid(_pistol) and _pistol.is_active() and not _is_dead and not _safe_carrying and not _is_carrying and not is_instance_valid(_packing_station) and _cash_reach_time <= 0.0
+	return is_instance_valid(_pistol) and _pistol.is_active() and not _is_dead and not _safe_carrying and not _hands_occupied and not is_instance_valid(_packing_station) and _cash_reach_time <= 0.0
 
 
 func _is_aiming_pistol() -> bool:
@@ -789,6 +883,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if _is_local_player:
 		_collect_and_submit_input()
+		if loot_carrier != null:
+			var can_charge := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _restart_input_blocked
+			loot_carrier.update_duffel_throw(delta, Input.is_action_pressed(&"throw_duffel"), can_charge)
 	if multiplayer.is_server():
 		_simulate_server_movement(delta)
 		_update_cash_packing(delta)
@@ -841,7 +938,7 @@ func set_server_input(
 	_server_interacting = interacting
 	_packing_input_ms = Time.get_ticks_msec()
 	rotation.y = yaw
-	camera.rotation.x = pitch
+	_apply_camera_pose(pitch)
 	pistol_aim_offset = pistol_mount.clamp_aim_offset(aim_offset) if pistol_mount != null and _is_pistol_drawn() else Vector2.ZERO
 
 
@@ -852,19 +949,22 @@ func _simulate_server_movement(delta: float) -> void:
 		velocity += get_gravity() * delta
 
 	_update_authoritative_crouch()
+	var furniture := _held_furniture()
 	var direction: Vector3 = global_basis * Vector3(_server_movement.x, 0.0, _server_movement.y)
-	if _server_jumping and not _server_jump_was_pressed and is_on_floor() and not is_crouching:
+	if _server_jumping and not _server_jump_was_pressed and is_on_floor() and not is_crouching and furniture == null:
 		velocity.y = jump_speed
 	_server_jump_was_pressed = _server_jumping
 
 	var is_sprinting: bool = (
-		_server_sprinting and not is_crouching and direction.length_squared() > 0.01
+		_server_sprinting and not is_crouching and furniture == null and direction.length_squared() > 0.01
 	)
 	var speed := crouch_speed if is_crouching else (sprint_speed if is_sprinting else walk_speed)
 	if _safe_carrying:
 		speed = minf(speed, 1.5)
 	velocity.x = move_toward(velocity.x, direction.x * speed, acceleration * delta)
 	velocity.z = move_toward(velocity.z, direction.z * speed, acceleration * delta)
+	if furniture != null:
+		velocity = furniture.limit_actor_motion(self, velocity, delta)
 	move_and_slide()
 	var is_moving: bool = Vector2(velocity.x, velocity.z).length() > 0.1
 	locomotion_animation = &"Run_loop" if is_sprinting and is_moving else (&"Walk_loop" if is_moving else &"Idle_loop")
@@ -876,7 +976,7 @@ func _simulate_server_movement(delta: float) -> void:
 
 
 func _update_authoritative_crouch() -> void:
-	var wants_crouch: bool = _server_crouching and not _safe_carrying
+	var wants_crouch: bool = _server_crouching and not _safe_carrying and _held_furniture() == null
 	if wants_crouch:
 		_set_crouching(true)
 	elif is_crouching and _has_standing_clearance():
@@ -884,7 +984,7 @@ func _update_authoritative_crouch() -> void:
 
 
 func can_pack_cash(station: CashPackingStation) -> bool:
-	if _is_dead or _safe_carrying or loot_carrier == null or loot_carrier.held_loot != null:
+	if _is_dead or _safe_carrying or loot_carrier == null or loot_carrier.has_load():
 		return false
 	if not _server_interacting or Time.get_ticks_msec() - _packing_input_ms > CashPackingStation.INPUT_TIMEOUT_MS:
 		return false
@@ -937,7 +1037,10 @@ func _update_crouch_presentation(delta: float) -> void:
 	)
 	var camera_target_y: float = CROUCH_CAMERA_Y if is_crouching else STANDING_CAMERA_Y
 	camera.position.y = move_toward(camera.position.y, camera_target_y, CROUCH_TRANSITION_SPEED * delta)
-	$DamageHitboxes.position = _standing_hitbox_position + Vector3.DOWN * CROUCH_HIP_DROP * _crouch_weight
+	if _damage_hitboxes != null:
+		_damage_hitboxes.position = _standing_hitbox_position + Vector3.DOWN * CROUCH_HIP_DROP * _crouch_weight
+	if _duffel_mount != null:
+		_duffel_mount.position.y = _duffel_standing_y - CROUCH_HIP_DROP * _crouch_weight
 	if _skeleton == null:
 		return
 	if _crouch_weight <= 0.0:
@@ -998,7 +1101,7 @@ func _update_interaction_prompt() -> void:
 		prompt = _interaction_message
 	if loot_carrier != null:
 		if prompt.is_empty():
-			prompt = loot_carrier.get_prompt(target)
+			prompt = loot_carrier.get_prompt(target, _held_furniture())
 	if prompt.is_empty() and target != null and target.has_method("get_prompt"):
 		prompt = target.call("get_prompt") as String
 	if prompt.is_empty() and target != null and target.has_method("interact"):
@@ -1084,17 +1187,20 @@ func _request_interaction() -> void:
 func server_interact(target: Node3D) -> void:
 	if not multiplayer.is_server():
 		return
+	var held := loot_carrier.held_loot if loot_carrier != null else null
+	if held is PhysicalFurniture:
+		loot_carrier.drop()
+		return
 	if target != null and not _is_valid_interaction_target(target):
 		return
 	if _safe_carrier != null:
 		_safe_carrier.release_carrier(self)
 		return
-	if loot_carrier != null:
-		if loot_carrier.held_loot != null or target is CarryableLoot:
-			_reach_time = REACH_DURATION
-			interaction_requested.emit(target)
-			loot_carrier.try_interact(target)
-			return
+	if loot_carrier != null and (held != null or target is CarryableLoot):
+		_reach_time = REACH_DURATION
+		interaction_requested.emit(target)
+		loot_carrier.try_interact(target)
+		return
 	if target != null and target.has_method("interact"):
 		if not target is LooseCashPickup:
 			_reach_time = REACH_DURATION
@@ -1116,6 +1222,25 @@ func equip_pistol(weapon: PistolWeapon) -> void:
 	if weapon.kind == PistolWeapon.Kind.PISTOL:
 		pistol_equipped.emit()
 	show_interaction_message("%s equipped" % weapon.display_name)
+
+
+func capture_travel_weapon() -> PistolWeapon.TravelState:
+	if _is_dead or not is_instance_valid(_pistol) or not _pistol.is_active():
+		return null
+	return _pistol.capture_travel_state()
+
+
+func restore_travel_weapon(state: PistolWeapon.TravelState, level: Node) -> void:
+	if state == null or not multiplayer.is_server() or _pistol != null or pistol_mount == null:
+		return
+	for node: Node in level.find_children("*", "", true, false):
+		var pickup := node as PistolPickup
+		if pickup != null and pickup.weapon.kind == state.kind and pickup.interact(self):
+			break
+	if _pistol == null:
+		var weapon_scene := VIEW_AR15 if state.kind == PistolWeapon.Kind.AR15 else VIEW_PISTOL
+		equip_pistol(weapon_scene.instantiate() as PistolWeapon)
+	_pistol.restore_travel_state(state)
 
 
 func unequip_pistol(weapon: PistolWeapon) -> void:
@@ -1144,6 +1269,10 @@ func _die() -> void:
 	if _is_dead:
 		return
 	_is_dead = true
+	if loot_carrier != null:
+		if loot_carrier.held_loot is PhysicalFurniture:
+			loot_carrier.drop()
+		loot_carrier.release_worn_duffel()
 	var world := _network_world()
 	if world != null:
 		world.return_pocket_cash(self)
@@ -1211,7 +1340,7 @@ func _rpc_cancel_taunt() -> void:
 
 
 func _start_taunt(hand_mode: int = -1) -> void:
-	if _is_dead:
+	if _is_dead or _held_furniture() != null:
 		return
 	if hand_mode >= 0:
 		taunt_hand = hand_mode as TauntHand
@@ -1276,10 +1405,12 @@ func restart_for_round(spawn: Transform3D) -> void:
 	_cash_reach_time = 0.0
 	_health = maximum_health
 	health_changed.emit(_health, maximum_health)
-	$CoolGuy.transform = _initial_body_transform
+	if _body_model != null:
+		_body_model.transform = _initial_body_transform
 	_collision_shape().disabled = false
-	for hitbox: Node in $DamageHitboxes.get_children():
-		(hitbox as CollisionObject3D).collision_layer = 2
+	if _damage_hitboxes != null:
+		for hitbox: Node in _damage_hitboxes.get_children():
+			(hitbox as CollisionObject3D).collision_layer = 2
 	if is_instance_valid(_pistol):
 		_pistol.deactivate()
 		_pistol.clear_round_effects()
@@ -1299,7 +1430,9 @@ func restart_for_round(spawn: Transform3D) -> void:
 	_server_crouching = false
 	_server_interacting = false
 	_packing_station = null
-	_is_carrying = false
+	_hands_occupied = false
+	furniture_path = NodePath()
+	_furniture_ik_weight = 0.0
 	_safe_carrying = false
 	_safe_carrier = null
 	_safe_handle = null
@@ -1317,7 +1450,8 @@ func restart_for_round(spawn: Transform3D) -> void:
 	_collision_shape().position = _standing_collision_position
 	camera.position = _standing_camera_position
 	camera.rotation = _spawn_camera_rotation
-	$DamageHitboxes.position = _standing_hitbox_position
+	if _damage_hitboxes != null:
+		_damage_hitboxes.position = _standing_hitbox_position
 	_look_yaw = rotation.y
 	_look_pitch = camera.rotation.x
 	locomotion_animation = &"Idle_loop"
@@ -1339,9 +1473,10 @@ func server_reset_to_spawn() -> void:
 	_server_interacting = false
 	if loot_carrier != null:
 		loot_carrier.drop()
+		loot_carrier.release_worn_duffel()
 	if _safe_carrier != null:
 		_safe_carrier.release_carrier(self)
-	_is_carrying = false
+	_hands_occupied = false
 	_carry_weight = 0.0
 	_throw_time = 0.0
 	_reach_time = 0.0
@@ -1355,7 +1490,8 @@ func server_reset_to_spawn() -> void:
 	_crouch_weight = 0.0
 	_collision_shape().position = _standing_collision_position
 	camera.position = _standing_camera_position
-	$DamageHitboxes.position = _standing_hitbox_position
+	if _damage_hitboxes != null:
+		_damage_hitboxes.position = _standing_hitbox_position
 	camera.rotation = _spawn_camera_rotation
 	locomotion_animation = &"Idle_loop"
 	pistol_aim_offset = Vector2.ZERO
@@ -1367,3 +1503,6 @@ func server_reset_to_spawn() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_PAUSED:
+		if loot_carrier != null:
+			loot_carrier.cancel_duffel_throw()

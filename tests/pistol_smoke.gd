@@ -76,6 +76,9 @@ func _check_aim(room: Node) -> void:
 	muzzle_forward = -weapon.pistol.get_aim_transform().basis.z.normalized()
 	var shots: Array[Transform3D] = []
 	weapon.pistol.fired.connect(func(muzzle: Transform3D) -> void: shots.append(weapon.get_ballistic_transform(muzzle)))
+	var slide := weapon.pistol.find_child("PistolSlide", true, false) as Node3D
+	var slide_rest := weapon.pistol.to_local(slide.global_position)
+	var base_camera := camera.basis
 	# Keep the aim check independent of audio playback during test shutdown.
 	weapon.shot_audio.stream = null
 	weapon.pull_trigger()
@@ -83,6 +86,16 @@ func _check_aim(room: Node) -> void:
 	var direction_error := (-shots[0].basis.z.normalized()).angle_to(muzzle_forward) if not shots.is_empty() else INF
 	_check(shots.size() == 1 and direction_error < 0.001, "The shot follows the offset barrel (%d shots, %.5f rad error)" % [shots.size(), direction_error])
 	_check(weapon.motion.position.z > 0.005, "The pistol shot kicks the spring back")
+	_check(camera.basis.is_equal_approx(base_camera * weapon.motion.get_camera_recoil_basis())
+		and (base_camera.inverse() * camera.basis).get_euler().x > deg_to_rad(0.15),
+		"Camera recoil stays on top of the player's look pitch across physics ticks")
+	var casing := room.get_node_or_null("PistolShellCasing") as RigidBody3D
+	var animated_casing := weapon.pistol.find_child("ShellCasing", true, false) as MeshInstance3D
+	_check(casing != null and casing.linear_velocity.dot(camera.global_basis.x) > 1.0
+		and animated_casing != null and not animated_casing.visible,
+		"Only the world-space pistol casing is visible and it clears the sights to the right")
+	_check(weapon.pistol.to_local(slide.global_position).distance_to(slide_rest) > 0.01,
+		"The authored slide cycles with the pistol shot")
 	_check(mount.apply_look(small_motion, true).length() > 0.0, "Mouse motion turns the camera inside the aim limit while aiming")
 	mount.update_pose(1.0 / 60.0, true)
 	var transition_fov := camera.fov

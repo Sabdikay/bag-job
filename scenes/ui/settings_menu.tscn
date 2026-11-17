@@ -190,8 +190,50 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 12
 text = "Сбросить комнату и игроков. Настройки сохранятся."
 
+[node name="TravelButton" type="Button" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+text = "Перейти в Auirel"
+
 [node name="RestartConfirmation" type="ConfirmationDialog" parent="."]
 title = "Начать заново?"
 size = Vector2i(480, 170)
 ok_button_text = "Начать заново"
 cancel_button_text = "Отмена"
+
+[node name="LoadingOverlay" type="ColorRect" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.035, 0.055, 0.056, 1)
+
+[node name="Center" type="CenterContainer" parent="LoadingOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Stack" type="VBoxContainer" parent="LoadingOverlay/Center"]
+custom_minimum_size = Vector2(350, 0)
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="LoadingTitle" type="Label" parent="LoadingOverlay/Center/Stack"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+horizontal_alignment = 1
+
+[node name="LoadingProgress" type="ProgressBar" parent="LoadingOverlay/Center/Stack"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+show_percentage = false

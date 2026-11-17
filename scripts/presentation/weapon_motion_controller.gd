@@ -31,20 +31,39 @@ extends Node3D
 @export_range(0.0, 2.0, 0.01, "suffix:steps/m") var bob_frequency: float = 0.62
 @export_range(5.0, 50.0, 0.5) var bob_response: float = 20.0
 
-@export_group("Recoil")
-@export_range(0.0, 5.0, 0.05) var recoil_impulse: float = 0.95
-@export_range(0.0, 480.0, 1.0) var recoil_pitch_impulse: float = 125.0
-@export_range(5.0, 50.0, 0.5) var recoil_response: float = 22.0
+@export_group("Weapon Recoil")
+## Scales both shot impulses. Weapon motion also scales inversely with weapon mass.
+@export_range(0.0, 2.0, 0.05) var recoil_strength: float = 1.0
+@export_range(0.0, 6.0, 0.05, "suffix:m/s") var recoil_impulse: float = 1.25
+@export_range(0.0, 1.5, 0.01, "suffix:m/s") var recoil_lift_impulse: float = 0.30
+@export_range(0.0, 650.0, 1.0, "suffix:°/s") var recoil_pitch_impulse: float = 135.0
+@export_range(0.0, 150.0, 1.0, "suffix:°/s") var recoil_yaw_randomness: float = 30.0
+@export_range(0.0, 90.0, 1.0, "suffix:°/s") var recoil_roll_impulse: float = 14.0
+@export_range(1.0, 1.6, 0.01) var hip_recoil_multiplier: float = 1.28
+@export_range(100.0, 1600.0, 5.0) var recoil_stiffness: float = 760.0
+@export_range(8.0, 80.0, 0.5) var recoil_damping: float = 40.0
+@export_range(0.5, 2.0, 0.05) var recoil_recovery_speed: float = 1.0
+
+@export_group("Camera Recoil")
+@export_range(0.0, 90.0, 1.0, "suffix:°/s") var camera_kick: float = 22.0
+@export_range(0.0, 30.0, 0.5, "suffix:°/s") var camera_yaw_randomness: float = 6.0
+@export_range(100.0, 1600.0, 5.0) var camera_recoil_stiffness: float = 500.0
+@export_range(8.0, 80.0, 0.5) var camera_recoil_damping: float = 36.0
+@export_range(0.5, 2.0, 0.05) var camera_recoil_recovery_speed: float = 1.0
 
 const MAX_CAMERA_SPEED := deg_to_rad(520.0)
 const MAX_MOVEMENT_ACCELERATION := 26.0
 
 var sight_pivot := Vector3.ZERO
 var grip_pivot := Vector3.ZERO
+var ads_weight: float = 0.0
+var aim_recoil := Vector2.ZERO
 var _sway := PoseSpring.new()
 var _movement := PoseSpring.new()
 var _bob := PoseSpring.new()
 var _recoil := PoseSpring.new()
+var _camera_recoil := Spring.new()
+var _recoil_random := RandomNumberGenerator.new()
 var _has_position_sample := false
 var _previous_position := Vector3.ZERO
 var _world_velocity := Vector3.ZERO
@@ -73,17 +92,32 @@ func sample_movement(world_position: Vector3, grounded: bool, delta: float) -> v
 
 
 func add_recoil() -> void:
-	_recoil.position.velocity.z += recoil_impulse / weapon_mass
-	_recoil.rotation.velocity.x += deg_to_rad(recoil_pitch_impulse) / weapon_mass
+	var side := _recoil_random.randf_range(-1.0, 1.0)
+	var impulse := recoil_strength * lerpf(hip_recoil_multiplier, 1.0, ads_weight)
+	var weapon_impulse := impulse / weapon_mass
+	_recoil.position.velocity += Vector3(0.0, recoil_lift_impulse, recoil_impulse) * weapon_impulse
+	var weapon_angles := Vector3(recoil_pitch_impulse, side * recoil_yaw_randomness, -side * recoil_roll_impulse)
+	_recoil.rotation.velocity += weapon_angles * (PI / 180.0) * weapon_impulse
+	var camera_angles := Vector3(camera_kick, side * camera_yaw_randomness, 0.0)
+	_camera_recoil.velocity += camera_angles * (PI / 180.0) * impulse
+
+
+func get_aim_recoil_basis() -> Basis:
+	return Basis.from_euler(Vector3(aim_recoil.y, aim_recoil.x, 0.0))
+
+
+func get_camera_recoil_basis() -> Basis:
+	return Basis.from_euler(_soft_limit_axes(_camera_recoil.value, Vector3(1.35, 0.45, 0.0) * (PI / 180.0)))
 
 
 func get_recoil_translation() -> Vector3:
-	return Vector3.BACK * soft_limit(_recoil.position.value.z, 0.075, 0.8)
+	return _soft_limit_axes(_recoil.position.value, Vector3(0.0, 0.025, 0.075))
 
 
 func update_motion(delta: float, ads: float, camera_turn: Vector2, view_basis: Basis, weapon_basis: Basis) -> void:
 	if delta <= 0.0:
 		return
+	ads_weight = ads
 	var view_to_weapon := weapon_basis.inverse() * view_basis
 	var turn_speed := (camera_turn / delta).limit_length(MAX_CAMERA_SPEED)
 	var sway_position := Vector3(turn_speed.x, -turn_speed.y, 0.0) * (0.004 * sway_amount)
@@ -109,9 +143,13 @@ func update_motion(delta: float, ads: float, camera_turn: Vector2, view_basis: B
 	var bob_position := Vector3(0.65 * stride, -contact, 0.24 * sin(_step_phase + 0.6)) * (bob_amplitude * pace)
 	var bob_rotation := Vector3(0.7 * sin(_step_phase), 0.0, 0.6 * stride) * (bob_amplitude * pace)
 	_bob.advance(bob_position, bob_rotation, bob_response, 1.0, delta)
-	_recoil.advance(Vector3.ZERO, Vector3.ZERO, recoil_response, 1.0, delta)
+	var recoil_delta := delta * recoil_recovery_speed
+	_recoil.position.advance(Vector3.ZERO, recoil_stiffness, recoil_damping, 1.0, recoil_delta)
+	_recoil.rotation.advance(Vector3.ZERO, recoil_stiffness, recoil_damping, 1.0, recoil_delta)
+	_camera_recoil.advance(Vector3.ZERO, camera_recoil_stiffness, camera_recoil_damping, 1.0,
+		delta * camera_recoil_recovery_speed)
 
-	# At full ADS the model may slide along the sight line or roll about it.
+	# Suppress handling drift in ADS before adding the separate shot impulse.
 	var hip := 1.0 - ads
 	# Limit translation in view space so horizontal sway cannot become a push toward the camera.
 	var position_offset := _sway.position.value + _movement.position.value + _bob.position.value
@@ -121,18 +159,29 @@ func update_motion(delta: float, ads: float, camera_turn: Vector2, view_basis: B
 	position_offset = view_to_weapon * _soft_limit_axes(position_offset, position_limits)
 	var rotation_offset := _sway.rotation.value + _movement.rotation.value + _bob.rotation.value
 	rotation_offset = _soft_limit_axes(rotation_offset, inertia_angle_limits * (PI / 180.0))
-	# The shot impulse has its own allowance after the handling limits.
-	rotation_offset.x += soft_limit(_recoil.rotation.value.x, deg_to_rad(8.0), 0.8)
-	var offset := position_offset * Vector3(hip, hip, lerpf(0.24, 1.0, hip)) + get_recoil_translation()
+	var offset := position_offset * Vector3(hip, hip, lerpf(0.24, 1.0, hip))
 	var angles := rotation_offset * Vector3(hip, hip, lerpf(0.2, 1.0, hip))
-	var turn := Basis.from_euler(angles)
 	var pivot := grip_pivot.lerp(sight_pivot, ads)
-	transform = Transform3D(turn, offset + pivot - turn * pivot)
+	var handling_turn := Basis.from_euler(angles)
+	var recoil_turn := Basis.from_euler(_soft_limit_axes(_recoil.rotation.value, Vector3(8.0, 2.0, 1.0) * (PI / 180.0)))
+	# Pitch lifts the sights around the hands, or around the rifle's stock in ADS.
+	var recoil_pivot := grip_pivot
+	if not stock_rear_point.is_zero_approx():
+		recoil_pivot = grip_pivot.lerp(stock_rear_point, ads)
+	var handling_pose := Transform3D(handling_turn, offset + pivot - handling_turn * pivot)
+	var recoil_pose := Transform3D(recoil_turn, recoil_pivot - recoil_turn * recoil_pivot)
+	var aim_turn := get_aim_recoil_basis()
+	var aim_pose := Transform3D(aim_turn, recoil_pivot - aim_turn * recoil_pivot)
+	transform = aim_pose * handling_pose * recoil_pose
+	position += get_recoil_translation()
 
 
 func reset() -> void:
 	for layer: PoseSpring in [_sway, _movement, _bob, _recoil]:
 		layer.reset()
+	_camera_recoil.reset()
+	ads_weight = 0.0
+	aim_recoil = Vector2.ZERO
 	_has_position_sample = false
 	_world_velocity = Vector3.ZERO
 	_world_acceleration = Vector3.ZERO
@@ -173,14 +222,17 @@ class PoseSpring:
 		rotation.advance(rotation_target, stiffness, damping, 1.0, delta)
 
 	func reset() -> void:
-		for spring: Spring in [position, rotation]:
-			spring.value = Vector3.ZERO
-			spring.velocity = Vector3.ZERO
+		position.reset()
+		rotation.reset()
 
 
 class Spring:
 	var value := Vector3.ZERO
 	var velocity := Vector3.ZERO
+
+	func reset() -> void:
+		value = Vector3.ZERO
+		velocity = Vector3.ZERO
 
 	func advance(target: Vector3, stiffness: float, damping: float, mass: float, delta: float) -> void:
 		# Exact solution for a fixed target over this step, including either side of critical damping.

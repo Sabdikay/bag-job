@@ -48,10 +48,11 @@ replication are separate work.
 Audio uses the supplied clips in [assets/audio/pistol](../assets/audio/pistol):
 the shot plays on firing, reload starts with the cocking sound and follows with
 the loading sound, and changing semi/automatic mode plays the cocking sound.
-Each shot also shows a short visible tracer, leaves a dark impact mark on
-non-character collision surfaces, and spawns the supplied animation's ejected
-shell casing as a falling brass physics object. Impact marks are capped at 24
-and casings are capped at 8 active objects and removed after 12 seconds.
+Each shot also shows a short visible tracer and leaves a dark impact mark on
+non-character collision surfaces. The pistol's slide animation cues one
+world-space casing, and the rifle ejects a casing on each shot. Impact marks
+are capped at 24 and casings are capped at 8 active objects and removed after
+12 seconds.
 
 Character targets have 100 health: torso and leg hits deal 20 damage, while a
 headshot deals 100 damage. A defeated character's hitboxes and movement
@@ -61,12 +62,16 @@ collision are disabled and its body performs a controlled fall to the ground.
 
 `WeaponMotionController` runs on the `Recoil` node in `pistol_weapon.tscn` and
 `ar15_weapon.tscn`. Separate springs handle mouse sway, acceleration, stride
-and recoil. The hands follow the grip markers through those
-offsets. Stride cadence and amplitude follow measured ground speed. At full
-ADS the visual model can move along the sight line and roll around it, which
-keeps the sights aligned while retaining some motion. The weapon root supplies
-the ballistic transform used for hits and cover checks. The visual yaw limit
-applies to wide hip turns. Tracers start at the visible muzzle.
+and recoil. The hands follow the grip markers through those offsets. At rest,
+ADS centers the sight marker. A shot kicks the model and grips back and up
+with a little yaw and roll. A gentler camera spring tilts the view. Each shot
+adds velocity to both springs, so both build on any motion left from the
+previous shot. The camera keeps its regular ADS zoom.
+
+Hits and cover checks use the weapon root relative to the current camera.
+The AR-15's existing burst pattern also affects the shot direction. The model
+kick moves the sight relative to that line for a moment. Tracers start at the
+visible muzzle.
 
 The `Recoil` node exposes these settings in the Inspector.
 
@@ -82,7 +87,24 @@ The `Recoil` node exposes these settings in the Inspector.
 | `stock_clearance`, `stock_rear_point`, `stock_half_width` | Set the preferred depth and measured back edge of the rifle stock for wide turns. |
 | `movement_inertia` | Scales the response to measured acceleration and braking. |
 | `bob_amplitude`, `bob_frequency`, `bob_response` | Set stride amplitude, steps per meter and the response of the stride spring. |
-| `recoil_impulse`, `recoil_pitch_impulse`, `recoil_response` | Set the kick per shot and how quickly it returns. |
+| `recoil_strength`, `hip_recoil_multiplier` | Scale both impulses per shot. The hip multiplier blends out as ADS settles. |
+| `recoil_impulse`, `recoil_lift_impulse` | Set backward and upward weapon kick in meters per second per unit of weapon mass. |
+| `recoil_pitch_impulse`, `recoil_yaw_randomness`, `recoil_roll_impulse` | Set upward pitch and the maximum yaw and roll impulse in degrees per second per unit of weapon mass. |
+| `recoil_stiffness`, `recoil_damping`, `recoil_recovery_speed` | Set the weapon's return force, rebound and overall recovery rate. |
+| `camera_kick`, `camera_yaw_randomness` | Set the camera pitch and maximum random yaw impulse in degrees per second. |
+| `camera_recoil_stiffness`, `camera_recoil_damping`, `camera_recoil_recovery_speed` | Tune how the camera settles separately from the gun. |
+
+### ADS check in the greybox
+
+1. Run `scenes/greybox_test_room.tscn` with **F6**. Press **E** at the pistol
+   stand by the jewelry display or at the rifle plinth just past Route A.
+2. Face a wall and hold **right click** until the sights center. Tap **left
+   click** and watch the front sight and the scene behind it. The weapon should
+   rise and move toward you, the scenery should shift less, and the sight
+   should settle back to center. Check that the casing clears to the right.
+3. Press **F** for automatic fire. Hold **left click** for a short burst, then
+   release and keep the mouse still. Repeat while releasing and re-entering ADS
+   during the burst. Compare with a burst from the hip.
 
 ## Asset provenance
 

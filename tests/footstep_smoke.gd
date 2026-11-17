@@ -40,7 +40,12 @@ func _run() -> void:
 	_steps.clear()
 	await _move(Vector2.RIGHT, false, false, 360)
 	walk_count = _steps.size()
+	var animation_player := _player.get_node("CoolGuy/AnimationPlayer") as AnimationPlayer
+	var walk_animation := animation_player.current_animation
 	await _move(Vector2.UP, true, false, 60)
+	var run_animation := animation_player.current_animation
+	_check(not run_animation.is_empty() and run_animation != walk_animation, "Sprinting plays a distinct run animation")
+	_check(_audio._contact_animations.has(run_animation), "Running has private animation contact tracks")
 	_steps.clear()
 	await _move(Vector2.UP, true, false, 360)
 	_check(_steps.size() > walk_count, "Running has more contacts than walking")

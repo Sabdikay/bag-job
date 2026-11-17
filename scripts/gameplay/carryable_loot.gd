@@ -7,8 +7,10 @@ const PHYSICS_LAYER: int = 1 << 2
 @export var display_name: String = "Diamond"
 @export var pickup_distance: float = 3.0
 @export var throw_speed: float = 7.0
+@export var throwable: bool = true
 @export var follow_speed: float = 16.0
 @export var follow_acceleration: float = 60.0
+@export var follow_max_speed: float = 12.0
 @export var break_distance: float = 2.5
 @export var recovery_anchor: Node3D
 @export var stabilize_contacts: bool = false
@@ -54,7 +56,7 @@ func _physics_process(_delta: float) -> void:
 	if is_instance_valid(_holder):
 		if not is_instance_valid(_anchor) or not _holder.is_inside_tree():
 			_stop_carry()
-		elif global_position.distance_to(_anchor.global_position) > break_distance:
+		elif global_position.distance_to(_carry_goal()) > break_distance:
 			_stop_carry()
 	elif _anchor != null:
 		_stop_carry()
@@ -74,32 +76,40 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		state.angular_velocity = Vector3.ZERO
 		_reset_requested = false
 	elif is_instance_valid(_holder) and is_instance_valid(_anchor):
-		# A bounded physical spring keeps collision response active while carried.
-		var hold_position: Vector3 = _safe_hold_position(state) if stabilize_contacts else _anchor.global_position
-		var offset: Vector3 = hold_position - state.transform.origin
-		var desired_velocity: Vector3 = (offset * follow_speed + _holder.velocity).limit_length(12.0)
-		# Do not keep driving the spring into an existing floor/wall contact.
-		for contact: int in range(state.get_contact_count()):
-			var normal: Vector3 = (state.transform.basis * state.get_contact_local_normal(contact)).normalized()
-			var inward_speed: float = desired_velocity.dot(normal)
-			if inward_speed < 0.0:
-				desired_velocity -= normal * inward_speed
-		state.linear_velocity = state.linear_velocity.move_toward(
-			desired_velocity, follow_acceleration * state.step
-		)
-		state.angular_velocity = state.angular_velocity.move_toward(Vector3.ZERO, 20.0 * state.step)
+		_drive_carry(state)
 	if stabilize_contacts:
 		_limit_step_motion(state)
-		_settle_resting_bag(state)
+		_settle_resting_body(state)
 
 
-func _settle_resting_bag(state: PhysicsDirectBodyState3D) -> void:
+func _drive_carry(state: PhysicsDirectBodyState3D) -> void:
+	var hold_position: Vector3 = _safe_hold_position(state) if stabilize_contacts else _carry_goal()
+	var offset: Vector3 = hold_position - state.transform.origin
+	var desired_velocity: Vector3 = (offset * follow_speed + _holder.velocity).limit_length(follow_max_speed)
+	desired_velocity = _slide_carry_contacts(state, desired_velocity)
+	state.linear_velocity = state.linear_velocity.move_toward(
+		desired_velocity, follow_acceleration * state.step
+	)
+	state.angular_velocity = state.angular_velocity.move_toward(Vector3.ZERO, 20.0 * state.step)
+
+
+func _slide_carry_contacts(state: PhysicsDirectBodyState3D, motion: Vector3) -> Vector3:
+	for contact: int in range(state.get_contact_count()):
+		var normal: Vector3 = (state.transform.basis * state.get_contact_local_normal(contact)).normalized()
+		var inward_speed: float = motion.dot(normal)
+		if inward_speed < 0.0:
+			motion -= normal * inward_speed
+	return motion
+
+
+func _settle_resting_body(state: PhysicsDirectBodyState3D) -> void:
 	if is_instance_valid(_holder) or state.linear_velocity.length() > 0.45 or state.angular_velocity.length() > 1.5:
 		_rest_time = 0.0
 		return
-	var basis: Basis = (state.transform * _collision.transform).basis
-	var support: float = absf(basis.x.y) * _shape_half_extents.x + absf(basis.y.y) * _shape_half_extents.y + absf(basis.z.y) * _shape_half_extents.z
-	var origin: Vector3 = (state.transform * _collision.transform).origin
+	var shape_transform := state.transform * _collision.transform
+	var shape_basis := shape_transform.basis
+	var support: float = absf(shape_basis.x.y) * _shape_half_extents.x + absf(shape_basis.y.y) * _shape_half_extents.y + absf(shape_basis.z.y) * _shape_half_extents.z
+	var origin := shape_transform.origin
 	var query := PhysicsRayQueryParameters3D.create(origin, origin + Vector3.DOWN * (support + 0.015), collision_mask, [get_rid()])
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty() or (hit.normal as Vector3).y < 0.7:
@@ -175,7 +185,7 @@ func _safe_hold_position(state: PhysicsDirectBodyState3D) -> Vector3:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = _collision.shape
 	query.transform = state.transform * _collision.transform
-	query.motion = _anchor.global_position - state.transform.origin
+	query.motion = _carry_goal() - state.transform.origin
 	query.margin = 0.005
 	query.collision_mask = collision_mask
 	query.exclude = [get_rid(), _holder.get_rid()]
@@ -184,20 +194,33 @@ func _safe_hold_position(state: PhysicsDirectBodyState3D) -> Vector3:
 	return state.transform.origin + query.motion * fraction
 
 
+func _carry_goal() -> Vector3:
+	return _anchor.global_position
+
+
+func _pickup_point() -> Vector3:
+	return global_position
+
+
 func can_pick_up(actor: CharacterBody3D, view: Camera3D) -> bool:
-	if not _has_authority() or freeze or _reset_requested or is_instance_valid(_holder):
+	if not _has_authority() or _is_pickup_locked() or _reset_requested or is_instance_valid(_holder):
 		return false
 	if not is_instance_valid(actor) or not is_instance_valid(view):
 		return false
 	if not actor.is_ancestor_of(view) or not actor.is_inside_tree():
 		return false
-	if view.global_position.distance_to(global_position) > pickup_distance:
+	var point := _pickup_point()
+	if view.global_position.distance_to(point) > pickup_distance:
 		return false
 	var query := PhysicsRayQueryParameters3D.create(
-		view.global_position, global_position, collision_mask | collision_layer, [actor.get_rid()]
+		view.global_position, point, collision_mask | collision_layer, [actor.get_rid()]
 	)
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 	return hit.get("collider") == self
+
+
+func _is_pickup_locked() -> bool:
+	return freeze
 
 
 func try_pick_up(actor: CharacterBody3D, view: Camera3D, anchor: Node3D) -> bool:
@@ -226,7 +249,7 @@ func release(actor: CharacterBody3D, throw_direction: Vector3 = Vector3.ZERO) ->
 	if not _has_authority() or not is_held_by(actor):
 		return false
 	linear_velocity = actor.velocity.limit_length(8.0)
-	if not throw_direction.is_zero_approx():
+	if throwable and not throw_direction.is_zero_approx():
 		linear_velocity += throw_direction.normalized() * throw_speed + Vector3.UP
 		angular_velocity = Vector3(3.0, 5.0, 2.0)
 	_stop_carry()

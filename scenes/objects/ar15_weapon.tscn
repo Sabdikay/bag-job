@@ -1,12 +1,22 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/gameplay/ar15_weapon.gd" id="1_weapon"]
 [ext_resource type="PackedScene" path="res://assets/weapons/cartoon_ar15/cartoon_ar15.tscn" id="2_model"]
 [ext_resource type="Script" path="res://scripts/presentation/ar15_muzzle_flash.gd" id="3_flash"]
-[ext_resource type="AudioStream" path="res://assets/audio/pistol/pistol_shot.mp3" id="4_shot"]
+[ext_resource type="AudioStream" path="res://assets/audio/ar15/ar15_shot_04.wav" id="4_shot"]
 [ext_resource type="AudioStream" path="res://assets/audio/pistol/pistol_cocking.wav" id="5_cocking"]
 [ext_resource type="AudioStream" path="res://assets/audio/pistol/pistol_loading.wav" id="6_loading"]
 [ext_resource type="Script" path="res://scripts/presentation/weapon_motion_controller.gd" id="7_motion"]
+[ext_resource type="AudioStream" path="res://assets/audio/ar15/ar15_shot_01.wav" id="8_shot"]
+
+[sub_resource type="AudioStreamRandomizer" id="AudioStreamRandomizer_shots"]
+resource_local_to_scene = true
+playback_mode = 1
+streams_count = 2
+stream_0/stream = ExtResource("4_shot")
+stream_0/weight = 2.0
+stream_1/stream = ExtResource("8_shot")
+stream_1/weight = 1.0
 
 [node name="AR15Weapon" type="Node3D"]
 script = ExtResource("1_weapon")
@@ -35,9 +45,16 @@ stock_half_width = 0.037
 stock_clearance = 0.2
 bob_amplitude = 0.011
 bob_response = 18.0
-recoil_impulse = 2.9
-recoil_pitch_impulse = 280.0
-recoil_response = 19.0
+recoil_impulse = 4.1
+recoil_lift_impulse = 0.67
+recoil_pitch_impulse = 460.0
+recoil_yaw_randomness = 75.0
+recoil_roll_impulse = 32.0
+hip_recoil_multiplier = 1.22
+recoil_stiffness = 650.0
+recoil_damping = 36.0
+camera_kick = 24.0
+camera_yaw_randomness = 5.0
 
 [node name="CartoonAR15" parent="Recoil" instance=ExtResource("2_model")]
 
@@ -45,11 +62,11 @@ recoil_response = 19.0
 script = ExtResource("3_flash")
 
 [node name="ShotAudio" type="AudioStreamPlayer3D" parent="."]
-stream = ExtResource("4_shot")
-volume_db = 4.0
-pitch_scale = 0.78
+stream = SubResource("AudioStreamRandomizer_shots")
+max_db = -1.0
 max_distance = 40.0
 unit_size = 1.6
+max_polyphony = 5
 
 [node name="CockingAudio" type="AudioStreamPlayer3D" parent="."]
 stream = ExtResource("5_cocking")

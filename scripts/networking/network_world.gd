@@ -4,7 +4,7 @@ extends Node3D
 
 const MAX_PLAYERS: int = 4
 const DEVELOPMENT_APP_ID: int = 480
-const PROTOCOL: String = "bag-job-w2-v7"
+const PROTOCOL: String = "bag-job-w2-v8"
 const LOBBY_TYPE_FRIENDS_ONLY: int = 1
 const LOBBY_COMPARISON_EQUAL: int = 0
 const CHAT_ROOM_ENTER_SUCCESS: int = 1
@@ -29,6 +29,7 @@ var _peer_players: Dictionary = {}
 var _lobby_results: Array[int] = []
 var round_generation: int = 0
 var _restart_pending: bool = false
+static var _steam_initialized: bool = false
 
 
 func _ready() -> void:
@@ -61,6 +62,9 @@ func _bind_prop_replication() -> void:
 	for cash: Node in $Props/MoneyDisplay.get_children():
 		if cash is LooseCashPickup:
 			_attach_world_synchronizer(cash, [&".:collector_peer_id"], SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+	for prop: Node in $Props/Furniture.get_children():
+		if prop is PhysicalFurniture:
+			_attach_world_synchronizer(prop, [&".:position", &".:rotation", &".:active_grip", &".:hold_mode"])
 
 
 func can_restart_round() -> bool:
@@ -74,6 +78,10 @@ func is_round_active() -> bool:
 		# is visible (including when Steam initialization fails).
 		return true
 	return peer != null and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+
+
+func is_waiting_for_session_choice() -> bool:
+	return _menu.visible and multiplayer.multiplayer_peer is OfflineMultiplayerPeer
 
 
 func restart_round() -> bool:
@@ -253,7 +261,9 @@ func _initialize_steam() -> void:
 	_connect_steam_signal(&"lobby_match_list", _on_lobby_match_list)
 	_connect_steam_signal(&"join_requested", _on_join_requested)
 	_connect_steam_signal(&"lobby_kicked", _on_lobby_kicked)
-	_steam_ready = bool(_steam.call("steamInit", _configured_app_id(), true))
+	if not _steam_initialized:
+		_steam_initialized = bool(_steam.call("steamInit", _configured_app_id(), true))
+	_steam_ready = _steam_initialized
 	_menu.call("set_steam_available", _steam_ready)
 	if _steam_ready:
 		_set_status("Steam ready — %s" % String(_steam.call("getPersonaName")))
@@ -624,7 +634,7 @@ func _attach_transform_synchronizer(player: CharacterBody3D, _peer_id: int = 1) 
 	for path: NodePath in [
 		NodePath(".:pistol_drawn"), NodePath(".:locomotion_animation"),
 		NodePath(".:equipped_weapon_kind"), NodePath(".:is_crouching"),
-		NodePath(".:pocket_cash")
+		NodePath(".:pocket_cash"), NodePath(".:furniture_path")
 	]:
 		configuration.add_property(path)
 		configuration.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)

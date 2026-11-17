@@ -1,0 +1,210 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/auirel_rear_doors.gd" id="1_controller"]
+[ext_resource type="Script" path="res://scripts/gameplay/auirel_front_door_leaf.gd" id="2_leaf"]
+[ext_resource type="PackedScene" path="res://scenes/objects/auirel_front_door_hinge.tscn" id="3_hinge"]
+
+[sub_resource type="StandardMaterial3D" id="Brass"]
+albedo_color = Color(0.69, 0.43, 0.20, 1)
+metallic = 0.52
+roughness = 0.34
+
+[sub_resource type="StandardMaterial3D" id="Glass"]
+transparency = 1
+albedo_color = Color(0.82, 0.96, 0.92, 0.22)
+metallic = 0.1
+roughness = 0.11
+
+[sub_resource type="BoxMesh" id="GlassMesh"]
+material = SubResource("Glass")
+size = Vector3(1.488, 3.096, 0.0528)
+
+[sub_resource type="BoxMesh" id="StileMesh"]
+material = SubResource("Brass")
+size = Vector3(0.0876, 3.24, 0.1152)
+
+[sub_resource type="BoxMesh" id="RailMesh"]
+material = SubResource("Brass")
+size = Vector3(1.572, 0.1056, 0.114)
+
+[sub_resource type="CapsuleMesh" id="HandleMesh"]
+material = SubResource("Brass")
+radius = 0.0336
+height = 0.468
+
+[sub_resource type="BoxMesh" id="HingeMountMesh"]
+material = SubResource("Brass")
+size = Vector3(0.126, 0.23, 0.254)
+
+[sub_resource type="BoxShape3D" id="GlassShape"]
+size = Vector3(1.488, 3.096, 0.068)
+
+[sub_resource type="BoxShape3D" id="StileShape"]
+size = Vector3(0.0876, 3.24, 0.1152)
+
+[sub_resource type="BoxShape3D" id="RailShape"]
+size = Vector3(1.572, 0.1056, 0.114)
+
+[sub_resource type="SceneReplicationConfig" id="DoorReplication"]
+properties/0/path = NodePath(".:open_fraction")
+properties/0/spawn = true
+properties/0/replication_mode = 2
+properties/1/path = NodePath(".:target_open")
+properties/1/spawn = true
+properties/1/replication_mode = 2
+
+[node name="FrontDoors" type="Node3D"]
+script = ExtResource("1_controller")
+starts_open = false
+open_angle_degrees = 88.0
+
+[node name="LeftLowerMount" type="MeshInstance3D" parent="."]
+position = Vector3(-1.736, 0.49, 0)
+mesh = SubResource("HingeMountMesh")
+
+[node name="LeftMiddleMount" type="MeshInstance3D" parent="."]
+position = Vector3(-1.736, 1.65, 0)
+mesh = SubResource("HingeMountMesh")
+
+[node name="LeftUpperMount" type="MeshInstance3D" parent="."]
+position = Vector3(-1.736, 2.81, 0)
+mesh = SubResource("HingeMountMesh")
+
+[node name="RightLowerMount" type="MeshInstance3D" parent="."]
+position = Vector3(1.736, 0.49, 0)
+mesh = SubResource("HingeMountMesh")
+
+[node name="RightMiddleMount" type="MeshInstance3D" parent="."]
+position = Vector3(1.736, 1.65, 0)
+mesh = SubResource("HingeMountMesh")
+
+[node name="RightUpperMount" type="MeshInstance3D" parent="."]
+position = Vector3(1.736, 2.81, 0)
+mesh = SubResource("HingeMountMesh")
+
+[node name="LeftHinge" type="AnimatableBody3D" parent="."]
+position = Vector3(-1.632, 0, 0)
+sync_to_physics = false
+script = ExtResource("2_leaf")
+
+[node name="GlassCollision" type="CollisionShape3D" parent="LeftHinge"]
+position = Vector3(0.804, 1.632, 0)
+shape = SubResource("GlassShape")
+
+[node name="Glazing" type="MeshInstance3D" parent="LeftHinge"]
+position = Vector3(0.804, 1.632, 0)
+mesh = SubResource("GlassMesh")
+
+[node name="HingeStile" type="MeshInstance3D" parent="LeftHinge"]
+position = Vector3(0.0576, 1.632, 0)
+mesh = SubResource("StileMesh")
+
+[node name="HingeStileCollision" type="CollisionShape3D" parent="LeftHinge"]
+position = Vector3(0.0576, 1.632, 0)
+shape = SubResource("StileShape")
+
+[node name="LatchStile" type="MeshInstance3D" parent="LeftHinge"]
+position = Vector3(1.5504, 1.632, 0)
+mesh = SubResource("StileMesh")
+
+[node name="LatchStileCollision" type="CollisionShape3D" parent="LeftHinge"]
+position = Vector3(1.5504, 1.632, 0)
+shape = SubResource("StileShape")
+
+[node name="BottomRail" type="MeshInstance3D" parent="LeftHinge"]
+position = Vector3(0.804, 0.078, 0)
+mesh = SubResource("RailMesh")
+
+[node name="BottomRailCollision" type="CollisionShape3D" parent="LeftHinge"]
+position = Vector3(0.804, 0.078, 0)
+shape = SubResource("RailShape")
+
+[node name="TopRail" type="MeshInstance3D" parent="LeftHinge"]
+position = Vector3(0.804, 3.198, 0)
+mesh = SubResource("RailMesh")
+
+[node name="TopRailCollision" type="CollisionShape3D" parent="LeftHinge"]
+position = Vector3(0.804, 3.198, 0)
+shape = SubResource("RailShape")
+
+[node name="LowerHingeHardware" parent="LeftHinge" instance=ExtResource("3_hinge")]
+position = Vector3(0, 0.49, 0)
+
+[node name="MiddleHingeHardware" parent="LeftHinge" instance=ExtResource("3_hinge")]
+position = Vector3(0, 1.65, 0)
+
+[node name="UpperHingeHardware" parent="LeftHinge" instance=ExtResource("3_hinge")]
+position = Vector3(0, 2.81, 0)
+
+[node name="InsideHandle" type="MeshInstance3D" parent="LeftHinge"]
+position = Vector3(1.41, 1.332, -0.1056)
+mesh = SubResource("HandleMesh")
+
+[node name="OutsideHandle" type="MeshInstance3D" parent="LeftHinge"]
+position = Vector3(1.41, 1.332, 0.1056)
+mesh = SubResource("HandleMesh")
+
+[node name="RightHinge" type="AnimatableBody3D" parent="."]
+position = Vector3(1.632, 0, 0)
+sync_to_physics = false
+script = ExtResource("2_leaf")
+
+[node name="GlassCollision" type="CollisionShape3D" parent="RightHinge"]
+position = Vector3(-0.804, 1.632, 0)
+shape = SubResource("GlassShape")
+
+[node name="Glazing" type="MeshInstance3D" parent="RightHinge"]
+position = Vector3(-0.804, 1.632, 0)
+mesh = SubResource("GlassMesh")
+
+[node name="HingeStile" type="MeshInstance3D" parent="RightHinge"]
+position = Vector3(-0.0576, 1.632, 0)
+mesh = SubResource("StileMesh")
+
+[node name="HingeStileCollision" type="CollisionShape3D" parent="RightHinge"]
+position = Vector3(-0.0576, 1.632, 0)
+shape = SubResource("StileShape")
+
+[node name="LatchStile" type="MeshInstance3D" parent="RightHinge"]
+position = Vector3(-1.5504, 1.632, 0)
+mesh = SubResource("StileMesh")
+
+[node name="LatchStileCollision" type="CollisionShape3D" parent="RightHinge"]
+position = Vector3(-1.5504, 1.632, 0)
+shape = SubResource("StileShape")
+
+[node name="BottomRail" type="MeshInstance3D" parent="RightHinge"]
+position = Vector3(-0.804, 0.078, 0)
+mesh = SubResource("RailMesh")
+
+[node name="BottomRailCollision" type="CollisionShape3D" parent="RightHinge"]
+position = Vector3(-0.804, 0.078, 0)
+shape = SubResource("RailShape")
+
+[node name="TopRail" type="MeshInstance3D" parent="RightHinge"]
+position = Vector3(-0.804, 3.198, 0)
+mesh = SubResource("RailMesh")
+
+[node name="TopRailCollision" type="CollisionShape3D" parent="RightHinge"]
+position = Vector3(-0.804, 3.198, 0)
+shape = SubResource("RailShape")
+
+[node name="LowerHingeHardware" parent="RightHinge" instance=ExtResource("3_hinge")]
+position = Vector3(0, 0.49, 0)
+
+[node name="MiddleHingeHardware" parent="RightHinge" instance=ExtResource("3_hinge")]
+position = Vector3(0, 1.65, 0)
+
+[node name="UpperHingeHardware" parent="RightHinge" instance=ExtResource("3_hinge")]
+position = Vector3(0, 2.81, 0)
+
+[node name="InsideHandle" type="MeshInstance3D" parent="RightHinge"]
+position = Vector3(-1.41, 1.332, -0.1056)
+mesh = SubResource("HandleMesh")
+
+[node name="OutsideHandle" type="MeshInstance3D" parent="RightHinge"]
+position = Vector3(-1.41, 1.332, 0.1056)
+mesh = SubResource("HandleMesh")
+
+[node name="NetworkState" type="MultiplayerSynchronizer" parent="."]
+replication_config = SubResource("DoorReplication")

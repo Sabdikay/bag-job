@@ -93,18 +93,18 @@ func _resolve_animation(requested: StringName) -> StringName:
 	return StringName()
 
 
-func _prepare_animation(animation_name: StringName) -> StringName:
-	var source_animation := _animation_player.get_animation(animation_name)
+func _prepare_animation(source_name: StringName) -> StringName:
+	var source_animation := _animation_player.get_animation(source_name)
 	if source_animation == null:
-		return animation_name
+		return source_name
 	var skeleton := _animation_player.get_parent().find_child("Skeleton3D", true, false) as Skeleton3D
 	if skeleton == null:
-		return animation_name
+		return source_name
 	var animation_root := _animation_player.get_parent()
 	var skeleton_path := animation_root.get_path_to(skeleton)
 	var repaired_animation := source_animation.duplicate() as Animation
 	if repaired_animation == null:
-		return animation_name
+		return source_name
 	var repaired_track_count := 0
 	for track_index in range(repaired_animation.get_track_count()):
 		var track_path := repaired_animation.track_get_path(track_index)
@@ -119,11 +119,11 @@ func _prepare_animation(animation_name: StringName) -> StringName:
 		repaired_animation.track_set_path(track_index, repaired_path)
 		repaired_track_count += 1
 	if repaired_track_count == 0:
-		return animation_name
+		return source_name
 	var library := _animation_player.get_animation_library(&"")
 	if library == null:
 		library = AnimationLibrary.new()
-	var repaired_name := StringName("%s_runtime" % animation_name)
+	var repaired_name := StringName("%s_runtime" % source_name)
 	if library.has_animation(repaired_name):
 		library.remove_animation(repaired_name)
 	library.add_animation(repaired_name, repaired_animation)

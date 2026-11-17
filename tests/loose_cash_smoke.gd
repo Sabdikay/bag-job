@@ -24,7 +24,7 @@ func _run() -> void:
 	await physics_frame
 	actor._request_interaction()
 	_check(actor.pocket_cash == note.cash_amount, "E pockets a note through the normal interaction path")
-	_check(actor.loot_carrier.held_loot == null and not actor._is_carrying and actor._reach_time == 0.0,
+	_check(not actor.loot_carrier.has_load() and not actor._hands_occupied and actor._reach_time == 0.0,
 		"Pocket cash never takes the two-handed carry slot")
 	_check(not note.visible and note.collision_layer == 0, "Collected cash stops rendering and intercepting interaction rays")
 	_check(not note.interact(actor) and actor.pocket_cash == note.cash_amount, "Repeated requests cannot duplicate cash")

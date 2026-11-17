@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/rear_door_leaf.glb" id="1_leaf"]
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/rear_door_leaf_right.glb" id="2_right_leaf"]
+[ext_resource type="Script" path="res://scripts/gameplay/auirel_rear_doors.gd" id="3_doors"]
+[ext_resource type="Script" path="res://scripts/gameplay/auirel_rear_door_leaf.gd" id="4_leaf_interaction"]
+
+[sub_resource type="BoxShape3D" id="Shape_leaf"]
+size = Vector3(1.134, 2.892, 0.18)
+
+[sub_resource type="SceneReplicationConfig" id="DoorReplication"]
+properties/0/path = NodePath(".:open_fraction")
+properties/0/spawn = true
+properties/0/replication_mode = 2
+properties/1/path = NodePath(".:target_open")
+properties/1/spawn = true
+properties/1/replication_mode = 2
+
+[node name="RearExitDoors" type="Node3D"]
+script = ExtResource("3_doors")
+
+[node name="LeftHinge" type="AnimatableBody3D" parent="."]
+position = Vector3(-1.164, 0, 0)
+rotation = Vector3(0, 1.65806279, 0)
+sync_to_physics = false
+script = ExtResource("4_leaf_interaction")
+
+[node name="Leaf" parent="LeftHinge" instance=ExtResource("1_leaf")]
+scale = Vector3(1.2, 1.2, 1.2)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="LeftHinge"]
+position = Vector3(0.582, 1.4664, 0)
+shape = SubResource("Shape_leaf")
+
+[node name="RightHinge" type="AnimatableBody3D" parent="."]
+position = Vector3(1.164, 0, 0)
+rotation = Vector3(0, -1.65806279, 0)
+sync_to_physics = false
+script = ExtResource("4_leaf_interaction")
+
+[node name="Leaf" parent="RightHinge" instance=ExtResource("2_right_leaf")]
+scale = Vector3(1.2, 1.2, 1.2)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="RightHinge"]
+position = Vector3(-0.582, 1.4664, 0)
+shape = SubResource("Shape_leaf")
+
+[node name="NetworkState" type="MultiplayerSynchronizer" parent="."]
+replication_config = SubResource("DoorReplication")
