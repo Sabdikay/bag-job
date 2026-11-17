@@ -22,6 +22,7 @@ const SPRAY_PATTERN: Array[Vector2] = [
 @onready var _ejection: Marker3D = $Recoil/CartoonAR15/Ejection
 @onready var _flash: AR15MuzzleFlash = $Recoil/CartoonAR15/Muzzle/Flash
 @onready var _magazine: Node3D = _grips.find_child("Magazine", true, false) as Node3D
+@onready var _magazine_detail: Node3D = _grips.get_node("MagazineVisual")
 @onready var _magazine_rest: Vector3 = _magazine.position
 
 var ammo: int = MAGAZINE_SIZE
@@ -38,6 +39,13 @@ const RELOAD_GRIP_BASIS := Basis(
 var _spray_step: int = 0
 var _spray_start := Vector2.ZERO
 var _spray_elapsed: float = SPRAY_RECOVERY_END
+
+
+func _ready() -> void:
+	super._ready()
+	ammo_changed.connect(func(rounds: int, _capacity: int) -> void:
+		_magazine_detail.set_round_count(rounds)
+	)
 
 
 func activate(actor: CharacterBody3D) -> void:
@@ -90,6 +98,7 @@ func reload() -> void:
 	_reload.tween_property(_magazine, "position", _magazine_rest + Vector3.DOWN * 0.14, 0.20).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_reload.tween_interval(0.18)
 	_reload.tween_callback(loading_audio.play)
+	_reload.tween_callback(func() -> void: _magazine_detail.set_round_count(MAGAZINE_SIZE))
 	_reload.tween_property(_magazine, "position", _magazine_rest, 0.19).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_reload.tween_interval(0.10) # Release the seated magazine and recover support.
 	_reload.tween_callback(_finish_reload)

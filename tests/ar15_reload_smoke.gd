@@ -15,7 +15,10 @@ func _run() -> void:
 	player.equip_pistol(stand.weapon)
 	var rifle := player._pistol as AR15Weapon
 	var hands: PistolHands = player._pistol_hands
-	rifle.ammo -= 3
+	rifle.restore_travel_state(PistolWeapon.TravelState.new(PistolWeapon.Kind.AR15, 0, false))
+	assert(rifle._magazine_detail._rounds.size() == 6, "Magazine contains staggered cartridges")
+	for round_node: Node3D in rifle._magazine_detail._rounds:
+		assert(not round_node.visible, "Empty magazine does not display rounds")
 	rifle.reload()
 	var removal := false
 	var insertion := false
@@ -31,6 +34,7 @@ func _run() -> void:
 				insertion = insertion or time > 0.50
 	assert(removal and insertion, "Both magazine motion phases execute")
 	assert(rifle._reload == null and rifle.ammo == AR15Weapon.MAGAZINE_SIZE, "Reload finishes and refills ammo")
+	assert(rifle._magazine_detail._rounds[0].visible, "Replacement magazine contains visible rounds")
 	assert(rifle._magazine.position.is_equal_approx(rifle._magazine_rest), "Magazine is fully seated")
 	assert(hands._left_ik.target.origin.distance_to(rifle.left_hand_grip.global_position) < 0.005, "Support hand returns to the foregrip")
 	rifle.ammo -= 1

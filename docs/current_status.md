@@ -62,6 +62,8 @@ document assumes is present.
   removal and insertion, then returns to the support grip. Reload cancellation
   restores the grip; `pistol_reload_smoke.gd` and `ar15_reload_smoke.gd` cover
   the sequences. The rifle lifts during reload to keep the magazine in view.
+  Its shared magazine has a hollow opening, feed lips and staggered brass rounds;
+  empty magazines hide the rounds until the replacement is loaded.
 - The pistol uses CoolGuy's hands and sleeves in a first-person view. Both
   hands follow the weapon, and carrying the diamond or safe stows it.
 - The first-person pistol and AR-15 use springs for camera lag, movement
@@ -103,6 +105,8 @@ document assumes is present.
   and players reset while the network session and personal settings remain.
   Only the host can restart online. See `ROUND_RESTART.md` for tests and limits.
 - Jewelry and necklace displays provide presentation-only randomized props.
+- Auirel windows, cases and front-door glazing play the user-supplied spatial
+  glass-break sound through the SFX bus when they shatter.
 - Auirel is a separate offline walkthrough reached from the startup menu or
   Test Room's settings menu. It includes closed operable doors, breakable
   storefront panes, front door glass and jewelry cases, one carryable duffel

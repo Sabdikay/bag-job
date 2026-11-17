@@ -1,8 +1,21 @@
 class_name AuirelGlassShards
 extends RefCounted
 
+const BREAK_SOUND := preload("res://assets/audio/glass/glass_break.mp3")
+
 
 static func burst(parent: Node3D, volume: CollisionShape3D, amount: int) -> void:
+	var sound := AudioStreamPlayer3D.new()
+	sound.name = "GlassBreakSound"
+	sound.stream = BREAK_SOUND
+	sound.bus = &"SFX"
+	sound.volume_db = -4.0
+	sound.unit_size = 7.0
+	sound.max_distance = 35.0
+	sound.position = volume.position
+	parent.add_child(sound)
+	sound.finished.connect(sound.queue_free)
+	sound.play()
 	var shards := CPUParticles3D.new()
 	shards.amount = amount
 	shards.lifetime = 0.65
