@@ -113,7 +113,18 @@ func follow(weapon: PistolWeapon) -> void:
 		position.z += _sleeve_bend.limit_pistol_shoulder_shift(PISTOL_SHOULDER_SHIFT,
 			camera.global_basis.z, weapon.left_hand_grip.global_position, weapon.right_hand_grip.global_position)
 	_right_ik.target = weapon.right_hand_grip.global_transform.orthonormalized()
-	_left_ik.target = weapon.left_hand_grip.global_transform.orthonormalized()
+	var reload_weight := weapon.get_reload_hand_weight()
+	_left_ik.target = weapon.left_hand_grip.global_transform.orthonormalized().interpolate_with(
+		weapon.get_reload_hand_target(), reload_weight)
+	if _weapon_kind == PistolWeapon.Kind.PISTOL:
+		# Start from the authored finger pose every frame so repeated reloads
+		# cannot accumulate curl, and cancellation restores the support grip.
+		_pose_fingers("Left", LEFT_FINGERS)
+		for finger: String in ["Index", "Middle", "Ring", "Little"]:
+			for joint: String in ["Proximal", "Intermediate"]:
+				var bone := _skeleton.find_bone("Left" + finger + joint)
+				var pose := _skeleton.get_bone_pose_rotation(bone)
+				_skeleton.set_bone_pose_rotation(bone, pose * Quaternion(Vector3.RIGHT, -0.18 * reload_weight))
 
 
 func _set_grip(kind: PistolWeapon.Kind) -> void:

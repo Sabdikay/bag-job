@@ -53,6 +53,9 @@ document assumes is present.
   mouse, firing and reload effects, and character hitbox raycasts.
 - Hold C to crouch. Left click fires and right click aims while crouched.
   `crouch_fire_smoke.gd` checks the crouched trigger path.
+- Pistol reload now moves the left hand with the animated magazine through
+  removal and insertion, then returns to the support grip. Reload cancellation
+  restores the grip; `pistol_reload_smoke.gd` covers the sequence.
 - The pistol uses CoolGuy's hands and sleeves in a first-person view. Both
   hands follow the weapon, and carrying the diamond or safe stows it.
 - The first-person pistol and AR-15 use springs for camera lag, movement
@@ -108,7 +111,7 @@ document assumes is present.
   damage/wound cosmetics. NPC corpse poses are replicated separately.
 - Packaged two-machine multiplayer validation.
 - A dedicated first-person arms viewmodel for unarmed actions and carrying.
-- Separate hand motion to handle the pistol magazine during reload.
+
 
 ## Known decisions and constraints
 

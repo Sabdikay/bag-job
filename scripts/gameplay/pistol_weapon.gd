@@ -24,6 +24,8 @@ enum Kind { PISTOL, AR15 }
 var _owner: CharacterBody3D
 var _active: bool = false
 var _grip_attachment: BoneAttachment3D
+var _reload_skeleton: Skeleton3D
+var _magazine_bone: int = -1
 var _impact_pool: Array[MeshInstance3D] = []
 var _impact_index: int = 0
 var _active_casings: Array[int] = []
@@ -54,6 +56,9 @@ func _ready() -> void:
 		loading_audio.bus = &"SFX"
 	motion.sight_pivot = motion.to_local(iron_sight.global_position)
 	if pistol != null:
+		_reload_skeleton = pistol.find_child("Skeleton3D", true, false) as Skeleton3D
+		if _reload_skeleton != null:
+			_magazine_bone = _reload_skeleton.find_bone("Magazine")
 		# Keep the hand targets attached to the authored reload frame.
 		var frame := pistol.find_child("PistolFrame", true, false) as Node3D
 		if frame != null:
@@ -109,6 +114,25 @@ func sync_hand_grips() -> void:
 	# IK samples the current animation before the deferred attachment update.
 	if _grip_attachment != null:
 		_grip_attachment.on_skeleton_update()
+
+
+func get_reload_hand_weight() -> float:
+	if kind != Kind.PISTOL or pistol == null or not pistol.is_reloading() or _magazine_bone < 0:
+		return 0.0
+	var time := pistol.anim.current_animation_position
+	return smoothstep(0.0, 0.10, time) * (1.0 - smoothstep(0.80, 1.15, time))
+
+
+func get_reload_hand_target() -> Transform3D:
+	var support := left_hand_grip.global_transform.orthonormalized()
+	if _reload_skeleton == null or _magazine_bone < 0:
+		return support
+	# Read the current bone pose directly: attachments update later in the frame.
+	# Ignore the magazine's hide/show scale during the swap.
+	var magazine := _reload_skeleton.global_transform * _reload_skeleton.get_bone_global_pose(_magazine_bone)
+	var frame_basis := right_hand_grip.get_parent_node_3d().global_basis.orthonormalized()
+	support.origin = magazine.origin + frame_basis * Vector3(-0.028, -0.028, 0.015)
+	return support
 
 
 func pull_trigger() -> void:
