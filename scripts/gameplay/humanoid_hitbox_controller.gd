@@ -35,9 +35,16 @@ const STANDARD_BONE_MAPPINGS: Dictionary = {
 
 
 func _ready() -> void:
+	add_to_group("humanoid_hit_surfaces")
 	_init_resources()
 	_find_skeleton()
 	_refresh_hitboxes()
+	var profile: Dictionary = HumanoidMeshProfile.build(_skeleton, _hitboxes) if _skeleton != null else {}
+	for hitbox: DamageHitbox in _hitboxes:
+		if profile.has(hitbox.bone_name):
+			var shape := hitbox.get_node("Shape") as CollisionShape3D
+			shape.transform = Transform3D.IDENTITY
+			shape.shape = profile[hitbox.bone_name]
 	if _skeleton != null:
 		_skeleton.skeleton_updated.connect(sync_hitboxes)
 	sync_hitboxes()
@@ -55,8 +62,8 @@ func _process(_delta: float) -> void:
 
 func _init_resources() -> void:
 	_wound_mesh = SphereMesh.new()
-	_wound_mesh.radius = 0.026
-	_wound_mesh.height = 0.018
+	_wound_mesh.radius = 0.018
+	_wound_mesh.height = 0.004
 	_wound_material = StandardMaterial3D.new()
 	_wound_material.albedo_color = Color(0.1, 0.02, 0.02)
 	_wound_material.roughness = 0.85
@@ -140,7 +147,7 @@ func sync_hitboxes() -> void:
 		var b_idx: int = _bone_indices.get(hb, -1)
 		if b_idx < 0:
 			continue
-		var bone_pose: Transform3D = _skeleton.get_bone_global_pose(b_idx)
+		var bone_pose: Transform3D = _current_bone_pose(b_idx)
 		hb.global_transform = sk_global * bone_pose * hb.local_transform
 
 
@@ -156,6 +163,7 @@ func spawn_injury_effect(impact_position: Vector3, normal: Vector3, hitbox: Dama
 	if hitbox == null:
 		return
 
+	sync_hitboxes()
 	var mark: MeshInstance3D
 	if _wound_pool.size() >= MAX_WOUNDS_PER_CHARACTER:
 		mark = _wound_pool.pop_front()
@@ -166,7 +174,54 @@ func spawn_injury_effect(impact_position: Vector3, normal: Vector3, hitbox: Dama
 		mark.mesh = _wound_mesh
 
 	hitbox.attach_impact_mark(mark, impact_position, normal)
+	# SphereMesh is flattened along Y; attach_impact_mark aligns local -Z.
+	mark.rotate_object_local(Vector3.RIGHT, PI / 2.0)
 	_wound_pool.append(mark)
+
+
+func intersect_shot(from: Vector3, to: Vector3) -> Dictionary:
+	if not active or _skeleton == null:
+		return {}
+	var nearest: Dictionary = {}
+	var distance: float = INF
+	for hitbox: DamageHitbox in _hitboxes:
+		var shape: Shape3D = (hitbox.get_node("Shape") as CollisionShape3D).shape
+		var surface := shape.get_meta("hit_surface", null) as TriangleMesh
+		if surface == null:
+			continue
+		# Sample the current skeleton pose directly, not last physics frame's area.
+		var pose: Transform3D = _skeleton.global_transform * _current_bone_pose(hitbox.bone_index)
+		var inverse: Transform3D = pose.affine_inverse()
+		var hit: Dictionary = {}
+		if surface.has_method("intersect_segment"):
+			hit = surface.call("intersect_segment", inverse * from, inverse * to)
+		else:
+			hit = _intersect_faces(shape.get_meta("hit_faces", PackedVector3Array()), inverse * from, inverse * to)
+		if hit.is_empty():
+			continue
+		var point: Vector3 = pose * (hit.position as Vector3)
+		var candidate: float = from.distance_squared_to(point)
+		if candidate < distance:
+			distance = candidate
+			var normal: Vector3 = (pose.basis.inverse().transposed() * (hit.normal as Vector3)).normalized()
+			if normal.dot(to - from) > 0.0:
+				normal = -normal
+			nearest = {"collider": hitbox, "position": point, "normal": normal}
+	return nearest
+
+
+func _intersect_faces(faces: PackedVector3Array, from: Vector3, to: Vector3) -> Dictionary:
+	var nearest: Dictionary = {}
+	var distance: float = INF
+	for index in range(0, faces.size() - 2, 3):
+		var point: Variant = Geometry3D.segment_intersects_triangle(from, to, faces[index], faces[index + 1], faces[index + 2])
+		if point == null:
+			continue
+		var candidate := from.distance_squared_to(point)
+		if candidate < distance:
+			distance = candidate
+			nearest = {"position": point, "normal": (faces[index + 1] - faces[index]).cross(faces[index + 2] - faces[index]).normalized()}
+	return nearest
 
 
 func get_hitbox_by_part(body_part: String) -> DamageHitbox:
@@ -184,3 +239,10 @@ func set_hitboxes_active(is_active: bool) -> void:
 
 func get_skeleton() -> Skeleton3D:
 	return _skeleton
+
+
+func _current_bone_pose(bone_index: int) -> Transform3D:
+	var ragdoll := get_parent().get_node_or_null("Ragdoll") as HumanoidRagdoll
+	if ragdoll != null and ragdoll.is_active():
+		return ragdoll.get_bone_pose(bone_index)
+	return _skeleton.get_bone_global_pose(bone_index)

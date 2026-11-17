@@ -54,7 +54,7 @@ open `scenes/levels/auirel_rear_exit_preview.tscn` and run that scene with F6.
 
 The full Auirel walkthrough is a separate offline scene at
 `scenes/levels/auirel.tscn`. Choose **Auirel · Прогулка** in the startup menu
-or **Esc → Игра → Перейти в Auirel** while playing Test Room.
+or **Esc → Игра и Звук → Перейти в Auirel** while playing Test Room.
 The settings overlay loads the destination asynchronously and
 offers a return trip. Equipped weapons, magazine ammo and fire mode carry
 over in both directions. Both entrances start closed. Aim at a leaf and press E
@@ -116,19 +116,22 @@ reach impulse, then blends the existing CoolGuy arm and finger bones toward a
 grip pose. It always blends from the imported animation pose each frame, so
 idle and walk animation remain the base and release does not leave bones stuck.
 
-Sprint presentation is also presentation-only: Shift selects the existing
-walk animation at a higher playback rate while movement speed increases. The
-CoolGuy geometry is explicitly kept shadow-casting, so the animated full-body
-pose updates the player shadow without introducing a second first-person rig.
+While sprinting unarmed, the player uses the retargeted CoolGuy run clip and
+falls back to a faster walk when no run clip is available. The CoolGuy geometry
+casts the shadow from the animated full-body pose.
 
 Character damage volumes live under each persona's `DamageHitboxes` node.
 `DamageHitbox` areas use collision layer 2 and expose a body-part name plus
-damage multiplier for future host-authoritative weapon queries. They are
+damage multiplier for host-authoritative weapon queries. They are
 separate from movement collision and do not apply damage themselves; weapon
 systems must validate the hit on the host.
 Officer and security personas also have separate layer-1 static capsule
 collision bodies, so moving gameplay bodies such as the safe cannot pass
-through their visual models or damage areas.
+through their visual models or damage areas. Fatal damage replaces those
+standing capsules with a constrained physical-bone corpse. Mesh-derived
+triangle surfaces provide shot impacts; physical bones provide fallen hit
+poses and host-owned dragging. Guests apply authoritative corpse snapshots
+during skinning. See `NPC_PHYSICS.md` for layers, reset and validation.
 
 The oversized safe is owned by `scripts/gameplay/carryable_safe.gd`. Exactly
 two player actors that expose `set_safe_carrying()` may occupy its two handle
@@ -177,6 +180,12 @@ Character footsteps are presentation owned by the modular `Footsteps` 3D audio
 node. Private animation contact tracks (or a distance fallback) follow actual
 ground movement; the host emits cosmetic playback RPCs. See `FOOTSTEPS.md` for
 recording provenance, tuning, surface extension points and verification.
+
+The reusable joint and cigar scenes are presentation-only props. The player
+owns the selected F action state and `SmokingVisual` places scene instances on
+head/hand bones and the local camera. Settings persist the selected action;
+the existing host-controlled action RPC shares the cosmetic state. See
+`SMOKING_PROPS.md`.
 
 UI reads state and sends intent. Networking transports intent and authoritative state. Gameplay validates transitions. Presentation reacts to confirmed state. Avoid circular dependencies and global mutable state; introduce autoloads only for true application-lifetime services.
 

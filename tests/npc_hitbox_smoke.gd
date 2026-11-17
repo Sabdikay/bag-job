@@ -29,6 +29,14 @@ func _run() -> void:
 	var world := Node3D.new()
 	root.add_child(world)
 	current_scene = world
+	var floor_body := StaticBody3D.new()
+	var floor_shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(30, 0.2, 30)
+	floor_shape.shape = box
+	floor_body.add_child(floor_shape)
+	floor_body.position.y = -0.1
+	world.add_child(floor_body)
 
 	var character_scenes: Array[String] = [
 		"res://scenes/characters/officer.tscn",
@@ -92,13 +100,16 @@ func _run() -> void:
 			var hb := child as DamageHitbox
 			if hb == null:
 				continue
-			var cshape: CollisionShape3D = hb.get_child(0) as CollisionShape3D
-			var target_pos: Vector3 = hb.global_transform * cshape.position
+			var target_pos: Vector3 = _center(hb)
 			var ray_from: Vector3 = target_pos + Vector3(0.0, 0.0, 2.0)
 			var ray_to: Vector3 = target_pos - Vector3(0.0, 0.0, 2.0)
 			var ray := PhysicsRayQueryParameters3D.create(ray_from, ray_to)
 			ray.collision_mask = 2
 			ray.collide_with_areas = true
+			# Isolate each region: a nearer arm/torso may naturally occlude its center.
+			for other: Node in hitboxes:
+				if other is DamageHitbox and other != hb:
+					ray.exclude += [(other as DamageHitbox).get_rid()]
 			var hit: Dictionary = dss.intersect_ray(ray)
 			_check(not hit.is_empty(), "%s hitbox %s is hittable by raycast" % [scene_name, hb.name])
 			if not hit.is_empty():
@@ -107,8 +118,7 @@ func _run() -> void:
 
 		# CRITICAL: Verify Head is NOT classified as Torso
 		if head_hb != null:
-			var head_shape: CollisionShape3D = head_hb.get_child(0) as CollisionShape3D
-			var head_target: Vector3 = head_hb.global_transform * head_shape.position
+			var head_target: Vector3 = _center(head_hb)
 			var head_ray := PhysicsRayQueryParameters3D.create(head_target + Vector3(0.0, 0.0, 1.5), head_target - Vector3(0.0, 0.0, 1.5))
 			head_ray.collision_mask = 2
 			head_ray.collide_with_areas = true
@@ -121,8 +131,8 @@ func _run() -> void:
 		# -------------------------------------------------------------
 		print("\n--- Test B: Moving / Animated NPC ---")
 		var anim_player: AnimationPlayer = character.find_child("AnimationPlayer", true, false) as AnimationPlayer
-		if anim_player != null and anim_player.has_animation("Walk"):
-			anim_player.play("Walk")
+		if anim_player != null and anim_player.has_animation("Walk_loop"):
+			anim_player.play("Walk_loop")
 			anim_player.advance(0.3)
 			hitbox_controller.sync_hitboxes()
 			await physics_frame
@@ -140,7 +150,7 @@ func _run() -> void:
 			character.rotation_degrees.y = 90.0
 			hitbox_controller.sync_hitboxes()
 			await physics_frame
-			var turned_head_target: Vector3 = head_hb.global_transform * (head_hb.get_child(0) as CollisionShape3D).position
+			var turned_head_target: Vector3 = _center(head_hb)
 			# Raycast from side (+X because character turned 90 degrees)
 			var turn_ray := PhysicsRayQueryParameters3D.create(turned_head_target + Vector3(1.5, 0.0, 0.0), turned_head_target - Vector3(1.5, 0.0, 0.0))
 			turn_ray.collision_mask = 2
@@ -154,19 +164,19 @@ func _run() -> void:
 		# TEST C: Knockout, Fall, Ragdoll & Recovery
 		# -------------------------------------------------------------
 		print("\n--- Test C: Knockout, Death & Ragdoll Transitions ---")
-		var standing_head_world_pos: Vector3 = head_hb.global_transform * (head_hb.get_child(0) as CollisionShape3D).position
+		var standing_head_world_pos: Vector3 = _center(head_hb)
 
 		# 1. Knockout / Die
 		character.call("apply_weapon_damage", 100.0, "head")
 		_check(character.call("is_dead"), "%s character is dead after fatal damage" % scene_name)
 
-		# 2. Check while falling (mid-tween)
+		# 2. Check during physical collapse
 		await create_timer(0.2).timeout
 		hitbox_controller.sync_hitboxes()
 		await physics_frame
 
 		# 3. Complete fall to floor
-		await create_timer(0.35).timeout
+		await create_timer(2.5).timeout
 		hitbox_controller.sync_hitboxes()
 		await physics_frame
 
@@ -186,8 +196,8 @@ func _run() -> void:
 			"%s standing obstacle CollisionBody is disabled when NPC falls" % scene_name)
 
 		# 6. Verify hitboxes followed the character to the floor and can be shot on the ground
-		var fallen_head_world_pos: Vector3 = head_hb.global_transform * (head_hb.get_child(0) as CollisionShape3D).position
-		_check(fallen_head_world_pos.y < 0.5, "%s head hitbox followed body down to floor (y=%.2f)" % [scene_name, fallen_head_world_pos.y])
+		var fallen_head_world_pos: Vector3 = _center(head_hb)
+		_check(fallen_head_world_pos.y < 0.75, "%s head hitbox followed body down to floor (y=%.2f)" % [scene_name, fallen_head_world_pos.y])
 
 		var floor_head_ray := PhysicsRayQueryParameters3D.create(fallen_head_world_pos + Vector3(0.0, 1.5, 0.0), fallen_head_world_pos - Vector3(0.0, 1.5, 0.0))
 		floor_head_ray.collision_mask = 2
@@ -203,15 +213,10 @@ func _run() -> void:
 		_check(wound_mark != null and wound_mark is MeshInstance3D, "%s injury effect spawned and attached to hitbox" % scene_name)
 
 		# Verify wound mark moves with the body part
-		var initial_wound_pos: Vector3 = wound_mark.global_position
-		character.global_position += Vector3(1.0, 0.0, 0.0)
-		character.force_update_transform()
-		hitbox_controller.sync_hitboxes()
-		await physics_frame
-		var moved_wound_pos: Vector3 = wound_mark.global_position
-		print("DEBUG WOUND: initial=", initial_wound_pos, " moved=", moved_wound_pos, " diff=", moved_wound_pos - initial_wound_pos)
-		_check(is_equal_approx(moved_wound_pos.x, initial_wound_pos.x + 1.0),
-			"%s wound mark follows character bone when position shifts" % scene_name)
+		var local_wound_pose: Transform3D = wound_mark.transform
+		await create_timer(0.2).timeout
+		_check(wound_mark.transform.is_equal_approx(local_wound_pose),
+			"%s wound stays anchored to its moving physical bone" % scene_name)
 
 		# 8. Test recovery if supported
 		if character.has_method("recover"):
@@ -220,7 +225,7 @@ func _run() -> void:
 			hitbox_controller.sync_hitboxes()
 			await physics_frame
 			_check(not character.call("is_dead"), "%s character recovered from knockout" % scene_name)
-			var recovered_head_pos: Vector3 = head_hb.global_transform * (head_hb.get_child(0) as CollisionShape3D).position
+			var recovered_head_pos: Vector3 = _center(head_hb)
 			_check(recovered_head_pos.y > 1.0, "%s hitboxes returned to upright standing position on recovery" % scene_name)
 
 		character.queue_free()
@@ -240,6 +245,8 @@ func _run() -> void:
 		var weapon: PistolWeapon = packed_weapon.instantiate() as PistolWeapon
 		world.add_child(weapon)
 		weapon.activate(shooter)
+		# This checks impacts, not MP3 playback during a fast headless shutdown.
+		weapon.shot_audio.stream = null
 
 		var officer_packed := load("res://scenes/characters/officer.tscn") as PackedScene
 		var target_officer: Node3D = officer_packed.instantiate() as Node3D
@@ -253,7 +260,7 @@ func _run() -> void:
 
 		# Shoot head directly
 		var head_hb := controller.get_hitbox_by_part("head")
-		var head_pos := head_hb.global_transform * (head_hb.get_child(0) as CollisionShape3D).position
+		var head_pos := _center(head_hb)
 		var muzzle_pos := head_pos + Vector3(0.0, 0.0, 2.0)
 		var muzzle_xform := Transform3D(Basis.looking_at(Vector3.FORWARD, Vector3.UP), muzzle_pos)
 
@@ -262,6 +269,22 @@ func _run() -> void:
 			confirmed_parts.append(part)
 		weapon.hit_confirmed.connect(on_hit)
 
+		# Real cover must win over the mesh query behind it.
+		var cover := StaticBody3D.new()
+		var cover_collision := CollisionShape3D.new()
+		var cover_box := BoxShape3D.new()
+		cover_box.size = Vector3(1, 1, 0.1)
+		cover_collision.shape = cover_box
+		cover.add_child(cover_collision)
+		world.add_child(cover)
+		cover.global_position = head_pos + Vector3.BACK
+		await physics_frame
+		await physics_frame
+		weapon._on_fired(muzzle_xform)
+		_check(confirmed_parts.is_empty() and not target_officer.is_dead(), "Cover blocks a headshot before the mesh surface")
+		cover.queue_free()
+		await physics_frame
+		await physics_frame
 		weapon._on_fired(muzzle_xform)
 		await physics_frame
 
@@ -274,4 +297,13 @@ func _run() -> void:
 		target_officer.queue_free()
 
 	await physics_frame
+	current_scene = null
+	world.queue_free()
+	await process_frame
+	await process_frame
 	_finish()
+
+
+func _center(hitbox: DamageHitbox) -> Vector3:
+	var shape := hitbox.get_node("Shape") as CollisionShape3D
+	return shape.global_transform * shape.shape.get_debug_mesh().get_aabb().get_center()

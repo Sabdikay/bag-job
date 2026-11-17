@@ -1,0 +1,67 @@
+extends SceneTree
+## Two processes: -- --smoke-host and --smoke-client (localhost ENet).
+
+const PORT := 17947
+var failures := 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var host := "--smoke-host" in OS.get_cmdline_user_args()
+	var world := (load("res://scenes/greybox_test_room.tscn") as PackedScene).instantiate() as NetworkWorld
+	root.add_child(world)
+	current_scene = world
+	await process_frame
+	_check((world.host_enet(PORT) if host else world.join_enet("127.0.0.1", PORT)) == OK, "ENet starts")
+	var settings := root.get_node("GameSettings")
+	var original: int = settings.taunt_hands
+	var sent := false
+	var restarted := false
+	var finished := false
+	var restart_ticks := 0
+	for frame: int in 500:
+		var guest: CharacterBody3D
+		for actor: CharacterBody3D in world._peer_players.values():
+			if actor.owner_peer_id != 1:
+				guest = actor
+		if guest != null:
+			if not host and not sent:
+				settings.taunt_hands = 3
+				guest._request_taunt()
+				guest._request_taunt()
+				sent = true
+			elif host and guest._smoke_state == SmokingVisual.PINNED and not restarted:
+				_check(guest._smoking_visual._mouth.visible, "Host sees guest's pinned joint")
+				_check(guest._smoking_visual._mouth.smoke.emitting, "Host sees smoke emission on the guest model")
+				_check(world.restart_round(), "Host restarts the shared room")
+				restarted = true
+			elif world.round_generation == 1:
+				restart_ticks += 1
+				if restart_ticks == 1:
+					_check(guest._smoke_state == SmokingVisual.OFF, "Restart clears guest smoke on both peers")
+				finished = true
+				if host:
+					# Let the guest receive and acknowledge the reliable restart.
+					await create_timer(1.0).timeout
+				else:
+					await create_timer(0.5).timeout
+				break
+		await create_timer(0.016).timeout
+	_check(finished, "Smoking network scenario completes")
+	settings.taunt_hands = original
+	world.leave_session(false)
+	world.queue_free()
+	await process_frame
+	print("Smoking %s network smoke: %s" % ["host" if host else "client", "PASS" if failures == 0 else "FAIL"])
+	quit(0 if failures == 0 else 1)
+
+
+func _check(condition: bool, message: String) -> void:
+	if condition:
+		print("PASS: " + message)
+	else:
+		failures += 1
+		push_error("FAIL: " + message)

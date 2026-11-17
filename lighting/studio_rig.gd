@@ -89,6 +89,37 @@ var _environment: Environment
 
 func _ready() -> void:
 	_apply_settings()
+	if not Engine.is_editor_hint():
+		var settings = get_node_or_null("/root/GameSettings")
+		if settings != null and settings.has_signal("graphics_settings_changed"):
+			settings.graphics_settings_changed.connect(_apply_runtime_graphics_settings)
+			_apply_runtime_graphics_settings()
+
+
+func _apply_runtime_graphics_settings() -> void:
+	var settings = get_node_or_null("/root/GameSettings")
+	if settings == null or _environment == null:
+		return
+	_environment.ssao_enabled = settings.ssao_enabled
+	_environment.ssil_enabled = settings.ssil_enabled
+	_environment.glow_enabled = settings.glow_enabled
+	var key_light: DirectionalLight3D = get_node_or_null("Key") as DirectionalLight3D
+	if key_light != null:
+		key_light.shadow_enabled = settings.shadow_quality > 0
+		if settings.shadow_quality <= 1:
+			key_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		else:
+			key_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	for light_name in ["Fill", "Rim"]:
+		var light := get_node_or_null(light_name) as DirectionalLight3D
+		if light != null:
+			if not settings.secondary_shadows_enabled or settings.shadow_quality == 0:
+				light.visible = false
+			else:
+				light.visible = true
+				light.shadow_enabled = occlude_secondary_lights
+				if light.shadow_enabled:
+					light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if settings.shadow_quality <= 1 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 
 
 func _apply_settings() -> void:

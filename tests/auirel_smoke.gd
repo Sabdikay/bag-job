@@ -222,7 +222,8 @@ func _check_duffel(player: CharacterBody3D, bag: JewelryDuffel) -> void:
 		"The duffel follows the player's movement and facing")
 	var standing_y := mount.position.y
 	player.call("_set_crouching", true)
-	await _frames(12)
+	await create_timer(1.0 / float(player.CROUCH_TRANSITION_SPEED)).timeout
+	await _frames(3)
 	_check(mount.position.y < standing_y - 0.30 and bag.global_transform.is_equal_approx(mount.global_transform),
 		"The duffel lowers with the crouched torso")
 	player.call("_set_crouching", false)

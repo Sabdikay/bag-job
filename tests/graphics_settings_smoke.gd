@@ -1,0 +1,112 @@
+extends SceneTree
+## Smoke test for graphics settings, presets, FSR, and UI synchronization.
+
+var _failures: Array[String] = []
+
+
+func _init() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	print("Starting graphics settings smoke test...")
+
+	# 1. Instantiate GameSettings
+	var settings_script: GDScript = load("res://scripts/game_settings.gd")
+	var settings: Node = settings_script.new()
+	root.add_child(settings)
+	await process_frame
+	await process_frame
+
+	_check(settings.has_signal("graphics_settings_changed"), "GameSettings has graphics_settings_changed signal")
+	_check(settings.get("graphics_preset") != null, "GameSettings has graphics_preset property")
+	_check(settings.get("render_scale") != null, "GameSettings has render_scale property")
+	_check(settings.get("shadow_quality") != null, "GameSettings has shadow_quality property")
+
+	# 2. Test Presets
+	# Test LOW preset
+	settings.apply_preset(0) # LOW
+	_check(settings.graphics_preset == 0, "LOW preset set")
+	_check(is_equal_approx(settings.render_scale, 0.75), "LOW render scale is 0.75")
+	_check(settings.fsr_enabled == true, "LOW FSR enabled")
+	_check(settings.shadow_quality == 1, "LOW shadow quality is 1 (LOW)")
+	_check(settings.ssao_enabled == false, "LOW SSAO disabled")
+	_check(settings.ssil_enabled == false, "LOW SSIL disabled")
+	_check(settings.secondary_shadows_enabled == false, "LOW secondary shadows disabled")
+
+	# Test HIGH preset
+	settings.apply_preset(2) # HIGH
+	_check(settings.graphics_preset == 2, "HIGH preset set")
+	_check(is_equal_approx(settings.render_scale, 1.0), "HIGH render scale is 1.0")
+	_check(settings.shadow_quality == 3, "HIGH shadow quality is 3 (HIGH)")
+	_check(settings.ssao_enabled == true, "HIGH SSAO enabled")
+	_check(settings.ssil_enabled == true, "HIGH SSIL enabled")
+	_check(settings.secondary_shadows_enabled == true, "HIGH secondary shadows enabled")
+
+	# Test MEDIUM preset
+	settings.apply_preset(1) # MEDIUM
+	_check(settings.graphics_preset == 1, "MEDIUM preset set")
+	_check(is_equal_approx(settings.render_scale, 0.85), "MEDIUM render scale is 0.85")
+	_check(settings.fsr_enabled == true, "MEDIUM FSR enabled")
+	_check(settings.shadow_quality == 2, "MEDIUM shadow quality is 2 (MEDIUM)")
+	_check(settings.ssao_enabled == true, "MEDIUM SSAO enabled")
+	_check(settings.ssil_enabled == false, "MEDIUM SSIL disabled")
+	_check(settings.secondary_shadows_enabled == false, "MEDIUM secondary shadows disabled")
+
+	# Test custom alteration flips to CUSTOM preset (3)
+	settings.set_ssil_enabled(true)
+	_check(settings.graphics_preset == 3, "Altering SSIL flips preset to CUSTOM")
+
+	# 3. Test FPS overlay toggle
+	settings.set_show_fps(true)
+	_check(settings.show_fps == true, "Show FPS flag is true")
+	var fps_overlay: CanvasLayer = settings.get_node_or_null("FPSOverlay")
+	_check(fps_overlay != null and fps_overlay.visible, "FPS overlay CanvasLayer is visible")
+
+	settings.set_show_fps(false)
+	_check(not fps_overlay.visible, "FPS overlay CanvasLayer hidden when disabled")
+
+	# 4. Test SettingsMenu UI loading and structure
+	var menu_scene: PackedScene = load("res://scenes/ui/settings_menu.tscn")
+	_check(menu_scene != null, "SettingsMenu scene loads successfully")
+	var menu: CanvasLayer = menu_scene.instantiate()
+	root.add_child(menu)
+	await process_frame
+
+	var tab_container: TabContainer = menu.get_node_or_null("%TabContainer")
+	_check(tab_container != null, "TabContainer exists in SettingsMenu")
+	_check(tab_container.get_tab_count() == 2, "TabContainer has exactly 2 tabs (Game & Graphics)")
+
+	var preset_option: OptionButton = menu.get_node_or_null("%PresetOption")
+	var scale_option: OptionButton = menu.get_node_or_null("%ScaleOption")
+	var shadows_option: OptionButton = menu.get_node_or_null("%ShadowsOption")
+	var aa_option: OptionButton = menu.get_node_or_null("%AntiAliasingOption")
+	var ssao_check: CheckBox = menu.get_node_or_null("%SsaoCheck")
+	var ssil_check: CheckBox = menu.get_node_or_null("%SsilCheck")
+
+	_check(preset_option != null and preset_option.item_count == 4, "PresetOption populated")
+	_check(scale_option != null and scale_option.item_count == 5, "ScaleOption populated")
+	_check(shadows_option != null and shadows_option.item_count == 4, "ShadowsOption populated")
+	_check(aa_option != null and aa_option.item_count == 4, "AntiAliasingOption populated")
+	_check(ssao_check != null, "SsaoCheck exists")
+	_check(ssil_check != null, "SsilCheck exists")
+
+	# Clean up
+	menu.queue_free()
+	settings.queue_free()
+	await process_frame
+	await process_frame
+
+	if _failures.is_empty():
+		print("Graphics settings smoke test PASSED!")
+		quit(0)
+	else:
+		for failure in _failures:
+			push_error(failure)
+		print("Graphics settings smoke test FAILED with %d errors" % _failures.size())
+		quit(1)
+
+
+func _check(condition: bool, message: String) -> void:
+	if not condition:
+		_failures.append(message)

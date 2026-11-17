@@ -39,8 +39,9 @@ Getting the valuables out is harder than stealing them.
 
 The pistol slice is an explicit exception to the earlier prototype exclusion
 of advanced weapons. Multiplayer weapon presentation covers the drawn state,
-locomotion and aim. Guest firing, ammo, health, death and progression remain
-excluded.
+locomotion and aim. The requested NPC death/drag slice adds host-simulated
+corpses and shared corpse poses. Guest firing, general ammo/health/player-death
+replication and progression remain excluded. See `NPC_PHYSICS.md`.
 
 ## Technical direction
 

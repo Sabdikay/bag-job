@@ -1,0 +1,103 @@
+# NPC hits, death and dragging
+
+The officer and security guard use the same reusable hit/death system. The
+2026-11-11 requested slice adds physical NPC corpses; player death, guest
+weapon firing and general combat replication remain separate work.
+
+## Behavior
+
+- Fatal damage pauses the current animation, including eye animation, and
+  hands the pose to sixteen constrained physical bones. Gravity and the shot
+  impulse collapse the body; there is no whole-model death rotation tween.
+- Look at a corpse within interaction reach and press **E** to drag the
+  selected body part. Walk to pull the connected body; press **E** again to
+  release, including while looking away. Carrying loot/a safe prevents a new
+  drag. Death, excessive separation, disconnect and round reset release it.
+- Only the host simulates corpses and grants drag ownership. Guests receive
+  poses and confirmed ownership at 20 Hz through the existing session. The
+  room generation rejects old pose packets after restart, including late joins.
+- Restart stops physics, removes body interaction collision, clears wounds,
+  restores the authored NPC transform/health and resumes animation/patrol.
+- While walking, both NPCs play the imported Idle eye keys over the Walk clip's
+  static eye keys. Eyes stop on death and resume after restart.
+
+## Implementation
+
+`humanoid_mesh_profile.gd` derives cached bone-local convex volumes and triangle
+surfaces from the imported skin. Fingers/eyes follow their enclosing region.
+Weapons query the triangle surfaces in the current bone pose; movement
+capsules do not catch misses. Real walls and props still block shots. This
+avoids placing wounds on the outside of an oversized capsule. Small flattened
+wound meshes remain attached to the hit bone, with a 3 mm surface offset.
+
+Triangles follow their dominant anatomical region. Blended shoulder/elbow
+seams are an approximation, not per-frame CPU skinning of every mesh vertex.
+New humanoid rigs need mapped bones and a surface/pose regression check.
+
+`humanoid_ragdoll.gd` owns physical bones, bounded drag impulses and authoritative
+snapshots. `corpse_bone.gd` exposes interaction through the existing player
+ray/host request route. Layer 4 (bit value 8) is used for corpse interaction;
+standing damage areas retain layer 2. Bones within one corpse ignore each other
+to prevent overlapping skin envelopes from fighting their joints. Floor/world
+collision stays active. Limbs may overlap one another in a collapsed pose.
+
+`npc_eye_motion.gd` is a skeleton modifier that applies only the imported Idle
+eye tracks during Walk. It leaves other bone animation and ragdoll poses alone.
+
+Godot restores animation poses outside its skeleton-modifier pass. Hit queries
+and snapshots therefore read the physical bone transforms directly during
+death. `corpse_pose.gd` applies guest poses during skinning, after animation.
+Guest corpses are pose followers, not a competing physics simulation. After
+disconnect they retain their last pose until the room is restarted.
+
+Unarmed sprint resolves a real Run clip when present, otherwise plays the
+existing Walk clip at the sprint/walk speed ratio. This fixes the missing
+`Run_loop` warning without fabricating an animation asset.
+
+## Verification
+
+Run with Godot 4.7.2:
+
+```sh
+godot --headless --editor --path . --import --quit
+godot --headless --path . --fixed-fps 60 --script res://tests/npc_hitbox_smoke.gd
+godot --headless --path . --fixed-fps 60 --script res://tests/npc_eye_motion_smoke.gd
+godot --headless --path . --fixed-fps 60 --script res://tests/npc_ragdoll_smoke.gd
+godot --headless --path . --fixed-fps 60 --script res://tests/pistol_smoke.gd
+godot --headless --path . --fixed-fps 60 --script res://tests/ar15_smoke.gd
+godot --headless --path . --fixed-fps 60 --script res://tests/round_restart_smoke.gd
+```
+
+Two terminals, host first (localhost UDP port 17946):
+
+```sh
+godot --headless --path . --script res://tests/npc_ragdoll_network_smoke.gd -- --npc-host
+godot --headless --path . --script res://tests/npc_ragdoll_network_smoke.gd -- --npc-client
+```
+
+The corpse tests check both personas, surface head hits/near-head misses,
+physical settling, independent joint orientation, accurate fallen damage
+regions, real interaction-ray dragging/release, reset and same-frame
+death/reset. The ENet test checks guest pose reception, host-validated guest
+dragging, rejected client ownership, shared restart and stale snapshot rejection.
+
+For packaged two-machine validation: host a private session, join as guest,
+shoot each NPC while walking/turning, and compare collapse and head wounds.
+Have the guest drag/release each body around a corner; check walls, invalid
+reach and competing pickup attempts. Disconnect a dragging guest. Rejoin
+after a restart, kill an NPC again, then restart while dragging. Verify both
+peers see standing clean NPCs and can interact again. Record latency, engine,
+revision and results in `playtest_log.md`. Guest firing and replicated wound
+cosmetics are not added by this change; host/client corpse poses are.
+
+Local automated ENet is not a packaged Steam/two-machine certification.
+
+Verified locally on 2026-11-11 with Godot 4.7.2: editor import, both NPC tests,
+pistol, AR-15, footsteps, crouch pose regression, five-round restart, both
+corpse ENet processes and both existing restart ENet processes passed their
+assertions. The corpse ENet test starts at room generation 3 to exercise late
+joining and checks the guest's actual skeleton skinning pass. Forward+ visual
+inspection confirmed both collapsed models have independently posed limbs.
+Sandboxed runs emit a macOS certificate-access diagnostic; the AR-15 fast
+headless shutdown also reports retained audio resources. The final editor
+import and ENet runs outside the sandbox had no script errors or warnings.

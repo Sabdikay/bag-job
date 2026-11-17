@@ -90,10 +90,13 @@ func _run() -> void:
 	var officer := room.get_node("Officer") as Node3D
 	officer.set_process(false)
 	(officer.find_child("AnimationPlayer", true, false) as AnimationPlayer).pause()
+	officer.rotation = Vector3.ZERO
+	(officer.get_node("DamageHitboxes") as HumanoidHitboxController).sync_hitboxes()
 	var torso := officer.get_node("DamageHitboxes/UpperTorso") as DamageHitbox
 	var torso_shape := torso.get_node("Shape") as CollisionShape3D
 	var health_before: float = officer.call("get_health")
-	officer.global_position += muzzle.global_position - muzzle.global_basis.z * 2.8 - torso_shape.global_position
+	var torso_center: Vector3 = torso_shape.global_transform * torso_shape.shape.get_debug_mesh().get_aabb().get_center()
+	officer.global_position += muzzle.global_position - muzzle.global_basis.z * 2.8 - torso_center
 	await physics_frame
 	await physics_frame
 	rifle.pull_trigger()

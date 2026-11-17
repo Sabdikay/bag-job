@@ -17,6 +17,23 @@
 [ext_resource type="PackedScene" path="res://lighting/game_lighting.tscn" id="15_lighting"]
 [ext_resource type="PackedScene" path="res://lighting/room_reflection_probe.tscn" id="16_probe"]
 [ext_resource type="PackedScene" path="res://scenes/levels/furniture_test_props.tscn" id="17_furniture"]
+[ext_resource type="PackedScene" path="res://scenes/guard_combat_lab.tscn" id="17_guards"]
+
+[ext_resource type="Script" path="res://scripts/presentation/npc_smoking.gd" id="18_smoking"]
+
+[ext_resource type="PackedScene" path="res://scenes/characters/bouncer.tscn" id="19_bouncer"]
+
+[sub_resource type="BoxMesh" id="GuardDoorMesh"]
+size = Vector3(0.4, 3.6, 5.9)
+
+[sub_resource type="BoxShape3D" id="GuardDoorShape"]
+size = Vector3(0.4, 3.6, 5.9)
+
+[sub_resource type="BoxMesh" id="GuardDoorSouthMesh"]
+size = Vector3(0.4, 3.6, 11.9)
+
+[sub_resource type="BoxShape3D" id="GuardDoorSouthShape"]
+size = Vector3(0.4, 3.6, 11.9)
 
 [sub_resource type="StandardMaterial3D" id="Mat_floor"]
 albedo_color = Color(0.19, 0.215, 0.24, 1)
@@ -245,14 +262,26 @@ mesh = SubResource("Mesh_2")
 shape = SubResource("Shape_2")
 
 [node name="EastWall" type="StaticBody3D" parent="Geometry" unique_id=1194439948]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.2, 1.8, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.2, 1.8, -7.45)
 
 [node name="Mesh" type="MeshInstance3D" parent="Geometry/EastWall" unique_id=1080173482]
 layers = 3
-mesh = SubResource("Mesh_2")
+mesh = SubResource("GuardDoorMesh")
+material_override = SubResource("Mat_wall")
 
 [node name="Collision" type="CollisionShape3D" parent="Geometry/EastWall" unique_id=435861768]
-shape = SubResource("Shape_2")
+shape = SubResource("GuardDoorShape")
+
+[node name="EastWallSouth" type="StaticBody3D" parent="Geometry"]
+position = Vector3(12.2, 1.8, 4.45)
+
+[node name="Mesh" type="MeshInstance3D" parent="Geometry/EastWallSouth"]
+layers = 3
+mesh = SubResource("GuardDoorSouthMesh")
+material_override = SubResource("Mat_wall")
+
+[node name="Collision" type="CollisionShape3D" parent="Geometry/EastWallSouth"]
+shape = SubResource("GuardDoorSouthShape")
 
 [node name="NorthWall" type="StaticBody3D" parent="Geometry" unique_id=1639458159]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, -10.2)
@@ -626,6 +655,18 @@ mesh = SubResource("Mesh_22")
 
 [node name="Furniture" parent="Props" instance=ExtResource("17_furniture")]
 
+[node name="GuardRoom" parent="Props" instance=ExtResource("17_guards")]
+position = Vector3(24.2, 0, 0)
+embedded = true
+
+[node name="GuardRoomSign" type="Label3D" parent="Props"]
+position = Vector3(11.7, 2.6, -3)
+rotation_degrees = Vector3(0, -90, 0)
+no_depth_test = false
+double_sided = false
+text = "COMBAT TEST ROOM\nOFFLINE ONLY"
+font_size = 30
+
 [node name="WestDisplay" type="StaticBody3D" parent="Props" unique_id=1218593654]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.8, 0.5, -6.5)
 
@@ -818,8 +859,14 @@ interaction_crosshair = NodePath("../HUD/Overlay/Crosshair")
 [node name="Officer" parent="." unique_id=348798839 instance=ExtResource("3_officer")]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -2.2, 0, 6.7)
 
+[node name="Smoking" type="Node" parent="Officer"]
+script = ExtResource("18_smoking")
+
 [node name="SecurityGuard" parent="." unique_id=234012929 instance=ExtResource("4_security")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.4, 0, -5.3)
+
+[node name="Bouncer" parent="." instance=ExtResource("19_bouncer")]
+position = Vector3(5.5, 0, 8.9)
 
 [node name="OverviewCamera" type="Camera3D" parent="." unique_id=1603000625]
 transform = Transform3D(0.73981565, -0.42305797, 0.5231584, 0, 0.7775727, 0.628793, -0.6728096, -0.46519092, 0.57526046, 20, 25, 22)
@@ -913,7 +960,7 @@ offset_bottom = -13.0
 grow_vertical = 0
 theme_override_colors/font_color = Color(0.78, 0.82, 0.83, 1)
 theme_override_font_sizes/font_size = 16
-text = "W A S D  Move     MOUSE  Look     SHIFT  Sprint     CTRL  Crouch     SPACE  Jump
+text = "W A S D  Move     MOUSE  Look     SHIFT  Sprint     C  Crouch     SPACE  Jump
 E  Interact     LMB  Fire / throw     RMB  Aim (hold)     R  Reload / reset     ESC  Settings / Mouse     CLICK  Recapture"
 
 [node name="Scope" type="Label" parent="HUD/Overlay" unique_id=2130391049]

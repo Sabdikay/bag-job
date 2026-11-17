@@ -149,7 +149,7 @@ Acceptance criteria:
 | W / A / S / D | Walk |
 | Mouse | Look, or aim the barrel and turn the camera while armed |
 | Shift | Sprint |
-| Ctrl | Crouch; release to stand when there is enough headroom |
+| C | Crouch; release to stand when there is enough headroom |
 | Space | Jump |
 | R | Reload while armed, or drop a held diamond and return to the start |
 | E | Interact with the aimed-at object or drop the held diamond |

@@ -1,6 +1,6 @@
 # Current project status
 
-Last verified: 2026-11-10
+Last verified: 2026-11-13
 Verified baseline commit: `b9fef56`
 Active milestone: **M1 — Offline core loop**  
 Active execution plan: [`sprints/week-2.md`](sprints/week-2.md)
@@ -11,7 +11,27 @@ document assumes is present.
 
 ## Working now
 
+- The normal showroom has a walk-through eastern annex for offline guard
+  combat. Two existing skins patrol, investigate and fire using muzzle
+  occlusion checks. Crouched guards stand/reposition when cover blocks shots.
+  Animation-to-corpse handoff restores bone segment lengths. AI, pose, death,
+  annex/restart and existing NPC ragdoll smoke checks pass on the iMac 4.4.1
+  fallback; both corpse captures were inspected. The standalone combat lab
+  remains a regression harness. Online enemy replication and target-version
+  acceptance remain unverified. See `GUARD_AI.md`.
+  The annex shares a world-space navigation bake with the showroom; guards
+  retain 18-second last-seen search memory and can pursue through the doorway.
+  A scripted pursuit/reacquisition regression covers this route. Shared
+  coplanar walls/floors were removed and room boundaries aligned.
+  Guards patrol unarmed, draw over 0.6 seconds on confirmed detection and
+  retain the pistol during search. Animation sampling uses one manual clock;
+  grip aim no longer feeds back from the moved muzzle. Draw and grip stability
+  have a dedicated regression test.
+
 - The Godot project boots into the greybox showroom.
+- The Bouncer character patrols the front aisle using the shared NPC controller,
+  mesh-fitted hitboxes, ragdoll death and round reset. Its reusable scene is
+  `scenes/characters/bouncer.tscn`; `bouncer_smoke.gd` checks the room integration.
 - The gameplay showroom, legacy test room and asset lab share the calibrated
   `lighting/game_lighting.tscn` rig. Existing and later-spawned shaded models
   receive the same world lighting; the gameplay room has two reflection probes.
@@ -23,9 +43,19 @@ document assumes is present.
   Leg presentation starts from a fresh animation pose each frame and uses an
   analytic two-bone solve with forward knees and preserved foot orientation.
   Repeated walking, turning and crouching have a dedicated pose regression test.
+  Camera/body now share a 0.2-second eased transition; pistol and AR-15 wrist
+  IK targets are calculated after the camera moves, removing one-frame lag.
+  Repeated gesture/weapon transitions are checked at 30/60/144 simulated FPS;
+  see `CROUCH_TRANSITIONS.md` for evidence and verification limits.
 - Unarmed sprint plays a dedicated run animation retargeted to the CoolGuy rig.
+  If the run clip is unavailable, sprint uses the walk clip at a higher rate.
 - The offline pistol supports pickup, free aim, aiming down sights with right
   mouse, firing and reload effects, and character hitbox raycasts.
+- Hold C to crouch. Left click fires and right click aims while crouched.
+  `crouch_fire_smoke.gd` checks the crouched trigger path.
+- Pistol reload now moves the left hand with the animated magazine through
+  removal and insertion, then returns to the support grip. Reload cancellation
+  restores the grip; `pistol_reload_smoke.gd` covers the sequence.
 - The pistol uses CoolGuy's hands and sleeves in a first-person view. Both
   hands follow the weapon, and carrying the diamond or safe stows it.
 - The first-person pistol and AR-15 use springs for camera lag, movement
@@ -33,6 +63,15 @@ document assumes is present.
 - The full body uses the Blender armed walk and casts the player's shadow
   with the pistol in hand. The full-body grip follows aim. The host shares
   the drawn state, movement animation and aim with guests.
+- The F action selector includes joint and cigar smoking gestures, with
+  hand/mouth placement, subtle smoke, double-tap mouth pinning and first-person
+  visibility while shooting. See `SMOKING_PROPS.md` for controls and checks.
+  Smoking props now ease between hand and lips with the ember pointing outward;
+  the first-room officer periodically takes his cigar out and returns it using
+  right-arm IK and a finger pinch. Joint/cigar smoke uses pale/dark textured wisps.
+  The owner sees one smoking prop; rifles keep it at the mouth and pistols
+  allow the hand/mouth toggle. Looking down in HAND state reveals the actual
+  left-hand smoking grip, with a single visible prop.
 - The diamond can be picked up, carried physically, dropped, thrown and
   recovered if lost.
 - The oversized safe has two interactable handles, collision-aware scripted
@@ -50,7 +89,10 @@ document assumes is present.
   replicated total and no physical carry pose. They remain unsecured and
   return on death/disconnect. Money bags have opt-in contact stabilization;
   see `LOOSE_CASH.md` for the rationale and stress checks.
-- Officer and security-guard scenes have world collision and damage hitboxes.
+- Officer and security-guard scenes have mesh-fitted damage regions, physical
+  death poses and E-to-drag corpses. Local ENet checks cover guest corpse poses,
+  host-validated dragging and restart cleanup. Their imported eye motion remains
+  visible while walking and stops on death. See `NPC_PHYSICS.md`.
 - Esc / Settings has a confirmed whole-room restart: cash, loot, safe, weapons
   and players reset while the network session and personal settings remain.
   Only the host can restart online. See `ROUND_RESTART.md` for tests and limits.
@@ -73,10 +115,11 @@ document assumes is present.
 - A complete pause/settings flow.
 - A verified two-machine Steam session and reconnect playtest.
 - Replication of safe and small-loot carry presentation, extraction, score or run state.
-- Guest firing and replication of ammo, health, death and weapon damage.
+- Guest firing and general replication of ammo, player health/death and weapon
+  damage/wound cosmetics. NPC corpse poses are replicated separately.
 - Packaged two-machine multiplayer validation.
 - A dedicated first-person arms viewmodel for unarmed actions and carrying.
-- Separate hand motion to handle the pistol magazine during reload.
+
 
 ## Known decisions and constraints
 

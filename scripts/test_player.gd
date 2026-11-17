@@ -22,7 +22,7 @@ const STANDING_HEIGHT: float = 1.8
 const CROUCH_HEIGHT: float = 1.2
 const STANDING_CAMERA_Y: float = 1.42
 const CROUCH_CAMERA_Y: float = 0.92
-const CROUCH_TRANSITION_SPEED: float = 8.0
+const CROUCH_TRANSITION_SPEED: float = 5.0
 const CROUCH_HIP_DROP: float = 0.48
 
 @onready var camera: Camera3D = $Camera3D
@@ -151,6 +151,10 @@ var _reach_time: float = 0.0
 var _taunt_timer: float = 0.0
 var _taunt_weight: float = 0.0
 var _is_taunting: bool = false
+var _smoking_visual: SmokingVisual
+var _smoke_kind: int = 0
+var _smoke_state: int = SmokingVisual.OFF
+var _last_smoke_tap_ms: int = -1000
 var _reported_missing_animations: Dictionary = {}
 var _safe_carrier: CarryableSafe
 var _safe_carrying: bool = false
@@ -162,6 +166,7 @@ var _server_sprinting: bool = false
 var _server_jumping: bool = false
 var _server_crouching: bool = false
 var _server_interacting: bool = false
+var _dragged_corpse: Node3D
 var _packing_input_ms: int = 0
 var _packing_station: CashPackingStation
 var _restart_input_blocked: bool = false
@@ -186,6 +191,7 @@ var _is_dead: bool = false
 var _death_tween: Tween
 var is_crouching: bool = false
 var _crouch_weight: float = 0.0
+var _crouch_blend: float = 0.0
 var _standing_collision_position: Vector3
 var _standing_camera_position: Vector3
 var _standing_hitbox_position: Vector3
@@ -223,6 +229,10 @@ func _ready() -> void:
 	var skeletons: Array[Node] = find_children("*", "Skeleton3D", true, false)
 	if not skeletons.is_empty():
 		_skeleton = skeletons[0] as Skeleton3D
+		_smoking_visual = SmokingVisual.new()
+		_smoking_visual.name = "SmokingVisual"
+		add_child(_smoking_visual)
+		_smoking_visual.setup(_skeleton, camera)
 		_bone_right_upper = _skeleton.find_bone("RightUpperArm")
 		_bone_right_lower = _skeleton.find_bone("RightLowerArm")
 		_bone_right_hand = _skeleton.find_bone("RightHand")
@@ -316,7 +326,6 @@ func _process(delta: float) -> void:
 	_interaction_message_time = maxf(0.0, _interaction_message_time - delta)
 	if _interaction_message_time <= 0.0:
 		_interaction_message = ""
-	_update_pistol_presentation(delta)
 	_update_locomotion_animation()
 	var furniture := _held_furniture()
 	_update_furniture_body(furniture, delta)
@@ -328,6 +337,9 @@ func _process(delta: float) -> void:
 	if _character_animation_player != null:
 		_character_animation_player.advance(delta)
 	_update_crouch_presentation(delta)
+	# Camera height must be final before the viewmodel caches world-space
+	# hand IK targets. Updating it afterwards left wrists one frame behind.
+	_update_pistol_presentation(delta)
 	_update_hand_ik(furniture, delta)
 	_update_arm_animation(delta)
 
@@ -368,6 +380,8 @@ func _update_pistol_presentation(delta: float) -> void:
 		if not drawn:
 			pistol_aim_offset = Vector2.ZERO
 	var rifle := equipped_weapon_kind == PistolWeapon.Kind.AR15
+	if drawn and rifle and _smoke_state == SmokingVisual.HAND:
+		_start_taunt(_smoke_kind, SmokingVisual.MOUTH)
 	if _body_pistol != null:
 		_body_pistol.visible = drawn and not rifle
 		_body_ar15.visible = drawn and rifle
@@ -801,19 +815,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif _is_dead or _restart_input_blocked:
 		return
 	elif event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_LEFT:
+		if _is_fire_click(event):
 			var settings_menu := get_node_or_null("/root/SettingsMenu")
 			if settings_menu != null and settings_menu.visible:
 				return
 			if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-			elif has_drawn_pistol:
-				_pistol.pull_trigger()
 			else:
-				_request_throw()
-	elif event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if _pistol != null:
-			_pistol.release_trigger()
+				_handle_captured_fire_press()
+	elif event is InputEventMouseButton and not event.pressed and _is_fire_click(event):
+		_handle_fire_release()
 	elif event.is_action_pressed("reset_position"):
 		if has_drawn_pistol:
 			_pistol.reload()
@@ -832,7 +843,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if has_drawn_pistol:
 			_pistol.reload()
 	elif event.is_action_pressed("taunt") and not event.is_echo():
-		if has_drawn_pistol:
+		var game_settings := get_node_or_null("/root/GameSettings")
+		if game_settings != null and game_settings.taunt_hands >= 3:
+			_request_taunt()
+		elif has_drawn_pistol:
 			if _pistol.is_active():
 				show_interaction_message("AUTO" if _pistol.toggle_automatic() else "SEMI")
 		else:
@@ -876,6 +890,22 @@ func _is_pistol_drawn() -> bool:
 
 func _is_aiming_pistol() -> bool:
 	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed(&"aim")
+
+
+func _is_fire_click(event: InputEventMouseButton) -> bool:
+	return event.button_index == MOUSE_BUTTON_LEFT
+
+
+func _handle_captured_fire_press() -> void:
+	if _is_pistol_drawn() and _pistol != null:
+		_pistol.pull_trigger()
+	else:
+		_request_throw()
+
+
+func _handle_fire_release() -> void:
+	if _pistol != null:
+		_pistol.release_trigger()
 
 
 func _physics_process(delta: float) -> void:
@@ -1032,11 +1062,12 @@ func _has_standing_clearance() -> bool:
 
 
 func _update_crouch_presentation(delta: float) -> void:
-	_crouch_weight = move_toward(
-		_crouch_weight, 1.0 if is_crouching else 0.0, CROUCH_TRANSITION_SPEED * delta
+	_crouch_blend = move_toward(
+		_crouch_blend, 1.0 if is_crouching else 0.0, CROUCH_TRANSITION_SPEED * delta
 	)
-	var camera_target_y: float = CROUCH_CAMERA_Y if is_crouching else STANDING_CAMERA_Y
-	camera.position.y = move_toward(camera.position.y, camera_target_y, CROUCH_TRANSITION_SPEED * delta)
+	_crouch_weight = smoothstep(0.0, 1.0, _crouch_blend)
+	# Camera, body and carried duffel share the same eased crouch phase.
+	camera.position.y = lerpf(STANDING_CAMERA_Y, CROUCH_CAMERA_Y, _crouch_weight)
 	if _damage_hitboxes != null:
 		_damage_hitboxes.position = _standing_hitbox_position + Vector3.DOWN * CROUCH_HIP_DROP * _crouch_weight
 	if _duffel_mount != null:
@@ -1097,6 +1128,8 @@ func _apply_crouch_bone_position(bone_idx: int, offset: Vector3, weight: float) 
 func _update_interaction_prompt() -> void:
 	var target: Node3D = interaction_ray.get_collider() as Node3D
 	var prompt: String = ""
+	if is_instance_valid(_dragged_corpse):
+		prompt = "E — Release body"
 	if _interaction_message_time > 0.0:
 		prompt = _interaction_message
 	if loot_carrier != null:
@@ -1115,6 +1148,11 @@ func _update_locomotion_animation() -> void:
 		return
 	var animation_name := locomotion_animation
 	var playback_speed := sprint_animation_speed if animation_name == &"Run_loop" else 1.0
+	# Some approved CoolGuy exports only contain Idle/Walk. Retiming Walk is
+	# intentional until a dedicated Run clip is present; don't freeze locomotion.
+	if animation_name == &"Run_loop" and _resolve_animation_name(animation_name) == StringName():
+		animation_name = &"Walk_loop"
+		playback_speed = sprint_speed / maxf(walk_speed, 0.01)
 	if is_crouching and animation_name == &"Walk_loop":
 		playback_speed *= crouch_speed / maxf(walk_speed, 0.01)
 	if _body_pistol != null and _is_pistol_drawn():
@@ -1186,6 +1224,9 @@ func _request_interaction() -> void:
 
 func server_interact(target: Node3D) -> void:
 	if not multiplayer.is_server():
+		return
+	if is_instance_valid(_dragged_corpse):
+		_dragged_corpse.stop_drag()
 		return
 	var held := loot_carrier.held_loot if loot_carrier != null else null
 	if held is PhysicalFurniture:
@@ -1266,6 +1307,10 @@ func apply_weapon_damage(damage: float, _body_part: String) -> void:
 
 
 func _die() -> void:
+	_handle_fire_release()
+	_clear_smoking()
+	if is_instance_valid(_dragged_corpse):
+		_dragged_corpse.stop_drag()
 	if _is_dead:
 		return
 	_is_dead = true
@@ -1315,11 +1360,11 @@ func _request_throw() -> void:
 		server_throw()
 
 
-func server_taunt(hand_mode: int = -1) -> void:
+func server_taunt(hand_mode: int = -1, smoke_state: int = 0) -> void:
 	if _is_network_active():
-		_rpc_play_taunt.rpc(hand_mode)
+		_rpc_play_taunt.rpc(hand_mode, smoke_state)
 	else:
-		_start_taunt(hand_mode)
+		_start_taunt(hand_mode, smoke_state)
 
 
 func server_cancel_taunt() -> void:
@@ -1330,8 +1375,8 @@ func server_cancel_taunt() -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _rpc_play_taunt(hand_mode: int = -1) -> void:
-	_start_taunt(hand_mode)
+func _rpc_play_taunt(hand_mode: int = -1, smoke_state: int = 0) -> void:
+	_start_taunt(hand_mode, smoke_state)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1339,9 +1384,23 @@ func _rpc_cancel_taunt() -> void:
 	_cancel_taunt()
 
 
-func _start_taunt(hand_mode: int = -1) -> void:
+func _start_taunt(hand_mode: int = -1, smoke_state: int = 0) -> void:
 	if _is_dead or _held_furniture() != null:
 		return
+	if hand_mode == 3 or hand_mode == 4:
+		_smoke_kind = hand_mode
+		_smoke_state = clampi(smoke_state, SmokingVisual.OFF, SmokingVisual.PINNED)
+		if _smoke_state == SmokingVisual.HAND and equipped_weapon_kind == PistolWeapon.Kind.AR15 and _is_pistol_drawn():
+			_smoke_state = SmokingVisual.MOUTH
+		if _smoking_visual != null:
+			_smoking_visual.show_state(_smoke_kind, _smoke_state)
+		_taunt_timer = 0.0
+		_is_taunting = false
+		return
+	_smoke_kind = 0
+	_smoke_state = SmokingVisual.OFF
+	if _smoking_visual != null:
+		_smoking_visual.reset()
 	if hand_mode >= 0:
 		taunt_hand = hand_mode as TauntHand
 	elif _is_local_player:
@@ -1357,16 +1416,33 @@ func _cancel_taunt() -> void:
 	_is_taunting = false
 
 
+func _clear_smoking() -> void:
+	_smoke_state = SmokingVisual.OFF
+	_last_smoke_tap_ms = -1000
+	if _smoking_visual != null:
+		_smoking_visual.reset()
+
+
 func _request_taunt() -> void:
 	var hand_mode: int = taunt_hand
 	var game_settings := get_node_or_null("/root/GameSettings")
 	if game_settings != null:
-		hand_mode = game_settings.get_taunt_hand_enum()
-		taunt_hand = hand_mode as TauntHand
-	_start_taunt(hand_mode)
+		var selection: int = game_settings.taunt_hands
+		hand_mode = selection if selection >= 3 else game_settings.get_taunt_hand_enum()
+		if selection < 3:
+			taunt_hand = hand_mode as TauntHand
+	var smoke_state: int = SmokingVisual.OFF
+	if hand_mode >= 3:
+		var now := Time.get_ticks_msec()
+		if _smoke_kind == hand_mode and _smoke_state == SmokingVisual.MOUTH and now - _last_smoke_tap_ms <= 320:
+			smoke_state = SmokingVisual.PINNED
+		else:
+			smoke_state = SmokingVisual.HAND if _smoke_kind == hand_mode and (_smoke_state == SmokingVisual.MOUTH or _smoke_state == SmokingVisual.PINNED) else SmokingVisual.MOUTH
+		_last_smoke_tap_ms = now
+	_start_taunt(hand_mode, smoke_state)
 	var network_world: NetworkWorld = _network_world()
 	if network_world != null and _is_network_active():
-		network_world.request_taunt(hand_mode)
+		network_world.request_taunt(hand_mode, smoke_state)
 
 
 func _request_cancel_taunt() -> void:
@@ -1397,6 +1473,10 @@ func reset_to_spawn() -> void:
 
 
 func restart_for_round(spawn: Transform3D) -> void:
+	_handle_fire_release()
+	_clear_smoking()
+	if is_instance_valid(_dragged_corpse):
+		_dragged_corpse.stop_drag()
 	# Called locally by the host-only round restart RPC, including guest visuals.
 	if _death_tween != null:
 		_death_tween.kill()
@@ -1446,6 +1526,7 @@ func restart_for_round(spawn: Transform3D) -> void:
 	_interaction_message_time = 0.0
 	is_crouching = false
 	_crouch_weight = 0.0
+	_crouch_blend = 0.0
 	(_collision_shape().shape as CapsuleShape3D).height = STANDING_HEIGHT
 	_collision_shape().position = _standing_collision_position
 	camera.position = _standing_camera_position
@@ -1465,6 +1546,7 @@ func restart_for_round(spawn: Transform3D) -> void:
 
 
 func server_reset_to_spawn() -> void:
+	_clear_smoking()
 	if not multiplayer.is_server():
 		return
 	if is_instance_valid(_packing_station):
@@ -1488,6 +1570,7 @@ func server_reset_to_spawn() -> void:
 	_server_crouching = false
 	_set_crouching(false)
 	_crouch_weight = 0.0
+	_crouch_blend = 0.0
 	_collision_shape().position = _standing_collision_position
 	camera.position = _standing_camera_position
 	if _damage_hitboxes != null:
