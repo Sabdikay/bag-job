@@ -63,12 +63,6 @@ func _process(delta: float) -> void:
 	var mouth := _head.global_transform * Transform3D(Basis.from_euler(Vector3(deg_to_rad(100), 0, 0)), mouth_position)
 	var lowered: Transform3D = get_parent().global_transform * Transform3D(Basis.from_euler(Vector3(deg_to_rad(65), 0, -0.3)), Vector3(-0.28, 1.05, 0.25))
 	_prop.global_transform = mouth.interpolate_with(lowered, _lower_weight)
-	# Palm faces the cigar; fingers point up around its sides. The wrist is
-	# behind the grip rather than placed directly on the burning shaft.
-	var fingers := -_prop.global_basis.z.normalized()
-	var palm := _prop.global_basis.y.normalized()
-	var across := fingers.cross(palm).normalized()
-	var hand_basis := Basis(across, fingers, palm).orthonormalized()
-	_target.global_transform = Transform3D(hand_basis, _prop.global_transform * Vector3(0, 0.028, 0.055))
+	_target.global_transform = preload("res://scripts/presentation/smoking_grip.gd").wrist_pose(_prop.global_transform)
 	_ik.interpolation = grip
 	_grip.grip = grip

@@ -49,6 +49,19 @@ func _run() -> void:
 	player._unhandled_input(f)
 	assert(player._smoke_state == SmokingVisual.HAND and visual._hand.visible, "Next F removes the joint to the hand")
 	assert(visual._hand.smoke.emitting and visual._view.smoke.emitting, "Held prop emits smoke externally and in first person")
+	var original_pitch: float = player.camera.rotation.x
+	player._look_pitch = -0.9
+	player.camera.rotation.x = -0.9
+	for frame: int in 35:
+		await process_frame
+	assert(not visual._view.visible and visual._hand.visible, "Looking down shows the real hand prop without the camera duplicate")
+	assert(visual._hand_ik.interpolation > 0.95 and visual._grip.grip > 0.95, "Held prop has an arm pose and finger pinch")
+	var held_position: Vector3 = visual._hand.global_position
+	player._look_pitch = original_pitch
+	player.camera.rotation.x = original_pitch
+	await process_frame
+	assert(visual._view.visible, "Forward view retains the existing hand presentation")
+	assert(held_position.distance_to(visual._hand.global_position) < 0.05, "Tilting the camera does not move the body-held prop")
 	player._unhandled_input(f)
 	player._unhandled_input(f)
 	assert(player._smoke_state == SmokingVisual.PINNED and visual._mouth.visible, "Double F leaves the joint in the mouth")

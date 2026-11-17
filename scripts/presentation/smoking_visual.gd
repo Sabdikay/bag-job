@@ -17,6 +17,11 @@ var _hand_attachment: BoneAttachment3D
 var _camera: Camera3D
 var _kind: int = 0
 var _state: int = OFF
+var _skeleton: Skeleton3D
+var _hand_target: Node3D
+var _hand_ik: SkeletonIK3D
+var _grip: SkeletonModifier3D
+var _hand_weight: float = 0.0
 var _motion: Tween
 var _mouth_weight: float = 0.0
 const OWNER_HIDDEN_LAYER := 1 << 19
@@ -26,14 +31,28 @@ const VIEW_HAND := Vector3(0.24, -0.26, -0.43)
 
 func setup(skeleton: Skeleton3D, camera: Camera3D) -> void:
 	_camera = camera
+	_skeleton = skeleton
 	_head_attachment = BoneAttachment3D.new()
 	_head_attachment.bone_name = &"Head"
 	_head_attachment.name = "SmokeMouth"
 	skeleton.add_child(_head_attachment)
 	_hand_attachment = BoneAttachment3D.new()
-	_hand_attachment.bone_name = &"RightHand"
+	_hand_attachment.bone_name = &"LeftHand"
 	_hand_attachment.name = "SmokeHand"
 	skeleton.add_child(_hand_attachment)
+	_hand_target = Node3D.new()
+	add_child(_hand_target)
+	_hand_ik = SkeletonIK3D.new()
+	_hand_ik.root_bone = &"LeftUpperArm"
+	_hand_ik.tip_bone = &"LeftHand"
+	_hand_ik.override_tip_basis = true
+	skeleton.add_child(_hand_ik)
+	_hand_ik.target_node = _hand_ik.get_path_to(_hand_target)
+	_hand_ik.interpolation = 0.0
+	_hand_ik.start()
+	_grip = preload("res://scripts/presentation/smoking_grip.gd").new()
+	_grip.hand_side = "Left"
+	skeleton.add_child(_grip)
 
 
 func show_state(kind: int, state: int) -> void:
@@ -52,6 +71,8 @@ func show_state(kind: int, state: int) -> void:
 			_mouth.rotation_degrees.x = 100.0
 			_hand.position = Vector3(0.0, 0.05, 0.0)
 			_hand.rotation_degrees = Vector3(0.0, 0.0, 70.0)
+	_skeleton.move_child(_hand_ik, -1)
+	_skeleton.move_child(_grip, -1)
 	var previous_state := _state
 	_state = state
 	if _mouth == null:
@@ -82,13 +103,19 @@ func show_state(kind: int, state: int) -> void:
 	_view.set_lit(_view.visible)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	var holding := _state == HAND
+	_hand_weight = move_toward(_hand_weight, 1.0 if holding else 0.0, delta * 4.0)
+	_hand_ik.interpolation = _hand_weight
+	_grip.grip = _hand_weight
 	_update_owner_layers()
 	if _mouth == null or _state == OFF:
 		return
 	var mouth_pose := Transform3D(Basis.from_euler(Vector3(deg_to_rad(100), 0, 0)), Vector3(0.025, 0.06, 0.14))
-	var hand_pose := Transform3D(Basis.from_euler(Vector3(0, 0, deg_to_rad(70))), Vector3(0, 0.05, 0))
-	var pose := (_hand_attachment.global_transform * hand_pose).interpolate_with(_head_attachment.global_transform * mouth_pose, _mouth_weight)
+	# A body-relative resting hand remains in the world when the camera tilts.
+	var hand_pose: Transform3D = get_parent().global_transform * Transform3D(Basis.from_euler(Vector3(deg_to_rad(-70), 0, -0.2)), Vector3(-0.28, 1.05, -0.28))
+	_hand_target.global_transform = preload("res://scripts/presentation/smoking_grip.gd").wrist_pose(hand_pose, true)
+	var pose: Transform3D = hand_pose.interpolate_with(_head_attachment.global_transform * mouth_pose, _mouth_weight)
 	_mouth.global_transform = pose
 	_hand.global_transform = pose
 
@@ -120,5 +147,5 @@ func _update_owner_layers() -> void:
 	_camera.cull_mask &= ~OWNER_HIDDEN_LAYER
 	for prop: SmokingProp in [_mouth, _hand]:
 		for geometry: GeometryInstance3D in prop.find_children("*", "GeometryInstance3D", true, false):
-			geometry.layers = OWNER_HIDDEN_LAYER if local_view else 1
-	_view.visible = local_view and _state != OFF
+			geometry.layers = OWNER_HIDDEN_LAYER if local_view and not (prop == _hand and _state == HAND and _camera.rotation.x < -0.45) else 1
+	_view.visible = local_view and _state != OFF and not (_state == HAND and _camera.rotation.x < -0.45)

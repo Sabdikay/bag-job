@@ -59,3 +59,8 @@ a second cigar/joint when looking down; remote models remain visible. Rifle
 users keep smoking props at the mouth while both hands hold the weapon; pistol
 users can still take them out. NPC wrist orientation and finger pinch follow
 the cigar during the take-out cycle.
+
+In HAND state, looking down switches from the camera copy to the actual
+body-held prop and its left-hand IK/pinch pose. Looking forward keeps the
+existing camera presentation. Only one copy is visible at either angle. The
+left hand leaves the pistol hand available; the rifle mouth-only rule remains.

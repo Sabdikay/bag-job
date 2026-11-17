@@ -29,6 +29,9 @@ document assumes is present.
   have a dedicated regression test.
 
 - The Godot project boots into the greybox showroom.
+- The Bouncer character patrols the front aisle using the shared NPC controller,
+  mesh-fitted hitboxes, ragdoll death and round reset. Its reusable scene is
+  `scenes/characters/bouncer.tscn`; `bouncer_smoke.gd` checks the room integration.
 - The gameplay showroom, legacy test room and asset lab share the calibrated
   `lighting/game_lighting.tscn` rig. Existing and later-spawned shaded models
   receive the same world lighting; the gameplay room has two reflection probes.
@@ -64,7 +67,8 @@ document assumes is present.
   the first-room officer periodically takes his cigar out and returns it using
   right-arm IK and a finger pinch. Joint/cigar smoke uses pale/dark textured wisps.
   The owner sees one smoking prop; rifles keep it at the mouth and pistols
-  allow the hand/mouth toggle.
+  allow the hand/mouth toggle. Looking down in HAND state reveals the actual
+  left-hand smoking grip, with a single visible prop.
 - The diamond can be picked up, carried physically, dropped, thrown and
   recovered if lost.
 - The oversized safe has two interactable handles, collision-aware scripted

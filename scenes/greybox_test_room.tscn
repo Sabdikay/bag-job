@@ -20,6 +20,8 @@
 
 [ext_resource type="Script" path="res://scripts/presentation/npc_smoking.gd" id="18_smoking"]
 
+[ext_resource type="PackedScene" path="res://scenes/characters/bouncer.tscn" id="19_bouncer"]
+
 [sub_resource type="BoxMesh" id="GuardDoorMesh"]
 size = Vector3(0.4, 3.6, 5.9)
 
@@ -859,6 +861,9 @@ script = ExtResource("18_smoking")
 
 [node name="SecurityGuard" parent="." unique_id=234012929 instance=ExtResource("4_security")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.4, 0, -5.3)
+
+[node name="Bouncer" parent="." instance=ExtResource("19_bouncer")]
+position = Vector3(5.5, 0, 8.9)
 
 [node name="OverviewCamera" type="Camera3D" parent="." unique_id=1603000625]
 transform = Transform3D(0.73981565, -0.42305797, 0.5231584, 0, 0.7775727, 0.628793, -0.6728096, -0.46519092, 0.57526046, 20, 25, 22)
