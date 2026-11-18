@@ -1,7 +1,9 @@
 extends Node
 ## Hands-free cigar for the boss's authored cash and conversation gestures.
 
-@export var mouth_position := Vector3(0.015, 0.097, 0.116)
+# Head-local lip centre at the right side of M_MouthLine, with the unlit end
+# inserted about 9 mm behind the lip surface. The moustache is above this line.
+@export var mouth_position := Vector3(0.012, 0.077, 0.105)
 var _prop: SmokingProp
 var _exhale: CPUParticles3D
 var _breath_clock: float = 0.0

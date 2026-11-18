@@ -69,8 +69,10 @@ signals to stop. These are ambient reactions, not new armed combat AI.
   follows into sight, he attempts another escape. He remains physically present
   in cover rather than visibly despawning.
 - `npc_mouth_cigar.gd` attaches the existing cigar/smoke asset to the boss's Head
-  bone, using a lip offset fitted to that model. It leaves his authored arm and
-  finger animations intact. The existing officer cigar in Test Room is separate.
+  bone, using a lip offset fitted to that model's `M_MouthLine`, below the
+  moustache, with the unlit end inserted about 9 mm into his lips. It leaves his
+  authored arm and finger animations intact. The existing officer cigar in Test
+  Room is separate.
 - `npc_speech_mouth.gd` fits a private `SpeechOpen` blend shape to the imported
   `M_MouthLine` / `M_Lips` surfaces. The cast has no jaw bones or facial morphs,
   so this adds a small opening while preserving all other geometry, skin
