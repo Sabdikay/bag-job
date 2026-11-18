@@ -151,6 +151,7 @@ var _reach_time: float = 0.0
 var _taunt_timer: float = 0.0
 var _taunt_weight: float = 0.0
 var _is_taunting: bool = false
+var _joint_effect: CanvasLayer
 var _smoking_visual: SmokingVisual
 var _smoke_kind: int = 0
 var _smoke_state: int = SmokingVisual.OFF
@@ -242,6 +243,9 @@ func _ready() -> void:
 		_smoking_visual.name = "SmokingVisual"
 		add_child(_smoking_visual)
 		_smoking_visual.setup(_skeleton, camera)
+		_joint_effect = preload("res://scripts/presentation/joint_intoxication.gd").new()
+		_joint_effect.name = "JointEffect"
+		add_child(_joint_effect)
 		_bone_right_upper = _skeleton.find_bone("RightUpperArm")
 		_bone_right_lower = _skeleton.find_bone("RightLowerArm")
 		_bone_right_hand = _skeleton.find_bone("RightHand")
@@ -1429,6 +1433,8 @@ func _cancel_taunt() -> void:
 
 
 func _clear_smoking() -> void:
+	if _joint_effect != null:
+		_joint_effect.clear()
 	_smoke_state = SmokingVisual.OFF
 	_last_smoke_tap_ms = -1000
 	if _smoking_visual != null:

@@ -22,18 +22,28 @@ func _run() -> void:
 	var restarted := false
 	var finished := false
 	var restart_ticks := 0
+	var smoke_seen_ms: int = -1
+	var local_effect_seen := false
 	for frame: int in 500:
 		var guest: CharacterBody3D
 		for actor: CharacterBody3D in world._peer_players.values():
 			if actor.owner_peer_id != 1:
 				guest = actor
 		if guest != null:
+			if not host and guest._joint_effect.level > 0.0:
+				local_effect_seen = true
 			if not host and not sent:
 				settings.taunt_hands = 3
 				guest._request_taunt()
 				guest._request_taunt()
 				sent = true
 			elif host and guest._smoke_state == SmokingVisual.PINNED and not restarted:
+				if smoke_seen_ms < 0:
+					smoke_seen_ms = Time.get_ticks_msec()
+				if Time.get_ticks_msec() - smoke_seen_ms < 1800:
+					await create_timer(0.016).timeout
+					continue
+				_check(world.get_node("TestPlayer")._joint_effect.level == 0.0, "Guest smoking does not intoxicate the host view")
 				_check(guest._smoking_visual._mouth.visible, "Host sees guest's pinned joint")
 				_check(guest._smoking_visual._mouth.smoke.emitting, "Host sees smoke emission on the guest model")
 				_check(world.restart_round(), "Host restarts the shared room")
@@ -42,6 +52,7 @@ func _run() -> void:
 				restart_ticks += 1
 				if restart_ticks == 1:
 					_check(guest._smoke_state == SmokingVisual.OFF, "Restart clears guest smoke on both peers")
+					_check(guest._joint_effect.level == 0.0, "Restart clears joint effect on both peers")
 				finished = true
 				if host:
 					# Let the guest receive and acknowledge the reliable restart.
@@ -51,6 +62,8 @@ func _run() -> void:
 				break
 		await create_timer(0.016).timeout
 	_check(finished, "Smoking network scenario completes")
+	if not host:
+		_check(local_effect_seen, "Guest sees the joint effect on their own view")
 	settings.taunt_hands = original
 	world.leave_session(false)
 	world.queue_free()

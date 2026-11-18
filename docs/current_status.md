@@ -79,6 +79,10 @@ document assumes is present.
 - The full body uses the Blender armed walk and casts the player's shadow
   with the pistol in hand. The full-body grip follows aim. The host shares
   the drawn state, movement animation and aim with guests.
+- Joint smoking has a stacking local visual effect: sustained draws add
+  peripheral waviness/blur and warm color shifts, with gradual recovery.
+  Cigars do not add intensity. Death and restart clear it; HUD and input remain
+  usable. See `SMOKING_PROPS.md` for timing and checks.
 - The F action selector includes joint and cigar smoking gestures, with
   hand/mouth placement, subtle smoke, double-tap mouth pinning and first-person
   visibility while shooting. See `SMOKING_PROPS.md` for controls and checks.

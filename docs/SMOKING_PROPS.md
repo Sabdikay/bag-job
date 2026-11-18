@@ -5,7 +5,7 @@ fingers, a joint and a cigar. The selected action and rebindable key persist in
 the existing `GameSettings` file.
 
 For a smoking choice, press F once to place it at the mouth with a small smoke
-trail. Press F again to hold it by the right hand; another press returns it to
+trail. Press F again to hold it by the left hand; another press returns it to
 the mouth. Two quick presses (within 320 ms) pin it at the mouth. A later F
 press takes it out. The prop stays visible in the first-person view while at
 the mouth, including during pistol/rifle fire. Restart or death clears it.
@@ -64,3 +64,22 @@ In HAND state, looking down switches from the camera copy to the actual
 body-held prop and its left-hand IK/pinch pose. Looking forward keeps the
 existing camera presentation. Only one copy is visible at either angle. The
 left hand leaves the pistol hand available; the rifle mouth-only rule remains.
+
+
+## Joint visual effect
+
+A joint at the mouth builds a local visual effect after holding a draw for
+1.2 seconds. Further draws occur every 4 seconds while it remains in the mouth,
+including when pinned. Each adds 0.16 intensity, capped at 1.0. Intensity wears
+off at 0.0125 per second; holding it in the hand or switching to a cigar stops
+new draws and lets the current effect fade. Repeated F taps do not bypass the
+4-second spacing. A full effect wears off in about 80 seconds after stopping.
+
+The reusable `joint_intoxication.gd` / `.gdshader` add soft peripheral blur,
+gentle waviness, warmer/saturated colors and slight color separation. The center
+stays clear and the HUD, menus and damage flash render above it. This is a
+cosmetic game effect; movement, health and ballistic aim are unchanged. Cigars
+and other players' smoking do not add intensity to the local view. Death,
+position reset and round restart clear the effect; it is not saved or carried
+through map travel. See `joint_intoxication_smoke.gd` and the extended two-process
+`smoking_network_smoke.gd` for stacking, recovery and local-view isolation checks.
