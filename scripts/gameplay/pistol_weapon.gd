@@ -226,6 +226,10 @@ func _on_fired(
 	for controller: Node in get_tree().get_nodes_in_group("humanoid_hit_surfaces"):
 		if (controller as Node3D).get_world_3d() != world:
 			continue
+		# Mesh-surface tests bypass PhysicsRayQueryParameters3D.exclude.
+		# Apply the shooter exclusion here too, including nested view/body rigs.
+		if _owner.is_ancestor_of(controller) or _damage_target(controller) == _owner:
+			continue
 		for area: DamageHitbox in controller._hitboxes:
 			exclusions.append(area.get_rid())
 		var candidate: Dictionary = controller.intersect_shot(start, ray_end)
@@ -237,6 +241,10 @@ func _on_fired(
 		hitbox_hit = surface_hit
 	var hitbox := hitbox_hit.get("collider") as DamageHitbox
 	var target := _damage_target(hitbox)
+	if target == _owner:
+		# Never register impacts, wounds or damage on the weapon's owner.
+		hitbox = null
+		target = null
 
 	var world_ray := PhysicsRayQueryParameters3D.create(start, ray_end, EFFECT_COLLISION_MASK, [_owner.get_rid()])
 	var world_hit: Dictionary

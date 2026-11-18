@@ -113,6 +113,8 @@ document assumes is present.
   replicated total and no physical carry pose. They remain unsecured and
   return on death/disconnect. Money bags have opt-in contact stabilization;
   see `LOOSE_CASH.md` for the rationale and stress checks.
+- Pistol and AR-15 shots exclude their owner from fitted skin queries as well
+  as physics rays, preventing self-damage when firing down at nearby corpses.
 - Player and all NPC personas have bounded bullet wound/bleeding effects. Neck
   hits cause fatal bleeding after 10–15 seconds instead of immediate death;
   reset clears the clock and wounds. Player hit regions now follow the skeleton,

@@ -49,6 +49,10 @@ neck survival, delayed death, repeat hits, reset cancellation and other lethal h
 
 `humanoid_mesh_profile.gd` derives cached bone-local convex volumes and triangle
 surfaces from the imported skin. Fingers/eyes follow their enclosing region.
+Weapons exclude their shooter from both physics raycasts and custom triangle
+surface queries. Close downward shots at corpses cannot hit the shooter’s own
+skin or start self-injuries. `corpse_shooting_smoke.gd` covers both pistol and
+AR-15 angles that cross the shooter’s skin before reaching a corpse.
 Weapons query the triangle surfaces in the current bone pose; movement
 capsules do not catch misses. Real walls and props still block shots. This
 avoids placing wounds on the outside of an oversized capsule. Small flattened
