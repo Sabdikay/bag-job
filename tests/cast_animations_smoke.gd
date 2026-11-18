@@ -9,7 +9,7 @@ func _run() -> void:
 	var world := Node3D.new()
 	root.add_child(world)
 	current_scene = world
-	var cast := {"jewelry_salesman": 7, "mafia_boss": 7, "regular_citizen": 8, "street_dealer": 7}
+	var cast := {"jewelry_salesman": 7, "mafia_boss": 7, "regular_citizen": 8, "street_dealer": 7, "regular_citizen_2": 9}
 	var total := 0
 	for persona: String in cast:
 		var actor := (load("res://scenes/characters/%s.tscn" % persona) as PackedScene).instantiate() as Node3D
@@ -55,7 +55,7 @@ func _run() -> void:
 	var player := room.get_node("TestPlayer") as CharacterBody3D
 	player.set_physics_process(false)
 	player.set_process(false)
-	for actor_name: String in ["JewelrySalesman", "MafiaBoss", "RegularCitizen", "StreetDealer"]:
+	for actor_name: String in ["JewelrySalesman", "MafiaBoss", "RegularCitizen", "StreetDealer", "RegularCitizen2"]:
 		var actor := room.get_node(actor_name) as Node3D
 		var spawn := actor.position
 		player.position = spawn + Vector3(-1.4 if spawn.x > 0 else 1.4, 0.05, 0)
@@ -67,8 +67,8 @@ func _run() -> void:
 	assert(room.restart_round())
 	for frame: int in 3:
 		await process_frame
-	for actor_name: String in ["JewelrySalesman", "MafiaBoss", "RegularCitizen", "StreetDealer"]:
+	for actor_name: String in ["JewelrySalesman", "MafiaBoss", "RegularCitizen", "StreetDealer", "RegularCitizen2"]:
 		assert(room.get_node(actor_name)._preview_index == 0, "Room restart clears preview selection")
-	assert(total == 29)
-	print("Cast animations smoke: PASS (29 clips)")
+	assert(total == 38)
+	print("Cast animations smoke: PASS (38 clips)")
 	quit()

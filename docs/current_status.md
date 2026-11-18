@@ -11,6 +11,10 @@ document assumes is present.
 
 ## Working now
 
+- Regular Citizen 2 is in the northwest aisle of Test Room with all nine
+  imported animations available through E, including Selfie with phone and
+  ShopWalk with shopping bag. She uses shared damage, injuries and round reset.
+
 - Jewelry Salesman, Mafia Boss, Regular Citizen and Street Dealer are in Test
   Room with all 29 imported animations. Aim at one and press E to cycle clips.
   One-shot gestures return to Idle and authored props follow their animation

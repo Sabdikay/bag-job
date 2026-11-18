@@ -1,16 +1,17 @@
 # Imported character cast
 
-The four new reusable actors are placed in Test Room:
+The following reusable actors are placed in Test Room:
 
 | Actor / scene | Location | Imported animations |
 | --- | --- | --- |
 | `jewelry_salesman.tscn` | East aisle `(6.5, 0, 3.5)` | Idle, Greet, PointShowcase, ShowRing, InspectLoupe, PresentNecklace, Walk |
 | `mafia_boss.tscn` | East aisle `(9.5, 0, -0.8)` | Idle, Beckon, FingerWag, CountCash, AdjustTie, BellyLaugh, Walk |
 | `regular_citizen.tscn` | Northwest aisle `(-9, 0, -4)` | Idle, Walk, Wave, PhoneScroll, SipCoffee, HandsUp, Cower, Flee |
+| `regular_citizen_2.tscn` | Northwest aisle `(-6.5, 0, -8.7)` | Idle, Walk, ShopWalk, Wave, Selfie, Shocked, HandsUp, Cower, Flee |
 | `street_dealer.tscn` | Northwest corner `(-10.5, 0, -8.5)` | Idle, Lookout, Psst, HandOff, PhoneCall, Walk, Run |
 
 Scenes live in `scenes/characters/`. Walk up, aim at a character and press **E**
-to select the next animation shown in the prompt. All 29 clips from these four packages are accessible.
+to select the next animation shown in the prompt. All 38 clips from these five packages are accessible.
 One-shot gestures return to Idle; loops continue until the next selection.
 Walk/run/flee are pose previews in place, not new navigation or reaction AI.
 A room restart restores Idle and authored placement. Dead/knocked-out actors
@@ -74,6 +75,17 @@ matte material import adjustment is preserved.
 
 `existing_cast_animations_smoke.gd` verifies all 19 clips, prop visibility,
 track binding, preview motion, one-shot recovery, restart and resumed patrol.
-The previous 29 clips remain covered by `cast_animations_smoke.gd`; all seven
+The other 38 clips are covered by `cast_animations_smoke.gd`; all eight
 actors are checked by `cast_clearance_smoke.gd` at their authored positions.
 A rendered lineup was inspected in StopGesture, RadioTalk and PresentRingBox.
+
+
+Regular Citizen 2 was imported from the user-supplied ZIP on 2026-11-18. Her
+phone appears in Selfie and her shopping bag in ShopWalk through the authored
+helper-bone scales. Wave and Shocked return to Idle. All nine clips use the same
+E preview control; Walk, ShopWalk and Flee preview in place. Her scene shares
+hit detection, injuries, ragdoll death and round-reset behavior with the cast.
+The asset README is reference documentation; no packaged build scripts ran.
+The animation test checks all nine clips and props, in-room E interaction,
+death rejection and restart; clearance checks include her animation poses and
+visible props. A rendered Selfie pose was inspected in the actual room.
