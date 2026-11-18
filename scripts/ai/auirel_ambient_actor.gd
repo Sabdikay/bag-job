@@ -41,6 +41,7 @@ var _standing_body: StaticBody3D
 var _was_knocked_out: bool = false
 var _seat: Node
 var _pending_seated: bool = false
+var _speech_mouth: Node
 
 
 func _ready() -> void:
@@ -52,6 +53,10 @@ func _ready() -> void:
 	persona.name = "Persona"
 	persona.patrol_enabled = false
 	add_child(persona)
+	_speech_mouth = preload("res://scripts/presentation/npc_speech_mouth.gd").new()
+	_speech_mouth.name = "SpeechMouth"
+	persona.add_child(_speech_mouth)
+	_speech_mouth.setup(persona, 0.008 if role == &"boss" else 0.012)
 	_standing_body = persona.get_node("CollisionBody") as StaticBody3D
 	_standing_body.collision_layer = 0
 	_standing_body.collision_mask = 0
@@ -160,6 +165,7 @@ func _physics_process(delta: float) -> void:
 	if mode == &"dead":
 		return
 	if persona.is_knocked_out():
+		_stop_speaking()
 		_was_knocked_out = true
 		collision_layer = 0
 		collision_mask = 0
@@ -352,6 +358,7 @@ func cancel_social() -> void:
 func flee_from(threat: Vector3) -> void:
 	if mode == &"dead":
 		return
+	_stop_speaking()
 	mode = &"flee"
 	flee_count += 1
 	_flee_safe_time = 0
@@ -369,6 +376,7 @@ func flee_from(threat: Vector3) -> void:
 func react_to_shot(origin: Vector3) -> void:
 	if mode == &"dead" or persona.is_knocked_out() or global_position.distance_to(origin) > 18.0:
 		return
+	_stop_speaking()
 	if role in [&"citizen", &"citizen2"]:
 		if mode in [&"fear", &"flee"]:
 			return
@@ -437,9 +445,19 @@ func uses_public_routes() -> bool:
 
 
 func say(line: String, seconds: float = 3.5) -> void:
+	if mode == &"dead" or persona.is_knocked_out() or line.strip_edges().is_empty() or seconds <= 0:
+		_stop_speaking()
+		return
 	_speech.text = line
 	_speech_time = seconds
 	_speech.show()
+	_speech_mouth.say(line, seconds)
+
+
+func _stop_speaking() -> void:
+	_speech_time = 0
+	_speech.hide()
+	_speech_mouth.stop()
 
 
 func apply_weapon_damage(damage: float, part: String) -> void:
@@ -451,5 +469,5 @@ func _on_death() -> void:
 	velocity = Vector3.ZERO
 	collision_layer = 0
 	collision_mask = 0
-	_speech.hide()
+	_stop_speaking()
 	_moving = false

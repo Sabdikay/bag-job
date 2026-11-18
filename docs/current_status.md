@@ -20,6 +20,10 @@ document assumes is present.
   cover when police approach. The boss wears the mouth cigar and rarely
   visits the shop to talk with staff. Contextual gestures,
   conversations, offers and gunshot reactions use the imported animations.
+  All nine faces now animate their mouths during displayed speech and return
+  to their original expression afterward. Text-timed private mouth/lip morphs
+  preserve skin, eye motion and gestures; knockout, fleeing and death stop
+  speech. Speech and eye-motion checks pass, with rendered face close-ups.
   The Godot 4.7.2 six-minute population, Auirel interaction, weapon travel,
   furniture, NPC ragdoll and corpse shooting smoke checks pass. Local paired
   ENet corpse and furniture checks also pass. Rendered placements were inspected.

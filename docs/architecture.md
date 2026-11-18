@@ -98,6 +98,12 @@ This population is not replicated and does not change Test Room's cast previews.
 Private seated animation variants let the boss keep his authored cash-counting
 and facial animation while sitting in the office chair. Chair occupancy uses
 explicit physics/query collision exceptions; inactive corpse bones stay inert.
+NPC `say()` also drives a reusable presentation component that adds a private
+mouth/lip blend shape to the cast's unrigged faces. Text-timed opening blends
+over skeletal gestures and restores the neutral face after dialogue; death,
+knockout and fleeing stop it. Imported geometry and shared skin/material
+resources remain intact. Dialogue currently has text and gestures, with no
+voice audio or audio-driven lip sync.
 See `AUIREL_POPULATION.md` for roles, tuning, verification and limits.
 
 ## Physical valuables

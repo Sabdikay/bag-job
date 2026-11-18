@@ -26,6 +26,14 @@ Staff conversations use paired rendezvous points, facing, alternating gestures
 and short overhead text. These lines have no voice audio. Dealer offers and
 handoffs are ambient presentation; they do not buy, sell or grant inventory.
 
+All nine NPCs now open and close their mouths while their dialogue is showing,
+including greetings, staff conversations, dealer offers and security lines.
+Movement follows the line's text/duration, with wider vowels, closed-lip
+consonants and pauses at spaces/punctuation. It settles to the original face
+after the line ends or is replaced. Fleeing, knockout and death cancel speech;
+dead or unconscious actors cannot start another line. This is text-timed
+animation, not audio-driven lip sync or new voice recordings.
+
 Gunshots interrupt nearby routines: citizens react with shock, raised hands or
 cowering, then flee; the dealer runs; security reports by radio and the bouncer
 signals to stop. These are ambient reactions, not new armed combat AI.
@@ -63,6 +71,13 @@ signals to stop. These are ambient reactions, not new armed combat AI.
 - `npc_mouth_cigar.gd` attaches the existing cigar/smoke asset to the boss's Head
   bone, using a lip offset fitted to that model. It leaves his authored arm and
   finger animations intact. The existing officer cigar in Test Room is separate.
+- `npc_speech_mouth.gd` fits a private `SpeechOpen` blend shape to the imported
+  `M_MouthLine` / `M_Lips` surfaces. The cast has no jaw bones or facial morphs,
+  so this adds a small opening while preserving all other geometry, skin
+  weights, material references and animation tracks. Assets on disk and shared
+  imported meshes are unchanged. The seated boss uses a smaller opening around
+  his cigar. The actor's existing `say()` method starts both the bubble and
+  mouth timer; no dialogue caller needs its own animation logic.
 - `npc_seated_pose.gd` creates private animation variants with seated hips,
   thighs, shins and feet while preserving the imported upper-body, cash and
   face tracks. Imported clips remain intact. Seating blends toward the actual
@@ -102,6 +117,8 @@ Godot --headless --path . --script res://tests/auirel_weapon_travel_smoke.gd
 Godot --headless --fixed-fps 60 --path . --script res://tests/npc_ragdoll_smoke.gd
 Godot --headless --fixed-fps 60 --path . --script res://tests/corpse_shooting_smoke.gd
 Godot --headless --fixed-fps 60 --path . --script res://tests/physical_furniture_smoke.gd
+Godot --headless --fixed-fps 60 --path . --script res://tests/npc_speech_smoke.gd
+Godot --headless --fixed-fps 60 --path . --script res://tests/npc_eye_motion_smoke.gd
 ```
 
 The population test checks all authored routes and clips, physical clearance
@@ -110,6 +127,11 @@ visits/return, all four public street directions, alley exclusion, staff/boss
 conversations, entry greetings and their cooldown, dealer/citizen encounters,
 player offers, hiding out of police sight, real shot reactions, knockout
 recovery and death/corpse behavior.
+The speech test checks all nine faces, private morph geometry, unchanged
+non-mouth surfaces/materials/skin bindings, actual dialogue-driven movement,
+silence, replacement lines, punctuation, knockout/recovery and death. The
+existing eye-motion regression also passes. Silent/speaking close-ups were
+rendered in the real Auriel scene for the salesman, assistant, bouncer and boss.
 The existing Auirel test covers travel, doors, glass, jewelry, duffels, moving
 furniture and shooting. The existing Auirel and weapon travel tests report
 headless shutdown object warnings; the furniture test also reports resource
