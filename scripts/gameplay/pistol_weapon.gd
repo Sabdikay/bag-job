@@ -3,6 +3,7 @@ extends Node3D
 
 signal ammo_changed(ammo: int, magazine_size: int)
 signal hit_confirmed(body_part: String)
+signal shot_fired(origin: Vector3)
 
 enum Kind { PISTOL, AR15 }
 
@@ -211,6 +212,7 @@ func _on_fired(
 	var world := get_world_3d()
 	if world == null:
 		return
+	shot_fired.emit(muzzle_transform.origin)
 	var muzzle := muzzle_transform.origin
 	var direction := -muzzle_transform.basis.z.normalized()
 	var start := _get_bore_start(muzzle, direction, eye)

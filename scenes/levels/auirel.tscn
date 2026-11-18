@@ -9,6 +9,8 @@
 [ext_resource type="Script" path="res://scripts/gameplay/auirel_level.gd" id="7_level"]
 [ext_resource type="PackedScene" path="res://scenes/objects/auirel_breakable_window.tscn" id="8_window"]
 
+[ext_resource type="PackedScene" path="res://scenes/levels/auirel_population.tscn" id="9_population"]
+
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial"]
 sky_top_color = Color(0.36, 0.51, 0.7, 1)
 sky_horizon_color = Color(0.75, 0.82, 0.88, 1)
@@ -104,6 +106,8 @@ material_override = SubResource("StandMaterial")
 [node name="TestPlayer" parent="." node_paths=PackedStringArray("interaction_crosshair") instance=ExtResource("5_player")]
 position = Vector3(-0.564, 0.184, -2.616)
 interaction_crosshair = NodePath("../HUD/Crosshair")
+
+[node name="Population" parent="." instance=ExtResource("9_population")]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment")

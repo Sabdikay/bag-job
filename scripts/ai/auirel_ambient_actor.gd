@@ -1,0 +1,419 @@
+class_name AuirelAmbientActor
+extends CharacterBody3D
+## Offline ambient role: physical locomotion, authored work stops and interrupts.
+
+var profile: Node3D
+var navigation: AuirelCrowdNavigation
+var director: Node3D
+var persona: Node3D
+var role: StringName
+var mode: StringName = &"routine"
+var current_action: StringName = &""
+var destination := Vector3.ZERO
+var partner: AuirelAmbientActor
+var greeted_count: int = 0
+var flee_count: int = 0
+var _stops: Array[Node] = []
+var _stop_index: int = 0
+var _path := PackedVector3Array()
+var _path_index: int = 0
+var _moving: bool = false
+var _remaining: float = 0.0
+var _blocked: float = 0.0
+var _retries: int = 0
+var _focus: Node3D
+var _face := Vector3.FORWARD
+var _pending_clip: StringName = &"Idle"
+var _pending_seconds: float = 5.0
+var _travel_clip: StringName = &"Walk"
+var _pending_line: String = ""
+var _speech: Label3D
+var _speech_time: float = 0.0
+var _clips: Dictionary = {}
+var _talk_clips := PackedStringArray()
+var _talk_clock: float = 0.0
+var _talk_index: int = 0
+var _event_cooldown: float = 0.0
+var _flee_safe_time: float = 0.0
+var _threat_origin := Vector3.ZERO
+var _fear_stage: int = 0
+var _standing_body: StaticBody3D
+var _was_knocked_out: bool = false
+
+
+func _ready() -> void:
+	role = profile.role
+	collision_layer = 1
+	collision_mask = 13
+	floor_snap_length = 0.32
+	persona = (profile.character as PackedScene).instantiate() as Node3D
+	persona.name = "Persona"
+	persona.patrol_enabled = false
+	add_child(persona)
+	_standing_body = persona.get_node("CollisionBody") as StaticBody3D
+	_standing_body.collision_layer = 0
+	_standing_body.collision_mask = 0
+	var collider := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = profile.body_radius
+	capsule.height = profile.body_height
+	collider.shape = capsule
+	collider.position.y = capsule.height / 2
+	add_child(collider)
+	persona.died.connect(_on_death)
+	_stops = profile.get_children()
+	_speech = Label3D.new()
+	_speech.position.y = profile.body_height + 0.22
+	_speech.pixel_size = 0.0025
+	_speech.font_size = 22
+	_speech.outline_size = 5
+	_speech.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_speech.no_depth_test = false
+	_speech.hide()
+	add_child(_speech)
+	if role == &"boss":
+		var cigar := preload("res://scripts/presentation/npc_mouth_cigar.gd").new()
+		cigar.name = "MouthCigar"
+		persona.add_child(cigar)
+	_start_stop(0)
+
+
+func _start_stop(index: int) -> void:
+	mode = &"routine"
+	partner = null
+	_focus = null
+	_stop_index = index % _stops.size()
+	var stop := _stops[_stop_index] as Marker3D
+	_pending_clip = stop.action
+	_pending_seconds = stop.seconds * randf_range(0.9, 1.1)
+	_pending_line = stop.line
+	_travel_clip = stop.travel_action
+	_face = stop.global_basis.z
+	_go_to(stop.global_position)
+
+
+func _go_to(point: Vector3) -> void:
+	destination = navigation.nearest(point)
+	_path = navigation.path(global_position, destination)
+	_path_index = 0
+	_blocked = 0.0
+	_retries = 0
+	_moving = true
+	if not destination.is_finite() or _path.is_empty():
+		_moving = false
+		_remaining = 1.0
+		_play(&"Idle")
+		return
+	if global_position.distance_to(destination) < 0.25:
+		_arrive()
+	else:
+		_play(_travel_clip)
+
+
+func _arrive() -> void:
+	_moving = false
+	velocity.x = 0
+	velocity.z = 0
+	if mode == &"meet":
+		mode = &"wait_social"
+		_remaining = 18.0
+		_play(&"Idle")
+		return
+	_play(_pending_clip)
+	_remaining = _pending_seconds
+	var animation := persona._animation_player.get_animation(persona._animation_player.current_animation) as Animation
+	if animation != null and animation.loop_mode == Animation.LOOP_NONE:
+		_remaining = maxf(_remaining, animation.length)
+	if not _pending_line.is_empty():
+		say(_pending_line)
+
+
+func _play(clip: StringName) -> void:
+	if clip == current_action and _clips.has(clip) and persona._animation_player.current_animation == _clips[clip] and persona._animation_player.is_playing():
+		return
+	if not _clips.has(clip):
+		var resolved: StringName = persona._resolve_animation(clip)
+		if resolved.is_empty():
+			resolved = persona._resolve_animation(&"Idle")
+		_clips[clip] = persona._prepare_animation(resolved)
+	current_action = clip
+	persona._animation_player.play(_clips[clip], 0.2)
+
+
+func _physics_process(delta: float) -> void:
+	if mode == &"dead":
+		return
+	if persona.is_knocked_out():
+		_was_knocked_out = true
+		collision_layer = 0
+		collision_mask = 0
+		velocity = Vector3.ZERO
+		return
+	if _was_knocked_out:
+		_was_knocked_out = false
+		collision_layer = 1
+		collision_mask = 13
+		# Shared recovery restores the prefab's static body. This actor owns
+		# the live capsule, so leave only that capsule active after recovery.
+		_standing_body.set_deferred("collision_layer", 0)
+		_standing_body.set_deferred("collision_mask", 0)
+		_play(_travel_clip if _moving else current_action)
+	_event_cooldown = maxf(0, _event_cooldown - delta)
+	_speech_time = maxf(0, _speech_time - delta)
+	_speech.visible = _speech_time > 0.0
+	if not is_on_floor():
+		velocity += get_gravity() * delta
+	if _moving:
+		_walk(delta)
+	else:
+		velocity.x = move_toward(velocity.x, 0, delta * 5)
+		velocity.z = move_toward(velocity.z, 0, delta * 5)
+		move_and_slide()
+		var face := _face
+		if is_instance_valid(_focus):
+			face = _focus.global_position - global_position
+		if Vector2(face.x, face.z).length_squared() > 0.01:
+			rotation.y = lerp_angle(rotation.y, atan2(face.x, face.z), minf(delta * 4.0, 1.0))
+		_remaining -= delta
+		if mode == &"talk":
+			_talk_clock += delta
+			if _talk_clock > 3.6 and not _talk_clips.is_empty():
+				_talk_clock = 0
+				_talk_index = (_talk_index + 1) % _talk_clips.size()
+				_play(StringName(_talk_clips[_talk_index]))
+		if _remaining <= 0:
+			if mode == &"routine":
+				_start_stop(_stop_index + 1)
+			elif mode == &"flee":
+				var threat_near: bool = director.police_near(self, 6.0) if role == &"dealer" else global_position.distance_to(_threat_origin) < 6.0
+				var threat_around: bool = director.police_near(self, 10.0) if role == &"dealer" else global_position.distance_to(_threat_origin) < 8.0
+				if threat_near and _remaining < -2.0:
+					flee_from(director.actors[&"officer"].global_position if role == &"dealer" else _threat_origin)
+				elif not threat_around:
+					_flee_safe_time += delta
+					if _flee_safe_time >= 3.0:
+						_start_stop(_stop_index)
+				else:
+					_flee_safe_time = 0
+			elif mode == &"fear":
+				if role == &"citizen2" and _fear_stage == 0 and global_position.distance_to(director.player.global_position) < 6.0:
+					_fear_stage = 1
+					_remaining = 3.0
+					_play(&"HandsUp" if global_position.distance_to(director.player.global_position) < 3.0 else &"Cower")
+				else:
+					flee_from(_threat_origin)
+			else:
+				_start_stop(_stop_index)
+	if role == &"dealer" and mode != &"flee" and director.police_near(self, 6.0):
+		flee_from(director.actors[&"officer"].global_position)
+	elif role == &"dealer" and mode == &"routine" and _event_cooldown <= 0 and global_position.distance_to(director.player.global_position) < 3.0:
+		mode = &"offer"
+		_moving = false
+		_focus = director.player
+		_remaining = 4.0
+		_event_cooldown = 15.0
+		_play(&"Psst")
+		say("Psst. Looking for something?")
+
+
+func _walk(delta: float) -> void:
+	while _path_index < _path.size() and Vector2(_path[_path_index].x - global_position.x, _path[_path_index].z - global_position.z).length() < 0.22:
+		_path_index += 1
+	if _path_index >= _path.size():
+		_arrive()
+		return
+	var lookahead := mini(_path_index + 5, _path.size() - 1)
+	while lookahead > _path_index and not navigation.segment_clear(global_position, _path[lookahead]):
+		lookahead -= 1
+	# Swept shortcuts consume their skipped points; otherwise the actor can
+	# oscillate at the lookahead while waiting to reach a point behind it.
+	_path_index = lookahead
+	var direction := _path[lookahead] - global_position
+	direction.y = 0
+	direction = direction.normalized()
+	var separation := Vector3.ZERO
+	for other: AuirelAmbientActor in director.actors.values():
+		if other == self or other.mode == &"dead":
+			continue
+		var away := global_position - other.global_position
+		away.y = 0
+		if away.length() < 1.0 and away.length() > 0.01:
+			separation += away.normalized() * (1.0 - away.length())
+			if direction.dot(away.normalized()) < -0.6:
+				separation += Vector3(direction.z, 0, -direction.x) * (1.0 - away.length()) * 2.0
+	var player_away := global_position - (director.player as Node3D).global_position
+	player_away.y = 0
+	if player_away.length() < 1.15 and player_away.length() > 0.01:
+		var weight := 1.15 - player_away.length()
+		separation += player_away.normalized() * weight
+		if direction.dot(player_away.normalized()) < -0.5:
+			separation += Vector3(direction.z, 0, -direction.x) * weight * 2.5
+	direction = (direction + separation * 1.4).normalized()
+	var speed: float = profile.walk_speed * (2.4 if mode == &"flee" else 1.0)
+	speed *= clampf(global_position.distance_to(destination) * 2.0, 0.25, 1.0)
+	velocity.x = move_toward(velocity.x, direction.x * speed, delta * 4)
+	velocity.z = move_toward(velocity.z, direction.z * speed, delta * 4)
+	rotation.y = lerp_angle(rotation.y, atan2(direction.x, direction.z), minf(delta * 6, 1.0))
+	var before := global_position
+	move_and_slide()
+	var travelled := Vector2(global_position.x - before.x, global_position.z - before.z).length()
+	_blocked = _blocked + delta if travelled < 0.002 else maxf(0, _blocked - delta * 0.5)
+	if _blocked > 1.5:
+		_blocked = 0
+		_retries += 1
+		navigation.refresh_near(global_position + direction)
+		_path = navigation.path(global_position, destination)
+		_path_index = 0
+		if _retries > 3 or _path.is_empty():
+			# Never teleport through a moved cabinet or a blocking player.
+			if mode == &"meet" or mode == &"wait_social":
+				cancel_social()
+			else:
+				_start_stop(_stop_index + 1)
+
+
+func greet_player(player: CharacterBody3D) -> bool:
+	if _event_cooldown > 0 or mode in [&"dead", &"flee", &"meet", &"talk", &"wait_social"]:
+		return false
+	greeted_count += 1
+	_event_cooldown = 20.0
+	_focus = player
+	mode = &"greet"
+	_pending_seconds = 4.0
+	_pending_line = "Welcome to Auirel. Let me show you the collection."
+	_pending_clip = &"Greet" if role == &"salesman" else &"Welcome"
+	_travel_clip = &"Walk"
+	if role == &"salesman":
+		_go_to(Vector3(-0.4, 0.16, -6.2))
+	else:
+		_arrive()
+	return true
+
+
+func begin_social(other: AuirelAmbientActor, point: Vector3) -> bool:
+	if mode in [&"dead", &"flee", &"greet", &"meet", &"talk", &"wait_social"]:
+		return false
+	partner = other
+	_focus = other
+	mode = &"meet"
+	_travel_clip = &"Walk"
+	_go_to(point)
+	return true
+
+
+func talk(clips: PackedStringArray, line: String) -> void:
+	mode = &"talk"
+	_moving = false
+	_remaining = 9.0
+	_talk_clock = 0
+	_talk_index = 0
+	_talk_clips = clips
+	_play(StringName(clips[0]))
+	say(line, 5.0)
+
+
+func cancel_social() -> void:
+	partner = null
+	_start_stop(_stop_index)
+
+
+func flee_from(threat: Vector3) -> void:
+	if mode == &"dead":
+		return
+	mode = &"flee"
+	flee_count += 1
+	_flee_safe_time = 0
+	_threat_origin = threat
+	_focus = null
+	partner = null
+	_pending_clip = &"Idle"
+	_pending_seconds = 0.0
+	_pending_line = ""
+	_travel_clip = &"Run" if role == &"dealer" else &"Flee"
+	var escape: Vector3 = director.escape_point(global_position, threat)
+	_go_to(escape)
+
+
+func react_to_shot(origin: Vector3) -> void:
+	if mode == &"dead" or global_position.distance_to(origin) > 18.0:
+		return
+	if role in [&"citizen", &"citizen2"]:
+		if mode in [&"fear", &"flee"]:
+			return
+		_threat_origin = origin
+		_fear_stage = 0
+		mode = &"fear"
+		_moving = false
+		_focus = director.player
+		_remaining = 3.2
+		_play(&"Shocked" if role == &"citizen2" else (&"HandsUp" if global_position.distance_to(origin) < 4.0 else &"Cower"))
+		return
+	if role == &"dealer":
+		flee_from(origin)
+		return
+	mode = &"alarm"
+	_focus = director.player
+	_moving = false
+	_remaining = 5.0
+	_play(&"RadioTalk" if role == &"security" else (&"StopGesture" if role == &"bouncer" else &"Idle"))
+	if role == &"security":
+		say("Security, shots outside. Stay back.")
+
+
+func interact(actor: CharacterBody3D) -> bool:
+	var responding := role == &"dealer" and mode == &"offer" and current_action == &"Psst"
+	if not multiplayer.is_server() or mode in [&"dead", &"flee"] or (_event_cooldown > 0 and not responding):
+		return false
+	_event_cooldown = 8
+	_focus = actor
+	mode = &"offer" if role == &"dealer" else &"greet"
+	_moving = false
+	_remaining = 4
+	match role:
+		&"dealer":
+			_play(&"HandOff")
+			say("Psst. Looking for something?", 4)
+		&"salesman":
+			_play(&"ShowRing")
+			say("Take a look at this one.")
+		&"assistant":
+			_play(&"Welcome")
+			say("Hello! Let me know if I can help.")
+		&"boss":
+			_play(&"FingerWag")
+			say("My staff will look after you.")
+		&"bouncer":
+			_play(&"StopGesture")
+			say("Welcome. Take your time inside.")
+		&"security":
+			_play(&"IdleRadio")
+			say("Everything in order?")
+		&"officer":
+			_play(&"Idle")
+			say("Good afternoon.")
+		_:
+			_play(&"Wave")
+	return true
+
+
+func get_prompt() -> String:
+	return "" if mode in [&"dead", &"flee"] else "E — Talk to " + String(profile.display_name)
+
+
+func say(line: String, seconds: float = 3.5) -> void:
+	_speech.text = line
+	_speech_time = seconds
+	_speech.show()
+
+
+func apply_weapon_damage(damage: float, part: String) -> void:
+	persona.apply_weapon_damage(damage, part)
+
+
+func _on_death() -> void:
+	mode = &"dead"
+	velocity = Vector3.ZERO
+	collision_layer = 0
+	collision_mask = 0
+	_speech.hide()
+	_moving = false

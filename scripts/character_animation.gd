@@ -1,6 +1,8 @@
 extends Node3D
 ## Plays an animation from an imported character GLB without changing its library.
 
+signal died
+
 @export var animation_name: StringName = &"Idle"
 @export var maximum_health: float = 100.0
 @export var patrol_enabled: bool = false
@@ -178,6 +180,7 @@ func _die() -> void:
 		return
 	_dead = true
 	_injuries.stop_bleeding()
+	died.emit()
 	if _eye_motion != null:
 		_eye_motion.overlay_enabled = false
 	if _fall_tween != null and _fall_tween.is_valid():

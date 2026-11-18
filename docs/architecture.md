@@ -85,6 +85,16 @@ footprint. The shop footprint is 21.6 × 14.4 m. Furniture and player physics
 keep their original dimensions, with furniture placed against the updated
 walls and doorways as needed.
 
+Auirel composes `scenes/levels/auirel_population.tscn` for nine offline ambient
+roles. Scene-authored profiles and ordered stops select imported animations;
+physical character wrappers follow a collision-sampled AStar grid. A separate
+director coordinates greetings, staff conversations and the dealer's police
+avoidance. Shared skin hitboxes, injuries and ragdolls remain on the character
+prefabs. Death stops the moving wrapper through the shared character's `died`
+signal; the weapon's `shot_fired` signal drives nearby ambient reactions.
+This population is not replicated and does not change Test Room's cast previews.
+See `AUIREL_POPULATION.md` for roles, tuning, verification and limits.
+
 ## Physical valuables
 
 Small notes and bundles use `LooseCashPickup` query-only areas. The host

@@ -1,6 +1,6 @@
 # Current project status
 
-Last verified: 2026-11-13
+Last verified: 2026-11-18
 Verified baseline commit: `b9fef56`
 Active milestone: **M1 — Offline core loop**  
 Active execution plan: [`sprints/week-2.md`](sprints/week-2.md)
@@ -10,6 +10,16 @@ agents. It describes what is present in the repository, not what a planning
 document assumes is present.
 
 ## Working now
+
+- Auirel now includes all nine cast members with physical daily routines:
+  boss and security in the safe office, bouncer at the entrance, two sales
+  staff working and greeting in the shop, two citizens, a patrolling officer
+  without a cigar, and a dealer who runs from nearby police. The boss wears
+  the mouth cigar, visits the shop and talks with staff. Contextual gestures,
+  conversations, offers and gunshot reactions use the imported animations.
+  The Godot 4.7.2 population, Auirel interaction, weapon travel, NPC ragdoll
+  and corpse shooting smoke checks pass. Rendered placements were inspected.
+  These routines are offline; see `AUIREL_POPULATION.md` for tuning and limits.
 
 - Regular Citizen 2 is in the northwest aisle of Test Room with all nine
   imported animations available through E, including Selfie with phone and
