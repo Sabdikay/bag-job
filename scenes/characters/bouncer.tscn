@@ -1,9 +1,11 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=19 format=3]
 
-[ext_resource type="Script" path="res://scripts/character_animation.gd" id="1_animation"]
+[ext_resource type="Script" path="res://scripts/presentation/npc_animation_showcase.gd" id="1_animation"]
 [ext_resource type="PackedScene" path="res://assets/characters/bouncer/bouncer.glb" id="2_model"]
 [ext_resource type="Script" path="res://scripts/gameplay/damage_hitbox.gd" id="3_hitbox"]
 [ext_resource type="Script" path="res://scripts/gameplay/humanoid_hitbox_controller.gd" id="4_controller"]
+
+[ext_resource type="Script" path="res://scripts/presentation/npc_animation_interaction.gd" id="5_interaction"]
 
 [sub_resource type="CapsuleShape3D" id="Shape_collision"]
 radius = 0.34
@@ -56,6 +58,7 @@ patrol_animation = &"Walk_loop"
 [node name="BouncerModel" parent="." instance=ExtResource("2_model")]
 
 [node name="CollisionBody" type="StaticBody3D" parent="."]
+script = ExtResource("5_interaction")
 collision_layer = 1
 collision_mask = 1
 

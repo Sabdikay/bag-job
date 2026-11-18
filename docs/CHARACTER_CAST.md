@@ -10,7 +10,7 @@ The four new reusable actors are placed in Test Room:
 | `street_dealer.tscn` | Northwest corner `(-10.5, 0, -8.5)` | Idle, Lookout, Psst, HandOff, PhoneCall, Walk, Run |
 
 Scenes live in `scenes/characters/`. Walk up, aim at a character and press **E**
-to select the next animation shown in the prompt. All 29 clips are accessible.
+to select the next animation shown in the prompt. All 29 clips from these four packages are accessible.
 One-shot gestures return to Idle; loops continue until the next selection.
 Walk/run/flee are pose previews in place, not new navigation or reaction AI.
 A room restart restores Idle and authored placement. Dead/knocked-out actors
@@ -49,3 +49,31 @@ helper-bone props. Support floors and the actor’s own body are excluded.
 Re-run it when moving these actors or adding nearby furniture. It checks the
 authored layout; furniture deliberately moved into a character remains governed
 by its existing collision and carry rules.
+
+
+## Bouncer, Security Guard and Sales Assistant
+
+These existing assets were compared byte-for-byte with the user-supplied ZIPs
+on 2026-11-18. The GLBs already contained all 19 clips; their actor scenes now
+expose them through the same E interaction:
+
+| Scene | Animations |
+| --- | --- |
+| `bouncer.tscn` | Idle, GuardStance, StopGesture, Walk |
+| `security_guard.tscn` | Idle, IdleRadio, RadioTalk, Walk, WalkRadio |
+| `sales_assistant.tscn` | Idle, IdleElegant, Walk, CheckoutTyping, PresentRingBox, Welcome, Wave, HairTuck, Giggle, ClapDelighted |
+
+The bouncer and security guard still patrol by default. A selected preview
+holds them in place so patrol logic does not overwrite the clip. Their one-shot
+gestures restore patrol afterward; after the last preview, E offers Resume patrol.
+Restart restores the authored default behavior. The assistant returns to Idle
+after one-shot gestures. The security radio is visible for IdleRadio, WalkRadio
+and RadioTalk and hidden for empty-handed/armed poses. Her ring-box visibility
+still follows the animation's helper-bone tracks. The security guard's existing
+matte material import adjustment is preserved.
+
+`existing_cast_animations_smoke.gd` verifies all 19 clips, prop visibility,
+track binding, preview motion, one-shot recovery, restart and resumed patrol.
+The previous 29 clips remain covered by `cast_animations_smoke.gd`; all seven
+actors are checked by `cast_clearance_smoke.gd` at their authored positions.
+A rendered lineup was inspected in StopGesture, RadioTalk and PresentRingBox.
