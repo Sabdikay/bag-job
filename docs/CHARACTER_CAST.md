@@ -1,0 +1,51 @@
+# Imported character cast
+
+The four new reusable actors are placed in Test Room:
+
+| Actor / scene | Location | Imported animations |
+| --- | --- | --- |
+| `jewelry_salesman.tscn` | East aisle `(6.5, 0, 3.5)` | Idle, Greet, PointShowcase, ShowRing, InspectLoupe, PresentNecklace, Walk |
+| `mafia_boss.tscn` | East aisle `(9.5, 0, -0.8)` | Idle, Beckon, FingerWag, CountCash, AdjustTie, BellyLaugh, Walk |
+| `regular_citizen.tscn` | Northwest aisle `(-9, 0, -4)` | Idle, Walk, Wave, PhoneScroll, SipCoffee, HandsUp, Cower, Flee |
+| `street_dealer.tscn` | Northwest corner `(-10.5, 0, -8.5)` | Idle, Lookout, Psst, HandOff, PhoneCall, Walk, Run |
+
+Scenes live in `scenes/characters/`. Walk up, aim at a character and press **E**
+to select the next animation shown in the prompt. All 29 clips are accessible.
+One-shot gestures return to Idle; loops continue until the next selection.
+Walk/run/flee are pose previews in place, not new navigation or reaction AI.
+A room restart restores Idle and authored placement. Dead/knocked-out actors
+cannot change animation. The interactions use the existing host-owned E route;
+preview selection is not replicated as a multiplayer animation state.
+
+`npc_animation_showcase.gd` extends the existing character controller;
+`npc_animation_interaction.gd` exposes selection through its body collider.
+Future gameplay can call `play_animation(clip)` on these actors. Imported clips
+retain their loop flags, helper-bone prop scales and original textures.
+Jewelry, loupe, necklace, cash, coffee and phone props are cosmetic. Handheld
+prop meshes are excluded from humanoid damage surfaces, including while hidden.
+
+The GLBs and asset READMEs were extracted from the four user-supplied character
+ZIPs on 2026-11-18. Their READMEs are reference documentation, not agent rules.
+No build scripts were executed or Blender dependency installed.
+
+Verification with Godot 4.7.2:
+
+```sh
+godot --headless --editor --path . --import --quit
+godot --headless --fixed-fps 60 --path . --script res://tests/cast_animations_smoke.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/cast_clearance_smoke.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/round_restart_smoke.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/npc_ragdoll_smoke.gd
+```
+
+The cast test samples every animation, checks track bindings and helper-bone
+scales, one-shot completion, interaction, dead-state rejection and room reset.
+A rendered lineup was inspected with ShowRing, CountCash, SipCoffee and PhoneCall.
+
+Placement clearance is checked at five times in every clip against layer-1
+room geometry/NPC bodies and layer-3 physical objects, with 1.5 cm margin.
+The check includes the standing capsule, fitted body regions and visible
+helper-bone props. Support floors and the actor’s own body are excluded.
+Re-run it when moving these actors or adding nearby furniture. It checks the
+authored layout; furniture deliberately moved into a character remains governed
+by its existing collision and carry rules.

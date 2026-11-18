@@ -26,6 +26,10 @@ static func build(skeleton: Skeleton3D, hitboxes: Array[DamageHitbox]) -> Dictio
 	for node: MeshInstance3D in meshes:
 		if node.skin == null or node.mesh == null:
 			continue
+		# Animated handheld props are not skin. Their hidden helper bones would
+		# otherwise enlarge hand surfaces even when the prop is scaled away.
+		if String(node.name).begins_with("CH_Prop") or node.name == &"CH_RingBox":
+			continue
 		var skin: Skin = node.skin
 		for surface: int in node.mesh.get_surface_count():
 			var arrays: Array = node.mesh.surface_get_arrays(surface)

@@ -11,6 +11,11 @@ document assumes is present.
 
 ## Working now
 
+- Jewelry Salesman, Mafia Boss, Regular Citizen and Street Dealer are in Test
+  Room with all 29 imported animations. Aim at one and press E to cycle clips.
+  One-shot gestures return to Idle and authored props follow their animation
+  tracks. See `CHARACTER_CAST.md` for scene paths, clips and preview limits.
+
 - The normal showroom has a walk-through eastern annex for offline guard
   combat. Two existing skins patrol, investigate and fire using muzzle
   occlusion checks. Crouched guards stand/reposition when cover blocks shots.
