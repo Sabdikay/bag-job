@@ -153,6 +153,7 @@ var _taunt_weight: float = 0.0
 var _is_taunting: bool = false
 var _joint_effect: CanvasLayer
 var _smoking_visual: SmokingVisual
+var _smoking_session: Node
 var _smoke_kind: int = 0
 var _smoke_state: int = SmokingVisual.OFF
 var _last_smoke_tap_ms: int = -1000
@@ -243,6 +244,9 @@ func _ready() -> void:
 		_smoking_visual.name = "SmokingVisual"
 		add_child(_smoking_visual)
 		_smoking_visual.setup(_skeleton, camera)
+		_smoking_session = preload("res://scripts/gameplay/smoking_session.gd").new()
+		_smoking_session.name = "SmokingSession"
+		add_child(_smoking_session)
 		_joint_effect = preload("res://scripts/presentation/joint_intoxication.gd").new()
 		_joint_effect.name = "JointEffect"
 		add_child(_joint_effect)
@@ -394,7 +398,10 @@ func _update_pistol_presentation(delta: float) -> void:
 			pistol_aim_offset = Vector2.ZERO
 	var rifle := equipped_weapon_kind == PistolWeapon.Kind.AR15
 	if drawn and rifle and _smoke_state == SmokingVisual.HAND:
-		_start_taunt(_smoke_kind, SmokingVisual.MOUTH)
+		if multiplayer.is_server():
+			server_taunt(_smoke_kind, SmokingVisual.MOUTH)
+		else:
+			_start_taunt(_smoke_kind, SmokingVisual.MOUTH)
 	if _body_pistol != null:
 		_body_pistol.visible = drawn and not rifle
 		_body_ar15.visible = drawn and rifle
@@ -1377,6 +1384,13 @@ func _request_throw() -> void:
 
 
 func server_taunt(hand_mode: int = -1, smoke_state: int = 0) -> void:
+	if not multiplayer.is_server():
+		return
+	if hand_mode in [3, 4] and _smoking_session != null:
+		_smoking_session.request(hand_mode, smoke_state)
+		return
+	if _smoking_session != null:
+		_smoking_session.clear()
 	if _is_network_active():
 		_rpc_play_taunt.rpc(hand_mode, smoke_state)
 	else:
@@ -1391,8 +1405,15 @@ func server_cancel_taunt() -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _rpc_play_taunt(hand_mode: int = -1, smoke_state: int = 0) -> void:
-	_start_taunt(hand_mode, smoke_state)
+func _rpc_play_taunt(hand_mode: int = -1, smoke_state: int = 0, puffs: int = -1, puff_serial: int = -1, exhale_serial: int = -1) -> void:
+	_start_taunt(hand_mode, smoke_state, puffs, puff_serial, exhale_serial)
+
+
+func _publish_smoking_state(kind: int, state: int, puffs: int, puff_serial: int, exhale_serial: int) -> void:
+	if _is_network_active():
+		_rpc_play_taunt.rpc(kind, state, puffs, puff_serial, exhale_serial)
+	else:
+		_start_taunt(kind, state, puffs, puff_serial, exhale_serial)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1400,8 +1421,8 @@ func _rpc_cancel_taunt() -> void:
 	_cancel_taunt()
 
 
-func _start_taunt(hand_mode: int = -1, smoke_state: int = 0) -> void:
-	if _is_dead or _held_furniture() != null:
+func _start_taunt(hand_mode: int = -1, smoke_state: int = 0, puffs: int = -1, puff_serial: int = -1, exhale_serial: int = -1) -> void:
+	if _is_dead or (_held_furniture() != null and puffs < 0):
 		return
 	if hand_mode == 3 or hand_mode == 4:
 		_smoke_kind = hand_mode
@@ -1409,7 +1430,7 @@ func _start_taunt(hand_mode: int = -1, smoke_state: int = 0) -> void:
 		if _smoke_state == SmokingVisual.HAND and equipped_weapon_kind == PistolWeapon.Kind.AR15 and _is_pistol_drawn():
 			_smoke_state = SmokingVisual.MOUTH
 		if _smoking_visual != null:
-			_smoking_visual.show_state(_smoke_kind, _smoke_state)
+			_smoking_visual.show_state(_smoke_kind, _smoke_state, puffs, puff_serial, exhale_serial)
 		_taunt_timer = 0.0
 		_is_taunting = false
 		return
@@ -1433,6 +1454,8 @@ func _cancel_taunt() -> void:
 
 
 func _clear_smoking() -> void:
+	if _smoking_session != null:
+		_smoking_session.clear()
 	if _joint_effect != null:
 		_joint_effect.clear()
 	_smoke_state = SmokingVisual.OFF
@@ -1457,10 +1480,12 @@ func _request_taunt() -> void:
 		else:
 			smoke_state = SmokingVisual.HAND if _smoke_kind == hand_mode and (_smoke_state == SmokingVisual.MOUTH or _smoke_state == SmokingVisual.PINNED) else SmokingVisual.MOUTH
 		_last_smoke_tap_ms = now
-	_start_taunt(hand_mode, smoke_state)
 	var network_world: NetworkWorld = _network_world()
 	if network_world != null and _is_network_active():
+		_start_taunt(hand_mode, smoke_state) # Predict pose; only the host consumes.
 		network_world.request_taunt(hand_mode, smoke_state)
+	else:
+		server_taunt(hand_mode, smoke_state)
 
 
 func _request_cancel_taunt() -> void:

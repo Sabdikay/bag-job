@@ -203,6 +203,15 @@ head/hand bones and the local camera. Settings persist the selected action;
 the existing host-controlled action RPC shares the cosmetic state. See
 `SMOKING_PROPS.md`.
 
+`SmokingSession` owns player puff counts and draw timing on the host. Reliable
+action updates carry counts and draw/exhale serials; clients predict gestures
+and apply the authoritative burn progress to all view/body copies. The visual
+layer owns ash, coals, shortening and mouth/tip wisps. Visibility changes also
+refresh emitter state, so changing cameras or hand views cannot leave a visible
+prop without smoke. Finished items clear after the last draw; reset/death clears
+the session and pending exhalations. NPC ambient cigars use the shared effects
+without the player consumption controller.
+
 UI reads state and sends intent. Networking transports intent and authoritative state. Gameplay validates transitions. Presentation reacts to confirmed state. Avoid circular dependencies and global mutable state; introduce autoloads only for true application-lifetime services.
 
 ## Performance posture

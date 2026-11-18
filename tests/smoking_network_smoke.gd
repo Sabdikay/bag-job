@@ -46,6 +46,8 @@ func _run() -> void:
 				_check(world.get_node("TestPlayer")._joint_effect.level == 0.0, "Guest smoking does not intoxicate the host view")
 				_check(guest._smoking_visual._mouth.visible, "Host sees guest's pinned joint")
 				_check(guest._smoking_visual._mouth.smoke.emitting, "Host sees smoke emission on the guest model")
+				_check(guest._smoking_session.puffs == 1 and guest._smoking_visual.puffs_consumed == 1, "Host consumes one puff for the guest's double tap")
+				_check(guest._smoking_visual.exhale_count > 0, "Host sees the guest exhale after drawing")
 				_check(world.restart_round(), "Host restarts the shared room")
 				restarted = true
 			elif world.round_generation == 1:

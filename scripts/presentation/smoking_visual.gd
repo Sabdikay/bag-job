@@ -24,6 +24,14 @@ var _grip: SkeletonModifier3D
 var _hand_weight: float = 0.0
 var _motion: Tween
 var _mouth_weight: float = 0.0
+var puffs_consumed: int = 0
+var exhale_count: int = 0
+var _puff_serial: int = 0
+var _exhale_serial: int = 0
+var _predicted_exhale: bool = false
+var _exhale_delay: float = -1.0
+var _world_exhale: CPUParticles3D
+var _view_exhale: CPUParticles3D
 const OWNER_HIDDEN_LAYER := 1 << 19
 const VIEW_MOUTH := Vector3(0.025, -0.065, -0.07)
 const VIEW_HAND := Vector3(0.24, -0.26, -0.43)
@@ -53,9 +61,18 @@ func setup(skeleton: Skeleton3D, camera: Camera3D) -> void:
 	_grip = preload("res://scripts/presentation/smoking_grip.gd").new()
 	_grip.hand_side = "Left"
 	skeleton.add_child(_grip)
+	_world_exhale = preload("res://scripts/presentation/smoking_plume.gd").new() as CPUParticles3D
+	_world_exhale.emitting = false
+	_head_attachment.add_child(_world_exhale)
+	_world_exhale.position = Vector3(0.025, 0.07, 0.16)
+	_world_exhale.rotation.y = PI # Character models face +Z.
+	_view_exhale = preload("res://scripts/presentation/smoking_plume.gd").new() as CPUParticles3D
+	_view_exhale.emitting = false
+	_camera.add_child(_view_exhale)
+	_view_exhale.position = Vector3(0, -0.055, -0.12)
 
 
-func show_state(kind: int, state: int) -> void:
+func show_state(kind: int, state: int, puffs: int = -1, puff_serial: int = -1, exhale_serial: int = -1) -> void:
 	if kind != _kind:
 		_clear_props()
 		_kind = kind
@@ -71,12 +88,38 @@ func show_state(kind: int, state: int) -> void:
 			_mouth.rotation_degrees.x = 100.0
 			_hand.position = Vector3(0.0, 0.05, 0.0)
 			_hand.rotation_degrees = Vector3(0.0, 0.0, 70.0)
+			_world_exhale.configure(0 if kind == 3 else 1, SmokingProp._smoke_texture(), true)
+			_view_exhale.configure(0 if kind == 3 else 1, SmokingProp._smoke_texture(), true)
+			puffs_consumed = 0
+			_puff_serial = 0
+			_exhale_serial = 0
+			_predicted_exhale = false
 	_skeleton.move_child(_hand_ik, -1)
 	_skeleton.move_child(_grip, -1)
 	var previous_state := _state
 	_state = state
 	if _mouth == null:
 		return
+	if previous_state == OFF and state != OFF:
+		for prop: SmokingProp in [_mouth, _hand, _view]:
+			prop.set_burn_progress(0, true)
+	if puffs >= 0:
+		puffs_consumed = puffs
+		var limit := 7.0 if kind == 3 else 10.0
+		for prop: SmokingProp in [_mouth, _hand, _view]:
+			prop.set_burn_progress(puffs / limit)
+			if puff_serial > _puff_serial:
+				prop.pulse_draw()
+		_puff_serial = puff_serial
+	if exhale_serial >= 0:
+		if exhale_serial > _exhale_serial:
+			if not (_predicted_exhale and state == HAND):
+				_exhale_delay = 0.18 if state == HAND else 0.0
+			_predicted_exhale = false
+		_exhale_serial = exhale_serial
+	elif previous_state in [MOUTH, PINNED] and state == HAND:
+		_exhale_delay = 0.18
+		_predicted_exhale = true
 	var in_mouth := state == MOUTH or state == PINNED
 	_mouth.visible = in_mouth
 	_hand.visible = state == HAND
@@ -109,6 +152,12 @@ func _process(delta: float) -> void:
 	_hand_ik.interpolation = _hand_weight
 	_grip.grip = _hand_weight
 	_update_owner_layers()
+	if _exhale_delay >= 0:
+		_exhale_delay -= delta
+		if _exhale_delay < 0:
+			_world_exhale.burst()
+			_view_exhale.burst()
+			exhale_count += 1
 	if _mouth == null or _state == OFF:
 		return
 	var mouth_pose := Transform3D(Basis.from_euler(Vector3(deg_to_rad(100), 0, 0)), Vector3(0.025, 0.06, 0.14))
@@ -123,6 +172,17 @@ func _process(delta: float) -> void:
 func reset() -> void:
 	_mouth_weight = 0.0
 	show_state(_kind, OFF)
+	puffs_consumed = 0
+	_puff_serial = 0
+	_exhale_serial = 0
+	_predicted_exhale = false
+	_exhale_delay = -1
+	for plume: CPUParticles3D in [_world_exhale, _view_exhale]:
+		plume.restart()
+		plume.emitting = false
+	for prop: SmokingProp in [_mouth, _hand, _view]:
+		if is_instance_valid(prop):
+			prop.set_burn_progress(0)
 
 
 func _clear_props() -> void:
@@ -136,6 +196,8 @@ func _clear_props() -> void:
 
 func _exit_tree() -> void:
 	_clear_props()
+	if is_instance_valid(_view_exhale):
+		_view_exhale.queue_free()
 
 
 func _update_owner_layers() -> void:
@@ -149,3 +211,10 @@ func _update_owner_layers() -> void:
 		for geometry: GeometryInstance3D in prop.find_children("*", "GeometryInstance3D", true, false):
 			geometry.layers = OWNER_HIDDEN_LAYER if local_view and not (prop == _hand and _state == HAND and _camera.rotation.x < -0.45) else 1
 	_view.visible = local_view and _state != OFF and not (_state == HAND and _camera.rotation.x < -0.45)
+	# Visibility changes while looking down or changing cameras are not F events.
+	# Keep the newly visible copy emitting instead of leaving it unlit forever.
+	_mouth.set_lit(_mouth.visible)
+	_hand.set_lit(_hand.visible)
+	_view.set_lit(_view.visible)
+	_world_exhale.layers = OWNER_HIDDEN_LAYER if local_view else 1
+	_view_exhale.visible = local_view
