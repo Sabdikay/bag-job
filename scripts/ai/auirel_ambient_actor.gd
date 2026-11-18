@@ -39,6 +39,8 @@ var _threat_origin := Vector3.ZERO
 var _fear_stage: int = 0
 var _standing_body: StaticBody3D
 var _was_knocked_out: bool = false
+var _seat: Node
+var _pending_seated: bool = false
 
 
 func _ready() -> void:
@@ -75,6 +77,10 @@ func _ready() -> void:
 		var cigar := preload("res://scripts/presentation/npc_mouth_cigar.gd").new()
 		cigar.name = "MouthCigar"
 		persona.add_child(cigar)
+		_seat = preload("res://scripts/presentation/npc_seated_pose.gd").new()
+		_seat.name = "SeatedPose"
+		add_child(_seat)
+		_seat.setup(self, persona, director.boss_chair, collider)
 	_start_stop(0)
 
 
@@ -87,14 +93,15 @@ func _start_stop(index: int) -> void:
 	_pending_clip = stop.action
 	_pending_seconds = stop.seconds * randf_range(0.9, 1.1)
 	_pending_line = stop.line
+	_pending_seated = stop.seated
 	_travel_clip = stop.travel_action
 	_face = stop.global_basis.z
 	_go_to(stop.global_position)
 
 
 func _go_to(point: Vector3) -> void:
-	destination = navigation.nearest(point)
-	_path = navigation.path(global_position, destination)
+	destination = navigation.nearest(point, uses_public_routes())
+	_path = navigation.path(global_position, destination, uses_public_routes())
 	_path_index = 0
 	_blocked = 0.0
 	_retries = 0
@@ -107,6 +114,8 @@ func _go_to(point: Vector3) -> void:
 	if global_position.distance_to(destination) < 0.25:
 		_arrive()
 	else:
+		if _seat != null:
+			_seat.set_seated(false)
 		_play(_travel_clip)
 
 
@@ -119,6 +128,12 @@ func _arrive() -> void:
 		_remaining = 18.0
 		_play(&"Idle")
 		return
+	if _seat != null:
+		_seat.set_seated(mode == &"routine" and _pending_seated)
+	if mode == &"flee" and role == &"dealer" and not navigation.is_public(global_position):
+		mode = &"hide"
+		_pending_seconds = randf_range(20.0, 30.0)
+		_pending_clip = &"Lookout"
 	_play(_pending_clip)
 	_remaining = _pending_seconds
 	var animation := persona._animation_player.get_animation(persona._animation_player.current_animation) as Animation
@@ -129,15 +144,16 @@ func _arrive() -> void:
 
 
 func _play(clip: StringName) -> void:
-	if clip == current_action and _clips.has(clip) and persona._animation_player.current_animation == _clips[clip] and persona._animation_player.is_playing():
-		return
 	if not _clips.has(clip):
 		var resolved: StringName = persona._resolve_animation(clip)
 		if resolved.is_empty():
 			resolved = persona._resolve_animation(&"Idle")
 		_clips[clip] = persona._prepare_animation(resolved)
+	var resolved_clip: StringName = _seat.resolve(_clips[clip]) if _seat != null else _clips[clip]
+	if clip == current_action and persona._animation_player.current_animation == resolved_clip and persona._animation_player.is_playing():
+		return
 	current_action = clip
-	persona._animation_player.play(_clips[clip], 0.2)
+	persona._animation_player.play(resolved_clip, 0.2)
 
 
 func _physics_process(delta: float) -> void:
@@ -168,7 +184,10 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.x = move_toward(velocity.x, 0, delta * 5)
 		velocity.z = move_toward(velocity.z, 0, delta * 5)
-		move_and_slide()
+		if _seat != null and _seat.seated:
+			velocity = Vector3.ZERO
+		else:
+			move_and_slide()
 		var face := _face
 		if is_instance_valid(_focus):
 			face = _focus.global_position - global_position
@@ -184,7 +203,9 @@ func _physics_process(delta: float) -> void:
 		if _remaining <= 0:
 			if mode == &"routine":
 				_start_stop(_stop_index + 1)
-			elif mode == &"flee":
+			elif mode == &"talk" and role == &"boss":
+				_start_stop(_stop_index + 1) # One brief visit, then back to his chair.
+			elif mode in [&"flee", &"hide"]:
 				var threat_near: bool = director.police_near(self, 6.0) if role == &"dealer" else global_position.distance_to(_threat_origin) < 6.0
 				var threat_around: bool = director.police_near(self, 10.0) if role == &"dealer" else global_position.distance_to(_threat_origin) < 8.0
 				if threat_near and _remaining < -2.0:
@@ -192,7 +213,7 @@ func _physics_process(delta: float) -> void:
 				elif not threat_around:
 					_flee_safe_time += delta
 					if _flee_safe_time >= 3.0:
-						_start_stop(_stop_index)
+						_start_stop(0 if role == &"dealer" else _stop_index)
 				else:
 					_flee_safe_time = 0
 			elif mode == &"fear":
@@ -204,7 +225,7 @@ func _physics_process(delta: float) -> void:
 					flee_from(_threat_origin)
 			else:
 				_start_stop(_stop_index)
-	if role == &"dealer" and mode != &"flee" and director.police_near(self, 6.0):
+	if role == &"dealer" and mode not in [&"flee", &"hide"] and director.police_near(self, 6.0):
 		flee_from(director.actors[&"officer"].global_position)
 	elif role == &"dealer" and mode == &"routine" and _event_cooldown <= 0 and global_position.distance_to(director.player.global_position) < 3.0:
 		mode = &"offer"
@@ -217,13 +238,16 @@ func _physics_process(delta: float) -> void:
 
 
 func _walk(delta: float) -> void:
+	if _seat != null and _seat.amount > 0.01:
+		velocity = Vector3.ZERO
+		return # Finish standing up beside the chair before walking away.
 	while _path_index < _path.size() and Vector2(_path[_path_index].x - global_position.x, _path[_path_index].z - global_position.z).length() < 0.22:
 		_path_index += 1
 	if _path_index >= _path.size():
 		_arrive()
 		return
 	var lookahead := mini(_path_index + 5, _path.size() - 1)
-	while lookahead > _path_index and not navigation.segment_clear(global_position, _path[lookahead]):
+	while lookahead > _path_index and not navigation.segment_clear(global_position, _path[lookahead], uses_public_routes()):
 		lookahead -= 1
 	# Swept shortcuts consume their skipped points; otherwise the actor can
 	# oscillate at the lookahead while waiting to reach a point behind it.
@@ -235,7 +259,7 @@ func _walk(delta: float) -> void:
 	for other: AuirelAmbientActor in director.actors.values():
 		if other == self or other.mode == &"dead":
 			continue
-		var away := global_position - other.global_position
+		var away := global_position - other.persona.global_position
 		away.y = 0
 		if away.length() < 1.0 and away.length() > 0.01:
 			separation += away.normalized() * (1.0 - away.length())
@@ -249,6 +273,8 @@ func _walk(delta: float) -> void:
 		if direction.dot(player_away.normalized()) < -0.5:
 			separation += Vector3(direction.z, 0, -direction.x) * weight * 2.5
 	direction = (direction + separation * 1.4).normalized()
+	if uses_public_routes() and not navigation.is_public(global_position + direction * 0.5):
+		direction = (_path[_path_index] - global_position).normalized()
 	var speed: float = profile.walk_speed * (2.4 if mode == &"flee" else 1.0)
 	speed *= clampf(global_position.distance_to(destination) * 2.0, 0.25, 1.0)
 	velocity.x = move_toward(velocity.x, direction.x * speed, delta * 4)
@@ -262,18 +288,24 @@ func _walk(delta: float) -> void:
 		_blocked = 0
 		_retries += 1
 		navigation.refresh_near(global_position + direction)
-		_path = navigation.path(global_position, destination)
+		var occupied := PackedVector3Array()
+		for other: AuirelAmbientActor in director.actors.values():
+			if other != self and other.mode != &"dead" and global_position.distance_to(other.persona.global_position) < 3.0:
+				occupied.append(other.persona.global_position)
+		_path = navigation.path(global_position, destination, uses_public_routes(), occupied)
 		_path_index = 0
 		if _retries > 3 or _path.is_empty():
 			# Never teleport through a moved cabinet or a blocking player.
-			if mode == &"meet" or mode == &"wait_social":
+			if mode == &"flee":
+				flee_from(_threat_origin)
+			elif mode == &"meet" or mode == &"wait_social":
 				cancel_social()
 			else:
 				_start_stop(_stop_index + 1)
 
 
 func greet_player(player: CharacterBody3D) -> bool:
-	if _event_cooldown > 0 or mode in [&"dead", &"flee", &"meet", &"talk", &"wait_social"]:
+	if persona.is_knocked_out() or _event_cooldown > 0 or mode in [&"dead", &"flee", &"meet", &"talk", &"wait_social"]:
 		return false
 	greeted_count += 1
 	_event_cooldown = 20.0
@@ -291,7 +323,7 @@ func greet_player(player: CharacterBody3D) -> bool:
 
 
 func begin_social(other: AuirelAmbientActor, point: Vector3) -> bool:
-	if mode in [&"dead", &"flee", &"greet", &"meet", &"talk", &"wait_social"]:
+	if persona.is_knocked_out() or mode in [&"dead", &"flee", &"greet", &"meet", &"talk", &"wait_social"]:
 		return false
 	partner = other
 	_focus = other
@@ -330,12 +362,12 @@ func flee_from(threat: Vector3) -> void:
 	_pending_seconds = 0.0
 	_pending_line = ""
 	_travel_clip = &"Run" if role == &"dealer" else &"Flee"
-	var escape: Vector3 = director.escape_point(global_position, threat)
+	var escape: Vector3 = director.escape_point(global_position, threat, uses_public_routes(), role == &"dealer")
 	_go_to(escape)
 
 
 func react_to_shot(origin: Vector3) -> void:
-	if mode == &"dead" or global_position.distance_to(origin) > 18.0:
+	if mode == &"dead" or persona.is_knocked_out() or global_position.distance_to(origin) > 18.0:
 		return
 	if role in [&"citizen", &"citizen2"]:
 		if mode in [&"fear", &"flee"]:
@@ -362,7 +394,7 @@ func react_to_shot(origin: Vector3) -> void:
 
 func interact(actor: CharacterBody3D) -> bool:
 	var responding := role == &"dealer" and mode == &"offer" and current_action == &"Psst"
-	if not multiplayer.is_server() or mode in [&"dead", &"flee"] or (_event_cooldown > 0 and not responding):
+	if not multiplayer.is_server() or mode in [&"dead", &"flee", &"hide"] or persona.is_knocked_out() or (_event_cooldown > 0 and not responding):
 		return false
 	_event_cooldown = 8
 	_focus = actor
@@ -383,7 +415,7 @@ func interact(actor: CharacterBody3D) -> bool:
 			_play(&"FingerWag")
 			say("My staff will look after you.")
 		&"bouncer":
-			_play(&"StopGesture")
+			_play(&"Idle")
 			say("Welcome. Take your time inside.")
 		&"security":
 			_play(&"IdleRadio")
@@ -397,7 +429,11 @@ func interact(actor: CharacterBody3D) -> bool:
 
 
 func get_prompt() -> String:
-	return "" if mode in [&"dead", &"flee"] else "E — Talk to " + String(profile.display_name)
+	return "" if mode in [&"dead", &"flee", &"hide"] else "E — Talk to " + String(profile.display_name)
+
+
+func uses_public_routes() -> bool:
+	return role in [&"citizen", &"citizen2", &"officer"]
 
 
 func say(line: String, seconds: float = 3.5) -> void:

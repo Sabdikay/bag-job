@@ -31,7 +31,7 @@ func _ready() -> void:
 		body.name = "Body_" + String(hitbox.bone_name)
 		body.set("ragdoll", self)
 		body.collision_layer = 0
-		body.collision_mask = 1 | 4 | CORPSE_LAYER
+		body.collision_mask = 0
 		body.mass = 4.0 if hitbox.body_part.ends_with("torso") else 1.0
 		body.friction = 0.8
 		body.linear_damp = 0.4
@@ -84,6 +84,7 @@ func start() -> void:
 		if _skeleton.get_bone_parent(index) >= 0 and _skeleton.get_bone_name(index) != "Hips":
 			_skeleton.set_bone_pose_position(index, _skeleton.get_bone_rest(index).origin)
 	for body: PhysicalBone3D in _bodies:
+		body.collision_mask = 1 | 4 | CORPSE_LAYER
 		body.collision_layer = CORPSE_LAYER
 	_simulator.physical_bones_start_simulation()
 	# A small backward impulse breaks a perfectly balanced standing pose.
@@ -98,6 +99,7 @@ func stop() -> void:
 	_simulator.physical_bones_stop_simulation()
 	for body: PhysicalBone3D in _bodies:
 		body.collision_layer = 0
+		body.collision_mask = 0
 		body.linear_velocity = Vector3.ZERO
 		body.angular_velocity = Vector3.ZERO
 	_skeleton.reset_bone_poses()

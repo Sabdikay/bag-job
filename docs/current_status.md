@@ -12,13 +12,17 @@ document assumes is present.
 ## Working now
 
 - Auirel now includes all nine cast members with physical daily routines:
-  boss and security in the safe office, bouncer at the entrance, two sales
-  staff working and greeting in the shop, two citizens, a patrolling officer
-  without a cigar, and a dealer who runs from nearby police. The boss wears
-  the mouth cigar, visits the shop and talks with staff. Contextual gestures,
+  a seated cash-counting boss and security in the safe office, bouncer close
+  to the door with a neutral welcome, two sales staff working and greeting
+  in the shop, two citizens and an officer covering all public streets, and
+  a dealer based in the back/shady alleys. Civilians and police avoid those
+  alleys. The dealer visits the street for citizens/customers and runs into
+  cover when police approach. The boss wears the mouth cigar and rarely
+  visits the shop to talk with staff. Contextual gestures,
   conversations, offers and gunshot reactions use the imported animations.
-  The Godot 4.7.2 population, Auirel interaction, weapon travel, NPC ragdoll
-  and corpse shooting smoke checks pass. Rendered placements were inspected.
+  The Godot 4.7.2 six-minute population, Auirel interaction, weapon travel,
+  furniture, NPC ragdoll and corpse shooting smoke checks pass. Local paired
+  ENet corpse and furniture checks also pass. Rendered placements were inspected.
   These routines are offline; see `AUIREL_POPULATION.md` for tuning and limits.
 
 - Regular Citizen 2 is in the northwest aisle of Test Room with all nine

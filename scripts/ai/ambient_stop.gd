@@ -5,3 +5,4 @@ extends Marker3D
 @export var travel_action: StringName = &"Walk"
 @export var seconds: float = 8.0
 @export var line: String = ""
+@export var seated: bool = false

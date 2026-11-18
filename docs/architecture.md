@@ -87,12 +87,17 @@ walls and doorways as needed.
 
 Auirel composes `scenes/levels/auirel_population.tscn` for nine offline ambient
 roles. Scene-authored profiles and ordered stops select imported animations;
-physical character wrappers follow a collision-sampled AStar grid. A separate
+physical character wrappers follow collision-sampled AStar grids spanning the
+district. Public-only routes keep citizens and police out of private alleys;
+the dealer uses the full grid and authored alley hideouts. A separate
 director coordinates greetings, staff conversations and the dealer's police
 avoidance. Shared skin hitboxes, injuries and ragdolls remain on the character
 prefabs. Death stops the moving wrapper through the shared character's `died`
 signal; the weapon's `shot_fired` signal drives nearby ambient reactions.
 This population is not replicated and does not change Test Room's cast previews.
+Private seated animation variants let the boss keep his authored cash-counting
+and facial animation while sitting in the office chair. Chair occupancy uses
+explicit physics/query collision exceptions; inactive corpse bones stay inert.
 See `AUIREL_POPULATION.md` for roles, tuning, verification and limits.
 
 ## Physical valuables
