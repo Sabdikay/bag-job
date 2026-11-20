@@ -77,13 +77,25 @@ func _check_both_slots() -> void:
 	pistol.weapon.restore_travel_state(PistolWeapon.TravelState.new(PistolWeapon.Kind.PISTOL, 2, false))
 	rifle.weapon.restore_travel_state(PistolWeapon.TravelState.new(PistolWeapon.Kind.AR15, 6, true))
 	rifle.weapon.reload()
+	var mount := player.get_node("Camera3D/PistolMount") as PistolAim
+	var rifle_height := mount.position.y
 	player._request_quick_slot(2)
+	_check(player._pistol == rifle.weapon and not player._can_fire_weapon(), "Switch keeps the old weapon visible and blocks firing while lowering")
+	await create_timer(0.11).timeout
+	_check(player._pistol == rifle.weapon and mount.visible and mount.position.y < rifle_height - 0.05,
+		"The old weapon moves down with the view before the swap")
+	await create_timer(0.15).timeout
+	_check(player._pistol == pistol.weapon and mount.visible and mount.position.y < -0.45 and not player._can_fire_weapon(),
+		"The incoming weapon comes up from below the ready pose")
+	await _finish_switch()
 	_check(player._pistol == pistol.weapon and not rifle.weapon.is_active() and not rifle.weapon.visible,
 		"2 draws the pistol and holsters the rifle")
 	player._request_quick_slot(1)
+	await _finish_switch()
 	_check(player._pistol == rifle.weapon and rifle.weapon.ammo == 6 and rifle.weapon.automatic and rifle.weapon._reload == null,
 		"1 redraws the same rifle with its magazine state and cancels the interrupted reload")
 	player._request_quick_slot(2)
+	await _finish_switch()
 	_check(pistol.weapon.capture_travel_state().ammo == 2, "Pistol magazine is independent of rifle")
 	player.pocket_cash = 35
 	player.buy_smoke(4, 35)
@@ -92,16 +104,32 @@ func _check_both_slots() -> void:
 	_check(player.weapon_inventory_mask == 3 and player.equipped_weapon_kind == PistolWeapon.Kind.PISTOL and player.cigar_stock == 1,
 		"Both slots, selection, and unused smoke stock travel to Auirel")
 	player._request_quick_slot(1)
+	await _finish_switch()
 	_check(player._pistol.capture_travel_state().ammo == 6, "Holstered magazine survives travel")
+	player._request_quick_slot(-2)
+	await _finish_switch()
+	_check(player._pistol == null and player.weapon_inventory_mask == 3 and player.selected_weapon_slot == 0,
+		"Scrolling backward from the rifle reaches bare hands and retains both guns")
 	await _travel(TEST_ROOM)
 	player = current_scene.get_node("TestPlayer") as CharacterBody3D
-	_check(player.weapon_inventory_mask == 3 and player.equipped_weapon_kind == PistolWeapon.Kind.AR15,
-		"Both slots return to Test Room with the rifle still selected")
+	_check(player.weapon_inventory_mask == 3 and player.selected_weapon_slot == 0 and player._pistol == null,
+		"Both slots return to Test Room while the player stays unarmed")
+	player._request_quick_slot(-1)
+	await _finish_switch()
+	_check(player._pistol is AR15Weapon and player._pistol.capture_travel_state().ammo == 6,
+		"Scrolling forward from bare hands redraws the rifle with its original ammo")
+	player._request_quick_slot(0)
 	_check((current_scene as NetworkWorld).restart_round(), "Restart succeeds with two owned weapons")
 	for frame: int in 3:
 		await process_frame
 	_check(player.weapon_inventory_mask == 0 and player.cigar_stock == 0 and player.get_node("Camera3D/PistolMount").get_child_count() == 0,
 		"Restart clears all inventory and mounted views")
+	_check(player.selected_weapon_slot == 0 and not player._can_fire_weapon(),
+		"Restart leaves bare hands after canceling an in-flight holster")
+
+
+func _finish_switch() -> void:
+	await create_timer(0.55).timeout
 
 
 func _check_loadout(

@@ -48,7 +48,7 @@ func _check_aim(room: Node) -> void:
 	await process_frame
 	_check(crosshair.visible, "The interaction crosshair is visible before pickup")
 	_check(pickup.interact(player) and weapon.get_parent() == mount, "Pistol pickup equips the aim mount")
-	_check(crosshair.visible, "The hip-fire reticle shows the camera aim point")
+	_check(not crosshair.visible, "The reticle is hidden while the pistol is drawn at the hip")
 	_check_camera_follow(mount, camera, weapon.pistol.muzzle)
 	_check_turn_sway(mount, camera, weapon.iron_sight)
 	var base_fov := camera.fov

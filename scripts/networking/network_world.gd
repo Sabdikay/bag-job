@@ -4,7 +4,7 @@ extends Node3D
 
 const MAX_PLAYERS: int = 4
 const DEVELOPMENT_APP_ID: int = 480
-const PROTOCOL: String = "bag-job-w2-v9"
+const PROTOCOL: String = "bag-job-w2-v10"
 const LOBBY_TYPE_FRIENDS_ONLY: int = 1
 const LOBBY_COMPARISON_EQUAL: int = 0
 const CHAT_ROOM_ENTER_SUCCESS: int = 1
@@ -670,7 +670,8 @@ func _attach_transform_synchronizer(player: CharacterBody3D, _peer_id: int = 1) 
 		NodePath(".:equipped_weapon_kind"), NodePath(".:is_crouching"),
 		NodePath(".:pocket_cash"), NodePath(".:furniture_path"),
 		NodePath(".:weapon_inventory_mask"), NodePath(".:joint_stock"), NodePath(".:cigar_stock"),
-		NodePath(".:preferred_smoke_kind"), NodePath(".:inventory_smoking")
+		NodePath(".:preferred_smoke_kind"), NodePath(".:inventory_smoking"),
+		NodePath(".:selected_weapon_slot"), NodePath(".:weapon_switch_phase")
 	]:
 		configuration.add_property(path)
 		configuration.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)

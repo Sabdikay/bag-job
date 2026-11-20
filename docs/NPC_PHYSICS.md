@@ -53,8 +53,8 @@ Weapons exclude their shooter from both physics raycasts and custom triangle
 surface queries. Close downward shots at corpses cannot hit the shooter’s own
 skin or start self-injuries. `corpse_shooting_smoke.gd` covers both pistol and
 AR-15 angles that cross the shooter’s skin before reaching a corpse.
-Player-mounted weapons use the camera aim point at all ranges. Hip fire shows
-a center reticle, and rifle spray uses the same pattern in hip fire and ADS.
+Player-mounted weapons use the camera aim point at all ranges. Hip fire hides
+the crosshair. Rifle spray uses the same pattern in hip fire and ADS.
 Cover can block the sight ray or the portion of the barrel before the target.
 The rendered gun still sways, transitions into ADS, and kicks on a shot.
 Weapons query fitted triangle surfaces in the current bone pose. The impact

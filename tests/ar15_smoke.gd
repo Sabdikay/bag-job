@@ -37,6 +37,7 @@ func _run() -> void:
 		return
 	_check(pistol.interact(player) and pistol.taken and pickup.taken, "Picking up the pistol retains the rifle")
 	player.server_select_quick_slot(1)
+	await create_timer(0.52).timeout
 	_check(rifle.is_active() and rifle.ammo == AR15Weapon.MAGAZINE_SIZE, "The equipped rifle has a full magazine")
 	var animator := player.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	await process_frame

@@ -179,6 +179,20 @@ var _look_pitch: float = 0.0
 var _pistol: PistolWeapon
 var _owned_weapons: Dictionary[PistolWeapon.Kind, PistolWeapon] = {}
 var weapon_inventory_mask: int = 0
+enum WeaponSwitch { READY, LOWERING, RAISING }
+const WEAPON_LOWER_TIME := 0.20
+const WEAPON_DRAW_TIME := 0.28
+const SCROLL_NEXT := -1
+const SCROLL_PREVIOUS := -2
+var selected_weapon_slot: int = 0
+var weapon_switch_phase: WeaponSwitch = WeaponSwitch.READY:
+	set(value):
+		if weapon_switch_phase == value:
+			return
+		weapon_switch_phase = value
+		if value == WeaponSwitch.RAISING:
+			_weapon_raise = 0.0
+var _weapon_raise: float = 1.0
 var joint_stock: int = 0
 var cigar_stock: int = 0
 var preferred_smoke_kind: int = 3
@@ -349,6 +363,7 @@ func show_interaction_message(message: String) -> void:
 
 
 func _process(delta: float) -> void:
+	_advance_weapon_switch(delta)
 	_interaction_message_time = maxf(0.0, _interaction_message_time - delta)
 	if _interaction_message_time <= 0.0:
 		_interaction_message = ""
@@ -431,20 +446,27 @@ func _update_pistol_presentation(delta: float) -> void:
 		if _pistol != null:
 			_pistol.release_trigger()
 		pistol_mount.reset_aim()
+	if not multiplayer.is_server() and not drawn and selected_weapon_slot == 0 and is_instance_valid(_pistol):
+		pistol_mount.restore_weapon_shadows()
+		_pistol.hide()
+		_pistol.queue_free()
+		_pistol = null
 	pistol_mount.visible = show_hands
 	if _is_local_player and interaction_crosshair != null:
-		interaction_crosshair.visible = not drawn or not _is_aiming_pistol()
+		interaction_crosshair.visible = not drawn and weapon_switch_phase == WeaponSwitch.READY
 	if show_hands:
 		if _pistol_hands == null:
 			_setup_pistol_hands()
-		var aiming := _is_aiming_pistol()
-		var following_camera := not aiming and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+		var ready_to_aim := weapon_switch_phase == WeaponSwitch.READY
+		var aiming := ready_to_aim and _is_aiming_pistol()
+		var following_camera := ready_to_aim and not aiming and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 		if following_camera:
 			var pitch_range := Vector2(-MAX_LOOK_PITCH, MAX_LOOK_PITCH) - Vector2.ONE * _look_pitch
 			var camera_delta := pistol_mount.follow_free_aim(delta, pitch_range)
 			if not camera_delta.is_zero_approx():
 				_apply_look_delta(camera_delta)
 		pistol_mount.update_pose(delta, aiming, following_camera, _pistol.get_reload_hand_weight())
+		pistol_mount.apply_weapon_draw(_weapon_raise)
 	if show_hands or was_showing_hands:
 		_apply_camera_pose(_look_pitch)
 	if _pistol_hands != null:
@@ -458,8 +480,13 @@ func _update_pistol_presentation(delta: float) -> void:
 		if drawn:
 			var offset := pistol_mount.get_aim_offset() if show_hands else pistol_aim_offset
 			var body_aim := _body_ar15_aim if rifle else _body_pistol_aim
+<<<<<<< HEAD
 			body_aim.aim_direction = pistol_mount.get_aim_direction(offset)
 			body_aim.pullback = pistol_mount.get_pullback() if show_hands else weapon_pullback
+=======
+			var lowered := (-global_basis.z + Vector3.DOWN + global_basis.x * 0.23).normalized()
+			body_aim.aim_direction = lowered.slerp(pistol_mount.get_aim_direction(offset), smoothstep(0.0, 1.0, _weapon_raise))
+>>>>>>> fc9eef2 (feat: implement weapon switching mechanics and quick bar updates; add hand icon for unarmed state)
 
 
 func _setup_body_weapon_aim(attachment: BoneAttachment3D, node_name: StringName) -> PistolBodyAim:
@@ -835,7 +862,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var world := _network_world()
 	if world != null and world.is_waiting_for_session_choice() and not event.is_action_pressed("ui_cancel"):
 		return
-	var has_drawn_pistol := _is_pistol_drawn() and _pistol != null
+	var has_drawn_pistol := _can_fire_weapon()
 	if event.is_action_pressed("ui_cancel") and not event.is_echo():
 		var settings_menu := get_node_or_null("/root/SettingsMenu")
 		if settings_menu != null:
@@ -848,12 +875,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		_request_quick_slot(1)
 	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_pistol"):
 		_request_quick_slot(2)
+	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_unarmed"):
+		_request_quick_slot(0)
 	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_grenade"):
 		show_interaction_message("Grenade slot empty")
 	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_smoke"):
 		_request_quick_slot(4)
 	elif event is InputEventMouseButton and event.pressed:
-		if _is_fire_click(event):
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			_request_quick_slot(SCROLL_NEXT if event.button_index == MOUSE_BUTTON_WHEEL_UP else SCROLL_PREVIOUS)
+		elif _is_fire_click(event):
 			var settings_menu := get_node_or_null("/root/SettingsMenu")
 			if settings_menu != null and settings_menu.visible:
 				return
@@ -864,6 +895,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and not event.pressed and _is_fire_click(event):
 		_handle_fire_release()
 	elif event.is_action_pressed("reset_position"):
+		if weapon_switch_phase != WeaponSwitch.READY:
+			return
 		if has_drawn_pistol:
 			_pistol.reload()
 		else:
@@ -923,7 +956,11 @@ func _apply_camera_pose(pitch: float) -> void:
 func _is_pistol_drawn() -> bool:
 	if not multiplayer.is_server():
 		return pistol_drawn
-	return is_instance_valid(_pistol) and _pistol.is_active() and not _is_dead and not _safe_carrying and not _hands_occupied and not is_instance_valid(_packing_station) and _cash_reach_time <= 0.0
+	return is_instance_valid(_pistol) and (_pistol.is_active() or weapon_switch_phase == WeaponSwitch.LOWERING) and not _is_dead and not _safe_carrying and not _hands_occupied and not is_instance_valid(_packing_station) and _cash_reach_time <= 0.0
+
+
+func _can_fire_weapon() -> bool:
+	return weapon_switch_phase == WeaponSwitch.READY and _is_pistol_drawn() and is_instance_valid(_pistol)
 
 
 func _is_aiming_pistol() -> bool:
@@ -935,7 +972,9 @@ func _is_fire_click(event: InputEventMouseButton) -> bool:
 
 
 func _handle_captured_fire_press() -> void:
-	if _is_pistol_drawn() and _pistol != null:
+	if weapon_switch_phase != WeaponSwitch.READY:
+		return
+	if _can_fire_weapon():
 		_pistol.pull_trigger()
 	else:
 		_request_throw()
@@ -1314,24 +1353,33 @@ func equip_pistol(weapon: PistolWeapon) -> void:
 func _holster_weapon() -> void:
 	if not is_instance_valid(_pistol):
 		return
-	var state := _pistol.capture_travel_state()
 	pistol_mount.restore_weapon_shadows()
-	_pistol.deactivate()
-	_pistol.restore_travel_state(state)
+	_stop_weapon(_pistol)
 	_pistol.hide()
 	_pistol = null
 
 
-func _draw_weapon(weapon: PistolWeapon, saved: PistolWeapon.TravelState = null) -> void:
-	if weapon == _pistol:
+func _stop_weapon(weapon: PistolWeapon) -> void:
+	if weapon.is_active():
+		var state := weapon.capture_travel_state()
+		weapon.deactivate()
+		weapon.restore_travel_state(state)
+
+
+func _draw_weapon(weapon: PistolWeapon, saved: PistolWeapon.TravelState = null, animate: bool = false) -> void:
+	if weapon == _pistol and weapon.is_active():
 		return
 	_holster_weapon()
+	weapon_switch_phase = WeaponSwitch.RAISING if animate else WeaponSwitch.READY
+	if not animate:
+		_weapon_raise = 1.0
 	pistol_mount.mount_weapon(weapon)
 	weapon.activate(self)
 	if saved != null:
 		weapon.restore_travel_state(saved)
 	_pistol = weapon
 	equipped_weapon_kind = weapon.kind
+	selected_weapon_slot = 1 if weapon.kind == PistolWeapon.Kind.AR15 else 2
 	_update_pistol_presentation(0.0)
 
 
@@ -1349,20 +1397,62 @@ func server_select_quick_slot(slot: int) -> void:
 	if slot == 4:
 		_use_inventory_smoke()
 		return
-	if slot != 1 and slot != 2:
+	if slot == SCROLL_NEXT or slot == SCROLL_PREVIOUS:
+		var step := 1 if slot == SCROLL_NEXT else -1
+		for distance: int in range(1, 4):
+			var candidate := posmod(selected_weapon_slot + step * distance, 3)
+			if candidate == 0 or is_instance_valid(_weapon_in_slot(candidate)):
+				slot = candidate
+				break
+	if slot < 0 or slot > 2 or slot == selected_weapon_slot:
 		return
-	var kind := PistolWeapon.Kind.AR15 if slot == 1 else PistolWeapon.Kind.PISTOL
-	var weapon: PistolWeapon = _owned_weapons.get(kind)
-	if is_instance_valid(weapon):
-		_draw_weapon(weapon, weapon.capture_travel_state())
-	elif _is_local_player:
-		show_interaction_message("Rifle slot empty" if slot == 1 else "Pistol slot empty")
+	if slot != 0 and not is_instance_valid(_weapon_in_slot(slot)):
+		if _is_local_player:
+			show_interaction_message("Rifle slot empty" if slot == 1 else "Pistol slot empty")
+		return
+	selected_weapon_slot = slot
+	if weapon_switch_phase == WeaponSwitch.LOWERING:
+		return # The newest selection is used when the current weapon leaves view.
+	if is_instance_valid(_pistol):
+		# Cancel queued fire and reloading while retaining the old view for the
+		# lowering animation and preserving the completed magazine state.
+		_stop_weapon(_pistol)
+		weapon_switch_phase = WeaponSwitch.LOWERING
+	else:
+		_draw_selected_weapon(true)
 
 
-func capture_travel_weapon() -> PistolWeapon.TravelState:
-	if _is_dead or not is_instance_valid(_pistol) or not _pistol.is_active():
-		return null
-	return _pistol.capture_travel_state()
+func _weapon_in_slot(slot: int) -> PistolWeapon:
+	if slot == 1:
+		return _owned_weapons.get(PistolWeapon.Kind.AR15)
+	if slot == 2:
+		return _owned_weapons.get(PistolWeapon.Kind.PISTOL)
+	return null
+
+
+func _advance_weapon_switch(delta: float) -> void:
+	match weapon_switch_phase:
+		WeaponSwitch.LOWERING:
+			_weapon_raise = move_toward(_weapon_raise, 0.0, delta / WEAPON_LOWER_TIME)
+			if _weapon_raise <= 0.0 and multiplayer.is_server():
+				_draw_selected_weapon(true)
+		WeaponSwitch.RAISING:
+			_weapon_raise = move_toward(_weapon_raise, 1.0, delta / WEAPON_DRAW_TIME)
+			if _weapon_raise >= 1.0 and multiplayer.is_server():
+				weapon_switch_phase = WeaponSwitch.READY
+		WeaponSwitch.READY:
+			_weapon_raise = move_toward(_weapon_raise, 1.0, delta / WEAPON_DRAW_TIME)
+
+
+func _draw_selected_weapon(animate: bool) -> void:
+	var next := _weapon_in_slot(selected_weapon_slot)
+	if is_instance_valid(next):
+		_draw_weapon(next, next.capture_travel_state(), animate)
+	else:
+		_holster_weapon()
+		selected_weapon_slot = 0
+		weapon_switch_phase = WeaponSwitch.READY
+		_update_pistol_presentation(0.0)
 
 
 func restore_travel_weapon(state: PistolWeapon.TravelState, level: Node) -> void:
@@ -1381,19 +1471,16 @@ func restore_travel_weapon(state: PistolWeapon.TravelState, level: Node) -> void
 func capture_travel_inventory() -> Dictionary:
 	var weapons: Array[PistolWeapon.TravelState] = []
 	if not _is_dead:
-		# Restore the last entry as the drawn weapon.
 		for weapon: PistolWeapon in _owned_weapons.values():
-			if weapon != _pistol:
-				weapons.append(weapon.capture_travel_state())
-		var drawn := capture_travel_weapon()
-		if drawn != null:
-			weapons.append(drawn)
-	return {"weapons": weapons, "joints": joint_stock, "cigars": cigar_stock, "preferred": preferred_smoke_kind}
+			weapons.append(weapon.capture_travel_state())
+	return {"weapons": weapons, "slot": selected_weapon_slot, "joints": joint_stock, "cigars": cigar_stock, "preferred": preferred_smoke_kind}
 
 
 func restore_travel_inventory(inventory: Dictionary, level: Node) -> void:
 	for weapon: PistolWeapon.TravelState in inventory.get("weapons", []):
 		restore_travel_weapon(weapon, level)
+	selected_weapon_slot = inventory.get("slot", selected_weapon_slot)
+	_draw_selected_weapon(false)
 	joint_stock = inventory.get("joints", 0)
 	cigar_stock = inventory.get("cigars", 0)
 	preferred_smoke_kind = inventory.get("preferred", 3)
@@ -1405,13 +1492,11 @@ func unequip_pistol(weapon: PistolWeapon) -> void:
 	_owned_weapons.erase(weapon.kind)
 	weapon_inventory_mask &= ~(1 << weapon.kind)
 	weapon.hit_confirmed.disconnect(_on_pistol_hit)
+	if _weapon_in_slot(selected_weapon_slot) == null and selected_weapon_slot != 0:
+		selected_weapon_slot = 0
 	if _pistol == weapon:
 		_holster_weapon()
-		if _owned_weapons.is_empty():
-			_update_pistol_presentation(0.0)
-		else:
-			var next: PistolWeapon = _owned_weapons.values()[0]
-			_draw_weapon(next, next.capture_travel_state())
+		_draw_selected_weapon(false)
 
 
 func _on_pistol_hit(body_part: String) -> void:
@@ -1437,6 +1522,10 @@ func _die() -> void:
 	if _is_dead:
 		return
 	_is_dead = true
+	if multiplayer.is_server():
+		_holster_weapon()
+		selected_weapon_slot = 0
+		weapon_switch_phase = WeaponSwitch.READY
 	_injuries.stop_bleeding()
 	if loot_carrier != null:
 		if loot_carrier.held_loot is PhysicalFurniture:
@@ -1710,6 +1799,9 @@ func restart_for_round(spawn: Transform3D) -> void:
 		weapon.queue_free()
 	_owned_weapons.clear()
 	weapon_inventory_mask = 0
+	selected_weapon_slot = 0
+	weapon_switch_phase = WeaponSwitch.READY
+	_weapon_raise = 1.0
 	_spawn_transform = spawn
 	if multiplayer.is_server():
 		server_reset_to_spawn()

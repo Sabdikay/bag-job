@@ -40,6 +40,9 @@ func _run() -> void:
 		if actor_name in ["officer", "security_guard"]:
 			for slot: int in [1, 2]:
 				player.server_select_quick_slot(slot)
+				# This test drives the view manually to hold the firing pose.
+				player._advance_weapon_switch(1.0)
+				player._advance_weapon_switch(1.0)
 				for aiming: bool in [false, true]:
 					for part: String in ["upper_torso", "lower_torso", "left_arm", "right_leg"]:
 						var surface := _find_surface(controller, part)

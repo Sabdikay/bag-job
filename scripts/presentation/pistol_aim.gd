@@ -237,6 +237,7 @@ func update_pose(delta: float, aiming: bool, following_camera: bool = true, relo
 	_camera_turn = Vector2.ZERO
 
 
+<<<<<<< HEAD
 func get_pullback() -> float:
 	return _pullback
 
@@ -273,6 +274,17 @@ func sample_obstruction() -> void:
 		_obstruction_query.motion = _camera.global_basis * reach * travel
 		var fractions := space.cast_motion(_obstruction_query)
 		_required_pullback = maxf(_required_pullback, travel * (1.0 - fractions[0]))
+=======
+func apply_weapon_draw(raised: float) -> void:
+	if raised >= 1.0:
+		return
+	var tucked := 1.0 - smoothstep(0.0, 1.0, raised)
+	var grip := transform * _grip_pivot
+	var tip_down := Basis(Vector3.RIGHT, deg_to_rad(-28.0) * tucked)
+	var tucked_basis := tip_down * basis
+	var offset := Vector3(0.14, -0.49, 0.10) if _is_rifle else Vector3(0.09, -0.46, 0.14)
+	transform = Transform3D(tucked_basis, grip + offset * tucked - tucked_basis * _grip_pivot)
+>>>>>>> fc9eef2 (feat: implement weapon switching mechanics and quick bar updates; add hand icon for unarmed state)
 
 
 func _frame_weapon(yaw_limit: float) -> void:

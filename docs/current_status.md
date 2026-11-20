@@ -13,6 +13,8 @@ document assumes is present.
 
 - Test Room and Auirel have a lower-left quick bar. Players can carry and
   switch between both weapons, with separate magazines and fire modes.
+  Mouse wheel cycles owned weapons and bare hands. 0 holsters the weapon.
+  Quick slot changes lower and raise the weapon with the hand grips attached.
   Auirel’s street dealer sells joints and cigars for pocket cash, usable via Q.
   Slot 3 is reserved for grenades. See [Quick bar](QUICK_BAR.md).
 

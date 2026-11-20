@@ -2,7 +2,7 @@
 
 Test Room and Auirel show the same horizontal quick bar at the lower left of
 the local player’s view. Owned items have white silhouettes. Amber marks the
-drawn weapon and any lit purchased smoke. Empty slots are dimmed.
+selected slot and any lit purchased smoke. Empty slots are dimmed.
 
 | Key | Item |
 | --- | --- |
@@ -10,10 +10,15 @@ drawn weapon and any lit purchased smoke. Empty slots are dimmed.
 | **2** | Pistol |
 | **3** | Grenades. Reserved until playable grenades are added. |
 | **Q** | Light a purchased joint or cigar. Tap again to move it between hand and mouth, or double-tap to pin it. |
+| **0** | Holster the weapon and go unarmed. |
+| **Mouse wheel** | Cycle through bare hands, the rifle, and the pistol. Skips weapons you do not own. |
 
 Pick up both weapons with E. Each pickup draws the new weapon and holsters the
-previous one. Switching preserves each magazine and fire mode. An unfinished
-reload is canceled when the weapon is holstered.
+previous one. With the quick bar keys or mouse wheel, the outgoing weapon
+lowers before the incoming one rises. The hands follow the weapon grip
+throughout. Fire and reload become available again once the weapon is ready.
+Holstering preserves magazine ammo and fire mode and cancels an unfinished
+reload. The interaction crosshair hides while a weapon is out.
 
 In Auirel, pocket the $100 banknote beside the pistol stand. Aim at the street
 dealer and press E for a $20 joint or Shift+E for a $35 cigar. The prompt lists
@@ -22,7 +27,7 @@ Q lights the latest purchased type first, then uses the other type if that
 stock runs out. Continued taps operate the lit item. The existing F gestures
 remain available through Settings.
 
-Both weapons, their magazine and fire-mode settings, the selected weapon, and
+Both weapons, their magazine and fire-mode settings, the selected slot, and
 unused smoke stock travel with the player between levels. Round restart
 returns the weapons and clears stock. The host owns pickup, selection and
 consumption. Auirel shopping runs in the offline level.
@@ -30,6 +35,7 @@ consumption. Auirel shopping runs in the offline level.
 Run the host and guest versions of `tests/quick_bar_network_smoke.gd` in two
 local Godot processes with `-- --quick-host` and `-- --quick-client`. For a
 packaged co-op check, join a private test session, have the guest collect both
-weapons, switch with 1 and 2, and confirm both players see the weapon change.
-Have the host restart and verify the guest’s slots clear and both stands are
-available again.
+weapons, switch with 1 and 2, and confirm both players see the lowering and
+drawing phases. Press 0 to go unarmed and scroll up to draw the rifle again.
+Have the host restart and verify the guest’s slots clear and both stands
+become available.
