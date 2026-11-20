@@ -418,22 +418,23 @@ func react_to_shot(origin: Vector3) -> void:
 		say("Security, shots outside. Stay back.")
 
 
-func interact(actor: CharacterBody3D, smoke_kind: int = 3) -> bool:
-	var responding := role == &"dealer" and mode == &"offer" and current_action == &"Psst"
-	if not multiplayer.is_server() or mode in [&"dead", &"flee", &"hide"] or persona.is_knocked_out() or (_event_cooldown > 0 and not responding) or not can_see_through_smoke(actor):
-		return false
+func interact(actor: CharacterBody3D) -> bool:
 	if role == &"dealer":
-		if smoke_kind not in [3, 4] or not actor.buy_smoke(smoke_kind, 20 if smoke_kind == 3 else 35):
+		if not actor.open_dealer_shop(self):
 			return false
+		_focus = actor
+		mode = &"offer"
+		_moving = false
+		_remaining = 12.0
+		return true
+	if not multiplayer.is_server() or mode in [&"dead", &"flee", &"hide"] or persona.is_knocked_out() or _event_cooldown > 0 or not can_see_through_smoke(actor):
+		return false
 	_event_cooldown = 8
 	_focus = actor
-	mode = &"offer" if role == &"dealer" else &"greet"
+	mode = &"greet"
 	_moving = false
 	_remaining = 4
 	match role:
-		&"dealer":
-			_play(&"HandOff")
-			say("Here you go.", 4)
 		&"salesman":
 			_play(&"ShowRing")
 			say("Take a look at this one.")
@@ -457,13 +458,41 @@ func interact(actor: CharacterBody3D, smoke_kind: int = 3) -> bool:
 	return true
 
 
+func shop_name() -> String:
+	return "Street Dealer"
+
+
+func shop_offers() -> Array[Dictionary]:
+	return [{"id": 3, "name": "Joint", "price": 20}, {"id": 4, "name": "Cigar", "price": 35}]
+
+
+func can_shop(actor: CharacterBody3D) -> bool:
+	return multiplayer.is_server() and role == &"dealer" and not actor._is_dead \
+		and mode not in [&"dead", &"flee", &"hide"] and not persona.is_knocked_out() \
+		and actor._is_valid_interaction_target(self) and can_see_through_smoke(actor)
+
+
+func buy_shop_item(actor: CharacterBody3D, item: int) -> String:
+	if not can_shop(actor) or item not in [3, 4]:
+		return "Dealer unavailable"
+	var offer := shop_offers()[item - 3]
+	if not actor.buy_smoke(item, int(offer.price)):
+		return "Need $%d in pocket cash" % offer.price
+	_event_cooldown = 8
+	_focus = actor
+	mode = &"offer"
+	_moving = false
+	_remaining = 4
+	_play(&"HandOff")
+	say("Here you go.", 4)
+	return "%s added to Q" % offer.name
+
+
 func get_prompt() -> String:
 	if mode in [&"dead", &"flee", &"hide"] or persona.is_knocked_out():
 		return ""
 	if role == &"dealer":
-		if _event_cooldown > 0 and (mode != &"offer" or current_action != &"Psst"):
-			return "Dealer is busy"
-		return "E  Joint $20    ·    Shift+E  Cigar $35"
+		return "E — Browse Street Dealer"
 	return "E — Talk to " + String(profile.display_name)
 
 

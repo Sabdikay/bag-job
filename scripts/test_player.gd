@@ -16,6 +16,7 @@ signal player_died()
 @export var sprint_animation_speed: float = 1.0
 @export var owner_peer_id: int = 1
 @export var maximum_health: float = 100.0
+@export var starting_pocket_cash: int = 0
 @export_range(1.0, 100.0, 0.5) var furniture_grip_strength: float = 36.0
 
 const STANDING_HEIGHT: float = 1.8
@@ -139,6 +140,10 @@ var _left_foot_target: Node3D
 
 var _hands_occupied: bool = false
 var _cash_reach_time: float = 0.0
+var _auirel_wallet: int = -1
+var _dealer_shop_open: bool = false
+var _dealer_shop_start_pitch: float = 0.0
+var _dealer_shop_target_pitch: float = 0.0
 var pocket_cash: int = 0:
 	set(value):
 		var gained: int = value - pocket_cash
@@ -249,6 +254,7 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	pocket_cash = starting_pocket_cash
 	process_priority = 100
 	_injuries = BulletInjuries.new()
 	_injuries.name = "BulletInjuries"
@@ -401,6 +407,9 @@ func _process(delta: float) -> void:
 	# Camera height must be final before the viewmodel caches world-space
 	# hand IK targets. Updating it afterwards left wrists one frame behind.
 	_update_pistol_presentation(delta)
+	if _dealer_shop_open:
+		_look_pitch = lerpf(_look_pitch, _dealer_shop_target_pitch, 1.0 - exp(-8.0 * delta))
+		_apply_camera_pose(_look_pitch)
 	if grenade_throw_phase != GrenadeThrow.IDLE:
 		_grenade_pose_time += delta
 	_update_hand_ik(furniture, delta)
@@ -913,7 +922,7 @@ func _update_head_visibility() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _is_local_player:
+	if not _is_local_player or _dealer_shop_open:
 		return
 	var world := _network_world()
 	if world != null and world.is_waiting_for_session_choice() and not event.is_action_pressed("ui_cancel"):
@@ -959,7 +968,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_request_reset()
 	elif event.is_action_pressed("interact") and not event.is_echo():
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			_request_interaction(event is InputEventKey and event.shift_pressed)
+			_request_interaction()
 	elif event.is_action_pressed("shoot"):
 		if has_drawn_pistol:
 			_pistol.pull_trigger()
@@ -1061,6 +1070,9 @@ func _physics_process(delta: float) -> void:
 
 
 func _collect_and_submit_input() -> void:
+	if _dealer_shop_open:
+		set_server_input(Vector2.ZERO, false, false, _look_yaw, _look_pitch)
+		return
 	if _restart_input_blocked:
 		if not Input.is_anything_pressed():
 			_restart_input_blocked = false
@@ -1353,17 +1365,17 @@ func _enable_player_shadows() -> void:
 			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
-func _request_interaction(alternate: bool = false) -> void:
+func _request_interaction() -> void:
 	interaction_ray.force_raycast_update()
 	var target: Node3D = interaction_ray.get_collider() as Node3D
 	var network_world: NetworkWorld = _network_world()
 	if network_world != null and _is_network_active():
 		network_world.request_interaction(target)
 		return
-	server_interact(target, alternate)
+	server_interact(target)
 
 
-func server_interact(target: Node3D, alternate: bool = false) -> void:
+func server_interact(target: Node3D) -> void:
 	if not multiplayer.is_server():
 		return
 	if is_instance_valid(_dragged_corpse):
@@ -1387,12 +1399,42 @@ func server_interact(target: Node3D, alternate: bool = false) -> void:
 		if not target is LooseCashPickup:
 			_reach_time = REACH_DURATION
 		interaction_requested.emit(target)
-		if target is ArmsDealerSales:
-			target.interact(self, alternate)
-		elif alternate and target is AuirelAmbientActor and target.role == &"dealer":
-			target.interact(self, 4)
-		else:
-			target.call("interact", self)
+		target.call("interact", self)
+
+
+func open_dealer_shop(vendor: Node3D) -> bool:
+	var shop := get_parent().get_node_or_null("DealerShop") as DealerShop
+	return _is_local_player and shop != null and shop.open_for(self, vendor)
+
+
+func set_dealer_shop_open(open: bool) -> void:
+	_dealer_shop_open = open
+	if open:
+		_dealer_shop_start_pitch = _look_pitch
+		_dealer_shop_target_pitch = _look_pitch
+		if is_instance_valid(_pistol):
+			_pistol.cancel_trigger()
+	else:
+		_look_pitch = _dealer_shop_start_pitch
+		_apply_camera_pose(_look_pitch)
+
+
+func set_dealer_shop_focus(point: Vector3) -> void:
+	var offset := point - camera.global_position
+	_dealer_shop_target_pitch = clampf(atan2(offset.y, Vector2(offset.x, offset.z).length()), -MAX_LOOK_PITCH, MAX_LOOK_PITCH)
+
+
+func owns_weapon(kind: PistolWeapon.Kind) -> bool:
+	return _owned_weapons.has(kind)
+
+
+func buy_weapon(kind: PistolWeapon.Kind, price: int) -> bool:
+	if not multiplayer.is_server() or _is_dead or owns_weapon(kind) or price <= 0 or pocket_cash < price or pistol_mount == null:
+		return false
+	var scene := VIEW_AR15 if kind == PistolWeapon.Kind.AR15 else VIEW_PISTOL
+	equip_pistol(scene.instantiate() as PistolWeapon)
+	pocket_cash -= price
+	return true
 
 
 func equip_pistol(weapon: PistolWeapon) -> void:
@@ -1544,10 +1586,14 @@ func capture_travel_inventory() -> Dictionary:
 		for weapon: PistolWeapon in _owned_weapons.values():
 			weapons.append(weapon.capture_travel_state())
 	return {"weapons": weapons, "slot": selected_weapon_slot, "joints": joint_stock, "cigars": cigar_stock,
-		"preferred": preferred_smoke_kind, "grenades": grenade_stock, "grenade_kind": grenade_kind}
+		"preferred": preferred_smoke_kind, "grenades": grenade_stock, "grenade_kind": grenade_kind,
+		"auirel_wallet": pocket_cash if starting_pocket_cash > 0 else _auirel_wallet}
 
 
 func restore_travel_inventory(inventory: Dictionary, level: Node) -> void:
+	_auirel_wallet = inventory.get("auirel_wallet", -1)
+	if starting_pocket_cash > 0 and _auirel_wallet >= 0:
+		pocket_cash = _auirel_wallet
 	for weapon: PistolWeapon.TravelState in inventory.get("weapons", []):
 		restore_travel_weapon(weapon, level)
 	grenade_stock = inventory.get("grenades", Vector3i.ZERO)

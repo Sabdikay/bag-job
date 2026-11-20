@@ -18,8 +18,10 @@ document assumes is present.
   Auirel’s street dealer sells joints and cigars for pocket cash, usable via Q.
   Slot 3 equips and cycles frag, smoke, and flash grenades. See [Quick bar](QUICK_BAR.md).
 
-- The Arms Dealer hands over grenades for $50 each in Auirel. Test Room offers
-  repeatable free practice stock. Frags deal damage out to 7 m based on distance and
+- Auirel starts with $1,000 in pocket cash and both dealers use E to open a
+  purchase menu. The Arms Dealer shows and hands over $50 grenades and opens
+  his guitar case for a $500 pistol and $1,000 AR-15. Test Room offers repeatable
+  free grenade stock. Frags deal damage out to 7 m based on distance and
   cover, smoke obscures player and NPC sight, and flashes temporarily blind
   players and NPCs based on distance and facing. Frags and flashes can shatter
   exposed glass. See [Grenades](GRENADES.md).

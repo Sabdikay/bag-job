@@ -2,11 +2,11 @@
 
 In Test Room, aim at an item on the west crate near the Arms Dealer and press
 **E** to take it. The rack stays stocked. In Auirel, approach the Arms Dealer
-behind the jewelry store. Aim at him and use **Shift+E** to cycle through frag,
-smoke, and flash, then press **E** to buy the displayed grenade for $50. Stay
-close while he takes it from his coat and hands it over. The sale charges you
-when the item reaches your inventory. The banknote beside the pistol stand
-gives $150.
+behind the jewelry store and press **E** to open his menu. Select frag, smoke,
+or flash and click **Buy** to order a grenade for $50. He opens his coat and
+shows the selected grenade before handing it over. Stay close until the item
+reaches your inventory and the sale charges you. A new Auirel visit starts
+with $1,000, and returning from Test Room restores the balance from that visit.
 
 Press **3** to equip, **3** again to cycle through the types you have, and
 **left click** to throw. Press **0** to return to bare hands. The grenade slot

@@ -34,6 +34,8 @@ func _check_round_trip(kind: PistolWeapon.Kind, initial_ammo: int, return_ammo: 
 
 	await _travel(AUIREL)
 	player = current_scene.get_node("TestPlayer") as CharacterBody3D
+	_check(player.pocket_cash == 1000, "First entry credits $1,000 for Auirel")
+	player.pocket_cash = 430
 	var weapon := _check_loadout(player, kind, initial_ammo, true)
 	var auirel_stand := current_scene.get_node("PistolStand") as PistolPickup
 	_check(auirel_stand.taken == (kind == PistolWeapon.Kind.PISTOL), "Only a matching pickup stand is used")
@@ -42,6 +44,8 @@ func _check_round_trip(kind: PistolWeapon.Kind, initial_ammo: int, return_ammo: 
 
 	await _travel(TEST_ROOM)
 	player = current_scene.get_node("TestPlayer") as CharacterBody3D
+	_check(player.pocket_cash == 0 and player.capture_travel_inventory().auirel_wallet == 430,
+		"Travel carries the Auirel balance separately from Test Room cash")
 	weapon = _check_loadout(player, kind, return_ammo, false)
 	stand = current_scene.get_node(stand_path) as PistolPickup
 	_check(stand.taken and stand.weapon == weapon, "The returning weapon belongs to its Test Room stand")
@@ -51,6 +55,10 @@ func _check_round_trip(kind: PistolWeapon.Kind, initial_ammo: int, return_ammo: 
 	stand = current_scene.get_node(stand_path) as PistolPickup
 	_check(not stand.taken and player.get_node("Camera3D/PistolMount").get_child_count() == 0,
 		"Restart returns the carried weapon to its stand")
+	if kind == PistolWeapon.Kind.PISTOL:
+		await _travel(AUIREL)
+		player = current_scene.get_node("TestPlayer") as CharacterBody3D
+		_check(player.pocket_cash == 430, "Returning to Auirel restores the balance without a second cash grant")
 
 
 func _travel(destination: String) -> void:

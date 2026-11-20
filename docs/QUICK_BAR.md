@@ -22,16 +22,16 @@ three rounds about 120 ms apart per pull when the magazine has enough ammo.
 Holstering preserves magazine ammo and fire mode and cancels an unfinished
 reload. The interaction crosshair hides while a weapon is out.
 
-In Auirel, pocket the $150 banknote beside the pistol stand. Aim at the street
-dealer and press E for a $20 joint or Shift+E for a $35 cigar. The prompt lists
-both prices. A successful handoff spends pocket cash and adds one item to Q.
+Auirel starts with $1,000 in pocket cash. Aim at the Street Dealer and press E
+to open his menu for a $20 joint or $35 cigar. A successful purchase adds one
+item to Q and plays the handoff.
 Q lights the latest purchased type first, then uses the other type if that
 stock runs out. Continued taps operate the lit item. The existing F gestures
 remain available through Settings.
 
-Aim at the Arms Dealer in Auirel’s rear alley and use Shift+E to cycle grenade
-types. E purchases the selected grenade for $50 through a handoff. The Test
-Room rack on the west crate supplies all three for free.
+Press E on the Arms Dealer in Auirel’s rear alley to open his menu. Choose a
+$50 grenade from his coat, or select the $500 pistol or $1,000 AR-15 to open his
+guitar case. The Test Room rack on the west crate supplies grenades for free.
 The grenade slot shows the selected type and how many of that type remain.
 See [Grenades](GRENADES.md) for effects and multiplayer verification.
 

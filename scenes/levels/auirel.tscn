@@ -17,7 +17,7 @@
 [ext_resource type="PackedScene" path="res://scenes/objects/auirel_mirror.tscn" id="14_mirror"]
 
 [ext_resource type="PackedScene" path="res://scenes/levels/auirel_population.tscn" id="9_population"]
-[ext_resource type="PackedScene" path="res://scenes/objects/banknote_single.tscn" id="10_banknote"]
+[ext_resource type="Script" path="res://scripts/ui/dealer_shop.gd" id="10_shop"]
 [ext_resource type="PackedScene" path="res://scenes/characters/arms_dealer.tscn" id="15_arms_dealer"]
 [ext_resource type="Script" path="res://scripts/gameplay/arms_dealer_sales.gd" id="16_dealer_sales"]
 
@@ -180,10 +180,6 @@ position = Vector3(-9.8, 0.544, -4.65)
 [node name="Mesh" parent="PistolStand" index="0"]
 material_override = SubResource("StandMaterial")
 
-[node name="LooseBanknote" parent="." instance=ExtResource("10_banknote")]
-position = Vector3(-9.4, 0.953, -4.59)
-cash_amount = 150
-
 [node name="ArmsDealer" parent="." instance=ExtResource("15_arms_dealer")]
 position = Vector3(-11.9, 0.144, -31.1)
 
@@ -193,6 +189,10 @@ script = ExtResource("16_dealer_sales")
 [node name="TestPlayer" parent="." node_paths=PackedStringArray("interaction_crosshair") instance=ExtResource("5_player")]
 position = Vector3(-4.364, 0.184, -4.95)
 interaction_crosshair = NodePath("../HUD/Crosshair")
+starting_pocket_cash = 1000
+
+[node name="DealerShop" type="CanvasLayer" parent="."]
+script = ExtResource("10_shop")
 
 [node name="Population" parent="." instance=ExtResource("9_population")]
 

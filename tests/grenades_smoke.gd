@@ -166,34 +166,67 @@ func _shop_and_glass() -> void:
 	player.set_process(false)
 	var dealer := level.get_node("ArmsDealer") as ArmsDealerAnimation
 	var dealer_body := dealer.get_node("CollisionBody") as ArmsDealerSales
+	var shop := level.get_node("DealerShop") as DealerShop
+	_check(player.pocket_cash == 1000, "New Auirel session gives $1,000 in pocket cash")
 	_check(not level.has_node("GrenadeStall"), "Auirel uses the dealer instead of a grenade stall")
 	var approach_point := dealer.global_position + Vector3.BACK * 1.6
 	var dealer_chest := dealer.global_position + Vector3.UP * 1.2
 	await _aim_at(player, approach_point, dealer_chest)
 	_check(player.interaction_ray.get_collider() == dealer_body, "The ordinary interaction ray reaches the Arms Dealer")
 	player._request_interaction()
-	_check(dealer.grenade_handoff_time() < 0.0 and player.grenade_count() == 0, "The dealer denies an unfunded purchase before starting the handoff")
+	_check(shop.visible and dealer._clip_name() == "CoatFlash" and shop._offers.size() == 5, "E shows all five offers and the dealer opens his coat")
+	player.pocket_cash = 0
+	await process_frame
+	shop._buy.pressed.emit()
+	_check(shop._buy.disabled and not dealer_body.shop_purchase_pending() and player.grenade_count() == 0, "The menu blocks an unfunded purchase")
 	player.pocket_cash = 150
-	player._request_interaction()
+	await process_frame
+	shop._buy.pressed.emit()
 	await _aim_at(player, approach_point + Vector3.BACK * 3.5, dealer_chest)
-	_check(dealer.grenade_handoff_time() < 0.0 and player.pocket_cash == 150 and player.grenade_count() == 0,
+	_check(not shop.visible and not dealer_body.shop_purchase_pending() and player.pocket_cash == 150 and player.grenade_count() == 0,
 		"Leaving reach cancels the handoff without a charge")
 	await _aim_at(player, approach_point, dealer_chest)
+	player._request_interaction()
 	for kind: int in 3:
-		if kind > 0:
-			player._request_interaction(true)
-		_check(dealer_body.get_prompt().contains("Buy %s $50" % GrenadeModel.LABELS[kind]), "Dealer offers %s when selected" % GrenadeModel.LABELS[kind])
-		player._request_interaction()
-		player._request_interaction()
-		_check(dealer.grenade_handoff_time() >= 0.0 and dealer._handoff_mount.bone_name == &"PropGrenade"
-			and player.grenade_count() == kind and player.pocket_cash == 150 - kind * 50,
-			"Dealer begins the animated handover without collecting cash early")
-		await _frames(116)
+		(shop._list.get_child(kind) as Button).pressed.emit()
+		await process_frame
+		shop._buy.pressed.emit()
+		shop._buy.pressed.emit()
+		_check(dealer_body.shop_purchase_pending() and player.grenade_count() == kind and player.pocket_cash == 150 - kind * 50,
+			"The selected grenade is queued without charging early or duplicating the order")
+		var shown_in_hand := false
+		var offered_in_hand := false
+		for frame: int in 420:
+			await physics_frame
+			shown_in_hand = shown_in_hand or (dealer._clip_name() == "ShowPiece" and dealer._handoff_mount != null)
+			offered_in_hand = offered_in_hand or (dealer._clip_name() == "HandOver" and dealer._handoff_mount != null)
+			if not dealer_body.shop_purchase_pending():
+				break
+		_check(shown_in_hand and offered_in_hand, "Dealer shows %s on his palm before handing it over" % GrenadeModel.LABELS[kind])
 		_check(player.grenade_stock[kind] == 1 and player.pocket_cash == 150 - (kind + 1) * 50,
 			"Taking the offered %s grants one item and charges $50" % GrenadeModel.LABELS[kind])
 		await _frames(87)
 	_check(player.grenade_stock == Vector3i(1, 1, 1) and player.pocket_cash == 0,
 		"The dealer sells all three grenade types for $50 each")
+	player.pocket_cash = 1000
+	(shop._list.get_child(ArmsDealerSales.Item.RIFLE) as Button).pressed.emit()
+	await _frames(190)
+	_check(dealer.case_is_open() and dealer._case_stock.size() == 2 and dealer._case_stock[0].visible and dealer._case_stock[1].visible,
+		"Selecting a firearm opens the guitar case with both models inside")
+	shop._buy.pressed.emit()
+	await _frames(3)
+	_check(player.pocket_cash == 0 and player._pistol is AR15Weapon and not dealer._case_stock[1].visible,
+		"Buying the AR-15 costs $1,000, equips it, and removes the display rifle")
+	player.pocket_cash = 500
+	(shop._list.get_child(ArmsDealerSales.Item.PISTOL) as Button).pressed.emit()
+	await process_frame
+	shop._buy.pressed.emit()
+	await _frames(3)
+	_check(player.pocket_cash == 0 and player.owns_weapon(PistolWeapon.Kind.PISTOL) and player.selected_weapon_slot == 2
+		and shop._buy.disabled and not dealer._case_stock[0].visible,
+		"Buying the pistol costs $500 and blocks duplicate purchases")
+	shop.close_shop()
+	_check(not player._dealer_shop_open and dealer._clip_name() == "PackUp", "Closing the menu gives back player control and packs up the case")
 	var left := level.get_node("FrontDoors/LeftHinge") as AuirelFrontDoorLeaf
 	var right := level.get_node("FrontDoors/RightHinge") as AuirelFrontDoorLeaf
 	var pane := level.get_node("StorefrontWindows/WestOuter") as AuirelBreakableWindow
