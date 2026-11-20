@@ -17,6 +17,8 @@ Pick up both weapons with E. Each pickup draws the new weapon and holsters the
 previous one. With the quick bar keys or mouse wheel, the outgoing weapon
 lowers before the incoming one rises. The hands follow the weapon grip
 throughout. Fire and reload become available again once the weapon is ready.
+With the pistol drawn, **F** toggles **SEMI** and **BURST**. Each burst fires
+three rounds per pull when the magazine has enough ammo.
 Holstering preserves magazine ammo and fire mode and cancels an unfinished
 reload. The interaction crosshair hides while a weapon is out.
 

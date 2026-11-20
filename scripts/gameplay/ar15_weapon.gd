@@ -59,7 +59,7 @@ func capture_travel_state() -> TravelState:
 
 func restore_travel_state(state: TravelState) -> void:
 	ammo = clampi(state.ammo, 0, MAGAZINE_SIZE)
-	automatic = state.automatic
+	automatic = state.alternate_fire
 	_reset_spray()
 	ammo_changed.emit(ammo, MAGAZINE_SIZE)
 
@@ -115,10 +115,10 @@ func get_reload_hand_target() -> Transform3D:
 		_magazine.global_transform * Vector3(-0.045, -0.045, 0.025))
 
 
-func toggle_automatic() -> bool:
+func toggle_fire_mode() -> String:
 	automatic = not automatic
 	_play_cocking()
-	return automatic
+	return "AUTO" if automatic else "SEMI"
 
 
 func _physics_process(delta: float) -> void:

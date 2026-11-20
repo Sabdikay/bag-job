@@ -467,7 +467,7 @@ func _update_pistol_presentation(delta: float) -> void:
 	var was_showing_hands := pistol_mount.visible
 	if not show_hands and was_showing_hands:
 		if _pistol != null:
-			_pistol.release_trigger()
+			_pistol.cancel_trigger()
 		pistol_mount.reset_aim()
 	if not multiplayer.is_server() and not drawn and selected_weapon_slot == 0 and is_instance_valid(_pistol):
 		pistol_mount.restore_weapon_shadows()
@@ -975,12 +975,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_request_taunt()
 		elif has_drawn_pistol:
 			if _pistol.is_active():
-				show_interaction_message("AUTO" if _pistol.toggle_automatic() else "SEMI")
+				show_interaction_message(_pistol.toggle_fire_mode())
 		else:
 			_request_taunt()
 	elif event.is_action_pressed("toggle_fire_mode") and not event.is_echo():
 		if has_drawn_pistol and _pistol.is_active():
-			show_interaction_message("AUTO" if _pistol.toggle_automatic() else "SEMI")
+			show_interaction_message(_pistol.toggle_fire_mode())
 	elif event.is_action_released("taunt") or event.is_action_released("toggle_fire_mode"):
 		if taunt_mode == TauntTriggerMode.HOLD:
 			_request_cancel_taunt()
@@ -1174,7 +1174,7 @@ func _update_cash_packing(delta: float) -> void:
 	if target != null and can_pack_cash(target) and target.work(self, delta):
 		_packing_station = null if target.sealed else target
 		if _pistol != null:
-			_pistol.release_trigger()
+			_pistol.cancel_trigger()
 
 
 func _set_crouching(crouching: bool) -> void:

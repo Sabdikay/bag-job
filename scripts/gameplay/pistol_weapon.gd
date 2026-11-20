@@ -10,12 +10,12 @@ enum Kind { PISTOL, AR15 }
 class TravelState extends RefCounted:
 	var kind: Kind
 	var ammo: int
-	var automatic: bool
+	var alternate_fire: bool
 
 	func _init(weapon_kind: Kind, rounds: int, fire_mode: bool) -> void:
 		kind = weapon_kind
 		ammo = rounds
-		automatic = fire_mode
+		alternate_fire = fire_mode
 
 @onready var motion: WeaponMotionController = $Recoil
 @onready var _grips: Node3D = get_node(grip_root) as Node3D
@@ -48,6 +48,7 @@ var _impact_material: StandardMaterial3D
 var _casing_mesh: CylinderMesh
 var _casing_material: StandardMaterial3D
 var _casing_shape: CylinderShape3D
+var _burst_recoil_hold := 0.0
 
 const EFFECT_COLLISION_MASK := 3 | CarryableLoot.PHYSICS_LAYER
 const MAX_ACTIVE_CASINGS := 8
@@ -56,6 +57,10 @@ const IMPACT_MARK_POOL_SIZE := 24
 const BULLET_TRAVEL_TIME := 0.045
 const CASING_LIFETIME := 12.0
 const RIFLE_MUZZLE_TO_CHAMBER := 0.57
+const BURST_RECOIL_STEP := Vector2(-0.002, 0.015)
+const BURST_RECOIL_LIMIT := BURST_RECOIL_STEP * CartoonPistol.BURST_ROUNDS
+const BURST_RECOIL_HOLD := 0.20
+const BURST_RECOIL_RECOVERY := 0.15
 
 
 func _ready() -> void:
@@ -101,6 +106,7 @@ func deactivate() -> void:
 	_active = false
 	_owner = null
 	motion.reset()
+	_burst_recoil_hold = 0.0
 	if pistol != null:
 		pistol.reset_state()
 	shot_audio.stop()
@@ -113,12 +119,12 @@ func is_active() -> bool:
 
 
 func capture_travel_state() -> TravelState:
-	return TravelState.new(kind, pistol.ammo, pistol.automatic)
+	return TravelState.new(kind, pistol.ammo, pistol.burst_enabled)
 
 
 func restore_travel_state(state: TravelState) -> void:
 	pistol.ammo = clampi(state.ammo, 0, pistol.magazine_size)
-	pistol.automatic = state.automatic
+	pistol.burst_enabled = state.alternate_fire
 	pistol.ammo_changed.emit(pistol.ammo, pistol.magazine_size)
 
 
@@ -170,6 +176,15 @@ func release_trigger() -> void:
 		pistol.release_trigger()
 
 
+func cancel_trigger() -> void:
+	if pistol != null:
+		pistol.cancel_burst()
+		_burst_recoil_hold = 0.0
+		motion.aim_recoil = Vector2.ZERO
+	else:
+		release_trigger()
+
+
 func reload() -> void:
 	if is_active():
 		pistol.reload()
@@ -177,10 +192,18 @@ func reload() -> void:
 			_play_cocking()
 
 
-func toggle_automatic() -> bool:
-	pistol.automatic = not pistol.automatic
+func toggle_fire_mode() -> String:
+	pistol.burst_enabled = not pistol.burst_enabled
 	_play_cocking()
-	return pistol.automatic
+	return "BURST" if pistol.burst_enabled else "SEMI"
+
+
+func _process(delta: float) -> void:
+	if pistol == null or motion.aim_recoil.is_zero_approx():
+		return
+	_burst_recoil_hold = maxf(0.0, _burst_recoil_hold - delta)
+	if _burst_recoil_hold == 0.0:
+		motion.aim_recoil = motion.aim_recoil.move_toward(Vector2.ZERO, BURST_RECOIL_RECOVERY * delta)
 
 
 func get_ballistic_transform(visible_muzzle: Transform3D) -> Transform3D:
@@ -191,6 +214,11 @@ func _on_pistol_shot(visible_muzzle: Transform3D) -> void:
 	if not is_active():
 		return
 	_fire_from_view(visible_muzzle)
+	if pistol.anim.current_animation == &"ShootRapid":
+		# Each round kicks normally and leaves some aim climb for the next round.
+		motion.aim_recoil = (motion.aim_recoil + BURST_RECOIL_STEP).clamp(
+			Vector2(BURST_RECOIL_LIMIT.x, 0.0), Vector2(0.0, BURST_RECOIL_LIMIT.y))
+		_burst_recoil_hold = BURST_RECOIL_HOLD
 
 
 func _fire_from_view(visible_muzzle: Transform3D) -> void:

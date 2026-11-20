@@ -33,11 +33,11 @@ The host shares the drawn state, movement animation, aim and stand availability.
 A guest who picks up the pistol sees the first-person grip and can aim. The
 stand gets its pistol back if the holder leaves the session.
 
-- **Left mouse** — fire, or hold for automatic fire after toggling the mode
+- **Left mouse** — fire one shot in semi or one three-round burst in burst mode
 - **Right mouse** — hold to line up the iron sights with a slight zoom, then
   release to return to free aim
 - **R** — reload with the pistol drawn, otherwise reset
-- **F** — toggle semi-automatic/automatic mode with the pistol drawn
+- **F** — toggle between **SEMI** and **BURST** with the pistol drawn
 
 The host's pistol uses the supplied `Idle`, `Shoot`, `ShootRapid`, `Reload`,
 and `DryFire` clips, muzzle flash and shell ejection. Firing performs
@@ -47,7 +47,10 @@ replication are separate work.
 
 Audio uses the supplied clips in [assets/audio/pistol](../assets/audio/pistol):
 the shot plays on firing, reload starts with the cocking sound and follows with
-the loading sound, and changing semi/automatic mode plays the cocking sound.
+the loading sound, and switching fire modes plays the cocking sound.
+Holding the trigger fires one pistol burst. Each round applies recoil and the
+sights rise across the burst. With fewer than three rounds in the magazine,
+the burst fires the remaining rounds.
 Each shot also shows a short visible tracer and leaves a dark impact mark on
 non-character collision surfaces. The pistol's slide animation cues one
 world-space casing, and the rifle ejects a casing on each shot. Impact marks
@@ -102,9 +105,10 @@ The `Recoil` node exposes these settings in the Inspector.
    click** and watch the front sight and the scene behind it. The weapon should
    rise and move toward you, the scenery should shift less, and the sight
    should settle back to center. Check that the casing clears to the right.
-3. Press **F** for automatic fire. Hold **left click** for a short burst, then
-   release and keep the mouse still. Repeat while releasing and re-entering ADS
-   during the burst. Compare with a burst from the hip.
+3. With the pistol drawn, press **F** until the prompt shows **BURST**. Tap
+   **left click** and watch for three separate kicks and three wall marks.
+   Hold the button for the next burst and confirm it stops after three rounds.
+   Compare aimed and hip fire.
 
 ## Asset provenance
 

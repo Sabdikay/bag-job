@@ -1,5 +1,5 @@
 extends SceneTree
-## Run with: godot --headless --path . --script res://tests/pistol_smoke.gd
+## Run with: godot --headless --fixed-fps 60 --path . --script res://tests/pistol_smoke.gd
 
 const TURN_TEST_RADIANS := 0.075
 
@@ -35,6 +35,7 @@ func _run() -> void:
 	await _check_aim(room)
 	room.queue_free()
 	await process_frame
+	await _check_burst()
 	_finish()
 
 
@@ -238,6 +239,85 @@ func _check_grip(room: Node, player: CharacterBody3D, mount: PistolAim, weapon: 
 	await process_frame
 	_check(mount.visible and hands.visible, "Releasing the safe restores the two-handed pistol grip")
 	_check(mount.get_aim_offset().is_zero_approx(), "Redrawing starts from the neutral aim pose")
+
+
+func _check_burst() -> void:
+	var arena := Node3D.new()
+	root.add_child(arena)
+	current_scene = arena
+	var wall := StaticBody3D.new()
+	wall.position = Vector3(0, 1.5, -6)
+	var collision := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(4.0, 3.0, 0.1)
+	collision.shape = box
+	wall.add_child(collision)
+	arena.add_child(wall)
+	var player := (load("res://scenes/player/test_player.tscn") as PackedScene).instantiate() as CharacterBody3D
+	arena.add_child(player)
+	player.set_physics_process(false)
+	var stand := (load("res://scenes/objects/pistol_stand.tscn") as PackedScene).instantiate() as PistolPickup
+	stand.position.x = 3.0
+	arena.add_child(stand)
+	var weapon := stand.weapon
+	weapon.shot_audio.stream = null
+	weapon.cocking_audio.stream = null
+	await physics_frame
+	stand.interact(player)
+	await process_frame
+
+	var toggle := InputEventAction.new()
+	toggle.action = &"toggle_fire_mode"
+	toggle.pressed = true
+	player._unhandled_input(toggle)
+	_check(player._interaction_message == "BURST" and weapon.pistol.burst_enabled, "The pistol selector displays BURST")
+	var recoil_kicks: Array[float] = []
+	weapon.shot_fired.connect(func(_origin: Vector3) -> void:
+		recoil_kicks.append(weapon.motion._recoil.position.velocity.z)
+	)
+	weapon.pull_trigger()
+	weapon.release_trigger()
+	await create_timer(0.65).timeout
+	_check(weapon.pistol.ammo == 12 and recoil_kicks.size() == 3 and recoil_kicks.min() > 0.0,
+		"A quick tap fires three rounds and applies a recoil impulse on each")
+	var marks: Array[Vector3] = []
+	for mark: MeshInstance3D in weapon._impact_pool:
+		if mark.visible:
+			marks.append(mark.global_position)
+	_check(marks.size() == 3 and marks[0].y + 0.03 < marks[1].y and marks[1].y + 0.03 < marks[2].y,
+		"The three burst rounds make distinct wall marks that climb with recoil")
+	_check(weapon._active_casings.size() == 3, "Three burst rounds eject three casings")
+
+	weapon.pull_trigger()
+	await create_timer(1.0).timeout
+	weapon.pull_trigger()
+	await create_timer(0.25).timeout
+	weapon.release_trigger()
+	_check(weapon.pistol.ammo == 9 and recoil_kicks.size() == 6, "Holding the trigger still fires only one burst")
+	weapon.restore_travel_state(PistolWeapon.TravelState.new(PistolWeapon.Kind.PISTOL, 2, true))
+	weapon.pull_trigger()
+	weapon.release_trigger()
+	await create_timer(0.65).timeout
+	_check(weapon.pistol.ammo == 0 and recoil_kicks.size() == 8, "The last two rounds finish a short burst without a phantom shot")
+
+	weapon.restore_travel_state(PistolWeapon.TravelState.new(PistolWeapon.Kind.PISTOL, 5, true))
+	weapon.pull_trigger()
+	weapon.release_trigger()
+	await create_timer(0.10).timeout
+	player.server_select_quick_slot(0)
+	await create_timer(0.55).timeout
+	_check(weapon.pistol.ammo == 4 and recoil_kicks.size() == 9, "Holstering cancels the remaining burst rounds")
+	player.server_select_quick_slot(2)
+	await create_timer(0.55).timeout
+	_check(weapon.pistol.burst_enabled and weapon.pistol.ammo == 4, "Redrawing preserves the pistol's burst setting and remaining ammo")
+	player._unhandled_input(toggle)
+	_check(player._interaction_message == "SEMI" and not weapon.pistol.burst_enabled, "The next toggle returns to SEMI")
+	weapon.pull_trigger()
+	await create_timer(0.65).timeout
+	weapon.release_trigger()
+	_check(weapon.pistol.ammo == 3 and recoil_kicks.size() == 10, "Semi fires one round for a held trigger")
+	arena.queue_free()
+	await process_frame
 
 
 func _check(condition: bool, message: String) -> void:

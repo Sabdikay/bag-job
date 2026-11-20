@@ -143,7 +143,7 @@ func _run() -> void:
 	rifle.reload()
 	await create_timer(0.85).timeout
 	_check(rifle.ammo == AR15Weapon.MAGAZINE_SIZE, "Reload restores the magazine")
-	_check(rifle.toggle_automatic(), "The fire mode switches to automatic")
+	_check(rifle.toggle_fire_mode() == "AUTO", "The fire mode switches to automatic")
 	var burst_ticks: Array[int] = []
 	var record_shot := func(_ammo: int, _capacity: int) -> void:
 		burst_ticks.append(Engine.get_physics_frames())

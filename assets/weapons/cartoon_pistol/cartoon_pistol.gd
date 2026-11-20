@@ -3,7 +3,7 @@
 ## Put this script on a Node3D and add the imported `cartoon_pistol.glb` as its child
 ## (or use "New Inherited Scene" on the .glb and attach the script to the root).
 ##
-##   pull_trigger() / release_trigger()   -> semi-auto: one shot per pull; automatic: fires while held
+##   pull_trigger() / release_trigger()   -> one shot or one three-round burst per pull
 ##   fire()                               -> one shot (respects ammo, cooldown, reload)
 ##   reload()                             -> plays Reload, refills the magazine at the end
 ##
@@ -21,9 +21,7 @@ signal reload_finished
 signal ammo_changed(ammo: int, magazine_size: int)
 
 @export var magazine_size := 15
-@export var automatic := false
-## Shots per second in automatic mode (the ShootRapid clip is 6/s at speed 1.0).
-@export var auto_rate := 6.0
+@export var burst_enabled := false
 ## Minimum time between semi-auto shots.
 @export var semi_cooldown := 0.16
 ## Play the gun's own kick (muzzle flip). Turn off if your character's arm animation already kicks.
@@ -38,11 +36,13 @@ var shell_eject: Node3D
 var _cooldown := 0.0
 var _held := false
 var _reloading := false
+var _burst_rounds_remaining := 0
 var _muzzle_rest := Transform3D()      # muzzle relative to this node, measured at rest (no kick)
 var _has_rest := false
 
 const SHOT_TIME := {"Shoot": 3.0 / 60.0, "ShootRapid": 2.0 / 60.0}
 const EJECT_TIME := {"Shoot": 6.0 / 60.0, "ShootRapid": 4.0 / 60.0}
+const BURST_ROUNDS := 3
 
 
 func _ready() -> void:
@@ -78,21 +78,35 @@ func _process(delta: float) -> void:
 
 # ------------------------------------------------------------------ public API
 func pull_trigger() -> void:
+	if _held:
+		return
 	_held = true
-	if automatic:
-		_start_auto()
-	else:
+	if not burst_enabled or ammo <= 0:
 		fire()
+	elif not _reloading and _cooldown <= 0.0 and anim.current_animation != &"ShootRapid":
+		_burst_rounds_remaining = BURST_ROUNDS
+		anim.stop()
+		anim.play(&"ShootRapid")
 
 
 func release_trigger() -> void:
 	_held = false
 
 
+func cancel_burst() -> void:
+	release_trigger()
+	_burst_rounds_remaining = 0
+	if anim.current_animation == &"ShootRapid":
+		anim.stop()
+		anim.play(&"Idle")
+
+
 func reset_state() -> void:
 	_held = false
 	_reloading = false
 	_cooldown = 0.0
+	_burst_rounds_remaining = 0
+	burst_enabled = false
 	ammo = magazine_size
 	anim.speed_scale = 1.0
 	anim.stop()
@@ -100,7 +114,7 @@ func reset_state() -> void:
 
 
 func fire() -> bool:
-	if _reloading or _cooldown > 0.0:
+	if _reloading or _cooldown > 0.0 or anim.current_animation == &"ShootRapid":
 		return false
 	if ammo <= 0:
 		anim.speed_scale = 1.0
@@ -121,6 +135,7 @@ func reload() -> void:
 		return
 	_reloading = true
 	_held = false
+	_burst_rounds_remaining = 0
 	anim.speed_scale = 1.0
 	anim.stop()
 	anim.play("Reload")
@@ -131,21 +146,15 @@ func is_reloading() -> bool:
 	return _reloading
 
 
-# ------------------------------------------------------------------ internals
-func _start_auto() -> void:
-	if _reloading:
-		return
-	if ammo <= 0:
-		fire()          # plays DryFire
-		return
-	if anim.current_animation != "ShootRapid":
-		anim.speed_scale = auto_rate / 6.0
-		anim.play("ShootRapid")
-
-
 func _on_shot() -> void:
 	# called by a method track on the flash frame of Shoot / ShootRapid
-	if anim.current_animation == "ShootRapid" and ammo <= 0:
+	if ammo <= 0:
+		return
+	if anim.current_animation == &"ShootRapid":
+		if _burst_rounds_remaining == 0:
+			return
+		_burst_rounds_remaining -= 1
+	elif anim.current_animation != &"Shoot":
 		return
 	ammo -= 1
 	ammo_changed.emit(ammo, magazine_size)
@@ -158,10 +167,9 @@ func _on_eject() -> void:
 
 
 func _on_cycle_end() -> void:
-	# end of one ShootRapid cycle: keep looping only while the trigger is held and there is ammo
-	if anim.current_animation == "ShootRapid" and (not _held or ammo <= 0):
-		anim.speed_scale = 1.0
-		anim.play("Idle")
+	if anim.current_animation == &"ShootRapid" and (_burst_rounds_remaining == 0 or ammo <= 0):
+		_burst_rounds_remaining = 0
+		anim.play(&"Idle")
 
 
 func _on_animation_finished(animation_name: StringName) -> void:

@@ -133,14 +133,14 @@ func _finish_switch() -> void:
 
 
 func _check_loadout(
-	player: CharacterBody3D, kind: PistolWeapon.Kind, rounds: int, automatic: bool
+	player: CharacterBody3D, kind: PistolWeapon.Kind, rounds: int, alternate_fire: bool
 ) -> PistolWeapon:
 	var weapon := player.get_node("Camera3D/PistolMount").get_child(0) as PistolWeapon
 	_check(weapon != null and weapon.is_active(), "Arriving player has an active mounted weapon")
 	if weapon == null:
 		return null
 	var state := weapon.capture_travel_state()
-	_check(state.kind == kind and state.ammo == rounds and state.automatic == automatic,
+	_check(state.kind == kind and state.ammo == rounds and state.alternate_fire == alternate_fire,
 		"Travel preserves weapon type, %d rounds and fire mode" % rounds)
 	return weapon
 
