@@ -179,16 +179,16 @@ func _update_customers(delta: float) -> void:
 	_customer_clock -= delta
 	if not _customer_pair.is_empty():
 		_customer_wait += delta
-		var dealer := _customer_pair[0]
+		var meeting_dealer := _customer_pair[0]
 		var citizen := _customer_pair[1]
-		if dealer.mode == &"wait_social" and citizen.mode == &"wait_social" and dealer.can_see_through_smoke(citizen) and citizen.can_see_through_smoke(dealer):
+		if meeting_dealer.mode == &"wait_social" and citizen.mode == &"wait_social" and meeting_dealer.can_see_through_smoke(citizen) and citizen.can_see_through_smoke(meeting_dealer):
 			customer_count += 1
 			var interested := customer_count % 2 == 0
-			dealer.talk(PackedStringArray(["Psst", "HandOff" if interested else "Idle"]), "Looking for something?")
+			meeting_dealer.talk(PackedStringArray(["Psst", "HandOff" if interested else "Idle"]), "Looking for something?")
 			citizen.talk(PackedStringArray(["Wave", "Idle"]), "Let me see." if interested else "Not today, thanks.")
 			_customer_pair.clear()
 			_customer_clock = 50.0
-		elif _customer_wait > 24.0 or dealer.mode not in [&"meet", &"wait_social"] or citizen.mode not in [&"meet", &"wait_social"]:
+		elif _customer_wait > 24.0 or meeting_dealer.mode not in [&"meet", &"wait_social"] or citizen.mode not in [&"meet", &"wait_social"]:
 			for actor: AuirelAmbientActor in _customer_pair:
 				if actor.mode in [&"meet", &"wait_social"]:
 					actor.cancel_social()

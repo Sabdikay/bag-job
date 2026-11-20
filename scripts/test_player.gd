@@ -618,22 +618,22 @@ func _update_hand_ik(furniture: PhysicalFurniture, delta: float) -> void:
 
 
 func _grenade_wrist_pose() -> Transform3D:
-	var ready := Transform3D(Basis(Vector3.RIGHT, -0.36), Vector3(0.18, -0.035, -0.42))
+	var ready_pose := Transform3D(Basis(Vector3.RIGHT, -0.36), Vector3(0.18, -0.035, -0.42))
 	if grenade_throw_phase == GrenadeThrow.IDLE:
-		return ready
+		return ready_pose
 	var release := Transform3D(Basis.from_euler(Vector3(-1.12, -0.08, 0.21)), Vector3(0.14, 0.08, -0.55))
 	if grenade_throw_phase == GrenadeThrow.WINDUP:
 		var draw := Transform3D(Basis.from_euler(Vector3(0.25, -0.52, 0.66)), Vector3(0.34, 0.16, -0.17))
-		var phase := _grenade_pose_time / GRENADE_WINDUP
-		if phase < 0.62:
-			return ready.interpolate_with(draw, smoothstep(0.0, 0.62, phase))
-		var forward_swing := clampf(inverse_lerp(0.62, 1.0, phase), 0.0, 1.0)
+		var windup_progress := _grenade_pose_time / GRENADE_WINDUP
+		if windup_progress < 0.62:
+			return ready_pose.interpolate_with(draw, smoothstep(0.0, 0.62, windup_progress))
+		var forward_swing := clampf(inverse_lerp(0.62, 1.0, windup_progress), 0.0, 1.0)
 		return draw.interpolate_with(release, forward_swing * forward_swing)
 	var finish := Transform3D(Basis.from_euler(Vector3(-1.45, 0.32, -0.18)), Vector3(0.035, -0.07, -0.49))
-	var phase := _grenade_pose_time / GRENADE_FOLLOW_THROUGH
-	if phase < 0.38:
-		return release.interpolate_with(finish, 1.0 - pow(1.0 - phase / 0.38, 2.0))
-	return finish.interpolate_with(ready, smoothstep(0.38, 1.0, phase))
+	var follow_through_progress := _grenade_pose_time / GRENADE_FOLLOW_THROUGH
+	if follow_through_progress < 0.38:
+		return release.interpolate_with(finish, 1.0 - pow(1.0 - follow_through_progress / 0.38, 2.0))
+	return finish.interpolate_with(ready_pose, smoothstep(0.38, 1.0, follow_through_progress))
 
 
 func _furniture_wrist_pose(grip: Node3D, right_hand: bool) -> Transform3D:
