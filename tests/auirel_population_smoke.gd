@@ -188,6 +188,13 @@ func _check_dealer() -> void:
 	# Isolate these triggers from the continuing officer patrol.
 	var officer := _actor(&"officer")
 	var dealer := _actor(&"dealer")
+	var cash := current_scene.get_node("LooseBanknote") as LooseCashPickup
+	_player.position = cash.global_position + Vector3(0, -0.8, 1.24)
+	_player.camera.look_at(cash.global_position)
+	await physics_frame
+	_player._request_interaction()
+	_check(_player.pocket_cash == 100 and cash.collector_peer_id == 1, "The banknote beside the pistol can fund dealer purchases")
+	_player.pocket_cash = 0
 	officer.set_physics_process(false)
 	officer.position = Vector3(10, 0.15, -2.4)
 	dealer.position = Vector3(-17, 0.15, -2.4)
@@ -200,7 +207,20 @@ func _check_dealer() -> void:
 	_player.interaction_ray.force_raycast_update()
 	_check(_player.interaction_ray.get_collider() == dealer, "Player's interaction ray reaches the dealer's moving body")
 	_player._request_interaction()
+	_check(_player.joint_stock == 0 and dealer.current_action == &"Psst", "An unfunded offer gives no stock")
+	_player.pocket_cash = 55
+	_player._request_interaction()
 	_check(dealer.current_action == &"HandOff", "Responding with E plays the handoff gesture")
+	_check(_player.joint_stock == 1 and _player.pocket_cash == 35, "Joint handoff debits $20 and adds one item")
+	dealer._event_cooldown = 0
+	_player._request_interaction(true)
+	_check(_player.cigar_stock == 1 and _player.pocket_cash == 0, "Shift+E buys a cigar for $35")
+	_player._request_quick_slot(4)
+	_check(_player.cigar_stock == 0 and _player.joint_stock == 1 and _player.inventory_smoking and _player._smoke_kind == 4,
+		"Q lights the latest purchase and spends one cigar")
+	_player._request_quick_slot(4)
+	_check(_player._smoke_state == SmokingVisual.PINNED and _player.joint_stock == 1,
+		"Double-tapping Q pins the current item without spending more stock")
 	_player.position = Vector3(10, 0.15, -3.4)
 	officer.position = Vector3(-13, 0.15, -2.4)
 	await _frames(3)

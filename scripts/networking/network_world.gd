@@ -4,7 +4,7 @@ extends Node3D
 
 const MAX_PLAYERS: int = 4
 const DEVELOPMENT_APP_ID: int = 480
-const PROTOCOL: String = "bag-job-w2-v8"
+const PROTOCOL: String = "bag-job-w2-v9"
 const LOBBY_TYPE_FRIENDS_ONLY: int = 1
 const LOBBY_COMPARISON_EQUAL: int = 0
 const CHAT_ROOM_ENTER_SUCCESS: int = 1
@@ -198,6 +198,13 @@ func request_throw() -> void:
 		_execute_throw(multiplayer.get_unique_id())
 	else:
 		_request_throw.rpc_id(1, round_generation)
+
+
+func request_quick_slot(slot: int) -> void:
+	if multiplayer.is_server():
+		_host_player.server_select_quick_slot(slot)
+	else:
+		_request_quick_slot.rpc_id(1, slot, round_generation)
 
 
 func request_taunt(hand_mode: int = -1, smoke_state: int = 0) -> void:
@@ -481,6 +488,15 @@ func _request_throw(generation: int) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
+func _request_quick_slot(slot: int, generation: int) -> void:
+	if not multiplayer.is_server() or generation != round_generation or _restart_pending:
+		return
+	var player := _peer_players.get(multiplayer.get_remote_sender_id()) as CharacterBody3D
+	if is_instance_valid(player):
+		player.server_select_quick_slot(slot)
+
+
+@rpc("any_peer", "call_remote", "reliable")
 func _request_taunt(hand_mode: int, smoke_state: int, generation: int) -> void:
 	if multiplayer.is_server() and generation == round_generation and not _restart_pending:
 		_execute_taunt(multiplayer.get_remote_sender_id(), hand_mode, smoke_state)
@@ -651,7 +667,9 @@ func _attach_transform_synchronizer(player: CharacterBody3D, _peer_id: int = 1) 
 	for path: NodePath in [
 		NodePath(".:pistol_drawn"), NodePath(".:locomotion_animation"),
 		NodePath(".:equipped_weapon_kind"), NodePath(".:is_crouching"),
-		NodePath(".:pocket_cash"), NodePath(".:furniture_path")
+		NodePath(".:pocket_cash"), NodePath(".:furniture_path"),
+		NodePath(".:weapon_inventory_mask"), NodePath(".:joint_stock"), NodePath(".:cigar_stock"),
+		NodePath(".:preferred_smoke_kind"), NodePath(".:inventory_smoking")
 	]:
 		configuration.add_property(path)
 		configuration.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)

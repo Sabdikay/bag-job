@@ -35,7 +35,8 @@ func _run() -> void:
 	if not pickup.taken:
 		quit(1)
 		return
-	_check(not pistol.interact(player) and not pistol.taken, "A second pickup leaves the equipped rifle and pistol stand intact")
+	_check(pistol.interact(player) and pistol.taken and pickup.taken, "Picking up the pistol retains the rifle")
+	player.server_select_quick_slot(1)
 	_check(rifle.is_active() and rifle.ammo == AR15Weapon.MAGAZINE_SIZE, "The equipped rifle has a full magazine")
 	var animator := player.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	await process_frame

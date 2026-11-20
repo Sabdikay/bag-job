@@ -472,9 +472,9 @@ func travel_between_levels() -> void:
 		var scene := ResourceLoader.load_threaded_get(destination) as PackedScene
 		if scene != null:
 			var player := tree.current_scene.get_node_or_null("TestPlayer")
-			var weapon: PistolWeapon.TravelState
+			var inventory: Dictionary = {}
 			if player != null:
-				weapon = player.call("capture_travel_weapon")
+				inventory = player.call("capture_travel_inventory")
 			error = tree.change_scene_to_packed(scene)
 			if error == OK:
 				await tree.scene_changed
@@ -482,8 +482,8 @@ func travel_between_levels() -> void:
 					await tree.process_frame
 					(tree.current_scene as NetworkWorld).play_offline()
 				var arriving_player := tree.current_scene.get_node_or_null("TestPlayer")
-				if weapon != null and arriving_player != null:
-					arriving_player.call("restore_travel_weapon", weapon, tree.current_scene)
+				if arriving_player != null:
+					arriving_player.call("restore_travel_inventory", inventory, tree.current_scene)
 	tree.paused = was_paused
 	_loading = false
 	_loading_overlay.hide()

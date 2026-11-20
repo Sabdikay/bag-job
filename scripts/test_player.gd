@@ -177,6 +177,12 @@ var _server_jump_was_pressed: bool = false
 var _look_yaw: float = 0.0
 var _look_pitch: float = 0.0
 var _pistol: PistolWeapon
+var _owned_weapons: Dictionary[PistolWeapon.Kind, PistolWeapon] = {}
+var weapon_inventory_mask: int = 0
+var joint_stock: int = 0
+var cigar_stock: int = 0
+var preferred_smoke_kind: int = 3
+var inventory_smoking: bool = false
 var _pistol_hands: PistolHands
 var _body_pistol: BoneAttachment3D
 var _body_pistol_aim: PistolBodyAim
@@ -834,6 +840,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif _is_dead or _restart_input_blocked:
 		return
+	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_rifle"):
+		_request_quick_slot(1)
+	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_pistol"):
+		_request_quick_slot(2)
+	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_grenade"):
+		show_interaction_message("Grenade slot empty")
+	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_smoke"):
+		_request_quick_slot(4)
 	elif event is InputEventMouseButton and event.pressed:
 		if _is_fire_click(event):
 			var settings_menu := get_node_or_null("/root/SettingsMenu")
@@ -852,7 +866,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_request_reset()
 	elif event.is_action_pressed("interact") and not event.is_echo():
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			_request_interaction()
+			_request_interaction(event is InputEventKey and event.shift_pressed)
 	elif event.is_action_pressed("shoot"):
 		if has_drawn_pistol:
 			_pistol.pull_trigger()
@@ -1232,17 +1246,17 @@ func _enable_player_shadows() -> void:
 			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
-func _request_interaction() -> void:
+func _request_interaction(alternate: bool = false) -> void:
 	interaction_ray.force_raycast_update()
 	var target: Node3D = interaction_ray.get_collider() as Node3D
 	var network_world: NetworkWorld = _network_world()
 	if network_world != null and _is_network_active():
 		network_world.request_interaction(target)
 		return
-	server_interact(target)
+	server_interact(target, alternate)
 
 
-func server_interact(target: Node3D) -> void:
+func server_interact(target: Node3D, alternate: bool = false) -> void:
 	if not multiplayer.is_server():
 		return
 	if is_instance_valid(_dragged_corpse):
@@ -1266,23 +1280,72 @@ func server_interact(target: Node3D) -> void:
 		if not target is LooseCashPickup:
 			_reach_time = REACH_DURATION
 		interaction_requested.emit(target)
-		target.call("interact", self)
+		if alternate and target is AuirelAmbientActor and target.role == &"dealer":
+			target.interact(self, 4)
+		else:
+			target.call("interact", self)
 
 
 func equip_pistol(weapon: PistolWeapon) -> void:
-	if not multiplayer.is_server() or not is_instance_valid(weapon):
+	if not multiplayer.is_server() or _is_dead or not is_instance_valid(weapon):
 		return
-	if _pistol != null or pistol_mount == null:
+	if pistol_mount == null or _owned_weapons.has(weapon.kind):
 		return
-	pistol_mount.mount_weapon(weapon)
-	weapon.activate(self)
+	_owned_weapons[weapon.kind] = weapon
+	weapon_inventory_mask |= 1 << weapon.kind
 	weapon.hit_confirmed.connect(_on_pistol_hit)
-	_pistol = weapon
-	equipped_weapon_kind = weapon.kind
-	_update_pistol_presentation(0.0)
+	_draw_weapon(weapon)
 	if weapon.kind == PistolWeapon.Kind.PISTOL:
 		pistol_equipped.emit()
 	show_interaction_message("%s equipped" % weapon.display_name)
+
+
+func _holster_weapon() -> void:
+	if not is_instance_valid(_pistol):
+		return
+	var state := _pistol.capture_travel_state()
+	pistol_mount.restore_weapon_shadows()
+	_pistol.deactivate()
+	_pistol.restore_travel_state(state)
+	_pistol.hide()
+	_pistol = null
+
+
+func _draw_weapon(weapon: PistolWeapon, saved: PistolWeapon.TravelState = null) -> void:
+	if weapon == _pistol:
+		return
+	_holster_weapon()
+	pistol_mount.mount_weapon(weapon)
+	weapon.activate(self)
+	if saved != null:
+		weapon.restore_travel_state(saved)
+	_pistol = weapon
+	equipped_weapon_kind = weapon.kind
+	_update_pistol_presentation(0.0)
+
+
+func _request_quick_slot(slot: int) -> void:
+	var world := _network_world()
+	if world != null and _is_network_active():
+		world.request_quick_slot(slot)
+	else:
+		server_select_quick_slot(slot)
+
+
+func server_select_quick_slot(slot: int) -> void:
+	if not multiplayer.is_server() or _is_dead or _restart_input_blocked:
+		return
+	if slot == 4:
+		_use_inventory_smoke()
+		return
+	if slot != 1 and slot != 2:
+		return
+	var kind := PistolWeapon.Kind.AR15 if slot == 1 else PistolWeapon.Kind.PISTOL
+	var weapon: PistolWeapon = _owned_weapons.get(kind)
+	if is_instance_valid(weapon):
+		_draw_weapon(weapon, weapon.capture_travel_state())
+	elif _is_local_player:
+		show_interaction_message("Rifle slot empty" if slot == 1 else "Pistol slot empty")
 
 
 func capture_travel_weapon() -> PistolWeapon.TravelState:
@@ -1292,25 +1355,52 @@ func capture_travel_weapon() -> PistolWeapon.TravelState:
 
 
 func restore_travel_weapon(state: PistolWeapon.TravelState, level: Node) -> void:
-	if state == null or not multiplayer.is_server() or _pistol != null or pistol_mount == null:
+	if state == null or not multiplayer.is_server() or _owned_weapons.has(state.kind) or pistol_mount == null:
 		return
 	for node: Node in level.find_children("*", "", true, false):
 		var pickup := node as PistolPickup
 		if pickup != null and pickup.weapon.kind == state.kind and pickup.interact(self):
 			break
-	if _pistol == null:
+	if not _owned_weapons.has(state.kind):
 		var weapon_scene := VIEW_AR15 if state.kind == PistolWeapon.Kind.AR15 else VIEW_PISTOL
 		equip_pistol(weapon_scene.instantiate() as PistolWeapon)
 	_pistol.restore_travel_state(state)
 
 
+func capture_travel_inventory() -> Dictionary:
+	var weapons: Array[PistolWeapon.TravelState] = []
+	if not _is_dead:
+		# Restore the last entry as the drawn weapon.
+		for weapon: PistolWeapon in _owned_weapons.values():
+			if weapon != _pistol:
+				weapons.append(weapon.capture_travel_state())
+		var drawn := capture_travel_weapon()
+		if drawn != null:
+			weapons.append(drawn)
+	return {"weapons": weapons, "joints": joint_stock, "cigars": cigar_stock, "preferred": preferred_smoke_kind}
+
+
+func restore_travel_inventory(inventory: Dictionary, level: Node) -> void:
+	for weapon: PistolWeapon.TravelState in inventory.get("weapons", []):
+		restore_travel_weapon(weapon, level)
+	joint_stock = inventory.get("joints", 0)
+	cigar_stock = inventory.get("cigars", 0)
+	preferred_smoke_kind = inventory.get("preferred", 3)
+
+
 func unequip_pistol(weapon: PistolWeapon) -> void:
-	if _pistol != weapon:
+	if _owned_weapons.get(weapon.kind) != weapon:
 		return
+	_owned_weapons.erase(weapon.kind)
+	weapon_inventory_mask &= ~(1 << weapon.kind)
 	weapon.hit_confirmed.disconnect(_on_pistol_hit)
-	pistol_mount.restore_weapon_shadows()
-	_pistol = null
-	_update_pistol_presentation(0.0)
+	if _pistol == weapon:
+		_holster_weapon()
+		if _owned_weapons.is_empty():
+			_update_pistol_presentation(0.0)
+		else:
+			var next: PistolWeapon = _owned_weapons.values()[0]
+			_draw_weapon(next, next.capture_travel_state())
 
 
 func _on_pistol_hit(body_part: String) -> void:
@@ -1387,8 +1477,11 @@ func server_taunt(hand_mode: int = -1, smoke_state: int = 0) -> void:
 	if not multiplayer.is_server():
 		return
 	if hand_mode in [3, 4] and _smoking_session != null:
+		if inventory_smoking and hand_mode != _smoke_kind:
+			inventory_smoking = false
 		_smoking_session.request(hand_mode, smoke_state)
 		return
+	inventory_smoking = false
 	if _smoking_session != null:
 		_smoking_session.clear()
 	if _is_network_active():
@@ -1410,6 +1503,8 @@ func _rpc_play_taunt(hand_mode: int = -1, smoke_state: int = 0, puffs: int = -1,
 
 
 func _publish_smoking_state(kind: int, state: int, puffs: int, puff_serial: int, exhale_serial: int) -> void:
+	if state == SmokingVisual.OFF:
+		inventory_smoking = false
 	if _is_network_active():
 		_rpc_play_taunt.rpc(kind, state, puffs, puff_serial, exhale_serial)
 	else:
@@ -1454,6 +1549,7 @@ func _cancel_taunt() -> void:
 
 
 func _clear_smoking() -> void:
+	inventory_smoking = false
 	if _smoking_session != null:
 		_smoking_session.clear()
 	if _joint_effect != null:
@@ -1462,6 +1558,63 @@ func _clear_smoking() -> void:
 	_last_smoke_tap_ms = -1000
 	if _smoking_visual != null:
 		_smoking_visual.reset()
+
+
+func inventory_smoke_kind() -> int:
+	if inventory_smoking and _smoke_kind in [3, 4]:
+		return _smoke_kind
+	if preferred_smoke_kind == 4:
+		return 4 if cigar_stock > 0 or joint_stock == 0 else 3
+	return 3 if joint_stock > 0 or cigar_stock == 0 else 4
+
+
+func buy_smoke(kind: int, price: int) -> bool:
+	if not multiplayer.is_server() or _is_dead or price <= 0 or kind not in [3, 4]:
+		return false
+	if pocket_cash < price:
+		show_interaction_message("Need $%d in pocket cash" % price)
+		return false
+	pocket_cash -= price
+	if kind == 3:
+		joint_stock += 1
+	else:
+		cigar_stock += 1
+	preferred_smoke_kind = kind
+	show_interaction_message("%s added to Q · −$%d" % ["Joint" if kind == 3 else "Cigar", price])
+	return true
+
+
+func _use_inventory_smoke() -> void:
+	if _smoking_session == null or _hands_occupied or _safe_carrying or _held_furniture() != null:
+		return
+	var kind := inventory_smoke_kind()
+	if not inventory_smoking:
+		if (joint_stock if kind == 3 else cigar_stock) <= 0:
+			if _is_local_player:
+				show_interaction_message("Smoking slot empty")
+			return
+		if kind == 3:
+			joint_stock -= 1
+		else:
+			cigar_stock -= 1
+		# Finish any cosmetic F gesture before starting a purchased item.
+		if _smoke_state != SmokingVisual.OFF:
+			_smoking_session.request(_smoke_kind, SmokingVisual.OFF)
+		_last_smoke_tap_ms = -1000
+		inventory_smoking = true
+	_smoking_session.request(kind, _next_smoke_pose(kind))
+
+
+func _next_smoke_pose(kind: int) -> int:
+	var now := Time.get_ticks_msec()
+	var next_pose := SmokingVisual.MOUTH
+	if _smoke_kind == kind:
+		if _smoke_state == SmokingVisual.MOUTH and now - _last_smoke_tap_ms <= 320:
+			next_pose = SmokingVisual.PINNED
+		elif _smoke_state in [SmokingVisual.MOUTH, SmokingVisual.PINNED]:
+			next_pose = SmokingVisual.HAND
+	_last_smoke_tap_ms = now
+	return next_pose
 
 
 func _request_taunt() -> void:
@@ -1474,12 +1627,7 @@ func _request_taunt() -> void:
 			taunt_hand = hand_mode as TauntHand
 	var smoke_state: int = SmokingVisual.OFF
 	if hand_mode >= 3:
-		var now := Time.get_ticks_msec()
-		if _smoke_kind == hand_mode and _smoke_state == SmokingVisual.MOUTH and now - _last_smoke_tap_ms <= 320:
-			smoke_state = SmokingVisual.PINNED
-		else:
-			smoke_state = SmokingVisual.HAND if _smoke_kind == hand_mode and (_smoke_state == SmokingVisual.MOUTH or _smoke_state == SmokingVisual.PINNED) else SmokingVisual.MOUTH
-		_last_smoke_tap_ms = now
+		smoke_state = _next_smoke_pose(hand_mode)
 	var network_world: NetworkWorld = _network_world()
 	if network_world != null and _is_network_active():
 		_start_taunt(hand_mode, smoke_state) # Predict pose; only the host consumes.
@@ -1527,6 +1675,9 @@ func restart_for_round(spawn: Transform3D) -> void:
 		_death_tween.kill()
 	_is_dead = false
 	pocket_cash = 0
+	joint_stock = 0
+	cigar_stock = 0
+	preferred_smoke_kind = 3
 	_cash_reach_time = 0.0
 	_health = maximum_health
 	health_changed.emit(_health, maximum_health)
@@ -1543,6 +1694,11 @@ func restart_for_round(spawn: Transform3D) -> void:
 		if not multiplayer.is_server():
 			_pistol.queue_free()
 		_pistol = null
+	for weapon: PistolWeapon in _owned_weapons.values():
+		weapon.clear_round_effects()
+		weapon.queue_free()
+	_owned_weapons.clear()
+	weapon_inventory_mask = 0
 	_spawn_transform = spawn
 	if multiplayer.is_server():
 		server_reset_to_spawn()

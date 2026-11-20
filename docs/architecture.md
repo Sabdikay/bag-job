@@ -56,8 +56,9 @@ The full Auirel walkthrough is a separate offline scene at
 `scenes/levels/auirel.tscn`. Choose **Auirel · Прогулка** in the startup menu
 or **Esc → Игра и Звук → Перейти в Auirel** while playing Test Room.
 The settings overlay loads the destination asynchronously and
-offers a return trip. Equipped weapons, magazine ammo and fire mode carry
-over in both directions. Both entrances start closed. Aim at a leaf and press E
+offers a return trip. Both quick-bar weapons, their magazine ammo and fire
+modes, and unused smoke stock carry over in both directions. Both entrances
+start closed. Aim at a leaf and press E
 to open or close it. A shot can shatter the glass in either front leaf. The
 brass frames stay solid and still swing. Aim at a storefront pane or display
 case and press E or shoot to break its glass. Aim at a revealed ring tray and

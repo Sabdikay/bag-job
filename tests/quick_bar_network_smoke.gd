@@ -1,0 +1,73 @@
+extends SceneTree
+## Run in two processes with -- --quick-host and -- --quick-client.
+
+const PORT := 17954
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var host := "--quick-host" in OS.get_cmdline_user_args()
+	change_scene_to_file("res://scenes/greybox_test_room.tscn")
+	await scene_changed
+	await process_frame
+	var world := current_scene as NetworkWorld
+	var result := world.host_enet(PORT) if host else world.join_enet("127.0.0.1", PORT)
+	if result != OK:
+		_finish(false, "ENet failed to start")
+		return
+	print("Quick bar ENet ready")
+	var stage := 0
+	var deadline := Time.get_ticks_msec() + 20000
+	while Time.get_ticks_msec() < deadline:
+		var guest: CharacterBody3D
+		for actor: CharacterBody3D in world._peer_players.values():
+			if actor.owner_peer_id != 1:
+				guest = actor
+		if guest != null:
+			if host and stage == 0:
+				var pistol := world.get_node("Props/PistolStand") as PistolPickup
+				var rifle := world.get_node("Props/MiddleDisplay/AR15Pickup") as PistolPickup
+				if not pistol.interact(guest) or not rifle.interact(guest):
+					_finish(false, "Host could not grant both pickups to guest")
+					return
+				guest.pocket_cash = 20
+				guest.buy_smoke(3, 20)
+				stage = 1
+			elif not host and stage == 0 and guest.weapon_inventory_mask == 3 and guest.joint_stock == 1 and guest._pistol is AR15Weapon:
+				guest._request_quick_slot(2)
+				stage = 1
+			elif not host and stage == 1 and is_instance_valid(guest._pistol) and guest._pistol.kind == PistolWeapon.Kind.PISTOL:
+				guest._request_quick_slot(4)
+				stage = 2
+			elif host and stage == 1 and guest.inventory_smoking:
+				if guest._pistol.kind != PistolWeapon.Kind.PISTOL or guest.joint_stock != 0:
+					_finish(false, "Host did not validate guest selection and consumption")
+					return
+				stage = 2
+			elif not host and stage == 2 and guest.joint_stock == 0 and guest._smoke_state == SmokingVisual.MOUTH:
+				guest._request_quick_slot(1)
+				stage = 3
+			elif host and stage == 2 and guest.equipped_weapon_kind == PistolWeapon.Kind.AR15:
+				if not world.restart_round():
+					_finish(false, "Host could not restart")
+					return
+				stage = 3
+			elif stage == 3 and world.round_generation == 1:
+				var cleared: bool = guest.weapon_inventory_mask == 0 and guest.joint_stock == 0 and guest._pistol == null
+				if host:
+					await create_timer(1.0).timeout
+				world.leave_session(false)
+				world.queue_free()
+				await process_frame
+				_finish(cleared, "Guest quick slots, switching, smoking and restart")
+				return
+		await create_timer(0.016).timeout
+	_finish(false, "Quick bar network scenario timed out at stage %d" % stage)
+
+
+func _finish(passed: bool, message: String) -> void:
+	print("Quick bar network smoke: %s — %s" % ["PASS" if passed else "FAIL", message])
+	quit(0 if passed else 1)

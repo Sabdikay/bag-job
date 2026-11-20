@@ -11,6 +11,11 @@ document assumes is present.
 
 ## Working now
 
+- Test Room and Auirel have a lower-left quick bar. Players can carry and
+  switch between both weapons, with separate magazines and fire modes.
+  Auirel’s street dealer sells joints and cigars for pocket cash, usable via Q.
+  Slot 3 is reserved for grenades. See [Quick bar](QUICK_BAR.md).
+
 - Arms Dealer is in Test Room's southwest aisle at `(-7, 0, 8)` with all
   17 imported animations selectable through E in a deliberate preview order.
   SetUpShop settles into ShopIdle with the case open; PackUp restores Idle.

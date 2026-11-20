@@ -400,10 +400,13 @@ func react_to_shot(origin: Vector3) -> void:
 		say("Security, shots outside. Stay back.")
 
 
-func interact(actor: CharacterBody3D) -> bool:
+func interact(actor: CharacterBody3D, smoke_kind: int = 3) -> bool:
 	var responding := role == &"dealer" and mode == &"offer" and current_action == &"Psst"
 	if not multiplayer.is_server() or mode in [&"dead", &"flee", &"hide"] or persona.is_knocked_out() or (_event_cooldown > 0 and not responding):
 		return false
+	if role == &"dealer":
+		if smoke_kind not in [3, 4] or not actor.buy_smoke(smoke_kind, 20 if smoke_kind == 3 else 35):
+			return false
 	_event_cooldown = 8
 	_focus = actor
 	mode = &"offer" if role == &"dealer" else &"greet"
@@ -412,7 +415,7 @@ func interact(actor: CharacterBody3D) -> bool:
 	match role:
 		&"dealer":
 			_play(&"HandOff")
-			say("Psst. Looking for something?", 4)
+			say("Here you go.", 4)
 		&"salesman":
 			_play(&"ShowRing")
 			say("Take a look at this one.")
@@ -437,7 +440,13 @@ func interact(actor: CharacterBody3D) -> bool:
 
 
 func get_prompt() -> String:
-	return "" if mode in [&"dead", &"flee", &"hide"] else "E — Talk to " + String(profile.display_name)
+	if mode in [&"dead", &"flee", &"hide"] or persona.is_knocked_out():
+		return ""
+	if role == &"dealer":
+		if _event_cooldown > 0 and (mode != &"offer" or current_action != &"Psst"):
+			return "Dealer is busy"
+		return "E  Joint $20    ·    Shift+E  Cigar $35"
+	return "E — Talk to " + String(profile.display_name)
 
 
 func uses_public_routes() -> bool:

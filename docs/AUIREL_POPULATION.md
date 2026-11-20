@@ -24,7 +24,8 @@ Routine markers select contextual clips instead of cycling every clip on a
 timer. One-shot gestures can settle back to Idle before the next duty.
 Staff conversations use paired rendezvous points, facing, alternating gestures
 and short overhead text. These lines have no voice audio. Dealer offers and
-handoffs are ambient presentation; they do not buy, sell or grant inventory.
+handoffs with other NPCs are ambient presentation. Player handoffs sell joints
+and cigars for pocket cash and add them to Q. See [Quick bar](QUICK_BAR.md).
 
 All nine NPCs now open and close their mouths while their dialogue is showing,
 including greetings, staff conversations, dealer offers and security lines.

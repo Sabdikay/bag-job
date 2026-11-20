@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://scenes/objects/auirel_breakable_window.tscn" id="8_window"]
 
 [ext_resource type="PackedScene" path="res://scenes/levels/auirel_population.tscn" id="9_population"]
+[ext_resource type="PackedScene" path="res://scenes/objects/banknote_single.tscn" id="10_banknote"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial"]
 sky_top_color = Color(0.36, 0.51, 0.7, 1)
@@ -102,6 +103,9 @@ position = Vector3(-5.04, 0.544, -3.096)
 
 [node name="Mesh" parent="PistolStand" index="0"]
 material_override = SubResource("StandMaterial")
+
+[node name="LooseBanknote" parent="." instance=ExtResource("10_banknote")]
+position = Vector3(-4.64, 0.953, -3.03)
 
 [node name="TestPlayer" parent="." node_paths=PackedStringArray("interaction_crosshair") instance=ExtResource("5_player")]
 position = Vector3(-0.564, 0.184, -2.616)
