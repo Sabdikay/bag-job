@@ -168,6 +168,9 @@ document assumes is present.
   replicated total and no physical carry pose. They remain unsecured and
   return on death/disconnect. Money bags have opt-in contact stabilization;
   see `LOOSE_CASH.md` for the rationale and stress checks.
+- The Test Room's Lucky Sevens cabinet accepts whole-dollar pocket cash
+  wagers. The host draws the three reel stops and credits the published
+  payout when they settle. See [Lucky Sevens](SLOT_MACHINE.md).
 - Pistol and AR-15 shots exclude their owner from fitted skin queries as well
   as physics rays, preventing self-damage when firing down at nearby corpses.
 - Player and all NPC personas have bounded bullet wound/bleeding effects. Neck

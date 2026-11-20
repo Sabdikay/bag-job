@@ -91,7 +91,7 @@ func open_for(buyer: CharacterBody3D, vendor: Node3D) -> bool:
 		_list.add_child(row)
 	_previous_mouse_mode = Input.mouse_mode
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_buyer.set_dealer_shop_open(true)
+	_buyer.set_interaction_menu_open(true)
 	show()
 	_select(0)
 	return true
@@ -104,7 +104,7 @@ func close_shop() -> void:
 	if is_instance_valid(_vendor) and _vendor.has_method("close_shop_preview"):
 		_vendor.close_shop_preview()
 	if is_instance_valid(_buyer):
-		_buyer.set_dealer_shop_open(false)
+		_buyer.set_interaction_menu_open(false)
 	_buyer = null
 	_vendor = null
 	Input.mouse_mode = _previous_mouse_mode
@@ -137,7 +137,7 @@ func _select(index: int) -> void:
 	if _vendor.has_method("preview_shop_item"):
 		var item_id := int(_offers[index].id)
 		_vendor.preview_shop_item(item_id)
-		_buyer.set_dealer_shop_focus(_vendor.shop_focus(item_id))
+		_buyer.set_interaction_menu_focus(_vendor.shop_focus(item_id))
 	_refresh()
 
 
@@ -164,6 +164,6 @@ func _refresh() -> void:
 		_buy.text = "Need $%d more" % shortfall
 	if _vendor is ArmsDealerSales:
 		_status.text = _vendor.shop_feedback
-		_buyer.set_dealer_shop_focus(_vendor.shop_focus(int(item.id)))
+		_buyer.set_interaction_menu_focus(_vendor.shop_focus(int(item.id)))
 	for row: Button in _list.get_children():
 		row.disabled = pending

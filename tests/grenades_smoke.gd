@@ -233,7 +233,7 @@ func _shop_and_glass() -> void:
 		and shop._buy.disabled and not dealer._case_stock[0].visible,
 		"Buying the pistol costs $500 and blocks duplicate purchases")
 	shop.close_shop()
-	_check(not player._dealer_shop_open and dealer._clip_name() == "PackUp", "Closing the menu gives back player control and packs up the case")
+	_check(not player._interaction_menu_open and dealer._clip_name() == "PackUp", "Closing the menu gives back player control and packs up the case")
 	var left := level.get_node("FrontDoors/LeftHinge") as AuirelFrontDoorLeaf
 	var right := level.get_node("FrontDoors/RightHinge") as AuirelFrontDoorLeaf
 	var pane := level.get_node("StorefrontWindows/WestOuter") as AuirelBreakableWindow

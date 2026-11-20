@@ -37,6 +37,8 @@
 
 [ext_resource type="PackedScene" path="res://scenes/characters/arms_dealer.tscn" id="cast_arms_dealer"]
 [ext_resource type="Script" path="res://scripts/gameplay/grenade_supply.gd" id="grenade_supply"]
+[ext_resource type="PackedScene" path="res://scenes/objects/slot_machine.tscn" id="slot_machine"]
+[ext_resource type="Script" path="res://scripts/ui/slot_machine_menu.gd" id="slot_menu"]
 
 [sub_resource type="BoxMesh" id="GuardDoorMesh"]
 size = Vector3(0.4, 3.6, 5.9)
@@ -672,6 +674,10 @@ mesh = SubResource("Mesh_22")
 
 [node name="Furniture" parent="Props" instance=ExtResource("17_furniture")]
 
+[node name="SlotMachine" parent="Props" instance=ExtResource("slot_machine")]
+position = Vector3(7.2, 0, 9.56)
+rotation_degrees = Vector3(0, 180, 0)
+
 [node name="GuardRoom" parent="Props" instance=ExtResource("17_guards")]
 position = Vector3(24.2, 0, 0)
 embedded = true
@@ -923,6 +929,9 @@ size = 32.0
 far = 150.0
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=819227850]
+
+[node name="SlotMachineMenu" type="CanvasLayer" parent="."]
+script = ExtResource("slot_menu")
 
 [node name="ConnectionMenu" parent="." instance=ExtResource("10_menu")]
 show_auirel = true

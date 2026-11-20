@@ -141,9 +141,9 @@ var _left_foot_target: Node3D
 var _hands_occupied: bool = false
 var _cash_reach_time: float = 0.0
 var _auirel_wallet: int = -1
-var _dealer_shop_open: bool = false
-var _dealer_shop_start_pitch: float = 0.0
-var _dealer_shop_target_pitch: float = 0.0
+var _interaction_menu_open: bool = false
+var _interaction_menu_start_pitch: float = 0.0
+var _interaction_menu_target_pitch: float = 0.0
 var pocket_cash: int = 0:
 	set(value):
 		var gained: int = value - pocket_cash
@@ -411,8 +411,8 @@ func _process(delta: float) -> void:
 	# Camera height must be final before the viewmodel caches world-space
 	# hand IK targets. Updating it afterwards left wrists one frame behind.
 	_update_pistol_presentation(delta)
-	if _dealer_shop_open:
-		_look_pitch = lerpf(_look_pitch, _dealer_shop_target_pitch, 1.0 - exp(-8.0 * delta))
+	if _interaction_menu_open:
+		_look_pitch = lerpf(_look_pitch, _interaction_menu_target_pitch, 1.0 - exp(-8.0 * delta))
 		_apply_camera_pose(_look_pitch)
 	if grenade_throw_phase != GrenadeThrow.IDLE:
 		_grenade_pose_time += delta
@@ -935,7 +935,7 @@ func _update_head_visibility() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _is_local_player or _dealer_shop_open:
+	if not _is_local_player or _interaction_menu_open:
 		return
 	var world := _network_world()
 	if world != null and world.is_waiting_for_session_choice() and not event.is_action_pressed("ui_cancel"):
@@ -1091,19 +1091,15 @@ func _physics_process(delta: float) -> void:
 
 
 func _collect_and_submit_input() -> void:
-	if _dealer_shop_open:
-		set_server_input(Vector2.ZERO, false, false, _look_yaw, _look_pitch)
-		return
-	if _restart_input_blocked:
-		if not Input.is_anything_pressed():
-			_restart_input_blocked = false
+	var network_world := _network_world()
+	if _restart_input_blocked and not Input.is_anything_pressed():
+		_restart_input_blocked = false
+	if _interaction_menu_open or _restart_input_blocked:
+		if network_world != null and _is_network_active():
+			network_world.submit_player_input(Vector2.ZERO, false, false, _look_yaw, _look_pitch)
 		else:
-			var world := _network_world()
-			if world != null and _is_network_active():
-				world.submit_player_input(Vector2.ZERO, false, false, _look_yaw, _look_pitch)
-			else:
-				set_server_input(Vector2.ZERO, false, false, _look_yaw, _look_pitch)
-			return
+			set_server_input(Vector2.ZERO, false, false, _look_yaw, _look_pitch)
+		return
 	var movement: Vector2 = Vector2.ZERO
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		movement = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -1111,7 +1107,6 @@ func _collect_and_submit_input() -> void:
 	var pullback := pistol_mount.get_pullback() if pistol_mount != null and _is_pistol_drawn() else 0.0
 	var crouching: bool = Input.is_action_pressed("crouch")
 	var interacting: bool = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed("interact")
-	var network_world: NetworkWorld = _network_world()
 	if network_world != null and _is_network_active():
 		network_world.submit_player_input(
 			movement, Input.is_action_pressed("sprint"), Input.is_action_pressed("jump"),
@@ -1428,21 +1423,23 @@ func open_dealer_shop(vendor: Node3D) -> bool:
 	return _is_local_player and shop != null and shop.open_for(self, vendor)
 
 
-func set_dealer_shop_open(open: bool) -> void:
-	_dealer_shop_open = open
+func set_interaction_menu_open(open: bool) -> void:
+	if _interaction_menu_open == open:
+		return
+	_interaction_menu_open = open
 	if open:
-		_dealer_shop_start_pitch = _look_pitch
-		_dealer_shop_target_pitch = _look_pitch
+		_interaction_menu_start_pitch = _look_pitch
+		_interaction_menu_target_pitch = _look_pitch
 		if is_instance_valid(_pistol):
 			_pistol.cancel_trigger()
 	else:
-		_look_pitch = _dealer_shop_start_pitch
+		_look_pitch = _interaction_menu_start_pitch
 		_apply_camera_pose(_look_pitch)
 
 
-func set_dealer_shop_focus(point: Vector3) -> void:
+func set_interaction_menu_focus(point: Vector3) -> void:
 	var offset := point - camera.global_position
-	_dealer_shop_target_pitch = clampf(atan2(offset.y, Vector2(offset.x, offset.z).length()), -MAX_LOOK_PITCH, MAX_LOOK_PITCH)
+	_interaction_menu_target_pitch = clampf(atan2(offset.y, Vector2(offset.x, offset.z).length()), -MAX_LOOK_PITCH, MAX_LOOK_PITCH)
 
 
 func owns_weapon(kind: PistolWeapon.Kind) -> bool:
@@ -2054,6 +2051,7 @@ func reset_to_spawn() -> void:
 
 
 func restart_for_round(spawn: Transform3D) -> void:
+	set_interaction_menu_open(false)
 	_injuries.clear()
 	_damage_feedback.clear()
 	_handle_fire_release()
