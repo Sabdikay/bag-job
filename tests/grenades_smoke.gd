@@ -1,0 +1,185 @@
+extends SceneTree
+## --headless --fixed-fps 60 --path . --script res://tests/grenades_smoke.gd
+
+var _failures := 0
+var _serial := 50
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	await _practice()
+	await _effects()
+	await _shop_and_glass()
+	print("Grenade smoke check: %d failures" % _failures)
+	quit(0 if _failures == 0 else 1)
+
+
+func _practice() -> void:
+	change_scene_to_file("res://scenes/greybox_test_room.tscn")
+	await scene_changed
+	var room := current_scene as NetworkWorld
+	room.play_offline()
+	var player := room.get_node("TestPlayer") as CharacterBody3D
+	player.set_physics_process(false)
+	player.set_process(false)
+	var rack := room.get_node("Props/WestCrate/GrenadePracticeRack")
+	for kind: int in 3:
+		var offer := rack.get_child(kind) as Area3D
+		await _aim_at(player, offer.global_position + Vector3(0, -1.40, 1.0), offer.global_position)
+		player._request_interaction()
+	var frag := rack.get_child(0) as Area3D
+	await _aim_at(player, frag.global_position + Vector3(0, -1.40, 1.0), frag.global_position)
+	player._request_interaction()
+	_check(player.grenade_stock == Vector3i(2, 1, 1) and player.pocket_cash == 0, "Practice rack replenishes all types for free")
+	player.server_select_quick_slot(3)
+	_check(player.selected_weapon_slot == 3 and player.grenade_kind == GrenadeModel.Kind.FRAG, "3 selects the first stocked throwable")
+	player.server_select_quick_slot(3)
+	_check(player.grenade_kind == GrenadeModel.Kind.SMOKE, "Pressing 3 again cycles into smoke")
+	player.server_select_quick_slot(3)
+	_check(player.grenade_kind == GrenadeModel.Kind.FLASH, "Pressing 3 again cycles into flash")
+	player._handle_captured_fire_press()
+	_check(player.grenade_throwing and player.grenade_stock.z == 1, "Left click winds up with the selected grenade in hand")
+	player._advance_grenade_throw(0.3)
+	var projectile := room.get_node_or_null("Props/Grenade_1") as GameGrenade
+	_check(is_instance_valid(projectile) and player.grenade_stock == Vector3i(2, 1, 0), "Release consumes exactly one grenade")
+	if projectile != null:
+		var origin := projectile.global_position
+		await _frames(12)
+		_check(projectile.global_position.distance_to(origin) > 0.5, "The released grenade follows a physical arc")
+	_check(room.restart_round(), "Round restart is available during the fuse")
+	await _frames(3)
+	_check(player.grenade_count() == 0 and not is_instance_valid(projectile), "Restart clears stock and pending grenades")
+
+
+func _effects() -> void:
+	var world := Node3D.new()
+	var previous := current_scene
+	root.add_child(world)
+	current_scene = world
+	previous.free()
+	var player := (load("res://scenes/player/test_player.tscn") as PackedScene).instantiate() as CharacterBody3D
+	world.add_child(player)
+	player.set_physics_process(false)
+	player.set_process(false)
+	var officer := _add_officer(world, Vector3(0, 0, -3.0))
+	var protected_actor := _add_officer(world, Vector3(2.5, 0, 0))
+	_add_wall(world, Vector3(1.0, 0.85, 0))
+	await _frames(3)
+	var center := Vector3.UP * 0.20
+	_burst(world, GrenadeModel.Kind.FRAG, center)
+	_check(player._is_dead and player._health == 0, "Frag deals 100 HP at the player's feet")
+	_check(officer.get_health() > 0 and officer.get_health() < 100, "Frag deals partial damage farther away")
+	_check(is_equal_approx(protected_actor.get_health(), 100), "A solid wall shields an NPC from blast damage")
+	player.restart_for_round(Transform3D.IDENTITY)
+	player.position = Vector3(0, 0, 4.0)
+	player.camera.look_at(Vector3(0, 1.3, 2.2))
+	await _frames(2)
+	_burst(world, GrenadeModel.Kind.FLASH, Vector3(0, 1.3, 2.2))
+	var direct: float = player._grenade_screen._flash.color.a
+	_check(direct > 0.94, "Looking directly at a nearby flash causes a full screen flash")
+	player._grenade_screen.clear()
+	player.camera.look_at(Vector3(0, 1.3, 6.0))
+	_burst(world, GrenadeModel.Kind.FLASH, Vector3(0, 1.3, 2.2))
+	_check(player._grenade_screen._flash.color.a < direct * 0.4, "Looking away sharply reduces the flash")
+	_check(officer.is_flash_blind() and not protected_actor.is_flash_blind(), "NPCs in sight are blinded and cover keeps the other NPC clear")
+	_check(GameGrenade.flash_strength(2, 1) > GameGrenade.flash_strength(5, 1), "Flash exposure falls off with distance")
+	await _frames(235)
+	_check(not officer.is_flash_blind() and player._grenade_screen._flash.color.a < 0.01, "Player and NPC vision recover")
+	_burst(world, GrenadeModel.Kind.SMOKE, Vector3.ZERO)
+	await _frames(85)
+	_check(GrenadeBurst.blocks_sight(player, Vector3(0, 1.1, -7), Vector3(0, 1.1, 7)), "Smoke blocks a sight line even when both actors are outside")
+	_check(not GrenadeBurst.blocks_sight(player, Vector3(6, 1.1, -7), Vector3(6, 1.1, 7)), "Smoke does not block a clear line around the cloud")
+	_check(GrenadeBurst.density_at(player, Vector3(0, 1.1, 0)) > 0.9, "Inside the cloud the player has dense obstruction")
+	await _frames(800)
+	_check(not GrenadeBurst.blocks_sight(player, Vector3(0, 1.1, -7), Vector3(0, 1.1, 7)), "Smoke fades and sight returns")
+
+
+func _shop_and_glass() -> void:
+	change_scene_to_file("res://scenes/levels/auirel.tscn")
+	await scene_changed
+	var level := current_scene as Node3D
+	var player := level.get_node("TestPlayer") as CharacterBody3D
+	player.set_physics_process(false)
+	player.set_process(false)
+	var stall := level.get_node("GrenadeStall")
+	for kind: int in 3:
+		var offer := stall.get_child(kind + 1) as Area3D
+		await _aim_at(player, offer.global_position + Vector3(0, -0.94, 1.0), offer.global_position)
+		if kind == 0:
+			player._request_interaction()
+			_check(player.grenade_count() == 0, "The dealer denies an unfunded purchase")
+			player.pocket_cash = 150
+		player._request_interaction()
+	_check(player.grenade_stock == Vector3i(1, 1, 1) and player.pocket_cash == 0,
+		"The dealer sells all three grenade types for $50 each")
+	var left := level.get_node("FrontDoors/LeftHinge") as AuirelFrontDoorLeaf
+	var right := level.get_node("FrontDoors/RightHinge") as AuirelFrontDoorLeaf
+	var pane := level.get_node("StorefrontWindows/WestOuter") as AuirelBreakableWindow
+	_burst(level, GrenadeModel.Kind.SMOKE, pane.global_position + Vector3.BACK * 0.45)
+	_check(not pane.broken, "Smoke leaves glass intact")
+	_burst(level, GrenadeModel.Kind.FRAG, pane.global_position + Vector3.BACK * 0.45)
+	_check(not pane.broken, "The solid facade shields the outer pane from this angle")
+	_burst(level, GrenadeModel.Kind.FRAG, pane.global_position + Vector3.FORWARD * 0.45)
+	_check(pane.broken, "Frag shatters nearby storefront glass")
+	var glass := left.get_glass_collision()
+	_burst(level, GrenadeModel.Kind.FLASH, glass.global_position + Vector3.BACK * 0.45)
+	_check(left.glass_broken and right.glass_broken, "Flash breaks nearby door glazing")
+	_check(not left.get_node("FrameCollision").disabled if left.has_node("FrameCollision") else left.collision_layer != 0,
+		"Shattering leaves the door frame available")
+	var display: AuirelDisplayCase
+	for pane_node: Node in get_nodes_in_group("blast_glass"):
+		if pane_node is AuirelDisplayCase and not pane_node.broken:
+			display = pane_node
+			break
+	_check(display != null, "The showroom has an intact glass display")
+	if display != null:
+		var showcase_glass := display.get_glass_collision()
+		var top := (showcase_glass.shape as BoxShape3D).size.y * 0.5
+		_burst(level, GrenadeModel.Kind.FRAG, showcase_glass.to_global(Vector3.UP * (top + 0.16)))
+		_check(display.broken and display.has_node("JewelryPickup"), "Frag breaks display glazing and exposes jewelry")
+
+
+func _aim_at(player: CharacterBody3D, position: Vector3, target: Vector3) -> void:
+	player.position = position
+	player.camera.look_at(target)
+	await _frames(2)
+
+
+func _add_officer(parent: Node3D, at: Vector3) -> Node3D:
+	var officer := (load("res://scenes/characters/officer.tscn") as PackedScene).instantiate() as Node3D
+	officer.patrol_enabled = false
+	officer.position = at
+	parent.add_child(officer)
+	return officer
+
+
+func _add_wall(world: Node3D, at: Vector3) -> void:
+	var wall := StaticBody3D.new()
+	var collision := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.14, 3.8, 3.3)
+	collision.shape = box
+	wall.add_child(collision)
+	wall.position = at
+	world.add_child(wall)
+
+
+func _burst(level: Node3D, kind: int, at: Vector3) -> void:
+	_serial += 1
+	GameGrenade.spawn(level, _serial, kind, at, Vector3.ZERO).detonate()
+
+
+func _frames(count: int) -> void:
+	for frame: int in count:
+		await physics_frame
+
+
+func _check(ok: bool, message: String) -> void:
+	if ok:
+		print("PASS: ", message)
+	else:
+		_failures += 1
+		push_error("FAIL: " + message)

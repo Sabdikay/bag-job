@@ -1,0 +1,169 @@
+class_name GameGrenade
+extends RigidBody3D
+## Host-owned fuse and effects. Peers only simulate a short cosmetic flight.
+
+const FUSE := 1.8
+const FRAG_RADIUS := 5.5
+const FLASH_RADIUS := 9.0
+const GLASS_RADIUS := 4.2
+const COVER_MASK := 1 | CarryableLoot.PHYSICS_LAYER
+
+var kind: int
+var _level: Node3D
+var _serial: int
+var _fuse := FUSE
+var _spent := false
+var _authoritative := false
+
+
+static func spawn(level: Node3D, serial: int, grenade_kind: int, origin: Vector3, launch_velocity: Vector3) -> GameGrenade:
+	var grenade := (load("res://scripts/gameplay/game_grenade.gd") as Script).new() as GameGrenade
+	grenade.name = "Grenade_%d" % serial
+	grenade.kind = grenade_kind
+	grenade._serial = serial
+	grenade._level = level
+	var parent := level.get_node_or_null("Props") as Node3D
+	if parent == null:
+		parent = level
+	grenade.position = parent.to_local(origin)
+	parent.add_child(grenade)
+	grenade.linear_velocity = launch_velocity
+	grenade.angular_velocity = Vector3(7.0, -3.0, 2.0)
+	return grenade
+
+
+func _ready() -> void:
+	_authoritative = multiplayer.is_server()
+	collision_layer = 0
+	collision_mask = COVER_MASK
+	continuous_cd = true
+	mass = 0.28
+	var material := PhysicsMaterial.new()
+	material.bounce = 0.32
+	material.friction = 0.72
+	physics_material_override = material
+	var collision := CollisionShape3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 0.065
+	collision.shape = ball
+	add_child(collision)
+	add_child(GrenadeModel.create(kind))
+
+
+func _physics_process(delta: float) -> void:
+	if _spent:
+		return
+	_fuse -= delta
+	if _fuse <= 0.0 and _authoritative:
+		detonate()
+	elif _fuse < -3.0:
+		queue_free()
+
+
+func detonate() -> void:
+	if _spent or not _authoritative or not multiplayer.is_server():
+		return
+	_spent = true
+	var center := global_position
+	if kind != GrenadeModel.Kind.SMOKE:
+		_affect_actors(center)
+		_break_glass(center)
+	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer or not _level.has_method("finish_grenade"):
+		finish(_level, _serial, kind, center)
+	else:
+		_level.finish_grenade(_serial, kind, center)
+
+
+static func finish(level: Node3D, serial: int, grenade_kind: int, origin: Vector3) -> void:
+	var parent := level.get_node_or_null("Props") as Node3D
+	if parent == null:
+		parent = level
+	var grenade := parent.get_node_or_null("Grenade_%d" % serial) as GameGrenade
+	if grenade != null:
+		grenade.hide()
+		grenade.queue_free()
+	var effect := preload("res://scripts/presentation/grenade_burst.gd").new() as Node3D
+	effect.kind = grenade_kind
+	effect.position = parent.to_local(origin)
+	parent.add_child(effect)
+
+
+static func frag_damage(distance: float) -> float:
+	# Units describe the game only. Any hit within foot contact is lethal.
+	return 100.0 * (1.0 - smoothstep(0.35, FRAG_RADIUS, distance))
+
+
+static func flash_strength(distance: float, facing: float) -> float:
+	var falloff := 1.0 - smoothstep(0.55, FLASH_RADIUS, distance)
+	var exposure := lerpf(0.20, 1.30, pow(clampf(facing, 0.0, 1.0), 2.0))
+	return clampf(falloff * exposure, 0.0, 1.0)
+
+
+func _affect_actors(center: Vector3) -> void:
+	for controller: HumanoidHitboxController in get_tree().get_nodes_in_group("humanoid_hit_surfaces"):
+		if controller.get_world_3d() != get_world_3d():
+			continue
+		var actor := controller.get_parent() as Node3D
+		if not actor.has_method("apply_weapon_damage"):
+			continue
+		if kind == GrenadeModel.Kind.FRAG:
+			var feet := actor.global_position
+			var nearest := Geometry3D.get_closest_point_to_segment(center, feet, feet + Vector3.UP * 1.3)
+			var damage := frag_damage(nearest.distance_to(center))
+			if damage > 0.0 and _cover_ray(center, nearest + Vector3.UP * 0.10).is_empty():
+				actor.apply_weapon_damage(damage, "blast")
+		elif actor.has_method("apply_grenade_flash"):
+			var eye := actor.global_position + Vector3.UP * 1.55
+			var forward := actor.global_basis.z
+			var camera := actor.get_node_or_null("Camera3D") as Camera3D
+			if camera != null:
+				eye = camera.global_position
+				forward = -camera.global_basis.z
+			else:
+				var head := controller.get_hitbox_by_part("head")
+				if head != null:
+					eye = head.global_position + Vector3.UP * 0.12
+					forward = head.global_basis.z
+			var toward := center - eye
+			var strength := flash_strength(toward.length(), forward.dot(toward.normalized()))
+			if strength > 0.025 and _cover_ray(center, eye).is_empty():
+				actor.apply_grenade_flash(strength)
+
+
+func _break_glass(center: Vector3) -> void:
+	for pane: Node3D in get_tree().get_nodes_in_group("blast_glass"):
+		if pane.get_world_3d() != get_world_3d():
+			continue
+		var collision := pane.get_glass_collision() as CollisionShape3D
+		if not is_instance_valid(collision) or collision.disabled:
+			continue
+		var box := collision.shape as BoxShape3D
+		if box == null:
+			continue
+		var local := collision.to_local(center)
+		var surface := collision.to_global(local.clamp(-box.size * 0.5, box.size * 0.5))
+		if surface.distance_squared_to(center) > GLASS_RADIUS * GLASS_RADIUS:
+			continue
+		var hit := _cover_ray(center, surface + (surface - center).normalized() * 0.03)
+		if hit.is_empty() or hit.get("collider") == pane:
+			pane.break_glass()
+
+
+func _cover_ray(from: Vector3, to: Vector3) -> Dictionary:
+	if from.distance_squared_to(to) < 0.00001:
+		return {}
+	var query := PhysicsRayQueryParameters3D.create(from, to, COVER_MASK, [get_rid()])
+	var space := get_world_3d().direct_space_state
+	while true:
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			return {}
+		var node := hit.get("collider") as Node
+		while is_instance_valid(node) and not node.has_method("apply_weapon_damage"):
+			node = node.get_parent()
+		if node == null:
+			return hit
+		var exclusions := query.exclude
+		exclusions.append(hit.rid)
+		query.exclude = exclusions
+	return {}

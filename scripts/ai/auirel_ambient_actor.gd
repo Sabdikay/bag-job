@@ -39,6 +39,7 @@ var _threat_origin := Vector3.ZERO
 var _fear_stage: int = 0
 var _standing_body: StaticBody3D
 var _was_knocked_out: bool = false
+var _was_flash_blind: bool = false
 var _seat: Node
 var _pending_seated: bool = false
 var _speech_mouth: Node
@@ -164,6 +165,17 @@ func _play(clip: StringName) -> void:
 func _physics_process(delta: float) -> void:
 	if mode == &"dead":
 		return
+	if persona.is_flash_blind() and not persona.is_knocked_out():
+		_stop_speaking()
+		if not _was_flash_blind:
+			_was_flash_blind = true
+			persona._animation_player.pause()
+		velocity = Vector3.ZERO
+		return
+	if _was_flash_blind:
+		_was_flash_blind = false
+		if not persona.is_knocked_out():
+			_play(current_action)
 	if persona.is_knocked_out():
 		_stop_speaking()
 		_was_knocked_out = true
@@ -233,7 +245,7 @@ func _physics_process(delta: float) -> void:
 				_start_stop(_stop_index)
 	if role == &"dealer" and mode not in [&"flee", &"hide"] and director.police_near(self, 6.0):
 		flee_from(director.actors[&"officer"].global_position)
-	elif role == &"dealer" and mode == &"routine" and _event_cooldown <= 0 and global_position.distance_to(director.player.global_position) < 3.0:
+	elif role == &"dealer" and mode == &"routine" and _event_cooldown <= 0 and global_position.distance_to(director.player.global_position) < 3.0 and can_see_through_smoke(director.player):
 		mode = &"offer"
 		_moving = false
 		_focus = director.player
@@ -310,8 +322,14 @@ func _walk(delta: float) -> void:
 				_start_stop(_stop_index + 1)
 
 
+func can_see_through_smoke(target: Node3D) -> bool:
+	var eye := global_position + Vector3.UP * 1.3
+	var target_eye := target.global_position + Vector3.UP * 1.3
+	return not persona.is_flash_blind() and not GrenadeBurst.blocks_sight(self, eye, target_eye)
+
+
 func greet_player(player: CharacterBody3D) -> bool:
-	if persona.is_knocked_out() or _event_cooldown > 0 or mode in [&"dead", &"flee", &"meet", &"talk", &"wait_social"]:
+	if persona.is_knocked_out() or _event_cooldown > 0 or mode in [&"dead", &"flee", &"meet", &"talk", &"wait_social"] or not can_see_through_smoke(player):
 		return false
 	greeted_count += 1
 	_event_cooldown = 20.0
@@ -402,7 +420,7 @@ func react_to_shot(origin: Vector3) -> void:
 
 func interact(actor: CharacterBody3D, smoke_kind: int = 3) -> bool:
 	var responding := role == &"dealer" and mode == &"offer" and current_action == &"Psst"
-	if not multiplayer.is_server() or mode in [&"dead", &"flee", &"hide"] or persona.is_knocked_out() or (_event_cooldown > 0 and not responding):
+	if not multiplayer.is_server() or mode in [&"dead", &"flee", &"hide"] or persona.is_knocked_out() or (_event_cooldown > 0 and not responding) or not can_see_through_smoke(actor):
 		return false
 	if role == &"dealer":
 		if smoke_kind not in [3, 4] or not actor.buy_smoke(smoke_kind, 20 if smoke_kind == 3 else 35):

@@ -193,7 +193,7 @@ func _check_dealer() -> void:
 	_player.camera.look_at(cash.global_position)
 	await physics_frame
 	_player._request_interaction()
-	_check(_player.pocket_cash == 100 and cash.collector_peer_id == 1, "The banknote beside the pistol can fund dealer purchases")
+	_check(_player.pocket_cash == cash.cash_amount and cash.collector_peer_id == 1, "The banknote beside the pistol can fund dealer purchases")
 	_player.pocket_cash = 0
 	officer.set_physics_process(false)
 	officer.position = Vector3(10, 0.15, -2.4)

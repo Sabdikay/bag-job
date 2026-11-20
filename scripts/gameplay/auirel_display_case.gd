@@ -61,6 +61,7 @@ func configure_display(model: Node3D, glass_bounds: AABB) -> void:
 	_add_display_light(glass_bounds)
 	_glass_collision = _make_box(glass_bounds, "GlassCollision")
 	add_child(_glass_collision)
+	add_to_group("blast_glass")
 	_glass_target = AuirelGlassTarget.new()
 	_glass_target.name = "GlassInteraction"
 	_glass_target.collision_layer = 4
@@ -88,6 +89,10 @@ func _add_display_light(glass_bounds: AABB) -> void:
 	light.light_energy = 1.45
 	light.light_specular = 0.55
 	add_child(light)
+
+
+func get_glass_collision() -> CollisionShape3D:
+	return _glass_collision
 
 
 func break_from_hit(shape_index: int) -> bool:

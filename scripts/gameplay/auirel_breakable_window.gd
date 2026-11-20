@@ -15,7 +15,13 @@ var broken: bool = false
 
 
 func _ready() -> void:
+	if not Engine.is_editor_hint():
+		add_to_group("blast_glass")
 	_resize_pane()
+
+
+func get_glass_collision() -> CollisionShape3D:
+	return _collision
 
 
 func _resize_pane() -> void:

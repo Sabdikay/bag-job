@@ -51,7 +51,8 @@ func _process(_delta: float) -> void:
 		return
 	var state := PackedInt32Array([
 		_actor.weapon_inventory_mask, _actor.selected_weapon_slot, _actor.inventory_smoke_kind(),
-		_actor.joint_stock, _actor.cigar_stock, int(_actor.inventory_smoking)
+		_actor.joint_stock, _actor.cigar_stock, int(_actor.inventory_smoking),
+		_actor.grenade_kind, _actor.grenade_stock[_actor.grenade_kind], _actor.grenade_count()
 	])
 	if state != _last_state:
 		_last_state = state
@@ -67,7 +68,8 @@ func _draw_bar() -> void:
 	var pistol := int(PistolWeapon.Kind.PISTOL)
 	_draw_slot(0, 0, (mask & (1 << rifle)) != 0, selected == 1)
 	_draw_slot(1, 1, (mask & (1 << pistol)) != 0, selected == 2)
-	_draw_slot(2, 2, false, false)
+	var grenade_label: String = GrenadeModel.LABELS[_last_state[6]].to_upper() if _last_state[8] > 0 else "GRENADES"
+	_draw_slot(2, 2, _last_state[8] > 0, selected == 3, _last_state[7], grenade_label)
 	var kind: int = _last_state[2]
 	var count: int = _last_state[3] if kind == 3 else _last_state[4]
 	var smoking := _last_state[5] == 1
@@ -76,7 +78,7 @@ func _draw_bar() -> void:
 	_draw_slot(4, 5, true, selected == 0)
 
 
-func _draw_slot(index: int, icon: int, occupied: bool, active: bool, count: int = 0) -> void:
+func _draw_slot(index: int, icon: int, occupied: bool, active: bool, count: int = 0, name_override: String = "") -> void:
 	var origin := Vector2(index * (CARD_SIZE.x + GAP), 0.0)
 	var box := StyleBoxFlat.new()
 	box.set_corner_radius_all(5)
@@ -98,8 +100,10 @@ func _draw_slot(index: int, icon: int, occupied: bool, active: bool, count: int 
 	var icon_color := Color(INK, 1.0 if active else (0.78 if occupied else 0.24))
 	_bar.draw_texture_rect(ICONS[icon], Rect2(origin + Vector2(25, 11), Vector2(62, 21)), false, icon_color)
 	var label: String = "SMOKING" if index == 3 and not occupied else LABELS[icon]
+	if not name_override.is_empty():
+		label = name_override
 	_bar.draw_string(ThemeDB.fallback_font, origin + Vector2(8, 49), label,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(INK, 0.92 if occupied else 0.56))
-	if index == 3 and count > 0:
+	if count > 0:
 		_bar.draw_string(ThemeDB.fallback_font, origin + Vector2(70, 49), str(count),
 			HORIZONTAL_ALIGNMENT_RIGHT, 17, 11, Color(INK, 0.86))

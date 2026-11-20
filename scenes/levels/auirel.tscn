@@ -18,6 +18,8 @@
 
 [ext_resource type="PackedScene" path="res://scenes/levels/auirel_population.tscn" id="9_population"]
 [ext_resource type="PackedScene" path="res://scenes/objects/banknote_single.tscn" id="10_banknote"]
+[ext_resource type="PackedScene" path="res://scenes/characters/arms_dealer.tscn" id="15_arms_dealer"]
+[ext_resource type="Script" path="res://scripts/gameplay/grenade_supply.gd" id="16_grenade_supply"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial"]
 sky_top_color = Color(0.36, 0.51, 0.7, 1)
@@ -179,7 +181,17 @@ position = Vector3(-9.8, 0.544, -4.65)
 material_override = SubResource("StandMaterial")
 
 [node name="LooseBanknote" parent="." instance=ExtResource("10_banknote")]
-position = Vector3(-4.64, 0.953, -3.03)
+position = Vector3(-9.4, 0.953, -4.59)
+cash_amount = 150
+
+[node name="ArmsDealer" parent="." instance=ExtResource("15_arms_dealer")]
+position = Vector3(-11.9, 0.144, -31.1)
+
+[node name="GrenadeStall" type="Node3D" parent="." node_paths=PackedStringArray("vendor")]
+position = Vector3(-11.9, 0.964, -30)
+script = ExtResource("16_grenade_supply")
+price = 50
+vendor = NodePath("../ArmsDealer")
 
 [node name="TestPlayer" parent="." node_paths=PackedStringArray("interaction_crosshair") instance=ExtResource("5_player")]
 position = Vector3(-4.364, 0.184, -4.95)

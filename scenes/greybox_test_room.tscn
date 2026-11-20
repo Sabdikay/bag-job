@@ -36,6 +36,7 @@
 [ext_resource type="PackedScene" path="res://scenes/characters/regular_citizen_2.tscn" id="cast_citizen2"]
 
 [ext_resource type="PackedScene" path="res://scenes/characters/arms_dealer.tscn" id="cast_arms_dealer"]
+[ext_resource type="Script" path="res://scripts/gameplay/grenade_supply.gd" id="grenade_supply"]
 
 [sub_resource type="BoxMesh" id="GuardDoorMesh"]
 size = Vector3(0.4, 3.6, 5.9)
@@ -739,6 +740,10 @@ mesh = SubResource("Mesh_25")
 
 [node name="Collision" type="CollisionShape3D" parent="Props/WestCrate" unique_id=938283486]
 shape = SubResource("Shape_25")
+
+[node name="GrenadePracticeRack" type="Node3D" parent="Props/WestCrate"]
+position = Vector3(0, 0.657, 0)
+script = ExtResource("grenade_supply")
 
 [node name="EastCrate" type="StaticBody3D" parent="Props" unique_id=1092385549]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.5, 0.6, 6.8)

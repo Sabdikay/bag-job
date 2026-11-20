@@ -36,6 +36,7 @@ const CROUCH_HIP_DROP: float = 0.48
 @onready var _duffel_standing_y: float = _duffel_mount.position.y if _duffel_mount != null else 0.0
 
 const THROW_DURATION: float = 0.35
+const GRENADE_WINDUP := 0.16
 const REACH_DURATION: float = 0.32
 const SAFE_GRIP_OUTWARD_OFFSET: float = 0.32
 const SAFE_GRIP_TOWARD_PLAYER_OFFSET: float = 0.18
@@ -197,6 +198,19 @@ var joint_stock: int = 0
 var cigar_stock: int = 0
 var preferred_smoke_kind: int = 3
 var inventory_smoking: bool = false
+var grenade_stock := Vector3i.ZERO
+var grenade_kind: int = GrenadeModel.Kind.FRAG
+var grenade_throwing: bool = false:
+	set(value):
+		if value and not grenade_throwing:
+			_throw_time = THROW_DURATION
+		grenade_throwing = value
+var _grenade_release_time := 0.0
+var _grenade_serial: int = 0
+var _grenade_hand: BoneAttachment3D
+var _held_grenade: Node3D
+var _held_grenade_kind: int = -1
+var _grenade_screen: CanvasLayer
 var _pistol_hands: PistolHands
 var _body_pistol: BoneAttachment3D
 var _body_pistol_aim: PistolBodyAim
@@ -238,6 +252,8 @@ func _ready() -> void:
 	_injuries.setup(get_node("DamageHitboxes"))
 	_damage_feedback = preload("res://scripts/presentation/damage_feedback.gd").new()
 	add_child(_damage_feedback)
+	_grenade_screen = preload("res://scripts/presentation/grenade_screen.gd").new()
+	add_child(_grenade_screen)
 	_injuries.fatal_bleeding.connect(func() -> void: apply_weapon_damage(_health, "bleed_out"))
 	_health = maximum_health
 	if _body_model != null:
@@ -383,6 +399,7 @@ func _process(delta: float) -> void:
 	_update_pistol_presentation(delta)
 	_update_hand_ik(furniture, delta)
 	_update_arm_animation(delta)
+	_update_grenade_hand()
 
 
 func _held_furniture() -> PhysicalFurniture:
@@ -554,6 +571,16 @@ func _setup_crouch_leg_ik() -> void:
 func _update_hand_ik(furniture: PhysicalFurniture, delta: float) -> void:
 	if _right_hand_ik == null or _left_hand_ik == null:
 		return
+	if _is_grenade_ready():
+		var wrist := Vector3(0.18, -0.035, -0.42)
+		if grenade_throwing:
+			var phase := clampf((THROW_DURATION - _throw_time) / GRENADE_WINDUP, 0.0, 1.0)
+			wrist += Vector3(0.075, 0.11, 0.20) * sin(phase * PI)
+			wrist += Vector3(-0.045, 0.15, -0.19) * smoothstep(0.46, 1.0, phase)
+		_right_hand_target.global_transform = camera.global_transform * Transform3D(Basis(Vector3.RIGHT, -0.36), wrist)
+		_right_hand_ik.set_influence(1.0)
+		_left_hand_ik.set_influence(0.0)
+		return
 	var right_grip := furniture.hand_grip(true) if furniture != null else null
 	var left_grip := furniture.hand_grip(false) if furniture != null else null
 	var gripping := right_grip != null and left_grip != null
@@ -714,7 +741,8 @@ func _update_arm_animation(delta: float) -> void:
 	var safe_right_hand: bool = _safe_handle != null and _safe_handle.name == "RightHandle"
 	var safe_left_hand: bool = _safe_handle != null and _safe_handle.name == "LeftHandle"
 	var solo_safe_pull: bool = _safe_carrying and is_instance_valid(_safe_carrier) and _safe_carrier.get_carrier_count() == 1
-	var right_blend: float = 0.0 if _safe_carrying else arm_blend
+	var holding_grenade := _is_grenade_ready()
+	var right_blend: float = 0.0 if _safe_carrying else maxf(arm_blend, 0.9 if holding_grenade else 0.0)
 	var left_blend: float = 0.0 if _safe_carrying else arm_blend
 	# Brief right-hand acknowledgement; the left arm never enters a cash carry pose.
 	if _cash_reach_time > 0.0 and not _safe_carrying:
@@ -816,6 +844,10 @@ func _update_arm_animation(delta: float) -> void:
 			_set_finger_bone_rotation(bone_idx, blended_rot, finger_weight)
 		else:
 			var hand_grip: float = grip_blend
+			if holding_grenade and is_right_finger:
+				var grenade_curl := deg_to_rad(-FINGER_CURLS[finger_idx_in_hand] * 70.0)
+				_set_finger_bone_rotation(bone_idx, Vector3(grenade_curl, 0.0, 0.0), 0.85)
+				continue
 			if _safe_carrying:
 				hand_grip = grip_blend if solo_safe_pull or (is_right_finger and safe_right_hand) or (not is_right_finger and safe_left_hand) else 0.0
 			if hand_grip > 0.0:
@@ -873,7 +905,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_unarmed"):
 		_request_quick_slot(0)
 	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_grenade"):
-		show_interaction_message("Grenade slot empty")
+		_request_quick_slot(3)
 	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_smoke"):
 		_request_quick_slot(4)
 	elif event is InputEventMouseButton and event.pressed:
@@ -890,7 +922,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and not event.pressed and _is_fire_click(event):
 		_handle_fire_release()
 	elif event.is_action_pressed("reset_position"):
-		if weapon_switch_phase != WeaponSwitch.READY:
+		if weapon_switch_phase != WeaponSwitch.READY or selected_weapon_slot == 3:
 			return
 		if has_drawn_pistol:
 			_pistol.reload()
@@ -991,6 +1023,7 @@ func _physics_process(delta: float) -> void:
 	if multiplayer.is_server():
 		_simulate_server_movement(delta)
 		_update_cash_packing(delta)
+		_advance_grenade_throw(delta)
 	elif _is_local_player:
 		_update_interaction_prompt()
 	if _is_local_player and is_instance_valid(_pistol) and _is_pistol_drawn():
@@ -1394,14 +1427,24 @@ func server_select_quick_slot(slot: int) -> void:
 		return
 	if slot == SCROLL_NEXT or slot == SCROLL_PREVIOUS:
 		var step := 1 if slot == SCROLL_NEXT else -1
-		for distance: int in range(1, 4):
-			var candidate := posmod(selected_weapon_slot + step * distance, 3)
-			if candidate == 0 or is_instance_valid(_weapon_in_slot(candidate)):
+		for distance: int in range(1, 5):
+			var candidate := posmod(selected_weapon_slot + step * distance, 4)
+			if candidate == 0 or is_instance_valid(_weapon_in_slot(candidate)) or (candidate == 3 and grenade_count() > 0):
 				slot = candidate
 				break
-	if slot < 0 or slot > 2 or slot == selected_weapon_slot:
+	if grenade_throwing:
 		return
-	if slot != 0 and not is_instance_valid(_weapon_in_slot(slot)):
+	if slot == 3:
+		if grenade_count() == 0:
+			show_interaction_message("Grenade slot empty")
+			return
+		if selected_weapon_slot == 3 or grenade_stock[grenade_kind] == 0:
+			_select_next_grenade()
+		if selected_weapon_slot == 3:
+			return
+	if slot < 0 or slot > 3 or slot == selected_weapon_slot:
+		return
+	if slot in [1, 2] and not is_instance_valid(_weapon_in_slot(slot)):
 		if _is_local_player:
 			show_interaction_message("Rifle slot empty" if slot == 1 else "Pistol slot empty")
 		return
@@ -1445,7 +1488,8 @@ func _draw_selected_weapon(animate: bool) -> void:
 		_draw_weapon(next, next.capture_travel_state(), animate)
 	else:
 		_holster_weapon()
-		selected_weapon_slot = 0
+		if selected_weapon_slot != 3 or grenade_count() == 0:
+			selected_weapon_slot = 0
 		weapon_switch_phase = WeaponSwitch.READY
 		_update_pistol_presentation(0.0)
 
@@ -1468,12 +1512,15 @@ func capture_travel_inventory() -> Dictionary:
 	if not _is_dead:
 		for weapon: PistolWeapon in _owned_weapons.values():
 			weapons.append(weapon.capture_travel_state())
-	return {"weapons": weapons, "slot": selected_weapon_slot, "joints": joint_stock, "cigars": cigar_stock, "preferred": preferred_smoke_kind}
+	return {"weapons": weapons, "slot": selected_weapon_slot, "joints": joint_stock, "cigars": cigar_stock,
+		"preferred": preferred_smoke_kind, "grenades": grenade_stock, "grenade_kind": grenade_kind}
 
 
 func restore_travel_inventory(inventory: Dictionary, level: Node) -> void:
 	for weapon: PistolWeapon.TravelState in inventory.get("weapons", []):
 		restore_travel_weapon(weapon, level)
+	grenade_stock = inventory.get("grenades", Vector3i.ZERO)
+	grenade_kind = inventory.get("grenade_kind", GrenadeModel.Kind.FRAG)
 	selected_weapon_slot = inventory.get("slot", selected_weapon_slot)
 	_draw_selected_weapon(false)
 	joint_stock = inventory.get("joints", 0)
@@ -1487,7 +1534,7 @@ func unequip_pistol(weapon: PistolWeapon) -> void:
 	_owned_weapons.erase(weapon.kind)
 	weapon_inventory_mask &= ~(1 << weapon.kind)
 	weapon.hit_confirmed.disconnect(_on_pistol_hit)
-	if _weapon_in_slot(selected_weapon_slot) == null and selected_weapon_slot != 0:
+	if selected_weapon_slot in [1, 2] and _weapon_in_slot(selected_weapon_slot) == null:
 		selected_weapon_slot = 0
 	if _pistol == weapon:
 		_holster_weapon()
@@ -1501,7 +1548,22 @@ func _on_pistol_hit(body_part: String) -> void:
 func apply_weapon_damage(damage: float, body_part: String) -> void:
 	if not multiplayer.is_server() or _is_dead:
 		return
-	_health = _injuries.damage_health(_health, damage, body_part)
+	_update_health_after_damage(_injuries.damage_health(_health, damage, body_part))
+	if body_part == "blast" and _is_network_active():
+		var world := _network_world()
+		if world != null:
+			_rpc_blast_health.rpc(world.round_generation, _health)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_blast_health(generation: int, health: float) -> void:
+	var world := _network_world()
+	if world != null and world.round_generation == generation and not _is_dead:
+		_update_health_after_damage(health)
+
+
+func _update_health_after_damage(health: float) -> void:
+	_health = health
 	if _is_local_player:
 		_damage_feedback.pulse()
 	health_changed.emit(_health, maximum_health)
@@ -1517,6 +1579,8 @@ func _die() -> void:
 	if _is_dead:
 		return
 	_is_dead = true
+	grenade_throwing = false
+	_grenade_screen.clear()
 	if multiplayer.is_server():
 		_holster_weapon()
 		selected_weapon_slot = 0
@@ -1556,7 +1620,13 @@ func _is_valid_interaction_target(target: Node3D) -> bool:
 
 
 func server_throw() -> void:
-	if multiplayer.is_server() and loot_carrier != null:
+	if not multiplayer.is_server() or _is_dead or _restart_input_blocked:
+		return
+	if selected_weapon_slot == 3:
+		if _is_grenade_ready() and not grenade_throwing:
+			grenade_throwing = true
+			_grenade_release_time = GRENADE_WINDUP
+	elif loot_carrier != null:
 		loot_carrier.drop(true)
 
 
@@ -1566,6 +1636,103 @@ func _request_throw() -> void:
 		network_world.request_throw()
 	else:
 		server_throw()
+
+
+func grenade_count() -> int:
+	return grenade_stock.x + grenade_stock.y + grenade_stock.z
+
+
+func add_grenade(kind: int, price: int) -> bool:
+	if not multiplayer.is_server() or _is_dead or kind < 0 or kind > 2 or price < 0:
+		return false
+	if pocket_cash < price:
+		show_interaction_message("Need $%d in pocket cash" % price)
+		return false
+	pocket_cash -= price
+	grenade_stock[kind] += 1
+	if grenade_count() == 1:
+		grenade_kind = kind
+	show_interaction_message("%s grenade added to 3" % GrenadeModel.LABELS[kind])
+	return true
+
+
+func _select_next_grenade() -> void:
+	for step: int in range(1, 4):
+		var next := (grenade_kind + step) % 3
+		if grenade_stock[next] > 0:
+			grenade_kind = next
+			return
+
+
+func _is_grenade_ready() -> bool:
+	return selected_weapon_slot == 3 and weapon_switch_phase == WeaponSwitch.READY and grenade_stock[grenade_kind] > 0 and not _is_dead and not _hands_occupied and not _safe_carrying and not is_instance_valid(_packing_station)
+
+
+func _update_grenade_hand() -> void:
+	if not _is_grenade_ready() or _skeleton == null or _bone_right_hand < 0:
+		if is_instance_valid(_grenade_hand):
+			_grenade_hand.hide()
+		return
+	if _grenade_hand == null:
+		_grenade_hand = BoneAttachment3D.new()
+		_grenade_hand.bone_name = &"RightHand"
+		_skeleton.add_child(_grenade_hand)
+	if _held_grenade_kind != grenade_kind:
+		if is_instance_valid(_held_grenade):
+			_held_grenade.queue_free()
+			_held_grenade.hide()
+		_held_grenade = GrenadeModel.create(grenade_kind)
+		_grenade_hand.add_child(_held_grenade)
+		_held_grenade.position = Vector3(-0.057, 0.072, 0.006)
+		_held_grenade.rotation.z = -0.30
+		_held_grenade_kind = grenade_kind
+	_grenade_hand.show()
+
+
+func _advance_grenade_throw(delta: float) -> void:
+	if not grenade_throwing:
+		return
+	_grenade_release_time -= delta
+	if _grenade_release_time > 0.0:
+		return
+	grenade_throwing = false
+	if not _is_grenade_ready():
+		return
+	var kind := grenade_kind
+	grenade_stock[kind] -= 1
+	if grenade_stock[kind] == 0:
+		_select_next_grenade()
+	if grenade_count() == 0:
+		selected_weapon_slot = 0
+	var direction := -camera.global_basis.z
+	var eye := camera.global_position
+	var origin := eye + direction * 0.58 + camera.global_basis.x * 0.19
+	var cast := PhysicsRayQueryParameters3D.create(eye, origin, GameGrenade.COVER_MASK, [get_rid()])
+	var obstruction := get_world_3d().direct_space_state.intersect_ray(cast)
+	if not obstruction.is_empty():
+		origin = (obstruction.position as Vector3) + (obstruction.normal as Vector3) * 0.085
+	var launch_velocity := direction * 8.5 + Vector3.UP * 2.6 + velocity * 0.30
+	var world := _network_world()
+	if world != null:
+		world.launch_grenade(kind, origin, launch_velocity)
+	else:
+		_grenade_serial += 1
+		GameGrenade.spawn(get_parent(), _grenade_serial, kind, origin, launch_velocity)
+
+
+func apply_grenade_flash(strength: float) -> void:
+	if not multiplayer.is_server() or _is_dead:
+		return
+	if _is_local_player:
+		_grenade_screen.show_flash(strength)
+	elif _is_network_active():
+		_rpc_grenade_flash.rpc_id(owner_peer_id, strength)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_grenade_flash(strength: float) -> void:
+	if _is_local_player:
+		_grenade_screen.show_flash(clampf(strength, 0.0, 1.0))
 
 
 func server_taunt(hand_mode: int = -1, smoke_state: int = 0) -> void:
@@ -1770,6 +1937,10 @@ func restart_for_round(spawn: Transform3D) -> void:
 		_death_tween.kill()
 	_is_dead = false
 	pocket_cash = 0
+	grenade_stock = Vector3i.ZERO
+	grenade_kind = GrenadeModel.Kind.FRAG
+	grenade_throwing = false
+	_grenade_screen.clear()
 	joint_stock = 0
 	cigar_stock = 0
 	preferred_smoke_kind = 3

@@ -137,11 +137,15 @@ func start_staff_conversation() -> bool:
 	return true
 
 
-func police_near(actor: Node3D, distance: float) -> bool:
+func police_near(actor: AuirelAmbientActor, distance: float) -> bool:
 	var officer := actors.get(&"officer") as AuirelAmbientActor
 	if officer == null or officer.mode == &"dead" or actor.global_position.distance_to(officer.global_position) > distance:
 		return false
-	var ray := PhysicsRayQueryParameters3D.create(actor.global_position + Vector3.UP * 1.3, officer.global_position + Vector3.UP * 1.3, 1, navigation.ignored)
+	if not actor.can_see_through_smoke(officer):
+		return false
+	var eye := actor.global_position + Vector3.UP * 1.3
+	var target := officer.global_position + Vector3.UP * 1.3
+	var ray := PhysicsRayQueryParameters3D.create(eye, target, 1, navigation.ignored)
 	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
@@ -177,7 +181,7 @@ func _update_customers(delta: float) -> void:
 		_customer_wait += delta
 		var dealer := _customer_pair[0]
 		var citizen := _customer_pair[1]
-		if dealer.mode == &"wait_social" and citizen.mode == &"wait_social":
+		if dealer.mode == &"wait_social" and citizen.mode == &"wait_social" and dealer.can_see_through_smoke(citizen) and citizen.can_see_through_smoke(dealer):
 			customer_count += 1
 			var interested := customer_count % 2 == 0
 			dealer.talk(PackedStringArray(["Psst", "HandOff" if interested else "Idle"]), "Looking for something?")
@@ -213,7 +217,7 @@ func start_customer_conversation(customer: AuirelAmbientActor) -> bool:
 	var dealer := actors[&"dealer"] as AuirelAmbientActor
 	if not _customer_pair.is_empty() or dealer.mode != &"routine" or dealer.persona.is_knocked_out() or customer.mode != &"routine" or police_near(dealer, 10.0):
 		return false
-	if not navigation.is_public(customer.global_position) or customer.persona.is_knocked_out():
+	if not navigation.is_public(customer.global_position) or customer.persona.is_knocked_out() or not dealer.can_see_through_smoke(customer) or not customer.can_see_through_smoke(dealer):
 		return false
 	var toward := dealer.global_position - customer.global_position
 	toward.y = 0

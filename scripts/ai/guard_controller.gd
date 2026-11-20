@@ -259,10 +259,12 @@ func _physics_process(delta: float) -> void:
 	status.text = State.keys()[state] + "  " + str(roundi(float(persona.call("get_health"))))
 
 func can_see_target() -> bool:
-	if not is_instance_valid(target) or target.get("_is_dead"):
+	if persona.is_flash_blind() or not is_instance_valid(target) or target.get("_is_dead"):
 		return false
 	var start := global_position + Vector3.UP * 1.6
 	var end := target.global_position + Vector3.UP * 1.1
+	if GrenadeBurst.blocks_sight(self, start, end):
+		return false
 	var offset := end - start
 	if offset.length() > sight_range:
 		return false
@@ -285,7 +287,7 @@ func hear_noise(at: Vector3, radius: float) -> void:
 		_search_pause = 0.0
 
 func _fire(muzzle: Transform3D) -> void:
-	if state != State.COMBAT or weapon_draw_weight < 1.0 or not multiplayer.is_server() or not has_clear_shot(muzzle.origin):
+	if state != State.COMBAT or weapon_draw_weight < 1.0 or not multiplayer.is_server() or not can_see_target() or not has_clear_shot(muzzle.origin):
 		return
 	shots_fired += 1
 	_shot_audio.play()

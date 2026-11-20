@@ -8,10 +8,10 @@ selected slot and any lit purchased smoke. Empty slots are dimmed.
 | --- | --- |
 | **1** | AR-15 |
 | **2** | Pistol |
-| **3** | Grenades. Reserved until playable grenades are added. |
+| **3** | Equip a grenade. Tap again to cycle stocked frag, smoke, and flash grenades. Left click to throw. |
 | **Q** | Light a purchased joint or cigar. Tap again to move it between hand and mouth, or double-tap to pin it. |
 | **0** | Holster the weapon and go unarmed. |
-| **Mouse wheel** | Cycle through bare hands, the rifle, and the pistol. Skips weapons you do not own. |
+| **Mouse wheel** | Cycle through bare hands, the rifle, the pistol, and grenades. Skips empty slots. |
 
 Pick up both weapons with E. Each pickup draws the new weapon and holsters the
 previous one. With the quick bar keys or mouse wheel, the outgoing weapon
@@ -20,17 +20,22 @@ throughout. Fire and reload become available again once the weapon is ready.
 Holstering preserves magazine ammo and fire mode and cancels an unfinished
 reload. The interaction crosshair hides while a weapon is out.
 
-In Auirel, pocket the $100 banknote beside the pistol stand. Aim at the street
+In Auirel, pocket the $150 banknote beside the pistol stand. Aim at the street
 dealer and press E for a $20 joint or Shift+E for a $35 cigar. The prompt lists
 both prices. A successful handoff spends pocket cash and adds one item to Q.
 Q lights the latest purchased type first, then uses the other type if that
 stock runs out. Continued taps operate the lit item. The existing F gestures
 remain available through Settings.
 
+The Arms Dealer sells all three grenade types for $50 each at his rear-alley
+stall. The Test Room rack on the west crate supplies all three for free.
+The grenade slot shows the selected type and how many of that type remain.
+See [Grenades](GRENADES.md) for effects and multiplayer verification.
+
 Both weapons, their magazine and fire-mode settings, the selected slot, and
-unused smoke stock travel with the player between levels. Round restart
-returns the weapons and clears stock. The host owns pickup, selection and
-consumption. Auirel shopping runs in the offline level.
+unused grenade, joint, and cigar stock travel with the player between levels.
+Round restart returns the weapons and clears stock. The host owns pickup,
+selection, and consumption. Auirel shopping runs in the offline level.
 
 Run the host and guest versions of `tests/quick_bar_network_smoke.gd` in two
 local Godot processes with `-- --quick-host` and `-- --quick-client`. For a

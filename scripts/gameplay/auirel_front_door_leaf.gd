@@ -7,10 +7,22 @@ var glass_broken: bool = false
 @onready var _glass_collision: CollisionShape3D = $GlassCollision
 
 
+func _ready() -> void:
+	add_to_group("blast_glass")
+
+
+func get_glass_collision() -> CollisionShape3D:
+	return _glass_collision
+
+
 func break_from_hit(shape_index: int) -> bool:
-	if glass_broken or shape_index < 0 or not multiplayer.is_server() or not is_multiplayer_authority():
+	if shape_index < 0 or shape_owner_get_owner(shape_find_owner(shape_index)) != _glass_collision:
 		return false
-	if shape_owner_get_owner(shape_find_owner(shape_index)) != _glass_collision:
+	return break_glass()
+
+
+func break_glass() -> bool:
+	if glass_broken or not multiplayer.is_server() or not is_multiplayer_authority():
 		return false
 	glass_broken = true
 	_glazing.hide()

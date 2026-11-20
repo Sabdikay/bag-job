@@ -13,10 +13,16 @@ document assumes is present.
 
 - Test Room and Auirel have a lower-left quick bar. Players can carry and
   switch between both weapons, with separate magazines and fire modes.
-  Mouse wheel cycles owned weapons and bare hands. 0 holsters the weapon.
+  Mouse wheel cycles owned weapons, grenades, and bare hands. 0 holsters the weapon.
   Quick slot changes lower and raise the weapon with the hand grips attached.
   Auirel’s street dealer sells joints and cigars for pocket cash, usable via Q.
-  Slot 3 is reserved for grenades. See [Quick bar](QUICK_BAR.md).
+  Slot 3 equips and cycles frag, smoke, and flash grenades. See [Quick bar](QUICK_BAR.md).
+
+- The Arms Dealer sells each grenade for $50 in Auirel. Test Room offers
+  repeatable free practice stock. Frags deal damage based on distance and
+  cover, smoke obscures player and NPC sight, and flashes temporarily blind
+  players and NPCs based on distance and facing. Frags and flashes can shatter
+  exposed glass. See [Grenades](GRENADES.md).
 
 - Arms Dealer is in Test Room's southwest aisle at `(-7, 0, 8)` with all
   17 imported animations selectable through E in a deliberate preview order.
@@ -38,8 +44,9 @@ document assumes is present.
   to their original expression afterward. Text-timed private mouth/lip morphs
   preserve skin, eye motion and gestures; knockout, fleeing and death stop
   speech. Speech and eye-motion checks pass, with rendered face close-ups.
-  The Godot 4.7.2 six-minute population, Auirel interaction, weapon travel,
-  furniture, NPC ragdoll and corpse shooting smoke checks pass. Local paired
+  The six-minute population check reports existing route and greeting failures
+  on the enlarged Auirel map. Auirel interaction, weapon travel, furniture,
+  NPC ragdoll and corpse shooting smoke checks have passed. Local paired
   ENet corpse and furniture checks also pass. Rendered placements were inspected.
   These routines are offline; see `AUIREL_POPULATION.md` for tuning and limits.
 

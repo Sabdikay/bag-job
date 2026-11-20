@@ -2,6 +2,7 @@ extends Node3D
 ## Plays an animation from an imported character GLB without changing its library.
 
 signal died
+var _flash_remaining: float = 0.0
 
 @export var animation_name: StringName = &"Idle"
 @export var maximum_health: float = 100.0
@@ -60,9 +61,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_flash_remaining = maxf(0.0, _flash_remaining - delta)
 	if _eye_motion != null and _animation_player != null:
 		_eye_motion.overlay_enabled = not _dead and not _knocked_out and String(_animation_player.current_animation).begins_with("Walk")
-	if not patrol_enabled or _dead or _knocked_out:
+	if not patrol_enabled or _dead or _knocked_out or is_flash_blind():
 		return
 	var offset := _patrol_target - position
 	offset.y = 0.0
@@ -234,6 +236,7 @@ func recover() -> void:
 
 
 func reset_for_round(authored_transform: Transform3D) -> void:
+	_flash_remaining = 0.0
 	_injuries.clear()
 	if _ragdoll != null:
 		_ragdoll.stop()
@@ -287,6 +290,16 @@ func _animate_fall() -> void:
 		_fall_tween = create_tween()
 		_fall_tween.set_parallel()
 		_fall_tween.tween_property(visual, "rotation_degrees:x", -78.0, 0.45)
+
+
+func apply_grenade_flash(strength: float) -> void:
+	if not multiplayer.is_server() or _dead or _knocked_out:
+		return
+	_flash_remaining = maxf(_flash_remaining, strength * 3.6)
+
+
+func is_flash_blind() -> bool:
+	return _flash_remaining > 0.0
 
 
 func is_dead() -> bool:

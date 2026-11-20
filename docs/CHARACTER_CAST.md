@@ -104,8 +104,9 @@ TakeCash → Handshake → NoDeal → HandsUp → SetUpShop → ShopIdle → Pac
 one-shots return to Idle. SetUpShop instead settles into ShopIdle so the open
 case stays on the ground; PackUp closes it and returns it to his back before
 Idle. Keep the SetUpShop → ShopIdle → PackUp sequence when using his prefab
-elsewhere. The case bone can hold cosmetic stock later; this import does not
-add inventory, purchases, functional grenades or a new Auirel AI role.
+elsewhere. The Test Room practice rack and Auirel merchant stall expose the
+playable grenade stock separately from the props built into his character.
+A paid sale plays HandOver. See [Grenades](GRENADES.md).
 
 The coat panels, inside stock, grenade, cash, case, lid and strap preserve the
 imported helper-bone tracks, visibility and loop flags. Animation import uses
