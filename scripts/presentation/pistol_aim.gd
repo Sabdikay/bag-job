@@ -5,6 +5,10 @@ const HIP_POSITION := Vector3(0.28, -0.28, -0.62)
 const HIP_ROLL := deg_to_rad(7.0)
 const RIFLE_HIP_POSITION := Vector3(0.23, -0.265, -0.36)
 const RIFLE_HIP_ROLL := deg_to_rad(4.0)
+const PISTOL_SPRINT_GRIP := Vector3(0.205, -0.225, -0.36)
+const RIFLE_SPRINT_GRIP := Vector3(0.22, -0.24, -0.26)
+const PISTOL_SPRINT_ANGLES := Vector3(-24.0, 26.0, 13.0) * (PI / 180.0)
+const RIFLE_SPRINT_ANGLES := Vector3(-19.0, 38.0, -11.0) * (PI / 180.0)
 const ADS_SIGHT_POSITION := Vector3(0.0, 0.0, -0.39)
 const RIFLE_ADS_SIGHT_POSITION := Vector3(0.0, 0.0, -0.32)
 const ADS_FOV_REDUCTION := 8.0
@@ -56,6 +60,7 @@ var _muzzle_point := Vector3.ZERO
 var _is_rifle: bool = false
 var _motion: WeaponMotionController
 var _obstruction_query := PhysicsShapeQueryParameters3D.new()
+var _ready_pose := Transform3D.IDENTITY
 var _extended_pose := Transform3D.IDENTITY
 var _required_pullback := 0.0
 var _pullback := 0.0
@@ -110,6 +115,7 @@ func mount_weapon(weapon: PistolWeapon, raised: float = 1.0) -> void:
 	reset_aim()
 	transform = _draw_pose(transform, raised)
 	_extended_pose = transform * _motion.transform
+	_ready_pose = _extended_pose
 	visible = true
 
 
@@ -190,7 +196,7 @@ func get_aim_direction(offset: Vector2) -> Vector3:
 
 func update_pose(
 	delta: float, aiming: bool, following_camera: bool = true, reload_weight: float = 0.0,
-	raised: float = 1.0
+	raised: float = 1.0, sprint_weight: float = 0.0
 ) -> void:
 	if delta <= 0.0:
 		return
@@ -201,7 +207,7 @@ func update_pose(
 	var sway_limit := ADS_SWAY_LIMIT if aiming else HIP_SWAY_LIMIT
 	var sway_target := (_sway_motion / delta).limit_length(sway_limit)
 	_sway_motion = Vector2.ZERO
-	if aiming:
+	if aiming or sprint_weight > 0.0:
 		_aim_target = Vector2.ZERO
 	if aiming or not following_camera:
 		_camera_yaw_speed = 0.0
@@ -236,7 +242,13 @@ func update_pose(
 			_motion.position += basis.inverse() * Vector3(0, 0.14 * reload_weight, 0)
 		_frame_weapon(yaw_limit)
 		transform = _draw_pose(transform, raised)
-		_extended_pose = transform * _motion.transform
+		_ready_pose = transform * _motion.transform
+		_extended_pose = _ready_pose
+		if sprint_weight > 0.0:
+			var carry := _sprint_pose(raised) * _motion.transform
+			var grip := (_ready_pose * _grip_pivot).lerp(carry * _grip_pivot, sprint_weight)
+			var turn := _ready_pose.basis.slerp(carry.basis, sprint_weight)
+			_extended_pose = Transform3D(turn, grip - turn * _grip_pivot)
 		# Follow contact immediately, then ease the hands back to full reach.
 		_pullback = maxf(_required_pullback, lerpf(_pullback, _required_pullback, 1.0 - exp(-EXTEND_RESPONSE * delta)))
 		_apply_pullback(raised)
@@ -247,9 +259,15 @@ func get_pullback() -> float:
 	return _pullback
 
 
+func raise_for_shot() -> void:
+	_extended_pose = _ready_pose
+	_apply_pullback(1.0)
+
+
 func _apply_pullback(raised: float) -> void:
 	_view_materials.set_pullback(_pullback)
 	if _pullback <= 0.00001:
+		_motion.transform = transform.affine_inverse() * _extended_pose
 		return
 	# Interpolate the grip, not the muzzle. Even a wall flush with the eye
 	# can only bring the hands as far back as the camera-relative tucked pose.
@@ -294,6 +312,13 @@ func _draw_pose(pose: Transform3D, raised: float) -> Transform3D:
 	var lowered_basis := tip_down * pose.basis
 	var offset := Vector3(0.14, -0.49, 0.10) if _is_rifle else Vector3(0.09, -0.46, 0.14)
 	return Transform3D(lowered_basis, grip + offset * tucked - lowered_basis * _grip_pivot)
+
+
+func _sprint_pose(raised: float) -> Transform3D:
+	var grip := RIFLE_SPRINT_GRIP if _is_rifle else PISTOL_SPRINT_GRIP
+	var angles := RIFLE_SPRINT_ANGLES if _is_rifle else PISTOL_SPRINT_ANGLES
+	var carry_basis := Basis.from_euler(angles)
+	return _draw_pose(Transform3D(carry_basis, grip - carry_basis * _grip_pivot), raised)
 
 
 func _frame_weapon(yaw_limit: float) -> void:
@@ -372,6 +397,7 @@ func reset_aim() -> void:
 	_camera.fov = _base_fov
 	_apply_pose(_screen_yaw_limit())
 	_extended_pose = transform
+	_ready_pose = transform
 
 
 func _apply_pose(yaw_limit: float) -> void:

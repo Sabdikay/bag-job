@@ -9,9 +9,15 @@ const MAX_YAW := deg_to_rad(24.0)
 # with the fore-end crossing the chest toward the support hand.
 const CHEST_GRIP := Vector3(-0.085, -0.005, 0.165)
 const CHEST_BORE := Vector3(0.95, -0.11, 0.29)
+const PISTOL_SPRINT_GRIP := Vector3(-0.08, -0.09, 0.155)
+const RIFLE_SPRINT_GRIP := Vector3(-0.14, -0.07, 0.16)
+const PISTOL_SPRINT_BORE := Vector3(0.46, -0.58, 0.67)
+const RIFLE_SPRINT_BORE := Vector3(0.75, -0.47, 0.46)
 
 var aim_direction := Vector3.FORWARD
 var pullback := 0.0
+var sprint_weight := 0.0
+var rifle := false
 
 var _left_shoulder: int
 var _right_shoulder: int
@@ -38,27 +44,31 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var weapon := skeleton.get_bone_global_pose(_right_hand) * _weapon_in_hand
 	var target := (skeleton.global_basis.inverse() * aim_direction).normalized()
 	var turn := Basis(Quaternion(-weapon.basis.z.normalized(), _limit_direction(target)))
-	turn = turn.slerp(Basis.IDENTITY, pullback)
+	var tuck := maxf(pullback, sprint_weight)
+	turn = turn.slerp(Basis.IDENTITY, tuck)
 	# A shared pivot preserves the relative transform of both hands and the pistol.
 	var pivot := (left.origin + right.origin) * 0.5
 	var shoulder_turn := Transform3D(turn, pivot - turn * pivot)
 	skeleton.set_bone_global_pose(_left_shoulder, shoulder_turn * left)
 	skeleton.set_bone_global_pose(_right_shoulder, shoulder_turn * right)
-	if pullback <= 0.0001:
+	if tuck <= 0.0001:
 		return
 
 	var trigger := skeleton.get_bone_global_pose(_right_hand)
 	var support := skeleton.get_bone_global_pose(_left_hand)
 	var bore := -(trigger.basis * _weapon_in_hand.basis).z.normalized()
-	var fold := Basis(Quaternion.IDENTITY.slerp(Quaternion(bore, CHEST_BORE.normalized()), pullback))
-	var chest_target := skeleton.get_bone_global_pose(_chest).origin + CHEST_GRIP
-	var grip := trigger.origin.lerp(chest_target, pullback)
+	var carry_bore := RIFLE_SPRINT_BORE if rifle else PISTOL_SPRINT_BORE
+	var carry_grip := RIFLE_SPRINT_GRIP if rifle else PISTOL_SPRINT_GRIP
+	var fold_bore := CHEST_BORE.normalized().slerp(carry_bore.normalized(), sprint_weight)
+	var fold := Basis(Quaternion.IDENTITY.slerp(Quaternion(bore, fold_bore), tuck))
+	var chest_target := skeleton.get_bone_global_pose(_chest).origin + CHEST_GRIP.lerp(carry_grip, sprint_weight)
+	var grip := trigger.origin.lerp(chest_target, tuck)
 	var grip_motion := Transform3D(fold, grip - fold * trigger.origin)
-	_fold_arm(skeleton, _right_hand, grip_motion * trigger, -1.0)
-	_fold_arm(skeleton, _left_hand, grip_motion * support, 1.0)
+	_fold_arm(skeleton, _right_hand, grip_motion * trigger, -1.0, tuck)
+	_fold_arm(skeleton, _left_hand, grip_motion * support, 1.0, tuck)
 
 
-func _fold_arm(skeleton: Skeleton3D, hand_idx: int, goal: Transform3D, side: float) -> void:
+func _fold_arm(skeleton: Skeleton3D, hand_idx: int, goal: Transform3D, side: float, tuck: float) -> void:
 	var lower_idx := skeleton.get_bone_parent(hand_idx)
 	var upper_idx := skeleton.get_bone_parent(lower_idx)
 	var upper := skeleton.get_bone_global_pose(upper_idx)
@@ -74,7 +84,7 @@ func _fold_arm(skeleton: Skeleton3D, hand_idx: int, goal: Transform3D, side: flo
 	var along := (a * a - b * b + distance * distance) / (2.0 * distance)
 	# Keep the elbow on the authored side while folding it down beside the ribs.
 	var ribs := Vector3(side * 0.18, -1.0, -0.12).slide(axis).normalized()
-	var bend := upper_link.slide(axis).normalized().lerp(ribs, pullback).normalized()
+	var bend := upper_link.slide(axis).normalized().lerp(ribs, tuck).normalized()
 	var elbow := upper.origin + along * axis + sqrt(maxf(0.0, a * a - along * along)) * bend
 	upper.basis = Basis(Quaternion(upper_link.normalized(), (elbow - upper.origin).normalized())) * upper.basis
 	skeleton.set_bone_global_pose(upper_idx, upper)

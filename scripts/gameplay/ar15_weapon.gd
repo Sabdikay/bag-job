@@ -88,6 +88,10 @@ func release_trigger() -> void:
 	_held = false
 
 
+func is_firing_or_reloading() -> bool:
+	return _shot_requested or _cooldown > 0.0 or _reload != null
+
+
 func reload() -> void:
 	if not is_active() or _reload != null or ammo == MAGAZINE_SIZE:
 		return

@@ -108,6 +108,8 @@ document assumes is present.
   see `CROUCH_TRANSITIONS.md` for evidence and verification limits.
 - Unarmed sprint plays a dedicated run animation retargeted to the CoolGuy rig.
   If the run clip is unavailable, sprint uses the walk clip at a higher rate.
+  Armed sprint tucks the pistol and AR-15 in first person and on the full-body
+  model, with aim, fire, and reload taking priority on the owner's view.
 - The offline pistol supports pickup, free aim, aiming down sights with right
   mouse, firing and reload effects, and character hitbox raycasts.
 - Hold C to crouch. Left click fires and right click aims while crouched.

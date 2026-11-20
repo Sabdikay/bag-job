@@ -189,6 +189,8 @@ var weapon_inventory_mask: int = 0
 enum WeaponSwitch { READY, LOWERING, RAISING }
 const WEAPON_LOWER_TIME := 0.20
 const WEAPON_DRAW_TIME := 0.28
+const SPRINT_CARRY_IN_TIME := 0.18
+const SPRINT_CARRY_OUT_TIME := 0.12
 const SCROLL_NEXT := -1
 const SCROLL_PREVIOUS := -2
 var selected_weapon_slot: int = 0
@@ -200,6 +202,7 @@ var weapon_switch_phase: WeaponSwitch = WeaponSwitch.READY:
 		if value == WeaponSwitch.RAISING:
 			_weapon_raise = 0.0
 var _weapon_raise: float = 1.0
+var _weapon_sprint_weight: float = 0.0
 var joint_stock: int = 0
 var cigar_stock: int = 0
 var preferred_smoke_kind: int = 3
@@ -326,6 +329,7 @@ func _ready() -> void:
 			_skeleton.add_child(_body_ar15)
 			_body_pistol_aim = _setup_body_weapon_aim(_body_pistol, &"BodyPistolAim")
 			_body_ar15_aim = _setup_body_weapon_aim(_body_ar15, &"BodyAR15Aim")
+			_body_ar15_aim.rifle = true
 			_update_body_pistol_shadows()
 
 	if loot_carrier != null:
@@ -486,18 +490,26 @@ func _update_pistol_presentation(delta: float) -> void:
 	pistol_mount.visible = show_hands
 	if _is_local_player and interaction_crosshair != null:
 		interaction_crosshair.visible = not drawn and weapon_switch_phase == WeaponSwitch.READY
+	var ready_to_aim := weapon_switch_phase == WeaponSwitch.READY
+	var aiming := show_hands and ready_to_aim and _is_aiming_pistol()
+	var handling_weapon := is_instance_valid(_pistol) and _pistol.is_firing_or_reloading()
+	var sprint_carry := drawn and locomotion_animation == &"Run_loop" and not is_crouching and not aiming and not handling_weapon
+	if drawn:
+		var duration := SPRINT_CARRY_IN_TIME if sprint_carry else SPRINT_CARRY_OUT_TIME
+		_weapon_sprint_weight = move_toward(_weapon_sprint_weight, 1.0 if sprint_carry else 0.0, delta / duration)
+	else:
+		_weapon_sprint_weight = 0.0
+	var sprint_blend := smoothstep(0.0, 1.0, _weapon_sprint_weight)
 	if show_hands:
 		if _pistol_hands == null:
 			_setup_pistol_hands()
-		var ready_to_aim := weapon_switch_phase == WeaponSwitch.READY
-		var aiming := ready_to_aim and _is_aiming_pistol()
-		var following_camera := ready_to_aim and not aiming and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+		var following_camera := ready_to_aim and not aiming and sprint_blend == 0.0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 		if following_camera:
 			var pitch_range := Vector2(-MAX_LOOK_PITCH, MAX_LOOK_PITCH) - Vector2.ONE * _look_pitch
 			var camera_delta := pistol_mount.follow_free_aim(delta, pitch_range)
 			if not camera_delta.is_zero_approx():
 				_apply_look_delta(camera_delta)
-		pistol_mount.update_pose(delta, aiming, following_camera, _pistol.get_reload_hand_weight(), _weapon_raise)
+		pistol_mount.update_pose(delta, aiming, following_camera, _pistol.get_reload_hand_weight(), _weapon_raise, sprint_blend)
 	if show_hands or was_showing_hands:
 		_apply_camera_pose(_look_pitch)
 	if _pistol_hands != null:
@@ -514,6 +526,7 @@ func _update_pistol_presentation(delta: float) -> void:
 			var lowered := (-global_basis.z + Vector3.DOWN + global_basis.x * 0.23).normalized()
 			body_aim.aim_direction = lowered.slerp(pistol_mount.get_aim_direction(offset), smoothstep(0.0, 1.0, _weapon_raise))
 			body_aim.pullback = pistol_mount.get_pullback() if show_hands else weapon_pullback
+			body_aim.sprint_weight = sprint_blend
 
 
 func _setup_body_weapon_aim(attachment: BoneAttachment3D, node_name: StringName) -> PistolBodyAim:
@@ -971,7 +984,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_request_interaction()
 	elif event.is_action_pressed("shoot"):
 		if has_drawn_pistol:
-			_pistol.pull_trigger()
+			_fire_equipped_weapon()
 	elif event.is_action_released("shoot"):
 		if _pistol != null:
 			_pistol.release_trigger()
@@ -995,7 +1008,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_request_cancel_taunt()
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var look_delta: Vector2 = -event.relative * mouse_sensitivity
-		if has_drawn_pistol:
+		if has_drawn_pistol and (_weapon_sprint_weight <= 0.0 or _is_aiming_pistol()):
 			look_delta = pistol_mount.apply_look(look_delta, _is_aiming_pistol())
 		_apply_look_delta(look_delta)
 
@@ -1040,9 +1053,17 @@ func _handle_captured_fire_press() -> void:
 	if weapon_switch_phase != WeaponSwitch.READY:
 		return
 	if _can_fire_weapon():
-		_pistol.pull_trigger()
+		_fire_equipped_weapon()
 	else:
 		_request_throw()
+
+
+func _fire_equipped_weapon() -> void:
+	if _weapon_sprint_weight > 0.0:
+		# Raise the visible muzzle before either weapon can emit its first shot.
+		_weapon_sprint_weight = 0.0
+		pistol_mount.raise_for_shot()
+	_pistol.pull_trigger()
 
 
 func _handle_fire_release() -> void:
@@ -2158,6 +2179,7 @@ func server_reset_to_spawn() -> void:
 	camera.rotation = _spawn_camera_rotation
 	locomotion_animation = &"Idle_loop"
 	_locomotion_velocity = Vector2.ZERO
+	_weapon_sprint_weight = 0.0
 	pistol_aim_offset = Vector2.ZERO
 	weapon_pullback = 0.0
 	if _pistol != null:

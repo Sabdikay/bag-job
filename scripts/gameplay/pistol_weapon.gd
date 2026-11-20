@@ -122,6 +122,10 @@ func is_active() -> bool:
 	return _active and is_instance_valid(_owner)
 
 
+func is_firing_or_reloading() -> bool:
+	return pistol.is_firing() or pistol.is_reloading()
+
+
 func capture_travel_state() -> TravelState:
 	return TravelState.new(kind, pistol.ammo, pistol.burst_enabled)
 

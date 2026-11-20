@@ -169,6 +169,10 @@ func is_reloading() -> bool:
 	return _reloading
 
 
+func is_firing() -> bool:
+	return _burst_rounds_left > 0 or anim.current_animation in [&"Shoot", &"ShootRapid", &"DryFire"]
+
+
 func _on_shot() -> void:
 	if ammo > 0 and anim.current_animation == &"Shoot":
 		_emit_round(get_aim_transform())

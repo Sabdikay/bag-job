@@ -22,6 +22,10 @@ three rounds about 120 ms apart per pull when the magazine has enough ammo.
 Holstering preserves magazine ammo and fire mode and cancels an unfinished
 reload. The interaction crosshair hides while a weapon is out.
 
+While sprinting, the pistol rides close to the body and the AR-15 angles
+across the chest. The weapon comes back up when you stop sprinting or aim,
+fire, or reload.
+
 Auirel starts with $1,000 in pocket cash. Aim at the Street Dealer and press E
 to open his menu for a $20 joint or $35 cigar. A successful purchase adds one
 item to Q and plays the handoff.
