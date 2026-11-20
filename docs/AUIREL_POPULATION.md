@@ -1,0 +1,161 @@
+# Auirel population
+
+`scenes/levels/auirel.tscn` instances the reusable
+`scenes/levels/auirel_population.tscn`. Enter Auirel from the lobby or Test Room's
+travel button to see the full cast. The population belongs to this offline
+walkthrough; Test Room retains its existing animation preview interactions.
+
+## Roles
+
+| Character | Routine |
+| --- | --- |
+| Mafia Boss | Usually sits in the desk chair counting cash or smoking. After several minutes, briefly visits the showroom near the office, speaks with the salesman and returns to his chair. His lit cigar stays at his mouth. |
+| Security Guard | Watches the safe, walks around the office, and checks/reports on his radio. |
+| Bouncer | Stands close beside the entrance, checks the door area, and welcomes visitors in a relaxed Idle pose. StopGesture is reserved for gunshot alarms. |
+| Officer | Patrols the west/east streets, north/south branches and both shopping pavements. Returns past the shop but does not enter the rear or shady alleys. No cigar. |
+| Jewelry Salesman | Shows rings and necklaces, inspects pieces with his loupe, checks cases, and walks over to greet an entering player. |
+| Sales Assistant | Types behind the checkout, tidies her hair, visits the showroom and presents a ring box. Welcomes entering visitors and chats with the salesman. |
+| Regular Citizen | Walks across the public district, drinks coffee, browses windows and checks his phone. Avoids both alleys. |
+| Regular Citizen 2 | Walks and shop-walks across the public district, takes selfies and pauses to browse. Avoids both alleys. |
+| Street Dealer | Starts behind the rear doors, spends most of his routine in the back and shady alleys, and visits the street for customers. Approaches citizens, gestures and sometimes performs HandOff. Uses Psst near a player; E answers with HandOff. Seeing a close officer interrupts even a conversation: he runs to an alley hideout behind buildings and waits there before resuming. |
+
+All imported animation libraries remain on the original character prefabs.
+Routine markers select contextual clips instead of cycling every clip on a
+timer. One-shot gestures can settle back to Idle before the next duty.
+Staff conversations use paired rendezvous points, facing, alternating gestures
+and short overhead text. These lines have no voice audio. Dealer offers and
+handoffs with other NPCs are ambient presentation. Player handoffs sell joints
+and cigars for pocket cash and add them to Q. See [Quick bar](QUICK_BAR.md).
+
+All nine NPCs now open and close their mouths while their dialogue is showing,
+including greetings, staff conversations, dealer offers and security lines.
+Movement follows the line's text/duration, with wider vowels, closed-lip
+consonants and pauses at spaces/punctuation. It settles to the original face
+after the line ends or is replaced. Fleeing, knockout and death cancel speech;
+dead or unconscious actors cannot start another line. This is text-timed
+animation, not audio-driven lip sync or new voice recordings.
+
+Gunshots interrupt nearby routines: citizens react with shock, raised hands or
+cowering, then flee; the dealer runs; security reports by radio and the bouncer
+signals to stop. These are ambient reactions, not new armed combat AI.
+
+## Composition and navigation
+
+- `ambient_profile.gd` defines a cast prefab, role, walking speed and body size.
+  Its ordered `ambient_stop.gd` children define destination, facing (+Z), action,
+  travel clip, dwell time, seated flag and optional line. Edit these markers in the population
+  scene to tune routes without changing imported assets.
+- `auirel_crowd_navigation.gd` samples real world, furniture and corpse collision
+  into 0.4 m AStar grids over the full district's accessible streets and alleys. It reserves 0.49 m
+  of horizontal clearance, rejects solid furniture and walls, and prefers
+  pavement to the road. One grid is restricted to public streets; civilians and
+  police use it for normal movement and fleeing. The dealer uses the full grid.
+  Both path shortcuts and replans preserve these boundaries. Discontinuous
+  curb edges are blocked so routes cross at the authored ramps. Sampling is
+  spread over physics frames at scene entry.
+  This grid is for Auirel's mostly level floors, pavements and curb ramps;
+  additional floors or stairs need a separate navigation design.
+- `auirel_ambient_actor.gd` wraps the existing character prefab in one physical
+  `CharacterBody3D` capsule. Physical movement, swept path shortcuts and local
+  separation keep actors out of walls and help them pass other actors and the
+  player. Blockage triggers a local collision resample and another path attempt;
+  nearby actors are temporarily reserved in the replanned route. An unreachable
+  duty is skipped rather than teleporting through an obstacle. Fleeing keeps
+  trying an escape rather than abandoning danger for a customer offer.
+- `auirel_population.gd` coordinates shop entry greetings, conversations, officer
+  visibility, citizen encounters and escape destinations. The dealer's hideouts
+  are behind the store and in the eastern shady alley. Escape scoring strongly
+  penalizes routes passing close to the officer and rewards cover. He waits
+  20–30 seconds out of sight before returning to his alley routine. If the officer
+  follows into sight, he attempts another escape. He remains physically present
+  in cover rather than visibly despawning.
+- `npc_mouth_cigar.gd` attaches the existing cigar/smoke asset to the boss's Head
+  bone, using a lip offset fitted to that model's `M_MouthLine`, below the
+  moustache, with the unlit end inserted about 9 mm into his lips. It leaves his
+  authored arm and finger animations intact. The existing officer cigar in Test
+  Room is separate.
+- `npc_speech_mouth.gd` fits a private `SpeechOpen` blend shape to the imported
+  `M_MouthLine` / `M_Lips` surfaces. The cast has no jaw bones or facial morphs,
+  so this adds a small opening while preserving all other geometry, skin
+  weights, material references and animation tracks. Assets on disk and shared
+  imported meshes are unchanged. The seated boss uses a smaller opening around
+  his cigar. The actor's existing `say()` method starts both the bubble and
+  mouth timer; no dialogue caller needs its own animation logic.
+- `npc_seated_pose.gd` creates private animation variants with seated hips,
+  thighs, shins and feet while preserving the imported upper-body, cash and
+  face tracks. Imported clips remain intact. Seating blends toward the actual
+  chair; standing returns to a clear point beside it before locomotion resumes.
+  The boss's conversation markers are near his office, so a visit does not
+  become a long walk across the showroom. The routine provides 120 seconds of
+  cash counting, 75 seconds of seated smoking, a brief visit, then another
+  120-second seated cash session. Travel, dialogue and small timing variation
+  affect the interval between visits.
+
+Occupied-chair collision exceptions apply to both the physics solver and the
+furniture's custom recovery/sweep queries. Extra query exclusions use weak
+references, so disappearing peers do not leave invalid body lookups. Inactive
+corpse bones have both collision layer and mask disabled; their world/prop
+collision activates only at death. This prevents hidden bones pushing furniture
+while the living boss sits in it.
+
+The wrapper forwards damage to the prefab; fitted skin hitboxes, injuries,
+bleeding, eyes and physical corpses continue to use their shared implementations.
+The shared `died` signal stops the wrapper immediately and releases its standing
+capsule, so a corpse cannot keep following a patrol or join a conversation.
+Knockout pauses movement and recovery restores exactly one standing capsule.
+The boss's cigar stops emitting smoke while unconscious or dead.
+
+Only an `OfflineMultiplayerPeer` creates this population. There is no new client
+authority, multiplayer NPC replication or networked schedule state. Traveling
+away and returning constructs a fresh population with the scene.
+
+## Validation
+
+Godot 4.7.2 headless import and these checks pass:
+
+```sh
+Godot --headless --fixed-fps 60 --path . --script res://tests/auirel_population_smoke.gd
+Godot --headless --path . --script res://tests/auirel_smoke.gd
+Godot --headless --path . --script res://tests/auirel_weapon_travel_smoke.gd
+Godot --headless --fixed-fps 60 --path . --script res://tests/npc_ragdoll_smoke.gd
+Godot --headless --fixed-fps 60 --path . --script res://tests/corpse_shooting_smoke.gd
+Godot --headless --fixed-fps 60 --path . --script res://tests/physical_furniture_smoke.gd
+Godot --headless --fixed-fps 60 --path . --script res://tests/npc_speech_smoke.gd
+Godot --headless --fixed-fps 60 --path . --script res://tests/npc_eye_motion_smoke.gd
+```
+
+The population test checks all authored routes and clips, physical clearance
+over 360 simulated seconds, the seated pose and stationary chair, rare office
+visits/return, all four public street directions, alley exclusion, staff/boss
+conversations, entry greetings and their cooldown, dealer/citizen encounters,
+player offers, hiding out of police sight, real shot reactions, knockout
+recovery and death/corpse behavior.
+The speech test checks all nine faces, private morph geometry, unchanged
+non-mouth surfaces/materials/skin bindings, actual dialogue-driven movement,
+silence, replacement lines, punctuation, knockout/recovery and death. The
+existing eye-motion regression also passes. Silent/speaking close-ups were
+rendered in the real Auriel scene for the salesman, assistant, bouncer and boss.
+The existing Auirel test covers travel, doors, glass, jewelry, duffels, moving
+furniture and shooting. The existing Auirel and weapon travel tests report
+headless shutdown object warnings; the furniture test also reports resource
+cleanup warnings. Their assertions pass. These warnings do not appear in the
+population test.
+
+Office, cashier and entrance placements were also rendered with desktop
+Forward+ and inspected, including the boss's lip attachment and the assistant's
+checkout pose, seated cash counting and the closer bouncer's neutral welcome.
+Arbitrary furniture rearrangements or a player deliberately
+blocking a narrow passage can delay a routine; actors wait, replan or skip a
+blocked duty rather than clip through bodies.
+
+Shared collision changes also have local two-process ENet regression checks:
+`npc_ragdoll_network_smoke.gd` with `-- --npc-host` / `-- --npc-client`, and
+`physical_furniture_network_smoke.gd` with `-- --furniture-host` /
+`-- --furniture-client`. These cover host/client corpse dragging, restart,
+furniture carrying/throwing and disconnect. Both paired scenarios passed.
+Start each client promptly after its host is listening: the furniture harness
+has a short frame deadline, and a delayed client startup can time out.
+Packaged two-machine verification
+remains a separate check: host/join Test Room, carry and release furniture,
+kill and drag an NPC from the guest, then restart and disconnect/rejoin.
+Auirel's ambient population itself remains offline.

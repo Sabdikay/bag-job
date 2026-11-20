@@ -4,13 +4,14 @@ extends Node3D
 
 const MAX_PLAYERS: int = 4
 const DEVELOPMENT_APP_ID: int = 480
-const PROTOCOL: String = "bag-job-w2-v8"
+const PROTOCOL: String = "bag-job-w2-v9"
 const LOBBY_TYPE_FRIENDS_ONLY: int = 1
 const LOBBY_COMPARISON_EQUAL: int = 0
 const CHAT_ROOM_ENTER_SUCCESS: int = 1
 const RESULT_OK: int = 1
 const DEFAULT_PORT: int = 7777
 
+@export var start_offline: bool = false
 @export var player_scene: PackedScene
 @export var spawn_paths: Array[NodePath] = []
 
@@ -29,6 +30,7 @@ var _peer_players: Dictionary = {}
 var _lobby_results: Array[int] = []
 var round_generation: int = 0
 var _restart_pending: bool = false
+var _initial_choice_pending: bool = true
 static var _steam_initialized: bool = false
 
 
@@ -42,7 +44,16 @@ func _ready() -> void:
 	_connect_menu_signals()
 	_initialize_steam()
 	if not _process_command_line_args():
-		call_deferred("_show_session_menu")
+		call_deferred("_start_initial_session")
+
+
+func _start_initial_session() -> void:
+	if not _initial_choice_pending:
+		return
+	if start_offline:
+		play_offline()
+	else:
+		_show_session_menu()
 
 
 func _bind_prop_replication() -> void:
@@ -189,6 +200,13 @@ func request_throw() -> void:
 		_request_throw.rpc_id(1, round_generation)
 
 
+func request_quick_slot(slot: int) -> void:
+	if multiplayer.is_server():
+		_host_player.server_select_quick_slot(slot)
+	else:
+		_request_quick_slot.rpc_id(1, slot, round_generation)
+
+
 func request_taunt(hand_mode: int = -1, smoke_state: int = 0) -> void:
 	if multiplayer.is_server():
 		_execute_taunt(multiplayer.get_unique_id(), hand_mode, smoke_state)
@@ -231,6 +249,7 @@ func invite_friends() -> void:
 
 
 func leave_session(restore_weapons: bool = true) -> void:
+	_initial_choice_pending = false
 	if restore_weapons:
 		for stand in _weapon_stands:
 			if is_instance_valid(stand):
@@ -300,6 +319,9 @@ func _connect_menu_signals() -> void:
 		_menu.connect("lan_host_requested", host_enet)
 	if _menu.has_signal("lan_join_requested"):
 		_menu.connect("lan_join_requested", _on_lan_join_requested)
+	var session_button := get_node_or_null("HUD/Overlay/SessionButton") as Button
+	if session_button != null:
+		session_button.pressed.connect(_show_session_menu)
 	var hud_settings_btn := get_node_or_null("HUD/Overlay/SettingsButton") as Button
 	if hud_settings_btn:
 		hud_settings_btn.pressed.connect(func() -> void:
@@ -463,6 +485,15 @@ func _request_interaction(target_path: NodePath, generation: int) -> void:
 func _request_throw(generation: int) -> void:
 	if multiplayer.is_server() and generation == round_generation and not _restart_pending:
 		_execute_throw(multiplayer.get_remote_sender_id())
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_quick_slot(slot: int, generation: int) -> void:
+	if not multiplayer.is_server() or generation != round_generation or _restart_pending:
+		return
+	var player := _peer_players.get(multiplayer.get_remote_sender_id()) as CharacterBody3D
+	if is_instance_valid(player):
+		player.server_select_quick_slot(slot)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -637,7 +668,9 @@ func _attach_transform_synchronizer(player: CharacterBody3D, _peer_id: int = 1) 
 	for path: NodePath in [
 		NodePath(".:pistol_drawn"), NodePath(".:locomotion_animation"),
 		NodePath(".:equipped_weapon_kind"), NodePath(".:is_crouching"),
-		NodePath(".:pocket_cash"), NodePath(".:furniture_path")
+		NodePath(".:pocket_cash"), NodePath(".:furniture_path"),
+		NodePath(".:weapon_inventory_mask"), NodePath(".:joint_stock"), NodePath(".:cigar_stock"),
+		NodePath(".:preferred_smoke_kind"), NodePath(".:inventory_smoking")
 	]:
 		configuration.add_property(path)
 		configuration.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)

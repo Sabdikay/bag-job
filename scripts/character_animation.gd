@@ -1,6 +1,8 @@
 extends Node3D
 ## Plays an animation from an imported character GLB without changing its library.
 
+signal died
+
 @export var animation_name: StringName = &"Idle"
 @export var maximum_health: float = 100.0
 @export var patrol_enabled: bool = false
@@ -9,6 +11,7 @@ extends Node3D
 @export var patrol_max: Vector3 = Vector3.ZERO
 @export var patrol_animation: StringName = &"Walk_loop"
 
+var _injuries: BulletInjuries
 var _health: float
 var _dead: bool = false
 var _knocked_out: bool = false
@@ -26,6 +29,11 @@ func _ready() -> void:
 	_ragdoll = HumanoidRagdoll.new()
 	_ragdoll.name = "Ragdoll"
 	add_child(_ragdoll)
+	_injuries = BulletInjuries.new()
+	_injuries.name = "BulletInjuries"
+	add_child(_injuries)
+	_injuries.setup(get_node("DamageHitboxes"))
+	_injuries.fatal_bleeding.connect(func() -> void: apply_weapon_damage(_health, "bleed_out"))
 	_health = maximum_health
 	_animation_player = find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if _animation_player == null:
@@ -159,10 +167,10 @@ func _patrol_point(corner: int) -> Vector3:
 			return Vector3(patrol_min.x, position.y, patrol_max.z)
 
 
-func apply_weapon_damage(damage: float, _body_part: String) -> void:
+func apply_weapon_damage(damage: float, body_part: String) -> void:
 	if not multiplayer.is_server() or _dead:
 		return
-	_health = maxf(_health - damage, 0.0)
+	_health = _injuries.damage_health(_health, damage, body_part)
 	if _health <= 0.0:
 		_die()
 
@@ -171,6 +179,8 @@ func _die() -> void:
 	if _dead:
 		return
 	_dead = true
+	_injuries.stop_bleeding()
+	died.emit()
 	if _eye_motion != null:
 		_eye_motion.overlay_enabled = false
 	if _fall_tween != null and _fall_tween.is_valid():
@@ -202,6 +212,7 @@ func knockout(duration: float = -1.0) -> void:
 
 
 func recover() -> void:
+	_injuries.clear()
 	if _eye_motion != null:
 		_eye_motion.overlay_enabled = false
 	if _ragdoll != null:
@@ -223,6 +234,7 @@ func recover() -> void:
 
 
 func reset_for_round(authored_transform: Transform3D) -> void:
+	_injuries.clear()
 	if _ragdoll != null:
 		_ragdoll.stop()
 	_reset_generation += 1

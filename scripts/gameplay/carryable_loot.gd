@@ -27,6 +27,33 @@ var _frozen_for_replication: bool = false
 var _sweep_radius: float = 0.5
 var _shape_half_extents: Vector3
 var _rest_time: float = 0.0
+var _contact_exceptions: Array[WeakRef] = []
+
+
+func set_contact_exception(body: PhysicsBody3D, enabled: bool) -> void:
+	for index: int in range(_contact_exceptions.size() - 1, -1, -1):
+		var existing := _contact_exceptions[index].get_ref() as PhysicsBody3D
+		if existing == null or existing == body:
+			_contact_exceptions.remove_at(index)
+	if enabled:
+		_contact_exceptions.append(weakref(body))
+		add_collision_exception_with(body)
+	else:
+		remove_collision_exception_with(body)
+
+
+func _contact_exclusion_rids() -> Array[RID]:
+	var ignored: Array[RID] = [get_rid()]
+	for body: CharacterBody3D in _ignored_bodies:
+		if is_instance_valid(body):
+			ignored.append(body.get_rid())
+	# Queries need explicit exclusions; they do not inherit solver exceptions.
+	# Weak references avoid looking up stale server body IDs after a disconnect.
+	for reference: WeakRef in _contact_exceptions:
+		var body := reference.get_ref() as PhysicsBody3D
+		if is_instance_valid(body):
+			ignored.append(body.get_rid())
+	return ignored
 
 
 func _ready() -> void:
@@ -130,11 +157,7 @@ func _resolve_world_overlap(state: PhysicsDirectBodyState3D) -> void:
 	query.transform = state.transform * _collision.transform
 	query.margin = 0.001
 	query.collision_mask = collision_mask
-	var ignored: Array[RID] = [get_rid()]
-	for body: CharacterBody3D in _ignored_bodies:
-		if is_instance_valid(body):
-			ignored.append(body.get_rid())
-	query.exclude = ignored
+	query.exclude = _contact_exclusion_rids()
 	var points: PackedVector3Array = get_world_3d().direct_space_state.collide_shape(query, 4)
 	var separation := Vector3.ZERO
 	for index: int in range(0, points.size() - 1, 2):
@@ -169,11 +192,7 @@ func _limit_step_motion(state: PhysicsDirectBodyState3D) -> void:
 	query.motion = state.linear_velocity * state.step
 	query.margin = 0.005 + minf(0.08, state.angular_velocity.length() * state.step * _sweep_radius)
 	query.collision_mask = collision_mask
-	var ignored: Array[RID] = [get_rid()]
-	for body: CharacterBody3D in _ignored_bodies:
-		if is_instance_valid(body):
-			ignored.append(body.get_rid())
-	query.exclude = ignored
+	query.exclude = _contact_exclusion_rids()
 	var travel: PackedFloat32Array = get_world_3d().direct_space_state.cast_motion(query)
 	if travel.size() == 2 and travel[0] < 1.0:
 		state.linear_velocity *= maxf(0.0, travel[0] - 0.01)

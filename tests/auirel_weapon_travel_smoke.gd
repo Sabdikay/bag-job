@@ -16,6 +16,7 @@ func _run() -> void:
 		quit(1))
 	await _check_round_trip(PistolWeapon.Kind.PISTOL, 6, 3)
 	await _check_round_trip(PistolWeapon.Kind.AR15, 0, 12)
+	await _check_both_slots()
 	print("Auirel weapon travel smoke check: %d failures" % _failures)
 	quit(0 if _failures == 0 else 1)
 
@@ -62,6 +63,45 @@ func _travel(destination: String) -> void:
 	for frame: int in 3:
 		await process_frame
 	_check(current_scene.scene_file_path == destination and not paused, "Travel reaches " + destination)
+
+
+func _check_both_slots() -> void:
+	change_scene_to_file(TEST_ROOM)
+	await scene_changed
+	var room := current_scene as NetworkWorld
+	room.play_offline()
+	var player := room.get_node("TestPlayer") as CharacterBody3D
+	var pistol := room.get_node("Props/PistolStand") as PistolPickup
+	var rifle := room.get_node("Props/MiddleDisplay/AR15Pickup") as PistolPickup
+	_check(pistol.interact(player) and rifle.interact(player), "Rifle and pistol can both be picked up")
+	pistol.weapon.restore_travel_state(PistolWeapon.TravelState.new(PistolWeapon.Kind.PISTOL, 2, false))
+	rifle.weapon.restore_travel_state(PistolWeapon.TravelState.new(PistolWeapon.Kind.AR15, 6, true))
+	rifle.weapon.reload()
+	player._request_quick_slot(2)
+	_check(player._pistol == pistol.weapon and not rifle.weapon.is_active() and not rifle.weapon.visible,
+		"2 draws the pistol and holsters the rifle")
+	player._request_quick_slot(1)
+	_check(player._pistol == rifle.weapon and rifle.weapon.ammo == 6 and rifle.weapon.automatic and rifle.weapon._reload == null,
+		"1 redraws the same rifle with its magazine state and cancels the interrupted reload")
+	player._request_quick_slot(2)
+	_check(pistol.weapon.capture_travel_state().ammo == 2, "Pistol magazine is independent of rifle")
+	player.pocket_cash = 35
+	player.buy_smoke(4, 35)
+	await _travel(AUIREL)
+	player = current_scene.get_node("TestPlayer") as CharacterBody3D
+	_check(player.weapon_inventory_mask == 3 and player.equipped_weapon_kind == PistolWeapon.Kind.PISTOL and player.cigar_stock == 1,
+		"Both slots, selection, and unused smoke stock travel to Auirel")
+	player._request_quick_slot(1)
+	_check(player._pistol.capture_travel_state().ammo == 6, "Holstered magazine survives travel")
+	await _travel(TEST_ROOM)
+	player = current_scene.get_node("TestPlayer") as CharacterBody3D
+	_check(player.weapon_inventory_mask == 3 and player.equipped_weapon_kind == PistolWeapon.Kind.AR15,
+		"Both slots return to Test Room with the rifle still selected")
+	_check((current_scene as NetworkWorld).restart_round(), "Restart succeeds with two owned weapons")
+	for frame: int in 3:
+		await process_frame
+	_check(player.weapon_inventory_mask == 0 and player.cigar_stock == 0 and player.get_node("Camera3D/PistolMount").get_child_count() == 0,
+		"Restart clears all inventory and mounted views")
 
 
 func _check_loadout(

@@ -63,6 +63,7 @@ var _left_ik: SkeletonIK3D
 var _sleeve_bend: ArmMesh
 var _weapon_kind := PistolWeapon.Kind.PISTOL
 var _view_materials := WeaponViewMaterials.new()
+var _rifle_left_fingers: Array[Quaternion] = []
 
 
 func setup(source: Skeleton3D, body_hands: MeshInstance3D, body_sweater: MeshInstance3D) -> void:
@@ -130,6 +131,11 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 				var bone := _skeleton.find_bone("Left" + finger + joint)
 				var pose := _skeleton.get_bone_pose_rotation(bone)
 				_skeleton.set_bone_pose_rotation(bone, pose * Quaternion(Vector3.RIGHT, -0.18 * reload_weight))
+	else:
+		for joint: int in FINGER_JOINTS.size():
+			var bone := _skeleton.find_bone("Left" + FINGER_JOINTS[joint])
+			var curl := -0.25 if joint >= 3 else 0.08
+			_skeleton.set_bone_pose_rotation(bone, _rifle_left_fingers[joint] * Quaternion(Vector3.RIGHT, curl * reload_weight))
 
 
 func _set_grip(kind: PistolWeapon.Kind) -> void:
@@ -155,6 +161,9 @@ func _set_grip(kind: PistolWeapon.Kind) -> void:
 			_skeleton.set_bone_pose_position(index, pose.track_get_key_value(position_track, 0))
 	_right_ik.magnet = Vector3(-0.43, 0.72, -0.02)
 	_left_ik.magnet = Vector3(0.40, 0.82, 0.22)
+	_rifle_left_fingers.clear()
+	for joint: String in FINGER_JOINTS:
+		_rifle_left_fingers.append(_skeleton.get_bone_pose_rotation(_skeleton.find_bone("Left" + joint)))
 
 
 func _add_mesh(source: MeshInstance3D, mesh: Mesh, skin: Skin, source_skeleton: Skeleton3D) -> MeshInstance3D:

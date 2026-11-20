@@ -71,7 +71,8 @@ loose inside.
 
 ## AR-15
 
-The rifle shares the pistol controls and the player's single weapon slot.
+The rifle shares the pistol controls. Press **1** for the rifle and **2** for
+the pistol after picking them up.
 Left click fires, right click aims down sights, **R** changes the magazine,
 and **F** toggles semi-automatic and automatic fire. Automatic fire cycles at
 800 rounds per minute. The magazine holds 20 rounds.
@@ -80,7 +81,8 @@ Carrying the diamond or safe stows the equipped weapon until it is released.
 The full-body stance and 1.2-second walk come from the adjusted Blender rig.
 The first-person hands use the same grip points and follow the recoil pivot.
 The rifle kicks back and lifts its sights. Rapid shots climb and sweep sideways
-in a repeatable pattern, with stronger recoil and a wider pattern from the hip.
+in the same repeatable pattern from the hip and down sights. The weapon model
+visually kicks more from the hip.
 The pattern settles back to the starting point after a short pause.
 The flash, light, tracer, casing and impact play locally on host shots.
 The rifle varies its shot sound between two clips and uses the pistol clips for

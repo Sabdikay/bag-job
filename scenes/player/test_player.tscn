@@ -1,27 +1,20 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/test_player.gd" id="1_controller"]
 [ext_resource type="Script" path="res://scripts/gameplay/loot_carrier.gd" id="2_carrier"]
 [ext_resource type="PackedScene" path="res://assets/characters/cool_guy/character.glb" id="3_cool_guy"]
-[ext_resource type="Script" path="res://scripts/gameplay/damage_hitbox.gd" id="4_hitbox"]
+[ext_resource type="PackedScene" path="res://scenes/characters/humanoid_damage_hitboxes.tscn" id="4_hitboxes"]
 
 [ext_resource type="Script" path="res://scripts/presentation/footstep_controller.gd" id="5_footsteps"]
 [ext_resource type="Script" path="res://scripts/presentation/pistol_aim.gd" id="6_pistol_aim"]
 [ext_resource type="Script" path="res://scripts/ui/cash_packing_hud.gd" id="7_packing_hud"]
 [ext_resource type="Script" path="res://scripts/ui/pocket_cash_hud.gd" id="8_pocket_hud"]
 [ext_resource type="Script" path="res://scripts/ui/duffel_throw_indicator.gd" id="9_duffel_throw"]
+[ext_resource type="Script" path="res://scripts/ui/quick_bar.gd" id="10_quick_bar"]
 
 [sub_resource type="CapsuleShape3D" id="Capsule_player"]
 radius = 0.3
 height = 1.8
-[sub_resource type="CapsuleShape3D" id="Shape_torso"]
-radius = 0.32
-height = 0.8
-[sub_resource type="SphereShape3D" id="Shape_head"]
-radius = 0.24
-[sub_resource type="CapsuleShape3D" id="Shape_legs"]
-radius = 0.24
-height = 0.9
 [sub_resource type="StyleBoxFlat" id="StyleBox_prompt"]
 bg_color = Color(0.035, 0.05, 0.065, 0.88)
 corner_radius_top_left = 6
@@ -57,33 +50,8 @@ near = 0.05
 target_position = Vector3(0, 0, -3)
 collision_mask = 13
 collide_with_areas = true
-[node name="DamageHitboxes" type="Node3D" parent="."]
-[node name="Torso" type="Area3D" parent="DamageHitboxes"]
-collision_layer = 2
-collision_mask = 0
-script = ExtResource("4_hitbox")
-body_part = "torso"
-[node name="Shape" type="CollisionShape3D" parent="DamageHitboxes/Torso"]
-position = Vector3(0, 1.15, 0)
-shape = SubResource("Shape_torso")
-[node name="Head" type="Area3D" parent="DamageHitboxes"]
-collision_layer = 2
-collision_mask = 0
-script = ExtResource("4_hitbox")
-body_part = "head"
-damage_multiplier = 2.0
-[node name="Shape" type="CollisionShape3D" parent="DamageHitboxes/Head"]
-position = Vector3(0, 1.82, 0)
-shape = SubResource("Shape_head")
-[node name="Legs" type="Area3D" parent="DamageHitboxes"]
-collision_layer = 2
-collision_mask = 0
-script = ExtResource("4_hitbox")
-body_part = "legs"
-damage_multiplier = 0.75
-[node name="Shape" type="CollisionShape3D" parent="DamageHitboxes/Legs"]
-position = Vector3(0, 0.42, 0)
-shape = SubResource("Shape_legs")
+[node name="DamageHitboxes" parent="." instance=ExtResource("4_hitboxes")]
+
 [node name="LootCarrier" type="Node3D" parent="Camera3D"]
 position = Vector3(0, -0.25, -0.55)
 script = ExtResource("2_carrier")
@@ -97,9 +65,9 @@ anchor_right = 0.5
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = -300.0
-offset_top = -132.0
+offset_top = -202.0
 offset_right = 300.0
-offset_bottom = -92.0
+offset_bottom = -162.0
 grow_horizontal = 2
 grow_vertical = 0
 theme_override_colors/font_color = Color(0.9, 0.92, 0.91, 1)
@@ -131,3 +99,6 @@ script = ExtResource("7_packing_hud")
 
 [node name="PocketCashHUD" type="CanvasLayer" parent="."]
 script = ExtResource("8_pocket_hud")
+
+[node name="QuickBar" type="CanvasLayer" parent="."]
+script = ExtResource("10_quick_bar")

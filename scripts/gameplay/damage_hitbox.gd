@@ -28,10 +28,10 @@ func register_hit(impact_position: Vector3 = Vector3.ZERO, impact_normal: Vector
 	hit_detailed.emit(body_part, damage_multiplier, impact_position, impact_normal)
 
 
-func attach_impact_mark(mark: Node3D, world_position: Vector3, world_normal: Vector3) -> void:
+func attach_impact_mark(mark: Node3D, world_position: Vector3, world_normal: Vector3, surface_offset: float = 0.003) -> void:
 	if mark.get_parent() != null:
 		mark.get_parent().remove_child(mark)
 	add_child(mark)
-	mark.global_position = world_position + world_normal * 0.003
+	mark.global_position = world_position + world_normal * surface_offset
 	var up := Vector3.RIGHT if absf(world_normal.dot(Vector3.UP)) > 0.95 else Vector3.UP
 	mark.global_basis = Basis.looking_at(world_normal, up)

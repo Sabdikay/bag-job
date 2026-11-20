@@ -84,7 +84,7 @@ func _run() -> void:
 	assert(visual._view.transform.basis.y.z < -0.9, "Ember points away from the camera, not into the mouth")
 	assert(visual._view.position.distance_to(SmokingVisual.VIEW_MOUTH) < 0.001, "Mouth transition settles at the lips")
 	var ember := visual._view.get_node("Ember") as MeshInstance3D
-	assert(ember.position.y > 0.10, "Burning end is separated from the mouth origin")
+	assert(ember.position.y > 0.08 and ember.position.y < 0.105, "Burning cigar shortens while staying separated from the mouth origin")
 	assert((visual._view.transform * ember.position).z < visual._view.position.z, "Ember is farther from the eye than the mouth end")
 	player._last_smoke_tap_ms = -1000
 	player._unhandled_input(f)
@@ -94,6 +94,7 @@ func _run() -> void:
 	player.equip_pistol(rifle_pickup.weapon)
 	player._update_pistol_presentation(0.016)
 	assert(player._smoke_state == SmokingVisual.MOUTH, "Drawing a rifle returns a held cigar to the mouth")
+	assert(player._smoking_session.state == SmokingVisual.MOUTH, "Rifle return keeps authoritative puff timing at the mouth")
 	player._last_smoke_tap_ms = -1000
 	player._unhandled_input(f)
 	assert(player._smoke_state != SmokingVisual.HAND, "Rifle keeps both hands free of the cigar")

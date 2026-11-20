@@ -5,7 +5,6 @@ const MAGAZINE_SIZE := 20
 const ROUNDS_PER_MINUTE := 800
 const SHOT_INTERVAL := 60.0 / ROUNDS_PER_MINUTE
 const SPRAY_STRENGTH := 0.70
-const HIP_SPRAY_MULTIPLIER := 1.55
 const SPRAY_RISE_TIME := 0.060
 const SPRAY_RECOVERY_START := 0.105
 const SPRAY_RECOVERY_END := 0.34
@@ -22,6 +21,7 @@ const SPRAY_PATTERN: Array[Vector2] = [
 @onready var _ejection: Marker3D = $Recoil/CartoonAR15/Ejection
 @onready var _flash: AR15MuzzleFlash = $Recoil/CartoonAR15/Muzzle/Flash
 @onready var _magazine: Node3D = _grips.find_child("Magazine", true, false) as Node3D
+@onready var _magazine_detail: Node3D = _grips.get_node("MagazineVisual")
 @onready var _magazine_rest: Vector3 = _magazine.position
 
 var ammo: int = MAGAZINE_SIZE
@@ -30,9 +30,21 @@ var _held: bool = false
 var _shot_requested: bool = false
 var _cooldown: float = 0.0
 var _reload: Tween
+const RELOAD_DURATION := 0.77
+const RELOAD_GRIP_BASIS := Basis(
+	Vector3(0.9868067, 0.1360673, 0.0877395),
+	Vector3(0.0951608, -0.0490192, -0.9942543),
+	Vector3(-0.1309845, 0.9894861, -0.0613208))
 var _spray_step: int = 0
 var _spray_start := Vector2.ZERO
 var _spray_elapsed: float = SPRAY_RECOVERY_END
+
+
+func _ready() -> void:
+	super._ready()
+	ammo_changed.connect(func(rounds: int, _capacity: int) -> void:
+		_magazine_detail.set_round_count(rounds)
+	)
 
 
 func activate(actor: CharacterBody3D) -> void:
@@ -81,11 +93,26 @@ func reload() -> void:
 		return
 	_play_cocking()
 	_reload = create_tween()
-	_reload.tween_property(_magazine, "position", _magazine_rest + Vector3.DOWN * 0.20, 0.24)
-	_reload.tween_interval(0.28)
+	_reload.tween_interval(0.10) # Reach the magazine before it leaves the well.
+	_reload.tween_property(_magazine, "position", _magazine_rest + Vector3.DOWN * 0.14, 0.20).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_reload.tween_interval(0.18)
 	_reload.tween_callback(loading_audio.play)
-	_reload.tween_property(_magazine, "position", _magazine_rest, 0.25)
+	_reload.tween_callback(func() -> void: _magazine_detail.set_round_count(MAGAZINE_SIZE))
+	_reload.tween_property(_magazine, "position", _magazine_rest, 0.19).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_reload.tween_interval(0.10) # Release the seated magazine and recover support.
 	_reload.tween_callback(_finish_reload)
+
+
+func get_reload_hand_weight() -> float:
+	if _reload == null:
+		return 0.0
+	var time := _reload.get_total_elapsed_time()
+	return smoothstep(0.0, 0.10, time) * (1.0 - smoothstep(0.67, RELOAD_DURATION, time))
+
+
+func get_reload_hand_target() -> Transform3D:
+	return Transform3D((_grips.global_basis * RELOAD_GRIP_BASIS).orthonormalized(),
+		_magazine.global_transform * Vector3(-0.045, -0.045, 0.025))
 
 
 func toggle_automatic() -> bool:
@@ -102,8 +129,7 @@ func _physics_process(delta: float) -> void:
 		if _spray_elapsed >= SPRAY_RECOVERY_END or not is_visible_in_tree():
 			_reset_spray()
 		else:
-			var mode_scale := lerpf(HIP_SPRAY_MULTIPLIER, 1.0, motion.ads_weight)
-			motion.aim_recoil = _get_spray_offset() * (PI / 180.0) * SPRAY_STRENGTH * mode_scale
+			motion.aim_recoil = _get_spray_offset() * (PI / 180.0) * SPRAY_STRENGTH
 	if _cooldown > 0.0:
 		_cooldown -= delta
 		if is_zero_approx(_cooldown):
@@ -123,16 +149,6 @@ func get_ballistic_transform(visible_muzzle: Transform3D) -> Transform3D:
 
 func _fire() -> void:
 	var visible_muzzle := _muzzle.global_transform
-	var shot := get_ballistic_transform(visible_muzzle).orthonormalized()
-	var camera := _owner.get_node_or_null("Camera3D") as Camera3D
-	var eye := camera.global_position if camera != null else Vector3.INF
-	if eye.is_finite():
-		var start := _get_bore_start(shot.origin, -shot.basis.z, eye)
-		var cover := PhysicsRayQueryParameters3D.create(
-			eye, start, EFFECT_COLLISION_MASK, [_owner.get_rid()]
-		)
-		if not _trace_cover(cover).is_empty():
-			return
 	# Carry the fraction of a physics tick that elapsed after the shot was due.
 	_cooldown += SHOT_INTERVAL
 	_spray_start = _get_spray_offset()
@@ -140,7 +156,7 @@ func _fire() -> void:
 	_spray_elapsed = 0.0
 	ammo -= 1
 	ammo_changed.emit(ammo, MAGAZINE_SIZE)
-	_on_fired(shot, visible_muzzle.origin, eye)
+	_fire_from_view(visible_muzzle)
 	_on_shell_ejected(_ejection.global_transform.orthonormalized())
 	_flash.burst()
 

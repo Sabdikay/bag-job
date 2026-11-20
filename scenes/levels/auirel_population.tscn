@@ -1,0 +1,736 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ai/auirel_population.gd" id="1_director"]
+[ext_resource type="Script" path="res://scripts/ai/ambient_profile.gd" id="2_profile"]
+[ext_resource type="Script" path="res://scripts/ai/ambient_stop.gd" id="3_stop"]
+[ext_resource type="PackedScene" path="res://scenes/characters/mafia_boss.tscn" id="char_boss"]
+[ext_resource type="PackedScene" path="res://scenes/characters/bouncer.tscn" id="char_bouncer"]
+[ext_resource type="PackedScene" path="res://scenes/characters/officer.tscn" id="char_officer"]
+[ext_resource type="PackedScene" path="res://scenes/characters/security_guard.tscn" id="char_security"]
+[ext_resource type="PackedScene" path="res://scenes/characters/jewelry_salesman.tscn" id="char_salesman"]
+[ext_resource type="PackedScene" path="res://scenes/characters/sales_assistant.tscn" id="char_assistant"]
+[ext_resource type="PackedScene" path="res://scenes/characters/regular_citizen.tscn" id="char_citizen"]
+[ext_resource type="PackedScene" path="res://scenes/characters/regular_citizen_2.tscn" id="char_citizen2"]
+[ext_resource type="PackedScene" path="res://scenes/characters/street_dealer.tscn" id="char_dealer"]
+
+[node name="Population" type="Node3D"]
+script = ExtResource("1_director")
+
+[node name="Schedules" type="Node3D" parent="."]
+
+[node name="MafiaBoss" type="Node3D" parent="Schedules"]
+script = ExtResource("2_profile")
+character = ExtResource("char_boss")
+role = &"boss"
+display_name = "Mafia boss"
+walk_speed = 0.7
+body_height = 1.7
+body_radius = 0.43
+
+[node name="SeatedCash" type="Marker3D" parent="Schedules/MafiaBoss"]
+position = Vector3(-10.8, 0.16, -27)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"CountCash"
+travel_action = &"Walk"
+seconds = 120.0
+seated = true
+
+[node name="SeatedSmoke" type="Marker3D" parent="Schedules/MafiaBoss"]
+position = Vector3(-10.8, 0.16, -27)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 75.0
+seated = true
+
+[node name="RareShopVisit" type="Marker3D" parent="Schedules/MafiaBoss"]
+position = Vector3(-5.4, 0.16, -11.2)
+rotation = Vector3(0, 1.570796, 0)
+script = ExtResource("3_stop")
+action = &"Beckon"
+travel_action = &"Walk"
+seconds = 14.0
+
+[node name="OfficeReturn" type="Marker3D" parent="Schedules/MafiaBoss"]
+position = Vector3(-10.8, 0.16, -27)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"CountCash"
+travel_action = &"Walk"
+seconds = 120.0
+seated = true
+
+[node name="Bouncer" type="Node3D" parent="Schedules"]
+script = ExtResource("2_profile")
+character = ExtResource("char_bouncer")
+role = &"bouncer"
+display_name = "Bouncer"
+walk_speed = 0.75
+body_height = 1.81
+body_radius = 0.34
+
+[node name="Entrance" type="Marker3D" parent="Schedules/Bouncer"]
+position = Vector3(1.8, 0.144, -3.6)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"GuardStance"
+travel_action = &"Walk"
+seconds = 24.0
+
+[node name="DoorCheck" type="Marker3D" parent="Schedules/Bouncer"]
+position = Vector3(2.5, 0.144, -3.3)
+rotation = Vector3(0, -2.356194, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 5.0
+
+[node name="EntranceReturn" type="Marker3D" parent="Schedules/Bouncer"]
+position = Vector3(1.8, 0.144, -3.6)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"GuardStance"
+travel_action = &"Walk"
+seconds = 20.0
+
+[node name="Officer" type="Node3D" parent="Schedules"]
+script = ExtResource("2_profile")
+character = ExtResource("char_officer")
+role = &"officer"
+display_name = "Officer"
+walk_speed = 1.0
+body_height = 1.65
+body_radius = 0.31
+
+[node name="ShopPatrol" type="Marker3D" parent="Schedules/Officer"]
+position = Vector3(-12, 0.144, -2.4)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 3.0
+
+[node name="WestCrossing" type="Marker3D" parent="Schedules/Officer"]
+position = Vector3(-25.8, 0.144, -2.4)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 0.0
+
+[node name="WestRoadJunction" type="Marker3D" parent="Schedules/Officer"]
+position = Vector3(-25.8, 0.144, 3.0)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 0.0
+
+[node name="WestNorthPatrol" type="Marker3D" parent="Schedules/Officer"]
+position = Vector3(-34, 0.144, -24)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 5.0
+
+[node name="WestSouthPatrol" type="Marker3D" parent="Schedules/Officer"]
+position = Vector3(-34, 0.144, 21)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 4.0
+
+[node name="WestRoadReturn" type="Marker3D" parent="Schedules/Officer"]
+position = Vector3(-25.8, 0.144, 3)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 0.0
+
+[node name="SouthWestPavement" type="Marker3D" parent="Schedules/Officer"]
+position = Vector3(-25.8, 0.144, 8.8)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 2.0
+
+[node name="SouthShops" type="Marker3D" parent="Schedules/Officer"]
+position = Vector3(-3, 0.144, 8.8)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 4.0
+
+[node name="SouthEastPavement" type="Marker3D" parent="Schedules/Officer"]
+position = Vector3(18.4, 0.144, 8.8)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 2.0
+
+[node name="EastRoadJunction" type="Marker3D" parent="Schedules/Officer"]
+position = Vector3(18.4, 0.144, 3)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 0.0
+
+[node name="EastSouthPatrol" type="Marker3D" parent="Schedules/Officer"]
+position = Vector3(29, 0.144, 22)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 4.0
+
+[node name="EastNorthPatrol" type="Marker3D" parent="Schedules/Officer"]
+position = Vector3(29, 0.144, -24)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 5.0
+
+[node name="EastRoadReturn" type="Marker3D" parent="Schedules/Officer"]
+position = Vector3(18.4, 0.144, 3)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 0.0
+
+[node name="NorthEastPavement" type="Marker3D" parent="Schedules/Officer"]
+position = Vector3(18.4, 0.144, -2.4)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 2.0
+
+[node name="EntranceCheck" type="Marker3D" parent="Schedules/Officer"]
+position = Vector3(0, 0.144, -2.4)
+rotation = Vector3(0, 3.141593, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 4.0
+
+[node name="SecurityGuard" type="Node3D" parent="Schedules"]
+script = ExtResource("2_profile")
+character = ExtResource("char_security")
+role = &"security"
+display_name = "Security guard"
+walk_speed = 0.75
+body_height = 1.77
+body_radius = 0.34
+
+[node name="SafeWatch" type="Marker3D" parent="Schedules/SecurityGuard"]
+position = Vector3(-5.8, 0.16, -17.1)
+rotation = Vector3(0, -2.1013542138243437, 0)
+script = ExtResource("3_stop")
+action = &"IdleRadio"
+travel_action = &"WalkRadio"
+seconds = 10.0
+
+[node name="OfficeCheck" type="Marker3D" parent="Schedules/SecurityGuard"]
+position = Vector3(0.7, 0.16, -16.7)
+rotation = Vector3(0, -1.2277723863741932, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"WalkRadio"
+seconds = 5.0
+
+[node name="RadioReport" type="Marker3D" parent="Schedules/SecurityGuard"]
+position = Vector3(-5.5, 0.16, -14.2)
+rotation = Vector3(0, -1.1410340476982084, 0)
+script = ExtResource("3_stop")
+action = &"RadioTalk"
+travel_action = &"Walk"
+seconds = 7.0
+
+[node name="SafeReturn" type="Marker3D" parent="Schedules/SecurityGuard"]
+position = Vector3(-5.8, 0.16, -17.1)
+rotation = Vector3(0, 1.3986055122719567, 0)
+script = ExtResource("3_stop")
+action = &"IdleRadio"
+travel_action = &"WalkRadio"
+seconds = 12.0
+
+[node name="JewelrySalesman" type="Node3D" parent="Schedules"]
+script = ExtResource("2_profile")
+character = ExtResource("char_salesman")
+role = &"salesman"
+display_name = "Sales consultant"
+walk_speed = 0.85
+body_height = 1.76
+body_radius = 0.32
+
+[node name="FrontCollection" type="Marker3D" parent="Schedules/JewelrySalesman"]
+position = Vector3(-4.85, 0.16, -6.6)
+rotation = Vector3(0, 1.5707963267948966, 0)
+script = ExtResource("3_stop")
+action = &"ShowRing"
+travel_action = &"Walk"
+seconds = 10.0
+
+[node name="NecklaceCollection" type="Marker3D" parent="Schedules/JewelrySalesman"]
+position = Vector3(-2.5, 0.16, -10.6)
+rotation = Vector3(0, 1.5308176396716067, 0)
+script = ExtResource("3_stop")
+action = &"PresentNecklace"
+travel_action = &"Walk"
+seconds = 9.0
+
+[node name="EastCollection" type="Marker3D" parent="Schedules/JewelrySalesman"]
+position = Vector3(4.8, 0.16, -9.6)
+rotation = Vector3(0, 0.0, 0)
+script = ExtResource("3_stop")
+action = &"InspectLoupe"
+travel_action = &"Walk"
+seconds = 10.0
+
+[node name="CaseCheck" type="Marker3D" parent="Schedules/JewelrySalesman"]
+position = Vector3(2.6, 0.16, -6.6)
+rotation = Vector3(0, 3.141592653589793, 0)
+script = ExtResource("3_stop")
+action = &"PointShowcase"
+travel_action = &"Walk"
+seconds = 6.0
+
+[node name="ReadyToHelp" type="Marker3D" parent="Schedules/JewelrySalesman"]
+position = Vector3(0, 0.16, -6.3)
+rotation = Vector3(0, 0.0, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 8.0
+
+[node name="SalesAssistant" type="Node3D" parent="Schedules"]
+script = ExtResource("2_profile")
+character = ExtResource("char_assistant")
+role = &"assistant"
+display_name = "Sales assistant"
+walk_speed = 0.8
+body_height = 1.68
+body_radius = 0.3
+
+[node name="Checkout" type="Marker3D" parent="Schedules/SalesAssistant"]
+position = Vector3(-8.5, 0.16, -12.5)
+rotation = Vector3(0, 0.0, 0)
+script = ExtResource("3_stop")
+action = &"CheckoutTyping"
+travel_action = &"Walk"
+seconds = 24.0
+
+[node name="CounterPause" type="Marker3D" parent="Schedules/SalesAssistant"]
+position = Vector3(-8.5, 0.16, -12.5)
+rotation = Vector3(0, 0.0, 0)
+script = ExtResource("3_stop")
+action = &"HairTuck"
+travel_action = &"Walk"
+seconds = 6.0
+
+[node name="ShopCheck" type="Marker3D" parent="Schedules/SalesAssistant"]
+position = Vector3(-5.8, 0.16, -10.0)
+rotation = Vector3(0, 0.4636476090008061, 0)
+script = ExtResource("3_stop")
+action = &"IdleElegant"
+travel_action = &"Walk"
+seconds = 8.0
+
+[node name="PresentBox" type="Marker3D" parent="Schedules/SalesAssistant"]
+position = Vector3(-4.85, 0.16, -6.5)
+rotation = Vector3(0, 1.5707963267948966, 0)
+script = ExtResource("3_stop")
+action = &"PresentRingBox"
+travel_action = &"Walk"
+seconds = 7.0
+
+[node name="CheckoutReturn" type="Marker3D" parent="Schedules/SalesAssistant"]
+position = Vector3(-8.5, 0.16, -12.5)
+rotation = Vector3(0, 0.0, 0)
+script = ExtResource("3_stop")
+action = &"CheckoutTyping"
+travel_action = &"Walk"
+seconds = 22.0
+
+[node name="RegularCitizen" type="Node3D" parent="Schedules"]
+script = ExtResource("2_profile")
+character = ExtResource("char_citizen")
+role = &"citizen"
+display_name = "Pedestrian"
+walk_speed = 1.0
+body_height = 1.67
+body_radius = 0.3
+
+[node name="CoffeePause" type="Marker3D" parent="Schedules/RegularCitizen"]
+position = Vector3(-9, 0.144, -2.5)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"SipCoffee"
+travel_action = &"Walk"
+seconds = 9.0
+
+[node name="WestCrossing" type="Marker3D" parent="Schedules/RegularCitizen"]
+position = Vector3(-25.8, 0.144, -2.4)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 0.0
+
+[node name="WestRoad" type="Marker3D" parent="Schedules/RegularCitizen"]
+position = Vector3(-25.8, 0.144, 3)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 0.0
+
+[node name="WestNorthWalk" type="Marker3D" parent="Schedules/RegularCitizen"]
+position = Vector3(-34, 0.144, -23)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"PhoneScroll"
+travel_action = &"Walk"
+seconds = 6.0
+
+[node name="WestSouthWalk" type="Marker3D" parent="Schedules/RegularCitizen"]
+position = Vector3(-34, 0.144, 20)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 3.0
+
+[node name="WestRoadReturn" type="Marker3D" parent="Schedules/RegularCitizen"]
+position = Vector3(-25.8, 0.144, 3)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 0.0
+
+[node name="SouthWestWalk" type="Marker3D" parent="Schedules/RegularCitizen"]
+position = Vector3(-25.8, 0.144, 9.2)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 2.0
+
+[node name="SouthShops" type="Marker3D" parent="Schedules/RegularCitizen"]
+position = Vector3(-6, 0.144, 9.2)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"SipCoffee"
+travel_action = &"Walk"
+seconds = 7.0
+
+[node name="SouthEastWalk" type="Marker3D" parent="Schedules/RegularCitizen"]
+position = Vector3(18.4, 0.144, 9.2)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"PhoneScroll"
+travel_action = &"Walk"
+seconds = 6.0
+
+[node name="EastCrossing" type="Marker3D" parent="Schedules/RegularCitizen"]
+position = Vector3(18.4, 0.144, 3)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 0.0
+
+[node name="EastSouthWalk" type="Marker3D" parent="Schedules/RegularCitizen"]
+position = Vector3(29, 0.144, 20)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 3.0
+
+[node name="EastNorthWalk" type="Marker3D" parent="Schedules/RegularCitizen"]
+position = Vector3(29, 0.144, -22)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 3.0
+
+[node name="EastRoadReturn" type="Marker3D" parent="Schedules/RegularCitizen"]
+position = Vector3(18.4, 0.144, 3)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 0.0
+
+[node name="NorthEastWalk" type="Marker3D" parent="Schedules/RegularCitizen"]
+position = Vector3(18.4, 0.144, -2.4)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 2.0
+
+[node name="WindowBrowse" type="Marker3D" parent="Schedules/RegularCitizen"]
+position = Vector3(6.5, 0.144, -2.8)
+rotation = Vector3(0, 3.141593, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 6.0
+
+[node name="RegularCitizen2" type="Node3D" parent="Schedules"]
+script = ExtResource("2_profile")
+character = ExtResource("char_citizen2")
+role = &"citizen2"
+display_name = "Shopper"
+walk_speed = 0.95
+body_height = 1.69
+body_radius = 0.3
+
+[node name="SelfieSpot" type="Marker3D" parent="Schedules/RegularCitizen2"]
+position = Vector3(7, 0.144, -1.9)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Selfie"
+travel_action = &"ShopWalk"
+seconds = 10.0
+
+[node name="EastCrossing" type="Marker3D" parent="Schedules/RegularCitizen2"]
+position = Vector3(18.4, 0.144, -2.4)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"ShopWalk"
+seconds = 0.0
+
+[node name="EastRoad" type="Marker3D" parent="Schedules/RegularCitizen2"]
+position = Vector3(18.4, 0.144, 3)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"ShopWalk"
+seconds = 0.0
+
+[node name="EastNorthWalk" type="Marker3D" parent="Schedules/RegularCitizen2"]
+position = Vector3(29, 0.144, -21)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Selfie"
+travel_action = &"ShopWalk"
+seconds = 7.0
+
+[node name="EastSouthWalk" type="Marker3D" parent="Schedules/RegularCitizen2"]
+position = Vector3(29, 0.144, 21)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"ShopWalk"
+seconds = 4.0
+
+[node name="EastRoadReturn" type="Marker3D" parent="Schedules/RegularCitizen2"]
+position = Vector3(18.4, 0.144, 3)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 0.0
+
+[node name="SouthEastWalk" type="Marker3D" parent="Schedules/RegularCitizen2"]
+position = Vector3(18.4, 0.144, 9.2)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 0.0
+
+[node name="SouthWindowShopping" type="Marker3D" parent="Schedules/RegularCitizen2"]
+position = Vector3(3.5, 0.144, 9.4)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"ShopWalk"
+seconds = 7.0
+
+[node name="SouthWestWalk" type="Marker3D" parent="Schedules/RegularCitizen2"]
+position = Vector3(-25.8, 0.144, 9.2)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"ShopWalk"
+seconds = 0.0
+
+[node name="WestCrossing" type="Marker3D" parent="Schedules/RegularCitizen2"]
+position = Vector3(-25.8, 0.144, 3)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 0.0
+
+[node name="WestSouthWalk" type="Marker3D" parent="Schedules/RegularCitizen2"]
+position = Vector3(-34, 0.144, 20)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 3.0
+
+[node name="WestNorthWalk" type="Marker3D" parent="Schedules/RegularCitizen2"]
+position = Vector3(-34, 0.144, -22)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Selfie"
+travel_action = &"Walk"
+seconds = 7.0
+
+[node name="WestRoadReturn" type="Marker3D" parent="Schedules/RegularCitizen2"]
+position = Vector3(-25.8, 0.144, 3)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 0.0
+
+[node name="NorthWestWalk" type="Marker3D" parent="Schedules/RegularCitizen2"]
+position = Vector3(-25.8, 0.144, -2.4)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"ShopWalk"
+seconds = 0.0
+
+[node name="StreetLook" type="Marker3D" parent="Schedules/RegularCitizen2"]
+position = Vector3(-10, 0.144, -1.9)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"ShopWalk"
+seconds = 4.0
+
+[node name="StreetDealer" type="Node3D" parent="Schedules"]
+script = ExtResource("2_profile")
+character = ExtResource("char_dealer")
+role = &"dealer"
+display_name = "Dealer"
+walk_speed = 0.95
+body_height = 1.7
+body_radius = 0.3
+
+[node name="BackDoorLookout" type="Marker3D" parent="Schedules/StreetDealer"]
+position = Vector3(7.4, 0.144, -30)
+rotation = Vector3(0, 3.141593, 0)
+script = ExtResource("3_stop")
+action = &"Lookout"
+travel_action = &"Walk"
+seconds = 35.0
+
+[node name="RearCorner" type="Marker3D" parent="Schedules/StreetDealer"]
+position = Vector3(-7, 0.144, -30)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"PhoneCall"
+travel_action = &"Walk"
+seconds = 25.0
+
+[node name="SidePassage" type="Marker3D" parent="Schedules/StreetDealer"]
+position = Vector3(17.4, 0.144, -11)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Lookout"
+travel_action = &"Walk"
+seconds = 15.0
+
+[node name="FindCustomers" type="Marker3D" parent="Schedules/StreetDealer"]
+position = Vector3(14, 0.144, -2.8)
+rotation = Vector3(0, 1.570796, 0)
+script = ExtResource("3_stop")
+action = &"Lookout"
+travel_action = &"Walk"
+seconds = 22.0
+
+[node name="ShadyAlley" type="Marker3D" parent="Schedules/StreetDealer"]
+position = Vector3(22.4, 0.144, -12)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"PhoneCall"
+travel_action = &"Walk"
+seconds = 30.0
+
+[node name="ShadyCorner" type="Marker3D" parent="Schedules/StreetDealer"]
+position = Vector3(22.4, 0.144, -23)
+rotation = Vector3(0, 3.141593, 0)
+script = ExtResource("3_stop")
+action = &"Lookout"
+travel_action = &"Walk"
+seconds = 25.0
+
+[node name="RearReturn" type="Marker3D" parent="Schedules/StreetDealer"]
+position = Vector3(7.4, 0.144, -30)
+rotation = Vector3(0, 0.000000, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+travel_action = &"Walk"
+seconds = 25.0
+
+[node name="SocialA" type="Marker3D" parent="."]
+position = Vector3(-0.8, 0.16, -10.2)
+
+[node name="SocialB" type="Marker3D" parent="."]
+position = Vector3(0.8, 0.16, -10.2)
+
+[node name="BossSocialA" type="Marker3D" parent="."]
+position = Vector3(-5.4, 0.16, -11.2)
+
+[node name="BossSocialB" type="Marker3D" parent="."]
+position = Vector3(-4.0, 0.16, -10.4)
+
+[node name="Escapes" type="Node3D" parent="."]
+
+[node name="Escape0" type="Marker3D" parent="Escapes"]
+position = Vector3(-34, 0.144, -24)
+
+[node name="Escape1" type="Marker3D" parent="Escapes"]
+position = Vector3(-34, 0.144, 22)
+
+[node name="Escape2" type="Marker3D" parent="Escapes"]
+position = Vector3(29, 0.144, -24)
+
+[node name="Escape3" type="Marker3D" parent="Escapes"]
+position = Vector3(29, 0.144, 22)
+
+[node name="Escape4" type="Marker3D" parent="Escapes"]
+position = Vector3(-25.8, 0.144, 9.2)
+
+[node name="Escape5" type="Marker3D" parent="Escapes"]
+position = Vector3(18.4, 0.144, 9.2)
+
+[node name="DealerHideouts" type="Node3D" parent="."]
+
+[node name="Hideout0" type="Marker3D" parent="DealerHideouts"]
+position = Vector3(7.4, 0.144, -30)
+
+[node name="Hideout1" type="Marker3D" parent="DealerHideouts"]
+position = Vector3(-7, 0.144, -30)
+
+[node name="Hideout2" type="Marker3D" parent="DealerHideouts"]
+position = Vector3(22.4, 0.144, -20)
+
+[node name="Hideout3" type="Marker3D" parent="DealerHideouts"]
+position = Vector3(22.4, 0.144, -26)
+
+[node name="Hideout4" type="Marker3D" parent="DealerHideouts"]
+position = Vector3(17.4, 0.144, -22)

@@ -51,7 +51,7 @@ var graphics_preset: int = DEFAULT_GRAPHICS_PRESET
 var render_scale: float = DEFAULT_RENDER_SCALE
 var fsr_enabled: bool = DEFAULT_FSR_ENABLED
 var shadow_quality: int = DEFAULT_SHADOW_QUALITY
-var shadow_filter_quality: RenderingServer.ShadowQuality = SHADOW_FILTER_BY_QUALITY[DEFAULT_SHADOW_QUALITY]
+var shadow_filter_quality: RenderingServer.ShadowQuality = SHADOW_FILTER_BY_QUALITY[DEFAULT_SHADOW_QUALITY] as RenderingServer.ShadowQuality
 var ssao_enabled: bool = DEFAULT_SSAO
 var ssil_enabled: bool = DEFAULT_SSIL
 var glow_enabled: bool = DEFAULT_GLOW
@@ -142,7 +142,7 @@ func load_settings() -> void:
 		render_scale = DEFAULT_RENDER_SCALE
 		fsr_enabled = DEFAULT_FSR_ENABLED
 		shadow_quality = DEFAULT_SHADOW_QUALITY
-		shadow_filter_quality = SHADOW_FILTER_BY_QUALITY[shadow_quality]
+		shadow_filter_quality = SHADOW_FILTER_BY_QUALITY[shadow_quality] as RenderingServer.ShadowQuality
 		ssao_enabled = DEFAULT_SSAO
 		ssil_enabled = DEFAULT_SSIL
 		glow_enabled = DEFAULT_GLOW
@@ -214,7 +214,7 @@ func apply_preset(preset_idx: int) -> void:
 			render_scale = 0.75
 			fsr_enabled = true
 			shadow_quality = ShadowQuality.LOW
-			shadow_filter_quality = SHADOW_FILTER_BY_QUALITY[shadow_quality]
+			shadow_filter_quality = SHADOW_FILTER_BY_QUALITY[shadow_quality] as RenderingServer.ShadowQuality
 			ssao_enabled = false
 			ssil_enabled = false
 			glow_enabled = false
@@ -224,7 +224,7 @@ func apply_preset(preset_idx: int) -> void:
 			render_scale = 0.85
 			fsr_enabled = true
 			shadow_quality = ShadowQuality.MEDIUM
-			shadow_filter_quality = SHADOW_FILTER_BY_QUALITY[shadow_quality]
+			shadow_filter_quality = SHADOW_FILTER_BY_QUALITY[shadow_quality] as RenderingServer.ShadowQuality
 			ssao_enabled = true
 			ssil_enabled = false
 			glow_enabled = true
@@ -234,7 +234,7 @@ func apply_preset(preset_idx: int) -> void:
 			render_scale = 1.0
 			fsr_enabled = false
 			shadow_quality = ShadowQuality.HIGH
-			shadow_filter_quality = SHADOW_FILTER_BY_QUALITY[shadow_quality]
+			shadow_filter_quality = SHADOW_FILTER_BY_QUALITY[shadow_quality] as RenderingServer.ShadowQuality
 			ssao_enabled = true
 			ssil_enabled = true
 			glow_enabled = true
@@ -412,7 +412,7 @@ func reset_to_defaults() -> void:
 	render_scale = DEFAULT_RENDER_SCALE
 	fsr_enabled = DEFAULT_FSR_ENABLED
 	shadow_quality = DEFAULT_SHADOW_QUALITY
-	shadow_filter_quality = SHADOW_FILTER_BY_QUALITY[shadow_quality]
+	shadow_filter_quality = SHADOW_FILTER_BY_QUALITY[shadow_quality] as RenderingServer.ShadowQuality
 	ssao_enabled = DEFAULT_SSAO
 	ssil_enabled = DEFAULT_SSIL
 	glow_enabled = DEFAULT_GLOW

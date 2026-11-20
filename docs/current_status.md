@@ -1,6 +1,6 @@
 # Current project status
 
-Last verified: 2026-11-13
+Last verified: 2026-11-20
 Verified baseline commit: `b9fef56`
 Active milestone: **M1 — Offline core loop**  
 Active execution plan: [`sprints/week-2.md`](sprints/week-2.md)
@@ -10,6 +10,48 @@ agents. It describes what is present in the repository, not what a planning
 document assumes is present.
 
 ## Working now
+
+- Test Room and Auirel have a lower-left quick bar. Players can carry and
+  switch between both weapons, with separate magazines and fire modes.
+  Auirel’s street dealer sells joints and cigars for pocket cash, usable via Q.
+  Slot 3 is reserved for grenades. See [Quick bar](QUICK_BAR.md).
+
+- Arms Dealer is in Test Room's southwest aisle at `(-7, 0, 8)` with all
+  17 imported animations selectable through E in a deliberate preview order.
+  SetUpShop settles into ShopIdle with the case open; PackUp restores Idle.
+  His coat stock, grenade, cash, guitar case and textures retain their authored
+  animation bindings. He shares fitted hit detection, injuries, ragdoll death
+  and whole-room restart. See `CHARACTER_CAST.md` for controls and verification.
+
+- Auirel now includes all nine cast members with physical daily routines:
+  a seated cash-counting boss and security in the safe office, bouncer close
+  to the door with a neutral welcome, two sales staff working and greeting
+  in the shop, two citizens and an officer covering all public streets, and
+  a dealer based in the back/shady alleys. Civilians and police avoid those
+  alleys. The dealer visits the street for citizens/customers and runs into
+  cover when police approach. The boss wears the mouth cigar and rarely
+  visits the shop to talk with staff. Contextual gestures,
+  conversations, offers and gunshot reactions use the imported animations.
+  All nine faces now animate their mouths during displayed speech and return
+  to their original expression afterward. Text-timed private mouth/lip morphs
+  preserve skin, eye motion and gestures; knockout, fleeing and death stop
+  speech. Speech and eye-motion checks pass, with rendered face close-ups.
+  The Godot 4.7.2 six-minute population, Auirel interaction, weapon travel,
+  furniture, NPC ragdoll and corpse shooting smoke checks pass. Local paired
+  ENet corpse and furniture checks also pass. Rendered placements were inspected.
+  These routines are offline; see `AUIREL_POPULATION.md` for tuning and limits.
+
+- Regular Citizen 2 is in the northwest aisle of Test Room with all nine
+  imported animations available through E, including Selfie with phone and
+  ShopWalk with shopping bag. She uses shared damage, injuries and round reset.
+
+- Jewelry Salesman, Mafia Boss, Regular Citizen and Street Dealer are in Test
+  Room with all 29 imported animations. Aim at one and press E to cycle clips.
+  One-shot gestures return to Idle and authored props follow their animation
+  tracks. Bouncer, Security Guard and Sales Assistant also expose all their
+  19 clips through E, with paused previews and restored normal patrol afterward.
+  Radio and ring-box visibility follow the selected pose. See `CHARACTER_CAST.md`
+  for scene paths, clips and preview limits.
 
 - The normal showroom has a walk-through eastern annex for offline guard
   combat. Two existing skins patrol, investigate and fire using muzzle
@@ -28,7 +70,12 @@ document assumes is present.
   grip aim no longer feeds back from the moved muzzle. Draw and grip stability
   have a dedicated regression test.
 
-- The Godot project boots into the greybox showroom.
+- Both F5 and the legacy `scenes/main.tscn` F6 entry point start the same playable room.
+- The Godot project boots directly into playable offline Test Room at its
+  authored player spawn. Lobby in the HUD or Esc settings reopens session selection.
+- Sales Assistant stands in the eastern aisle of Test Room with her imported
+  idle, shared humanoid hit detection, death physics and restart contract.
+  Her reusable scene is `scenes/characters/sales_assistant.tscn`.
 - The Bouncer character patrols the front aisle using the shared NPC controller,
   mesh-fitted hitboxes, ragdoll death and round reset. Its reusable scene is
   `scenes/characters/bouncer.tscn`; `bouncer_smoke.gd` checks the room integration.
@@ -53,9 +100,12 @@ document assumes is present.
   mouse, firing and reload effects, and character hitbox raycasts.
 - Hold C to crouch. Left click fires and right click aims while crouched.
   `crouch_fire_smoke.gd` checks the crouched trigger path.
-- Pistol reload now moves the left hand with the animated magazine through
+- Pistol and AR-15 reloads move the left hand with the animated magazine through
   removal and insertion, then returns to the support grip. Reload cancellation
-  restores the grip; `pistol_reload_smoke.gd` covers the sequence.
+  restores the grip; `pistol_reload_smoke.gd` and `ar15_reload_smoke.gd` cover
+  the sequences. The rifle lifts during reload to keep the magazine in view.
+  Its shared magazine has a hollow opening, feed lips and staggered brass rounds;
+  empty magazines hide the rounds until the replacement is loaded.
 - The pistol uses CoolGuy's hands and sleeves in a first-person view. Both
   hands follow the weapon, and carrying the diamond or safe stows it.
 - The first-person pistol and AR-15 use springs for camera lag, movement
@@ -67,6 +117,10 @@ document assumes is present.
 - The full body uses the Blender armed walk and casts the player's shadow
   with the pistol in hand. The full-body grip follows aim. The host shares
   the drawn state, movement animation and aim with guests.
+- Joint smoking has a stacking local visual effect: sustained draws add
+  peripheral waviness/blur and warm color shifts, with gradual recovery.
+  Cigars do not add intensity. Death and restart clear it; HUD and input remain
+  usable. See `SMOKING_PROPS.md` for timing and checks.
 - The F action selector includes joint and cigar smoking gestures, with
   hand/mouth placement, subtle smoke, double-tap mouth pinning and first-person
   visibility while shooting. See `SMOKING_PROPS.md` for controls and checks.
@@ -76,6 +130,13 @@ document assumes is present.
   The owner sees one smoking prop; rifles keep it at the mouth and pistols
   allow the hand/mouth toggle. Looking down in HAND state reveals the actual
   left-hand smoking grip, with a single visible prop.
+  Auriel smoke now stays active across hand/camera visibility changes. Taking
+  the item out produces mouth smoke; pinned draws and NPC smoking also exhale.
+  Textured ash and flickering coals replace the plain tip, and player joints
+  and cigars shorten over seven/ten puffs before disappearing. The host owns
+  consumption and replicates progress. Auriel burn, existing smoking and
+  intoxication tests and both local paired ENet smoking scenarios pass;
+  desktop renders of both items and exhalations were inspected.
 - The diamond can be picked up, carried physically, dropped, thrown and
   recovered if lost.
 - The oversized safe has two interactable handles, collision-aware scripted
@@ -93,6 +154,14 @@ document assumes is present.
   replicated total and no physical carry pose. They remain unsecured and
   return on death/disconnect. Money bags have opt-in contact stabilization;
   see `LOOSE_CASH.md` for the rationale and stress checks.
+- Pistol and AR-15 shots exclude their owner from fitted skin queries as well
+  as physics rays, preventing self-damage when firing down at nearby corpses.
+- Player and all NPC personas have bounded bullet wound/bleeding effects. Neck
+  hits cause fatal bleeding after 10–15 seconds instead of immediate death;
+  reset clears the clock and wounds. Player hit regions now follow the skeleton,
+  and guard shots classify actual skin hits. Local hits produce a strong red screen-edge flash with a clear center,
+  refreshed by repeat hits and cleared immediately on restart.
+  See `NPC_PHYSICS.md` for host/online limits and verification.
 - Officer and security-guard scenes have mesh-fitted damage regions, physical
   death poses and E-to-drag corpses. Local ENet checks cover guest corpse poses,
   host-validated dragging and restart cleanup. Their imported eye motion remains
@@ -101,6 +170,8 @@ document assumes is present.
   and players reset while the network session and personal settings remain.
   Only the host can restart online. See `ROUND_RESTART.md` for tests and limits.
 - Jewelry and necklace displays provide presentation-only randomized props.
+- Auirel windows, cases and front-door glazing play the user-supplied spatial
+  glass-break sound through the SFX bus when they shatter.
 - Auirel is a separate offline walkthrough reached from the startup menu or
   Test Room's settings menu. It includes closed operable doors, breakable
   storefront panes, front door glass and jewelry cases, one carryable duffel
@@ -145,8 +216,8 @@ document assumes is present.
 ## Current risks
 
 - M0 clean-clone verification is not recorded for all three developers.
-- `scenes/greybox_test_room.tscn` is the active vertical slice while the older
-  `scenes/main.tscn` and `scenes/levels/test_room.tscn` path still exists.
+- `scenes/greybox_test_room.tscn` is the active vertical slice; `scenes/main.tscn`
+  aliases it. The old `scenes/levels/test_room.tscn` remains a non-playable room component.
 - Unarmed and carry actions still use the full-body player mesh in first
   person, which can cause visual artifacts at extreme camera pitch.
 - Steam behavior remains unverified on two real accounts/machines. The local

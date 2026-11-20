@@ -35,7 +35,8 @@ func _run() -> void:
 	if not pickup.taken:
 		quit(1)
 		return
-	_check(not pistol.interact(player) and not pistol.taken, "A second pickup leaves the equipped rifle and pistol stand intact")
+	_check(pistol.interact(player) and pistol.taken and pickup.taken, "Picking up the pistol retains the rifle")
+	player.server_select_quick_slot(1)
 	_check(rifle.is_active() and rifle.ammo == AR15Weapon.MAGAZINE_SIZE, "The equipped rifle has a full magazine")
 	var animator := player.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	await process_frame
@@ -96,7 +97,7 @@ func _run() -> void:
 	var torso_shape := torso.get_node("Shape") as CollisionShape3D
 	var health_before: float = officer.call("get_health")
 	var torso_center: Vector3 = torso_shape.global_transform * torso_shape.shape.get_debug_mesh().get_aabb().get_center()
-	officer.global_position += muzzle.global_position - muzzle.global_basis.z * 2.8 - torso_center
+	officer.global_position += camera.global_position - camera.global_basis.z * 2.8 - torso_center
 	await physics_frame
 	await physics_frame
 	rifle.pull_trigger()
@@ -109,7 +110,7 @@ func _run() -> void:
 	_check(casing != null and casing.linear_velocity.dot(camera.global_basis.x) > 1.0,
 		"The rifle casing clears the sights to the right")
 	_check(hits == [torso.body_part] and is_equal_approx(float(officer.call("get_health")), health_before - 20.0 * torso.damage_multiplier),
-		"The rifle damages the new NPC torso hitbox along the muzzle line")
+		"The rifle damages the NPC torso under the camera aim point")
 	_check(torso.get_child_count() > 1, "The rifle attaches the new injury effect to the NPC")
 	if "--capture" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
 		room.get_node("HUD").hide()
@@ -224,13 +225,12 @@ func _check_spray(room: NetworkWorld, player: CharacterBody3D, camera: Camera3D,
 			var right := impacts[12].x - impacts[0].x
 			_check(impacts.all(func(impact: Vector3) -> bool: return absf(impact.z + 2.044) < 0.02),
 				"%s puts all test rounds into the wall" % label)
-			var max_climb := 0.075 if aiming else 0.110
-			_check(climb > 0.045 and climb < max_climb and left > 0.015 and right > 0.015,
+			_check(climb > 0.090 and climb < 0.135 and left > 0.015 and right > 0.015,
 				"%s wall impacts climb and sweep in both directions (%.3f m up, %.3f m left, %.3f m right)" % [label, climb, left, right])
 			if aiming:
 				ads_climb = climb
 			else:
-				_check(climb > ads_climb * 1.35, "Hip fire climbs farther than ADS")
+				_check(absf(climb - ads_climb) < 0.005, "Hip fire and ADS have the same impact climb")
 			_check(visible_pitch[9] > visible_pitch[0] + 0.030,
 				"%s barrel rises along with the spray" % label)
 			await create_timer(0.38).timeout

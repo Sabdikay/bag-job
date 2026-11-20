@@ -185,6 +185,7 @@ func _check_storefront(level: Node3D, player: CharacterBody3D) -> void:
 	await _frames(2)
 	_check(west.broken and not west.get_node("Pane").visible and space.intersect_ray(through_pane).is_empty(),
 		"E shatters the visible pane and clears its collision")
+	_check_break_sound(west)
 	var mullion := PhysicsRayQueryParameters3D.create(
 		through_pane.from - Vector3.RIGHT * 0.65, through_pane.to - Vector3.RIGHT * 0.65)
 	_check(space.intersect_ray(mullion).get("collider") == level.get_node("WorldCollision"),
@@ -726,6 +727,7 @@ func _check_shooting_glass(level: Node3D, player: CharacterBody3D) -> void:
 	await _fire_at_entrance(player, pistol)
 	_check(left.glass_broken and not left.get_node("Glazing").visible and not right.glass_broken,
 		"A shot through the closed left door shatters only its glass")
+	_check_break_sound(left)
 	var pane := left.get_node("GlassCollision") as CollisionShape3D
 	var center := pane.global_position
 	var space := level.get_world_3d().direct_space_state
@@ -881,6 +883,7 @@ func _break_case(player: CharacterBody3D, display: AuirelDisplayCase) -> void:
 	var volume := target.get_node("RayTarget") as CollisionShape3D
 	_interact(player, target, volume.global_position)
 	_check(display.broken, "%s glass breaks via E" % display.name)
+	_check_break_sound(display)
 
 
 func _pickups(display: AuirelDisplayCase) -> Array[AuirelJewelryPickup]:
@@ -911,3 +914,8 @@ func _check(condition: bool, message: String) -> void:
 	else:
 		_failures += 1
 		push_error("FAIL: " + message)
+
+
+func _check_break_sound(source: Node3D) -> void:
+	var sound := source.get_node_or_null("GlassBreakSound") as AudioStreamPlayer3D
+	_check(sound != null and sound.stream == AuirelGlassShards.BREAK_SOUND and sound.bus == &"SFX", "Glass break plays supplied spatial sound through SFX")

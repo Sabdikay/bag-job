@@ -5,6 +5,16 @@ extends Node3D
 @export_enum("Joint", "Cigar") var kind: int = 0
 static var _fiber_textures: Dictionary = {}
 var smoke: CPUParticles3D
+var burn_progress: float = 0.0
+var _burn_target: float = 0.0
+var _heat: float = 0.25
+var _lit: bool = false
+var _body_mesh: MeshInstance3D
+var _band_mesh: MeshInstance3D
+var _tip: MeshInstance3D
+var _ember_material: ShaderMaterial
+var _length: float
+var _base_length: float
 
 
 func _ready() -> void:
@@ -30,6 +40,7 @@ func _ready() -> void:
 		band.height = 0.012
 		band.radial_segments = 12
 		var band_mesh := MeshInstance3D.new()
+		band_mesh.name = "Band"
 		band_mesh.mesh = band
 		var band_material := StandardMaterial3D.new()
 		band_material.albedo_color = Color(0.41, 0.17, 0.09)
@@ -37,78 +48,62 @@ func _ready() -> void:
 		band_mesh.material_override = band_material
 		band_mesh.position.y = 0.0275
 		add_child(band_mesh)
-	var ember := SphereMesh.new()
-	ember.radius = 0.0105 if cigar else 0.0045
-	ember.height = 0.005
-	var tip := MeshInstance3D.new()
-	tip.mesh = ember
-	var ember_material := StandardMaterial3D.new()
-	ember_material.albedo_color = Color(0.92, 0.30, 0.08)
-	ember_material.emission_enabled = true
-	ember_material.emission = Color(0.8, 0.18, 0.03)
-	ember_material.emission_energy_multiplier = 0.5
-	tip.material_override = ember_material
-	tip.name = "Ember"
-	tip.position.y = body.height
-	add_child(tip)
-	smoke = CPUParticles3D.new()
-	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	smoke.amount = 26
-	smoke.lifetime = 2.8
-	smoke.emitting = false
-	smoke.direction = Vector3.UP
-	smoke.spread = 18.0
-	smoke.gravity = Vector3(0.018, 0.065, 0.0)
-	smoke.initial_velocity_min = 0.018
-	smoke.initial_velocity_max = 0.035
-	smoke.scale_amount_min = 0.35
-	smoke.scale_amount_max = 0.7
-	smoke.angle_min = -180.0
-	smoke.angle_max = 180.0
-	smoke.angular_velocity_min = -25.0
-	smoke.angular_velocity_max = 25.0
-	var fade := Gradient.new()
-	fade.offsets = PackedFloat32Array([0.0, 0.12, 0.55, 1.0])
-	var tint := Color(0.42, 0.43, 0.45) if cigar else Color(0.92, 0.94, 0.95)
-	fade.colors = PackedColorArray([Color(tint, 0), Color(tint, 0.38), Color(tint, 0.18), Color(tint, 0)])
-	smoke.color_ramp = fade
-	var expansion := Curve.new()
-	expansion.add_point(Vector2(0, 0.12))
-	expansion.add_point(Vector2(0.45, 0.55))
-	expansion.add_point(Vector2(1, 1))
-	smoke.scale_amount_curve = expansion
-	smoke.local_coords = false
-	smoke.position.y = body.height
-	var puff := QuadMesh.new()
-	puff.size = Vector2(0.10, 0.12)
-	var puff_material := ShaderMaterial.new()
-	var shader := Shader.new()
-	shader.code = """shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
-uniform sampler2D wisp;
-uniform vec3 smoke_tint = vec3(0.9);
-void vertex() {
- float angle = INSTANCE_CUSTOM.x;
- VERTEX.xy = mat2(vec2(cos(angle), sin(angle)), vec2(-sin(angle), cos(angle))) * VERTEX.xy;
- vec3 scale = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
- MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * scale.x, INV_VIEW_MATRIX[1] * scale.y, INV_VIEW_MATRIX[2] * scale.z, MODEL_MATRIX[3]);
-}
-void fragment() {
- ALBEDO = smoke_tint;
- ALPHA = texture(wisp, UV).a * COLOR.a;
-}
-"""
-	puff_material.shader = shader
-	puff_material.set_shader_parameter("wisp", _smoke_texture())
-	puff_material.set_shader_parameter("smoke_tint", Vector3(tint.r, tint.g, tint.b))
-	puff.material = puff_material
-	smoke.mesh = puff
+	_body_mesh = body_mesh
+	_band_mesh = get_node_or_null("Band") as MeshInstance3D
+	_base_length = body.height
+	_length = _base_length
+	var ember := CylinderMesh.new()
+	ember.top_radius = 0.0105 if cigar else 0.0045
+	ember.bottom_radius = ember.top_radius * 0.97
+	ember.height = 0.008 if cigar else 0.006
+	ember.radial_segments = 18
+	_tip = MeshInstance3D.new()
+	_tip.mesh = ember
+	_ember_material = ShaderMaterial.new()
+	_ember_material.shader = preload("res://scripts/presentation/smoking_ember.gdshader")
+	_tip.material_override = _ember_material
+	_tip.name = "Ember"
+	_tip.position.y = body.height
+	add_child(_tip)
+	smoke = preload("res://scripts/presentation/smoking_plume.gd").new() as CPUParticles3D
+	smoke.configure(kind, _smoke_texture())
+	smoke.position.y = body.height + 0.003
 	add_child(smoke)
 
 
 func set_lit(is_lit: bool) -> void:
-	if smoke != null:
+	_lit = is_lit
+	if smoke != null and smoke.emitting != is_lit:
 		smoke.emitting = is_lit
+
+
+func set_burn_progress(progress: float, immediate: bool = false) -> void:
+	_burn_target = clampf(progress, 0.0, 1.0)
+	if immediate:
+		burn_progress = _burn_target
+		_update_burn_geometry()
+
+
+func pulse_draw() -> void:
+	_heat = 1.0
+
+
+func _process(delta: float) -> void:
+	_heat = move_toward(_heat, 0.22 if _lit else 0.0, delta * 0.65)
+	_ember_material.set_shader_parameter("draw_heat", _heat)
+	if not is_equal_approx(burn_progress, _burn_target):
+		burn_progress = move_toward(burn_progress, _burn_target, delta * 0.9)
+		_update_burn_geometry()
+
+
+func _update_burn_geometry() -> void:
+	_length = _base_length * lerpf(1.0, 0.18, burn_progress)
+	(_body_mesh.mesh as CylinderMesh).height = _length
+	_body_mesh.position.y = _length * 0.5
+	_tip.position.y = _length
+	smoke.position.y = _length + 0.003
+	if _band_mesh != null:
+		_band_mesh.visible = _length > 0.036
 
 
 static func _fiber_texture(prop_kind: int) -> Texture2D:

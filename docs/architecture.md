@@ -56,8 +56,9 @@ The full Auirel walkthrough is a separate offline scene at
 `scenes/levels/auirel.tscn`. Choose **Auirel · Прогулка** in the startup menu
 or **Esc → Игра и Звук → Перейти в Auirel** while playing Test Room.
 The settings overlay loads the destination asynchronously and
-offers a return trip. Equipped weapons, magazine ammo and fire mode carry
-over in both directions. Both entrances start closed. Aim at a leaf and press E
+offers a return trip. Both quick-bar weapons, their magazine ammo and fire
+modes, and unused smoke stock carry over in both directions. Both entrances
+start closed. Aim at a leaf and press E
 to open or close it. A shot can shatter the glass in either front leaf. The
 brass frames stay solid and still swing. Aim at a storefront pane or display
 case and press E or shoot to break its glass. Aim at a revealed ring tray and
@@ -76,7 +77,8 @@ it down. The cases are arranged in rows and each can be moved separately.
 A resting case stays in place when its glazing breaks. Shop furniture uses
 the two-handed grip and weight rules shared with Test Room.
 Furniture uses the existing physical carry slot with an upright
-floor-level hold point. The greybox remains the default scene and the current
+floor-level hold point. The greybox remains the default scene, starts offline with captured input,
+and exposes session selection through the Lobby button in the HUD and settings. The current
 Steam lobby stays in Test Room.
 
 Auirel's district is 149.4 × 90 m, with a 32.4 × 21.6 m shop. The front
@@ -90,6 +92,27 @@ hands and equipment. The central showroom islands open toward each other, with
 ring cases along the front and rear and necklace cases joining the outer ends.
 The occupied chair is fixed at the workstation. Intact storefront and display
 glass blocks player movement until it breaks.
+
+Auirel composes `scenes/levels/auirel_population.tscn` for nine offline ambient
+roles. Scene-authored profiles and ordered stops select imported animations;
+physical character wrappers follow collision-sampled AStar grids spanning the
+district. Public-only routes keep citizens and police out of private alleys;
+the dealer uses the full grid and authored alley hideouts. A separate
+director coordinates greetings, staff conversations and the dealer's police
+avoidance. Shared skin hitboxes, injuries and ragdolls remain on the character
+prefabs. Death stops the moving wrapper through the shared character's `died`
+signal; the weapon's `shot_fired` signal drives nearby ambient reactions.
+This population is not replicated and does not change Test Room's cast previews.
+Private seated animation variants let the boss keep his authored cash-counting
+and facial animation while sitting in the office chair. Chair occupancy uses
+explicit physics/query collision exceptions; inactive corpse bones stay inert.
+NPC `say()` also drives a reusable presentation component that adds a private
+mouth/lip blend shape to the cast's unrigged faces. Text-timed opening blends
+over skeletal gestures and restores the neutral face after dialogue; death,
+knockout and fleeing stop it. Imported geometry and shared skin/material
+resources remain intact. Dialogue currently has text and gestures, with no
+voice audio or audio-driven lip sync.
+See `AUIREL_POPULATION.md` for roles, tuning, verification and limits.
 
 ## Physical valuables
 
@@ -194,8 +217,23 @@ head/hand bones and the local camera. Settings persist the selected action;
 the existing host-controlled action RPC shares the cosmetic state. See
 `SMOKING_PROPS.md`.
 
+`SmokingSession` owns player puff counts and draw timing on the host. Reliable
+action updates carry counts and draw/exhale serials; clients predict gestures
+and apply the authoritative burn progress to all view/body copies. The visual
+layer owns ash, coals, shortening and mouth/tip wisps. Visibility changes also
+refresh emitter state, so changing cameras or hand views cannot leave a visible
+prop without smoke. Finished items clear after the last draw; reset/death clears
+the session and pending exhalations. NPC ambient cigars use the shared effects
+without the player consumption controller.
+
 UI reads state and sends intent. Networking transports intent and authoritative state. Gameplay validates transitions. Presentation reacts to confirmed state. Avoid circular dependencies and global mutable state; introduce autoloads only for true application-lifetime services.
 
 ## Performance posture
 
 Target modest Windows PCs first. Use simple collision, measured physics rates and bounded spawned objects. Desktop rendering uses Forward+ for studio lighting; Mobile and Compatibility are reduced-feature options (see `decisions/ADR-002-studio-rendering.md`). Profile before optimizing and record the tested hardware alongside performance claims.
+
+`scenes/main.tscn` is a compatibility entry point that instances the playable
+greybox room. Running it with F6 uses the same player/session setup as F5;
+it no longer composes the obsolete player and unconnected connection menu.
+Shared guard navigation parses after a frame boundary and bakes asynchronously,
+keeping startup out of deferred progress-dialog callbacks.

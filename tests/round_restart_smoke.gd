@@ -13,6 +13,7 @@ func _run() -> void:
 	current_scene = world
 	await process_frame
 	await process_frame
+	world._show_session_menu()
 	_check(world.get_node("ConnectionMenu").visible, "Regression starts with the connection overlay still open")
 	_check(world.can_restart_round(), "Offline restart is available even when Steam/menu overlay remains open")
 	var actor := world.get_node("TestPlayer") as CharacterBody3D

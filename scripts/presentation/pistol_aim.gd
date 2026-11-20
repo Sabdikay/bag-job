@@ -53,6 +53,7 @@ var _grip_aim := Vector2.ZERO
 var _grip_pivot := Vector3.ZERO
 var _support_grip_point := Vector3.ZERO
 var _muzzle_point := Vector3.ZERO
+var _is_rifle: bool = false
 var _motion: WeaponMotionController
 var _obstruction_query := PhysicsShapeQueryParameters3D.new()
 var _extended_pose := Transform3D.IDENTITY
@@ -94,6 +95,7 @@ func mount_weapon(weapon: PistolWeapon) -> void:
 		if part is MeshInstance3D:
 			_view_materials.bind(part)
 	var rifle := weapon.kind == PistolWeapon.Kind.AR15
+	_is_rifle = rifle
 	var sight_position := RIFLE_ADS_SIGHT_POSITION if rifle else ADS_SIGHT_POSITION
 	_ads_position = sight_position - weapon.to_local(weapon.iron_sight.global_position)
 	_grip_pivot = weapon.to_local(weapon.right_hand_grip.global_position)
@@ -184,7 +186,7 @@ func get_aim_direction(offset: Vector2) -> Vector3:
 	return _camera.global_basis * -_aim_basis(offset).z
 
 
-func update_pose(delta: float, aiming: bool, following_camera: bool = true) -> void:
+func update_pose(delta: float, aiming: bool, following_camera: bool = true, reload_weight: float = 0.0) -> void:
 	if delta <= 0.0:
 		return
 	var blend := 1.0 - exp(-ADS_BLEND_SPEED * delta)
@@ -224,6 +226,9 @@ func update_pose(delta: float, aiming: bool, following_camera: bool = true) -> v
 	_apply_pose(yaw_limit)
 	if is_instance_valid(_motion):
 		_motion.update_motion(delta, _ads_weight, _camera_turn, _camera.global_basis, global_basis)
+		if _is_rifle:
+			# Bring the magazine well into view while the support hand works.
+			_motion.position += basis.inverse() * Vector3(0, 0.14 * reload_weight, 0)
 		_frame_weapon(yaw_limit)
 		_extended_pose = transform * _motion.transform
 		# Follow contact immediately, then ease the hands back to full reach.

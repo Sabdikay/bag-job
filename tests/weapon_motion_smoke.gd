@@ -183,8 +183,8 @@ func _check_ads(camera: Camera3D, aim: PistolAim, weapon: PistolWeapon) -> void:
 	aim.reset_aim()
 	motion.add_recoil()
 	aim.update_pose(0.05, false)
-	_check(motion.get_recoil_translation().z > ads_kick * 1.1 and motion.get_camera_recoil_basis().get_euler().x > camera_pitch * 1.1,
-		"%s has a stronger weapon and camera impulse from the hip" % label)
+	_check(motion.get_recoil_translation().z > ads_kick * 1.1 and is_equal_approx(motion.get_camera_recoil_basis().get_euler().x, camera_pitch),
+		"%s has a stronger visual kick from the hip and the same camera pitch impulse" % label)
 	camera.basis = Basis.IDENTITY
 
 

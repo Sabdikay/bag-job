@@ -87,7 +87,7 @@ The `Recoil` node exposes these settings in the Inspector.
 | `stock_clearance`, `stock_rear_point`, `stock_half_width` | Set the preferred depth and measured back edge of the rifle stock for wide turns. |
 | `movement_inertia` | Scales the response to measured acceleration and braking. |
 | `bob_amplitude`, `bob_frequency`, `bob_response` | Set stride amplitude, steps per meter and the response of the stride spring. |
-| `recoil_strength`, `hip_recoil_multiplier` | Scale both impulses per shot. The hip multiplier blends out as ADS settles. |
+| `recoil_strength`, `hip_recoil_multiplier` | Recoil strength scales both impulses. The hip multiplier scales the weapon model's kick. |
 | `recoil_impulse`, `recoil_lift_impulse` | Set backward and upward weapon kick in meters per second per unit of weapon mass. |
 | `recoil_pitch_impulse`, `recoil_yaw_randomness`, `recoil_roll_impulse` | Set upward pitch and the maximum yaw and roll impulse in degrees per second per unit of weapon mass. |
 | `recoil_stiffness`, `recoil_damping`, `recoil_recovery_speed` | Set the weapon's return force, rebound and overall recovery rate. |

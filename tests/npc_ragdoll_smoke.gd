@@ -43,6 +43,15 @@ func _run() -> void:
 		var center: Vector3 = shape.global_transform * shape.shape.get_debug_mesh().get_aabb().get_center()
 		var hit: Dictionary = controller.intersect_shot(center + Vector3.BACK * 2, center + Vector3.FORWARD * 2)
 		_check(not hit.is_empty() and hit.collider == head, persona + " surface query classifies the head")
+		var original_shape: Shape3D = shape.shape
+		shape.shape = SphereShape3D.new()
+		var missing_surface: Dictionary = controller.intersect_shot(center + Vector3.BACK * 2, center + Vector3.FORWARD * 2)
+		_check(missing_surface.get("collider") != head, persona + " skips authored shapes without hit-surface metadata")
+		shape.shape = null
+		controller.intersect_shot(center + Vector3.BACK * 2, center + Vector3.FORWARD * 2)
+		shape.shape = original_shape
+		var restored_hit: Dictionary = controller.intersect_shot(center + Vector3.BACK * 2, center + Vector3.FORWARD * 2)
+		_check(restored_hit.get("collider") == head, persona + " valid surface queries still hit after an unavailable region")
 		var miss: Dictionary = controller.intersect_shot(center + Vector3(0.5, 0, 2), center + Vector3(0.5, 0, -2))
 		_check(miss.is_empty(), persona + " near-head empty space is not a hit")
 		if not hit.is_empty():

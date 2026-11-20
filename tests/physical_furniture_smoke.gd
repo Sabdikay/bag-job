@@ -174,6 +174,9 @@ func _grab(player: CharacterBody3D, prop: PhysicalFurniture, side: Vector3, dist
 	player.velocity = Vector3.ZERO
 	var camera := player.get_node("Camera3D") as Camera3D
 	camera.look_at((prop.get_node("Collision") as CollisionShape3D).global_position)
+	# The local look state drives presentation even with physics disabled.
+	player.set("_look_yaw", 0.0)
+	player.set("_look_pitch", camera.rotation.x)
 	await _frames(2)
 	player.call("_request_interaction")
 	_check((player.get("loot_carrier") as LootCarrier).held_loot == prop, "E grabs %s" % prop.display_name)

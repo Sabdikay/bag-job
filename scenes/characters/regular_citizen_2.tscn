@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/npc_animation_showcase.gd" id="1_actor"]
+[ext_resource type="PackedScene" path="res://assets/characters/regular_citizen_2/regular_citizen_2.glb" id="2_model"]
+[ext_resource type="PackedScene" path="res://scenes/characters/humanoid_damage_hitboxes.tscn" id="3_hitboxes"]
+[ext_resource type="Script" path="res://scripts/presentation/npc_animation_interaction.gd" id="4_interaction"]
+
+[sub_resource type="CapsuleShape3D" id="BodyShape"]
+radius = 0.32
+height = 1.69
+
+[node name="RegularCitizen2" type="Node3D"]
+script = ExtResource("1_actor")
+animation_name = &"Idle"
+
+[node name="Model" parent="." instance=ExtResource("2_model")]
+
+[node name="CollisionBody" type="StaticBody3D" parent="."]
+collision_layer = 1
+collision_mask = 1
+script = ExtResource("4_interaction")
+
+[node name="Shape" type="CollisionShape3D" parent="CollisionBody"]
+position = Vector3(0, 0.845, 0)
+shape = SubResource("BodyShape")
+
+[node name="DamageHitboxes" parent="." instance=ExtResource("3_hitboxes")]

@@ -24,10 +24,9 @@ func _run() -> void:
 	_check_guard_cloth()
 	_check(ProjectSettings.get_setting("rendering/environment/defaults/default_environment")
 		== "res://lighting/studio_environment.tres", "Project fallback environment")
-	# The obsolete Main player lacks CoolGuy/DamageHitboxes. Check its lighting
-	# composition without running that unrelated, already broken player controller.
+	# Main is a compatibility instance of the same playable room.
 	var legacy: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	_check(legacy.has_node("TestRoom/GameLighting/WorldEnvironment"), "Legacy Main composes shared lighting")
+	_check(legacy.has_node("GameLighting/WorldEnvironment"), "Legacy Main composes shared lighting")
 	legacy.free()
 	for path: String in WORLD_SCENES:
 		var scene: Node = (load(path) as PackedScene).instantiate()

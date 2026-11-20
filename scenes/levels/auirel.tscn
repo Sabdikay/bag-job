@@ -16,6 +16,9 @@
 
 [ext_resource type="PackedScene" path="res://scenes/objects/auirel_mirror.tscn" id="14_mirror"]
 
+[ext_resource type="PackedScene" path="res://scenes/levels/auirel_population.tscn" id="9_population"]
+[ext_resource type="PackedScene" path="res://scenes/objects/banknote_single.tscn" id="10_banknote"]
+
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial"]
 sky_top_color = Color(0.36, 0.51, 0.7, 1)
 sky_horizon_color = Color(0.75, 0.82, 0.88, 1)
@@ -175,9 +178,14 @@ position = Vector3(-9.8, 0.544, -4.65)
 [node name="Mesh" parent="PistolStand" index="0"]
 material_override = SubResource("StandMaterial")
 
+[node name="LooseBanknote" parent="." instance=ExtResource("10_banknote")]
+position = Vector3(-4.64, 0.953, -3.03)
+
 [node name="TestPlayer" parent="." node_paths=PackedStringArray("interaction_crosshair") instance=ExtResource("5_player")]
 position = Vector3(-4.364, 0.184, -4.95)
 interaction_crosshair = NodePath("../HUD/Crosshair")
+
+[node name="Population" parent="." instance=ExtResource("9_population")]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment")

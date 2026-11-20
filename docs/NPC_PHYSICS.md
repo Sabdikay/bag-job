@@ -21,18 +21,54 @@ weapon firing and general combat replication remain separate work.
 - While walking, both NPCs play the imported Idle eye keys over the Walk clip's
   static eye keys. Eyes stop on death and resume after restart.
 
+## Bullet injuries
+
+Player and NPC damage now share `BulletInjuries`. A damaging neck hit starts a
+host-owned random 10–15 second bleed clock, keeps health at least 1 for that
+hit, and causes death at expiry. Repeat neck hits do not extend the clock.
+Other lethal hits still kill immediately. Death stops droplet emission; round
+restart clears all wound nodes and the clock. NPC recovery also clears them.
+This is a game rule, not a physiological simulation or a treatment mechanic.
+
+`BulletWound` adds a small irregular surface stain and short gravity-driven
+blood droplets at the actual impact. Neck wounds pulse until death. Each actor
+keeps at most 16 wounds. The local player receives a red screen-edge hit flash lasting about 1.3 seconds;
+repeat shots strengthen/refresh it, the aiming center stays clear, and restart
+clears it immediately. `damage_feedback_smoke.gd` checks its lifecycle.
+The player now instances `humanoid_damage_hitboxes.tscn` with the same fitted,
+skeleton-following anatomical regions as the NPCs, including a separate neck.
+Guard shots classify the struck skin region instead of always reporting torso.
+
+Damage remains host-owned. Existing limitations on guest firing and replicated
+player health, death and wound cosmetics remain; this slice does not add them.
+
+Verification: `tests/bullet_injuries_smoke.gd` checks every persona and the player,
+neck survival, delayed death, repeat hits, reset cancellation and other lethal hits.
+
 ## Implementation
 
 `humanoid_mesh_profile.gd` derives cached bone-local convex volumes and triangle
 surfaces from the imported skin. Fingers/eyes follow their enclosing region.
-Weapons query the triangle surfaces in the current bone pose; movement
-capsules do not catch misses. Real walls and props still block shots. This
-avoids placing wounds on the outside of an oversized capsule. Small flattened
-wound meshes remain attached to the hit bone, with a 3 mm surface offset.
+Weapons exclude their shooter from both physics raycasts and custom triangle
+surface queries. Close downward shots at corpses cannot hit the shooter’s own
+skin or start self-injuries. `corpse_shooting_smoke.gd` covers both pistol and
+AR-15 angles that cross the shooter’s skin before reaching a corpse.
+Player-mounted weapons use the camera aim point at all ranges. Hip fire shows
+a center reticle, and rifle spray uses the same pattern in hip fire and ADS.
+Cover can block the sight ray or the portion of the barrel before the target.
+The rendered gun still sways, transitions into ADS, and kicks on a shot.
+Weapons query fitted triangle surfaces in the current bone pose. The impact
+mark follows the struck bone, with a small surface offset and a higher-contrast
+rim for visibility on dark clothing. Head and neck marks are smaller. The
+existing brief droplets and neck-bleeding behavior remain.
 
 Triangles follow their dominant anatomical region. Blended shoulder/elbow
 seams are an approximation, not per-frame CPU skinning of every mesh vertex.
 New humanoid rigs need mapped bones and a surface/pose regression check.
+`tests/npc_view_shot_smoke.gd` checks fitted head, torso, arm and leg surfaces
+across the ten cast prefabs. It also fires both weapons at close range in hip
+fire and ADS and checks actual health loss and surface attachment on the
+officer and security guard.
 
 `humanoid_ragdoll.gd` owns physical bones, bounded drag impulses and authoritative
 snapshots. `corpse_bone.gd` exposes interaction through the existing player
