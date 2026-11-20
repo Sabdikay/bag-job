@@ -48,9 +48,9 @@ replication are separate work.
 Audio uses the supplied clips in [assets/audio/pistol](../assets/audio/pistol):
 the shot plays on firing, reload starts with the cocking sound and follows with
 the loading sound, and switching fire modes plays the cocking sound.
-Holding the trigger fires one pistol burst. Each round applies recoil and the
-sights rise across the burst. With fewer than three rounds in the magazine,
-the burst fires the remaining rounds.
+Holding the trigger fires one pistol burst. All three rounds fire on the same
+physics tick and each applies recoil, raising the next impact. With fewer than
+three rounds in the magazine, the burst fires the remaining rounds.
 Each shot also shows a short visible tracer and leaves a dark impact mark on
 non-character collision surfaces. The pistol's slide animation cues one
 world-space casing, and the rifle ejects a casing on each shot. Impact marks
@@ -106,7 +106,8 @@ The `Recoil` node exposes these settings in the Inspector.
    rise and move toward you, the scenery should shift less, and the sight
    should settle back to center. Check that the casing clears to the right.
 3. With the pistol drawn, press **F** until the prompt shows **BURST**. Tap
-   **left click** and watch for three separate kicks and three wall marks.
+   **left click** and check that three wall marks appear together with one
+   combined kick.
    Hold the button for the next burst and confirm it stops after three rounds.
    Compare aimed and hip fire.
 

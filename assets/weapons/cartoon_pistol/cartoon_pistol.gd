@@ -36,12 +36,13 @@ var shell_eject: Node3D
 var _cooldown := 0.0
 var _held := false
 var _reloading := false
-var _burst_rounds_remaining := 0
+var _burst_pending := false
 var _muzzle_rest := Transform3D()      # muzzle relative to this node, measured at rest (no kick)
 var _has_rest := false
 
-const SHOT_TIME := {"Shoot": 3.0 / 60.0, "ShootRapid": 2.0 / 60.0}
-const EJECT_TIME := {"Shoot": 6.0 / 60.0, "ShootRapid": 4.0 / 60.0}
+const SHOT_TIME := 3.0 / 60.0
+const EJECT_TIME := 6.0 / 60.0
+const BURST_FLASH_TIME := 2.0 / 60.0
 const BURST_ROUNDS := 3
 
 
@@ -76,6 +77,20 @@ func _process(delta: float) -> void:
 	_cooldown = maxf(_cooldown - delta, 0.0)
 
 
+func _physics_process(_delta: float) -> void:
+	if not _burst_pending:
+		return
+	_burst_pending = false
+	_cooldown = semi_cooldown
+	anim.stop()
+	anim.play(&"ShootRapid")
+	anim.seek(BURST_FLASH_TIME, true)
+	var muzzle_pose := get_aim_transform()
+	for _round_index: int in mini(ammo, BURST_ROUNDS):
+		_emit_round(muzzle_pose)
+		_on_eject()
+
+
 # ------------------------------------------------------------------ public API
 func pull_trigger() -> void:
 	if _held:
@@ -83,10 +98,8 @@ func pull_trigger() -> void:
 	_held = true
 	if not burst_enabled or ammo <= 0:
 		fire()
-	elif not _reloading and _cooldown <= 0.0 and anim.current_animation != &"ShootRapid":
-		_burst_rounds_remaining = BURST_ROUNDS
-		anim.stop()
-		anim.play(&"ShootRapid")
+	elif not _reloading and _cooldown <= 0.0:
+		_burst_pending = true
 
 
 func release_trigger() -> void:
@@ -95,7 +108,7 @@ func release_trigger() -> void:
 
 func cancel_burst() -> void:
 	release_trigger()
-	_burst_rounds_remaining = 0
+	_burst_pending = false
 	if anim.current_animation == &"ShootRapid":
 		anim.stop()
 		anim.play(&"Idle")
@@ -105,7 +118,7 @@ func reset_state() -> void:
 	_held = false
 	_reloading = false
 	_cooldown = 0.0
-	_burst_rounds_remaining = 0
+	_burst_pending = false
 	burst_enabled = false
 	ammo = magazine_size
 	anim.speed_scale = 1.0
@@ -114,7 +127,7 @@ func reset_state() -> void:
 
 
 func fire() -> bool:
-	if _reloading or _cooldown > 0.0 or anim.current_animation == &"ShootRapid":
+	if _reloading or _cooldown > 0.0 or _burst_pending:
 		return false
 	if ammo <= 0:
 		anim.speed_scale = 1.0
@@ -135,7 +148,7 @@ func reload() -> void:
 		return
 	_reloading = true
 	_held = false
-	_burst_rounds_remaining = 0
+	_burst_pending = false
 	anim.speed_scale = 1.0
 	anim.stop()
 	anim.play("Reload")
@@ -147,29 +160,19 @@ func is_reloading() -> bool:
 
 
 func _on_shot() -> void:
-	# called by a method track on the flash frame of Shoot / ShootRapid
-	if ammo <= 0:
-		return
-	if anim.current_animation == &"ShootRapid":
-		if _burst_rounds_remaining == 0:
-			return
-		_burst_rounds_remaining -= 1
-	elif anim.current_animation != &"Shoot":
-		return
+	if ammo > 0 and anim.current_animation == &"Shoot":
+		_emit_round(get_aim_transform())
+
+
+func _emit_round(muzzle_pose: Transform3D) -> void:
 	ammo -= 1
 	ammo_changed.emit(ammo, magazine_size)
-	fired.emit(get_aim_transform())
+	fired.emit(muzzle_pose)
 
 
 func _on_eject() -> void:
 	if shell_eject:
 		shell_ejected.emit(shell_eject.global_transform)
-
-
-func _on_cycle_end() -> void:
-	if anim.current_animation == &"ShootRapid" and (_burst_rounds_remaining == 0 or ammo <= 0):
-		_burst_rounds_remaining = 0
-		anim.play(&"Idle")
 
 
 func _on_animation_finished(animation_name: StringName) -> void:
@@ -183,20 +186,20 @@ func _on_animation_finished(animation_name: StringName) -> void:
 
 
 func _add_event_tracks() -> void:
+	# The rapid clip is one cosmetic cycle. Burst ballistics run on the physics tick.
+	if anim.has_animation(&"ShootRapid"):
+		anim.get_animation(&"ShootRapid").loop_mode = Animation.LOOP_NONE
+	if not anim.has_animation(&"Shoot"):
+		return
+	var shot := anim.get_animation(&"Shoot")
+	if shot.has_meta("cartoon_pistol_events"):
+		return # Imported clips are shared by the pistol instances.
+	shot.set_meta("cartoon_pistol_events", true)
+	var track := shot.add_track(Animation.TYPE_METHOD)
 	var target := anim.get_node(anim.root_node).get_path_to(self)
-	for clip in ["Shoot", "ShootRapid"]:
-		if not anim.has_animation(clip):
-			continue
-		var a: Animation = anim.get_animation(clip)
-		if a.has_meta("cartoon_pistol_events"):
-			continue        # imported clips are shared between instances: add the events once
-		a.set_meta("cartoon_pistol_events", true)
-		var t := a.add_track(Animation.TYPE_METHOD)
-		a.track_set_path(t, target)
-		a.track_insert_key(t, SHOT_TIME[clip], {"method": &"_on_shot", "args": []})
-		a.track_insert_key(t, EJECT_TIME[clip], {"method": &"_on_eject", "args": []})
-		if clip == "ShootRapid":
-			a.track_insert_key(t, a.length - 0.001, {"method": &"_on_cycle_end", "args": []})
+	shot.track_set_path(track, target)
+	shot.track_insert_key(track, SHOT_TIME, {"method": &"_on_shot", "args": []})
+	shot.track_insert_key(track, EJECT_TIME, {"method": &"_on_eject", "args": []})
 
 
 func _disable_tracks(suffix: String, clips: Array) -> void:

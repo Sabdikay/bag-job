@@ -272,14 +272,17 @@ func _check_burst() -> void:
 	player._unhandled_input(toggle)
 	_check(player._interaction_message == "BURST" and weapon.pistol.burst_enabled, "The pistol selector displays BURST")
 	var recoil_kicks: Array[float] = []
+	var burst_ticks: Array[int] = []
 	weapon.shot_fired.connect(func(_origin: Vector3) -> void:
 		recoil_kicks.append(weapon.motion._recoil.position.velocity.z)
+		burst_ticks.append(Engine.get_physics_frames())
 	)
 	weapon.pull_trigger()
 	weapon.release_trigger()
-	await create_timer(0.65).timeout
-	_check(weapon.pistol.ammo == 12 and recoil_kicks.size() == 3 and recoil_kicks.min() > 0.0,
-		"A quick tap fires three rounds and applies a recoil impulse on each")
+	await physics_frame
+	await physics_frame
+	_check(weapon.pistol.ammo == 12 and burst_ticks.size() == 3 and burst_ticks[0] == burst_ticks[2] and recoil_kicks.min() > 0.0,
+		"A quick tap fires three rounds with recoil on one physics tick")
 	var marks: Array[Vector3] = []
 	for mark: MeshInstance3D in weapon._impact_pool:
 		if mark.visible:
@@ -288,12 +291,18 @@ func _check_burst() -> void:
 		"The three burst rounds make distinct wall marks that climb with recoil")
 	_check(weapon._active_casings.size() == 3, "Three burst rounds eject three casings")
 
+	await create_timer(0.18).timeout
 	weapon.pull_trigger()
 	await create_timer(1.0).timeout
 	weapon.pull_trigger()
 	await create_timer(0.25).timeout
 	weapon.release_trigger()
 	_check(weapon.pistol.ammo == 9 and recoil_kicks.size() == 6, "Holding the trigger still fires only one burst")
+	var repeat_marks := weapon._impact_pool.slice(3, 6)
+	_check(repeat_marks.size() == 3 and repeat_marks[0].visible and repeat_marks[1].visible and repeat_marks[2].visible
+		and repeat_marks[0].global_position.y + 0.03 < repeat_marks[1].global_position.y
+		and repeat_marks[1].global_position.y + 0.03 < repeat_marks[2].global_position.y,
+		"A quick repeat burst leaves three distinct marks while recoil is still raised")
 	weapon.restore_travel_state(PistolWeapon.TravelState.new(PistolWeapon.Kind.PISTOL, 2, true))
 	weapon.pull_trigger()
 	weapon.release_trigger()
@@ -303,19 +312,20 @@ func _check_burst() -> void:
 	weapon.restore_travel_state(PistolWeapon.TravelState.new(PistolWeapon.Kind.PISTOL, 5, true))
 	weapon.pull_trigger()
 	weapon.release_trigger()
-	await create_timer(0.10).timeout
+	await physics_frame
+	await physics_frame
 	player.server_select_quick_slot(0)
 	await create_timer(0.55).timeout
-	_check(weapon.pistol.ammo == 4 and recoil_kicks.size() == 9, "Holstering cancels the remaining burst rounds")
+	_check(weapon.pistol.ammo == 2 and recoil_kicks.size() == 11, "The entire burst has landed before holstering")
 	player.server_select_quick_slot(2)
 	await create_timer(0.55).timeout
-	_check(weapon.pistol.burst_enabled and weapon.pistol.ammo == 4, "Redrawing preserves the pistol's burst setting and remaining ammo")
+	_check(weapon.pistol.burst_enabled and weapon.pistol.ammo == 2, "Redrawing preserves the pistol's burst setting and remaining ammo")
 	player._unhandled_input(toggle)
 	_check(player._interaction_message == "SEMI" and not weapon.pistol.burst_enabled, "The next toggle returns to SEMI")
 	weapon.pull_trigger()
 	await create_timer(0.65).timeout
 	weapon.release_trigger()
-	_check(weapon.pistol.ammo == 3 and recoil_kicks.size() == 10, "Semi fires one round for a held trigger")
+	_check(weapon.pistol.ammo == 1 and recoil_kicks.size() == 12, "Semi fires one round for a held trigger")
 	arena.queue_free()
 	await process_frame
 

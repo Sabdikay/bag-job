@@ -111,7 +111,7 @@ equip the pistol. Small mouse movements aim the barrel on screen. Keep moving
 the mouse past the edge of that range to turn the camera. Hold **right click**
 to line up the iron sights with a slight zoom, then release to return to free
 aim. **Left click** fires along the barrel, **R** reloads, and **F** toggles
-between **SEMI** and **BURST**. Each burst fires up to three rounds per pull.
+between **SEMI** and **BURST**. Each burst fires up to three rounds together.
 
 To check free aim, face a wall, move the barrel off-center and fire. Confirm
 the impact follows the barrel. Keep moving the mouse in the same direction
