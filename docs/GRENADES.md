@@ -1,9 +1,12 @@
 # Grenades
 
 In Test Room, aim at an item on the west crate near the Arms Dealer and press
-**E** to take it. The rack stays stocked. In Auirel, use **E** on the item at
-the Arms Dealer’s stall behind the jewelry store. Each grenade costs $50 in
-pocket cash. The banknote beside the pistol stand gives $150.
+**E** to take it. The rack stays stocked. In Auirel, approach the Arms Dealer
+behind the jewelry store. Aim at him and use **Shift+E** to cycle through frag,
+smoke, and flash, then press **E** to buy the displayed grenade for $50. Stay
+close while he takes it from his coat and hands it over. The sale charges you
+when the item reaches your inventory. The banknote beside the pistol stand
+gives $150.
 
 Press **3** to equip, **3** again to cycle through the types you have, and
 **left click** to throw. Press **0** to return to bare hands. The grenade slot
@@ -16,17 +19,17 @@ and clouds as well as inventory.
 
 | Type | In-game effect |
 | --- | --- |
-| Frag | Deals up to 100 HP at close range and falls off to zero at 5.5 m. Solid cover can block the blast. |
+| Frag | Deals up to 100 HP at close range and falls off to zero at 7 m. The blast produces a wide flash, sparks, and a dust plume. Solid cover can block the blast. |
 | Smoke | Expands to about 3.8 m and clears after roughly 12 seconds. Dense smoke obscures the player’s view and blocks NPC sight checks. |
 | Flash | Temporarily blinds players and NPCs out to 9 m. A strong direct hit makes the entire screen white for 1.25 seconds before fading. Looking away reduces the effect, and solid cover can block it. |
 
-Frag and flash can shatter exposed glass within 4.2 m. Fragments leave the
-door and storefront frames in place. Each type has its own throw prop, sound,
-and burst effect.
+Frag can shatter exposed glass within 5.5 m and flash can shatter it within
+4.2 m. The door and storefront frames stay in place when glass breaks. Each
+grenade type has its own throw prop, sound, and burst effect.
 
 ## Verification
 
-Run `tests/grenades_smoke.gd` for pickups, shop pricing, throw phases, physical
+Run `tests/grenades_smoke.gd` for pickups, direct dealer handoffs, throw phases, physical
 flight and impacts, restart, damage and cover, flash timing, and Auirel glass. Run
 `tests/guard_ai_smoke.gd` for smoke and flash against combat guard vision.
 Run `tests/grenades_network_smoke.gd` in two local Godot processes with

@@ -1,8 +1,6 @@
 extends Area3D
 
 var kind: int
-var price: int
-var vendor: Node3D
 
 
 func _ready() -> void:
@@ -18,7 +16,7 @@ func _ready() -> void:
 	model.scale = Vector3.ONE * 1.28
 	add_child(model)
 	var label := Label3D.new()
-	label.text = "%s\n%s" % [GrenadeModel.LABELS[kind], "$%d" % price if price > 0 else "FREE"]
+	label.text = "%s\nFREE" % GrenadeModel.LABELS[kind]
 	label.font_size = 24
 	label.pixel_size = 0.0024
 	label.position.y = 0.26
@@ -27,26 +25,8 @@ func _ready() -> void:
 
 
 func get_prompt() -> String:
-	if not _vendor_available():
-		return "Dealer unavailable"
-	return "E — %s %s grenade%s" % [
-		"Buy" if price > 0 else "Take", GrenadeModel.LABELS[kind],
-		"  ·  $%d" % price if price > 0 else ""
-	]
+	return "E — Take %s grenade" % GrenadeModel.LABELS[kind]
 
 
 func interact(actor: CharacterBody3D) -> bool:
-	if not multiplayer.is_server() or not _vendor_available() or not actor._is_valid_interaction_target(self):
-		return false
-	if price > 0 and GrenadeBurst.blocks_sight(vendor, vendor.global_position + Vector3.UP * 1.4, actor.camera.global_position):
-		actor.show_interaction_message("Dealer cannot see you through the smoke")
-		return false
-	if not actor.add_grenade(kind, price):
-		return false
-	if is_instance_valid(vendor):
-		vendor.play_animation(&"HandOver")
-	return true
-
-
-func _vendor_available() -> bool:
-	return price == 0 or (is_instance_valid(vendor) and not vendor.is_dead() and not vendor.is_knocked_out() and not vendor.is_flash_blind())
+	return multiplayer.is_server() and actor._is_valid_interaction_target(self) and actor.add_grenade(kind, 0)

@@ -107,12 +107,15 @@ func _effects() -> void:
 	player.set_process(false)
 	var officer := _add_officer(world, Vector3(0, 0, -3.0))
 	var protected_actor := _add_officer(world, Vector3(2.5, 0, 0))
+	var distant_actor := _add_officer(world, Vector3(-6.2, 0, 0))
 	_add_wall(world, Vector3(1.0, 0.85, 0))
 	await _frames(3)
 	var center := Vector3.UP * 0.20
 	_burst(world, GrenadeModel.Kind.FRAG, center)
 	_check(player._is_dead and player._health == 0, "Frag deals 100 HP at the player's feet")
 	_check(officer.get_health() > 0 and officer.get_health() < 100, "Frag deals partial damage farther away")
+	_check(distant_actor.get_health() > 90.0 and distant_actor.get_health() < 100.0 and GameGrenade.frag_damage(7.1) == 0.0,
+		"The larger blast reaches 6.2 m with falloff and ends at 7 m")
 	_check(is_equal_approx(protected_actor.get_health(), 100), "A solid wall shields an NPC from blast damage")
 	player.restart_for_round(Transform3D.IDENTITY)
 	player.position = Vector3(0, 0, 4.0)
@@ -143,6 +146,15 @@ func _effects() -> void:
 	_check(GrenadeBurst.density_at(player, Vector3(0, 1.1, 0)) > 0.9, "Inside the cloud the player has dense obstruction")
 	await _frames(800)
 	_check(not GrenadeBurst.blocks_sight(player, Vector3(0, 1.1, -7), Vector3(0, 1.1, 7)), "Smoke fades and sight returns")
+	var pane := (load("res://scenes/objects/auirel_breakable_window.tscn") as PackedScene).instantiate() as AuirelBreakableWindow
+	pane.position = Vector3(8.5, 1.4, -4.0)
+	world.add_child(pane)
+	await _frames(2)
+	var blast_point := pane.global_position + Vector3.BACK * 5.0
+	_burst(world, GrenadeModel.Kind.FLASH, blast_point)
+	_check(not pane.broken, "Flash leaves glass intact at 5 m")
+	_burst(world, GrenadeModel.Kind.FRAG, blast_point)
+	_check(pane.broken, "The larger frag blast shatters exposed glass at 5 m")
 
 
 func _shop_and_glass() -> void:
@@ -152,15 +164,34 @@ func _shop_and_glass() -> void:
 	var player := level.get_node("TestPlayer") as CharacterBody3D
 	player.set_physics_process(false)
 	player.set_process(false)
-	var stall := level.get_node("GrenadeStall")
+	var dealer := level.get_node("ArmsDealer") as ArmsDealerAnimation
+	var dealer_body := dealer.get_node("CollisionBody") as ArmsDealerSales
+	_check(not level.has_node("GrenadeStall"), "Auirel uses the dealer instead of a grenade stall")
+	var approach_point := dealer.global_position + Vector3.BACK * 1.6
+	var dealer_chest := dealer.global_position + Vector3.UP * 1.2
+	await _aim_at(player, approach_point, dealer_chest)
+	_check(player.interaction_ray.get_collider() == dealer_body, "The ordinary interaction ray reaches the Arms Dealer")
+	player._request_interaction()
+	_check(dealer.grenade_handoff_time() < 0.0 and player.grenade_count() == 0, "The dealer denies an unfunded purchase before starting the handoff")
+	player.pocket_cash = 150
+	player._request_interaction()
+	await _aim_at(player, approach_point + Vector3.BACK * 3.5, dealer_chest)
+	_check(dealer.grenade_handoff_time() < 0.0 and player.pocket_cash == 150 and player.grenade_count() == 0,
+		"Leaving reach cancels the handoff without a charge")
+	await _aim_at(player, approach_point, dealer_chest)
 	for kind: int in 3:
-		var offer := stall.get_child(kind + 1) as Area3D
-		await _aim_at(player, offer.global_position + Vector3(0, -0.94, 1.0), offer.global_position)
-		if kind == 0:
-			player._request_interaction()
-			_check(player.grenade_count() == 0, "The dealer denies an unfunded purchase")
-			player.pocket_cash = 150
+		if kind > 0:
+			player._request_interaction(true)
+		_check(dealer_body.get_prompt().contains("Buy %s $50" % GrenadeModel.LABELS[kind]), "Dealer offers %s when selected" % GrenadeModel.LABELS[kind])
 		player._request_interaction()
+		player._request_interaction()
+		_check(dealer.grenade_handoff_time() >= 0.0 and dealer._handoff_mount.bone_name == &"PropGrenade"
+			and player.grenade_count() == kind and player.pocket_cash == 150 - kind * 50,
+			"Dealer begins the animated handover without collecting cash early")
+		await _frames(116)
+		_check(player.grenade_stock[kind] == 1 and player.pocket_cash == 150 - (kind + 1) * 50,
+			"Taking the offered %s grants one item and charges $50" % GrenadeModel.LABELS[kind])
+		await _frames(87)
 	_check(player.grenade_stock == Vector3i(1, 1, 1) and player.pocket_cash == 0,
 		"The dealer sells all three grenade types for $50 each")
 	var left := level.get_node("FrontDoors/LeftHinge") as AuirelFrontDoorLeaf

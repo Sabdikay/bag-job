@@ -1387,7 +1387,9 @@ func server_interact(target: Node3D, alternate: bool = false) -> void:
 		if not target is LooseCashPickup:
 			_reach_time = REACH_DURATION
 		interaction_requested.emit(target)
-		if alternate and target is AuirelAmbientActor and target.role == &"dealer":
+		if target is ArmsDealerSales:
+			target.interact(self, alternate)
+		elif alternate and target is AuirelAmbientActor and target.role == &"dealer":
 			target.interact(self, 4)
 		else:
 			target.call("interact", self)

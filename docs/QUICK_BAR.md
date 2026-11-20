@@ -29,8 +29,9 @@ Q lights the latest purchased type first, then uses the other type if that
 stock runs out. Continued taps operate the lit item. The existing F gestures
 remain available through Settings.
 
-The Arms Dealer sells all three grenade types for $50 each at his rear-alley
-stall. The Test Room rack on the west crate supplies all three for free.
+Aim at the Arms Dealer in Auirel’s rear alley and use Shift+E to cycle grenade
+types. E purchases the selected grenade for $50 through a handoff. The Test
+Room rack on the west crate supplies all three for free.
 The grenade slot shows the selected type and how many of that type remain.
 See [Grenades](GRENADES.md) for effects and multiplayer verification.
 

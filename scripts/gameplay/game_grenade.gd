@@ -3,9 +3,10 @@ extends RigidBody3D
 ## Host-owned fuse and effects. Peers only simulate a short cosmetic flight.
 
 const FUSE := 1.8
-const FRAG_RADIUS := 5.5
+const FRAG_RADIUS := 7.0
 const FLASH_RADIUS := 9.0
-const GLASS_RADIUS := 4.2
+const FRAG_GLASS_RADIUS := 5.5
+const FLASH_GLASS_RADIUS := 4.2
 const COVER_MASK := 1 | CarryableLoot.PHYSICS_LAYER
 const CLEARANCE_RADIUS := 0.106
 const THROWER_CLEARANCE_TIME := 0.18
@@ -154,6 +155,7 @@ func _affect_actors(center: Vector3) -> void:
 
 
 func _break_glass(center: Vector3) -> void:
+	var radius := FRAG_GLASS_RADIUS if kind == GrenadeModel.Kind.FRAG else FLASH_GLASS_RADIUS
 	for pane: Node3D in get_tree().get_nodes_in_group("blast_glass"):
 		if pane.get_world_3d() != get_world_3d():
 			continue
@@ -165,7 +167,7 @@ func _break_glass(center: Vector3) -> void:
 			continue
 		var local := collision.to_local(center)
 		var surface := collision.to_global(local.clamp(-box.size * 0.5, box.size * 0.5))
-		if surface.distance_squared_to(center) > GLASS_RADIUS * GLASS_RADIUS:
+		if surface.distance_squared_to(center) > radius * radius:
 			continue
 		var hit := _cover_ray(center, surface + (surface - center).normalized() * 0.03)
 		if hit.is_empty() or hit.get("collider") == pane:
