@@ -111,21 +111,23 @@ taunt={
 [layer_names]
 
 3d_render/layer_2="Static reflection capture"
+3d_render/layer_3="Live screens and mirror"
+3d_render/layer_19="First-person models"
+3d_render/layer_20="External player body"
 3d_physics/layer_3="Loot"
 
 [rendering]
 
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=4
 lights_and_shadows/positional_shadow/soft_shadow_filter_quality=4
-anti_aliasing/quality/msaa_3d=2
-anti_aliasing/quality/screen_space_aa=1
-environment/defaults/default_environment="res://lighting/studio_environment.tres"
 environment/ssao/quality=3
 environment/ssao/half_size=false
 environment/ssao/blur_passes=4
 environment/ssil/quality=3
 environment/ssil/half_size=false
-environment/ssil/blur_passes=4
+anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/screen_space_aa=1
+environment/defaults/default_environment="res://lighting/studio_environment.tres"
 
 [steam]
 

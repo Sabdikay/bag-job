@@ -95,6 +95,13 @@ the current weapon prototype.
 The offline pickup, grips, shot, cover, reload and return path can be checked
 with `godot --headless --path . --fixed-fps 60 --script res://tests/ar15_smoke.gd`.
 
+For the packaged two-player wall-pose check, host a room and join it from a
+second instance of the same build. Equip the rifle and pistol, then take turns
+approaching a wall from the hip and while aiming. The holder should still see
+the gun and both grips. The observer should see both hands draw the weapon
+across the chest and the elbows fold alongside the ribs. Step back to verify
+that both views return to the ready pose.
+
 ## Offline pistol
 
 The pistol stand is near the jewelry display. Aim at it and press **E** to

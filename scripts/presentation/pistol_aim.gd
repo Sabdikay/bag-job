@@ -30,6 +30,11 @@ const PISTOL_BARREL_RESPONSE := 36.0
 const PISTOL_GRIP_RESPONSE := 8.0
 const RIFLE_BARREL_RESPONSE := 27.0
 const RIFLE_GRIP_RESPONSE := 5.5
+const TUCKED_MUZZLE := Vector3(0.0, -0.18, 0.02)
+const OBSTRUCTION_RADIUS := 0.085
+const EXTEND_RESPONSE := 12.0
+const TUCKED_GRIP := Vector3(0.12, -0.13, -0.28)
+const TUCKED_ANGLES := Vector3(12.0, 48.0, -5.0) * (PI / 180.0)
 
 @export_range(0.0, 30.0) var free_aim_pitch_limit_degrees := 8.0
 
@@ -49,6 +54,10 @@ var _grip_pivot := Vector3.ZERO
 var _support_grip_point := Vector3.ZERO
 var _muzzle_point := Vector3.ZERO
 var _motion: WeaponMotionController
+var _obstruction_query := PhysicsShapeQueryParameters3D.new()
+var _extended_pose := Transform3D.IDENTITY
+var _required_pullback := 0.0
+var _pullback := 0.0
 var _barrel_response := PISTOL_BARREL_RESPONSE
 var _grip_response := PISTOL_GRIP_RESPONSE
 var _ads_weight: float = 0.0
@@ -56,6 +65,18 @@ var _ads_position := Vector3.ZERO
 var _hip_position := HIP_POSITION
 var _hip_roll := HIP_ROLL
 var _world_shadow_modes: Dictionary[GeometryInstance3D, int] = {}
+var _world_layers: Dictionary[GeometryInstance3D, int] = {}
+var _view_materials := WeaponViewMaterials.new()
+
+
+func _ready() -> void:
+	var probe := SphereShape3D.new()
+	probe.radius = OBSTRUCTION_RADIUS
+	_obstruction_query.shape = probe
+	_obstruction_query.collision_mask = 1 | CarryableLoot.PHYSICS_LAYER
+	var player := _camera.get_parent() as CollisionObject3D
+	if player != null:
+		_obstruction_query.exclude = [player.get_rid()]
 
 
 func mount_weapon(weapon: PistolWeapon) -> void:
@@ -67,7 +88,11 @@ func mount_weapon(weapon: PistolWeapon) -> void:
 	_motion = weapon.motion
 	for part: GeometryInstance3D in weapon.find_children("*", "GeometryInstance3D", true, false):
 		_world_shadow_modes[part] = part.cast_shadow
+		_world_layers[part] = part.layers
+		part.layers = PlayerViewLayers.FIRST_PERSON
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if part is MeshInstance3D:
+			_view_materials.bind(part)
 	var rifle := weapon.kind == PistolWeapon.Kind.AR15
 	var sight_position := RIFLE_ADS_SIGHT_POSITION if rifle else ADS_SIGHT_POSITION
 	_ads_position = sight_position - weapon.to_local(weapon.iron_sight.global_position)
@@ -85,10 +110,13 @@ func mount_weapon(weapon: PistolWeapon) -> void:
 
 
 func restore_weapon_shadows() -> void:
+	_view_materials.restore()
 	for part: GeometryInstance3D in _world_shadow_modes:
 		if is_instance_valid(part):
 			part.cast_shadow = _world_shadow_modes[part] as GeometryInstance3D.ShadowCastingSetting
+			part.layers = _world_layers[part]
 	_world_shadow_modes.clear()
+	_world_layers.clear()
 
 
 func apply_look(look_delta: Vector2, aiming: bool) -> Vector2:
@@ -197,7 +225,49 @@ func update_pose(delta: float, aiming: bool, following_camera: bool = true) -> v
 	if is_instance_valid(_motion):
 		_motion.update_motion(delta, _ads_weight, _camera_turn, _camera.global_basis, global_basis)
 		_frame_weapon(yaw_limit)
+		_extended_pose = transform * _motion.transform
+		# Follow contact immediately, then ease the hands back to full reach.
+		_pullback = maxf(_required_pullback, lerpf(_pullback, _required_pullback, 1.0 - exp(-EXTEND_RESPONSE * delta)))
+		_apply_pullback()
 	_camera_turn = Vector2.ZERO
+
+
+func get_pullback() -> float:
+	return _pullback
+
+
+func _apply_pullback() -> void:
+	_view_materials.set_pullback(_pullback)
+	if _pullback <= 0.00001:
+		return
+	# Interpolate the grip, not the muzzle. Even a wall flush with the eye
+	# can only bring the hands as far back as the camera-relative tucked pose.
+	var grip := (_extended_pose * _grip_pivot).lerp(TUCKED_GRIP, _pullback)
+	var turn := _extended_pose.basis.slerp(Basis.from_euler(TUCKED_ANGLES), _pullback)
+	_motion.transform = transform.affine_inverse() * Transform3D(turn, grip - turn * _grip_pivot)
+
+
+func sample_obstruction() -> void:
+	# Sweep the unretracted pose so contact stays stable while standing still.
+	var muzzle := _extended_pose * _muzzle_point
+	var grip := _extended_pose * _grip_pivot
+	var reach := muzzle - TUCKED_MUZZLE
+	if reach.z >= -0.001:
+		_required_pullback = 0.0
+		return
+	var space := _camera.get_world_3d().direct_space_state
+	_required_pullback = 0.0
+	for point: Vector3 in [muzzle, muzzle.lerp(grip, 0.5), grip]:
+		# Start each parallel sweep at eye depth, even for the shorter grip path.
+		var travel := clampf((point.z - TUCKED_MUZZLE.z) / reach.z, 0.0, 1.0)
+		_obstruction_query.transform = Transform3D(Basis.IDENTITY, _camera.to_global(point - reach * travel))
+		_obstruction_query.motion = Vector3.ZERO
+		if not space.intersect_shape(_obstruction_query, 1).is_empty():
+			_required_pullback = 1.0
+			return
+		_obstruction_query.motion = _camera.global_basis * reach * travel
+		var fractions := space.cast_motion(_obstruction_query)
+		_required_pullback = maxf(_required_pullback, travel * (1.0 - fractions[0]))
 
 
 func _frame_weapon(yaw_limit: float) -> void:
@@ -268,10 +338,14 @@ func reset_aim() -> void:
 	_barrel_aim = Vector2.ZERO
 	_grip_aim = Vector2.ZERO
 	_ads_weight = 0.0
+	_pullback = 0.0
+	_view_materials.set_pullback(0.0)
+	_required_pullback = 0.0
 	if is_instance_valid(_motion):
 		_motion.reset()
 	_camera.fov = _base_fov
 	_apply_pose(_screen_yaw_limit())
+	_extended_pose = transform
 
 
 func _apply_pose(yaw_limit: float) -> void:

@@ -60,6 +60,10 @@ document assumes is present.
   hands follow the weapon, and carrying the diamond or safe stows it.
 - The first-person pistol and AR-15 use springs for camera lag, movement
   inertia, stride and recoil. Each weapon has its own tuning in the Inspector.
+  Both weapons tuck near obstacles. The owner keeps a two-handed grip in frame,
+  including in ADS. Mirrors, security cameras and peers see the hands draw the
+  weapon across the chest as the elbows bend beside the ribs. The host shares the cosmetic
+  pullback weight alongside aim.
 - The full body uses the Blender armed walk and casts the player's shadow
   with the pistol in hand. The full-body grip follows aim. The host shares
   the drawn state, movement animation and aim with guests.
@@ -101,7 +105,9 @@ document assumes is present.
   Test Room's settings menu. It includes closed operable doors, breakable
   storefront panes, front door glass and jewelry cases, one carryable duffel
   worn on the player's back with simulated straps per collected ring tray, individual necklace pickup,
-  and movable shop and office furniture.
+  and movable shop and office furniture. Two security guards stand on the
+  sidewalk beside the main entrance. The supplied First Heist track loops
+  through the Music bus while visiting Auirel.
 - Smoke checks exist for the greybox, diamond, safe, displays and asset lab.
 - A four-peer Steam friends-lobby/listen-server shell is present. Player input,
   interactions and throws route through the host; Steam two-machine behavior

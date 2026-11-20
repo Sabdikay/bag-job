@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/rear_door_leaf_right.glb" id="2_right_leaf"]
 [ext_resource type="Script" path="res://scripts/gameplay/auirel_rear_doors.gd" id="3_doors"]
 [ext_resource type="Script" path="res://scripts/gameplay/auirel_rear_door_leaf.gd" id="4_leaf_interaction"]
+[ext_resource type="PackedScene" path="res://scenes/objects/auirel_front_door_hinge.tscn" id="5_hardware"]
 
 [sub_resource type="BoxShape3D" id="Shape_leaf"]
 size = Vector3(1.134, 2.892, 0.18)
@@ -47,3 +48,27 @@ shape = SubResource("Shape_leaf")
 
 [node name="NetworkState" type="MultiplayerSynchronizer" parent="."]
 replication_config = SubResource("DoorReplication")
+
+[node name="LowerHingeHardware" parent="LeftHinge" instance=ExtResource("5_hardware")]
+position = Vector3(0, 0.514, 0)
+scale = Vector3(0.48, 0.62, 0.48)
+
+[node name="MiddleHingeHardware" parent="LeftHinge" instance=ExtResource("5_hardware")]
+position = Vector3(0, 1.4664, 0)
+scale = Vector3(0.48, 0.62, 0.48)
+
+[node name="UpperHingeHardware" parent="LeftHinge" instance=ExtResource("5_hardware")]
+position = Vector3(0, 2.4192, 0)
+scale = Vector3(0.48, 0.62, 0.48)
+
+[node name="LowerHingeHardware" parent="RightHinge" instance=ExtResource("5_hardware")]
+position = Vector3(0, 0.514, 0)
+scale = Vector3(0.48, 0.62, 0.48)
+
+[node name="MiddleHingeHardware" parent="RightHinge" instance=ExtResource("5_hardware")]
+position = Vector3(0, 1.4664, 0)
+scale = Vector3(0.48, 0.62, 0.48)
+
+[node name="UpperHingeHardware" parent="RightHinge" instance=ExtResource("5_hardware")]
+position = Vector3(0, 2.4192, 0)
+scale = Vector3(0.48, 0.62, 0.48)

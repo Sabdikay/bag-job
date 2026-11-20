@@ -205,16 +205,16 @@ func request_cancel_taunt() -> void:
 
 func submit_player_input(
 	movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float,
-	aim_offset: Vector2 = Vector2.ZERO, crouching: bool = false, interacting: bool = false
+	aim_offset: Vector2 = Vector2.ZERO, crouching: bool = false, interacting: bool = false, pullback: float = 0.0
 ) -> void:
 	if multiplayer.is_server():
 		_execute_player_input(
 			multiplayer.get_unique_id(), movement, sprinting, jumping,
-			yaw, pitch, aim_offset, crouching, interacting, round_generation
+			yaw, pitch, aim_offset, crouching, interacting, round_generation, pullback
 		)
 	else:
 		_submit_player_input.rpc_id(
-			1, movement, sprinting, jumping, yaw, pitch, aim_offset, crouching, interacting, round_generation
+			1, movement, sprinting, jumping, yaw, pitch, aim_offset, crouching, interacting, round_generation, pullback
 		)
 
 
@@ -480,12 +480,12 @@ func _request_cancel_taunt(generation: int) -> void:
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func _submit_player_input(
 	movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float,
-	aim_offset: Vector2, crouching: bool, interacting: bool, generation: int
+	aim_offset: Vector2, crouching: bool, interacting: bool, generation: int, pullback: float = 0.0
 ) -> void:
 	if multiplayer.is_server():
 		_execute_player_input(
 			multiplayer.get_remote_sender_id(), movement, sprinting, jumping,
-			yaw, pitch, aim_offset, crouching, interacting, generation
+			yaw, pitch, aim_offset, crouching, interacting, generation, pullback
 		)
 
 
@@ -525,7 +525,7 @@ func _execute_cancel_taunt(peer_id: int) -> void:
 
 func _execute_player_input(
 	peer_id: int, movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float,
-	aim_offset: Vector2, crouching: bool, interacting: bool, generation: int
+	aim_offset: Vector2, crouching: bool, interacting: bool, generation: int, pullback: float
 ) -> void:
 	if generation != round_generation or _restart_pending:
 		return
@@ -536,7 +536,7 @@ func _execute_player_input(
 	player.call(
 		"set_server_input", safe_movement, sprinting, jumping,
 		wrapf(yaw, -PI, PI), clampf(pitch, deg_to_rad(-85.0), deg_to_rad(85.0)),
-		aim_offset, crouching, interacting
+		aim_offset, crouching, interacting, pullback
 	)
 
 
@@ -633,6 +633,7 @@ func _attach_transform_synchronizer(player: CharacterBody3D, _peer_id: int = 1) 
 	configuration.add_property(NodePath(".:rotation"))
 	configuration.add_property(NodePath("Camera3D:rotation"))
 	configuration.add_property(NodePath(".:pistol_aim_offset"))
+	configuration.add_property(NodePath(".:weapon_pullback"))
 	for path: NodePath in [
 		NodePath(".:pistol_drawn"), NodePath(".:locomotion_animation"),
 		NodePath(".:equipped_weapon_kind"), NodePath(".:is_crouching"),

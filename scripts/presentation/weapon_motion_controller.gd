@@ -53,6 +53,7 @@ extends Node3D
 
 const MAX_CAMERA_SPEED := deg_to_rad(520.0)
 const MAX_MOVEMENT_ACCELERATION := 26.0
+const MIN_GROUND_SPEED := 0.12
 
 var sight_pivot := Vector3.ZERO
 var grip_pivot := Vector3.ZERO
@@ -84,10 +85,14 @@ func sample_movement(world_position: Vector3, grounded: bool, delta: float) -> v
 		_ground_speed = 0.0
 		return
 	var previous_velocity := _world_velocity
-	_world_velocity = _world_velocity.lerp(displacement / delta, 1.0 - exp(-22.0 * delta))
+	var measured_velocity := displacement / delta
+	# Ignore tiny grounded collision corrections before differentiating the samples.
+	if grounded and measured_velocity.length_squared() < MIN_GROUND_SPEED * MIN_GROUND_SPEED:
+		measured_velocity = Vector3.ZERO
+	_world_velocity = _world_velocity.lerp(measured_velocity, 1.0 - exp(-22.0 * delta))
 	_world_acceleration = (_world_velocity - previous_velocity) / delta
 	_ground_speed = Vector2(_world_velocity.x, _world_velocity.z).length() if grounded and absf(_world_velocity.y) < 0.7 else 0.0
-	if _ground_speed < 0.12:
+	if _ground_speed < MIN_GROUND_SPEED:
 		_ground_speed = 0.0
 
 

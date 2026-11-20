@@ -27,6 +27,7 @@
 [ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/wall_board.glb" id="25_wall_board"]
 [ext_resource type="PackedScene" path="res://scenes/objects/auirel_office_safe.tscn" id="office_safe"]
 [ext_resource type="PackedScene" path="res://scenes/objects/auirel_rear_doors.tscn" id="rear_doors"]
+[ext_resource type="PackedScene" path="res://scenes/objects/auirel_security_seat.tscn" id="security_seat"]
 [ext_resource type="Script" path="res://scripts/gameplay/auirel_furniture_layout.gd" id="layout"]
 
 [node name="AuirelFurniture" type="Node3D"]
@@ -36,74 +37,144 @@ script = ExtResource("layout")
 
 [node name="Office" type="Node3D" parent="."]
 
-[node name="WestRingIsland" parent="Showroom" instance=ExtResource("1_case_ring_island")]
-position = Vector3(-4.85, 0.1608, -8.1)
+[node name="ManagerOffice" type="Node3D" parent="."]
 
-[node name="WestRingTrayA" parent="Showroom/WestRingIsland" instance=ExtResource("2_ring_tray")]
+[node name="SecurityRoom" type="Node3D" parent="."]
+
+[node name="MonitorSeat" parent="SecurityRoom" instance=ExtResource("security_seat")]
+position = Vector3(12.25, 0.1608, -26.42)
+rotation_degrees = Vector3(0, 180, 0)
+
+[node name="WestRingIsland" parent="Showroom" instance=ExtResource("1_case_ring_island")]
+position = Vector3(-6.93, 0.1608, -10.95)
+
+[node name="LeftTray" parent="Showroom/WestRingIsland" instance=ExtResource("2_ring_tray")]
 position = Vector3(-0.64, 0.849, -0.03)
 
-[node name="WestRingTrayB" parent="Showroom/WestRingIsland" instance=ExtResource("2_ring_tray")]
+[node name="RightTray" parent="Showroom/WestRingIsland" instance=ExtResource("2_ring_tray")]
+position = Vector3(0.64, 0.849, -0.03)
+
+[node name="WestFrontOuterRings" parent="Showroom" instance=ExtResource("1_case_ring_island")]
+position = Vector3(-9.62, 0.1608, -10.95)
+
+[node name="LeftTray" parent="Showroom/WestFrontOuterRings" instance=ExtResource("2_ring_tray")]
+position = Vector3(-0.64, 0.849, -0.03)
+
+[node name="RightTray" parent="Showroom/WestFrontOuterRings" instance=ExtResource("2_ring_tray")]
+position = Vector3(0.64, 0.849, -0.03)
+
+[node name="WestRearInnerRings" parent="Showroom" instance=ExtResource("1_case_ring_island")]
+position = Vector3(-6.93, 0.1608, -15.69)
+rotation_degrees = Vector3(0, 180, 0)
+
+[node name="LeftTray" parent="Showroom/WestRearInnerRings" instance=ExtResource("2_ring_tray")]
+position = Vector3(-0.64, 0.849, -0.03)
+
+[node name="RightTray" parent="Showroom/WestRearInnerRings" instance=ExtResource("2_ring_tray")]
+position = Vector3(0.64, 0.849, -0.03)
+
+[node name="WestRearOuterRings" parent="Showroom" instance=ExtResource("1_case_ring_island")]
+position = Vector3(-9.62, 0.1608, -15.69)
+rotation_degrees = Vector3(0, 180, 0)
+
+[node name="LeftTray" parent="Showroom/WestRearOuterRings" instance=ExtResource("2_ring_tray")]
+position = Vector3(-0.64, 0.849, -0.03)
+
+[node name="RightTray" parent="Showroom/WestRearOuterRings" instance=ExtResource("2_ring_tray")]
 position = Vector3(0.64, 0.849, -0.03)
 
 [node name="WestEntryDisplay" parent="Showroom" instance=ExtResource("3_case_entry")]
-position = Vector3(-2.61, 0.1608, -8.1)
+position = Vector3(-10.54, 0.1608, -12.428)
+rotation_degrees = Vector3(0, 90, 0)
 
-[node name="WestEntryStand1" parent="Showroom/WestEntryDisplay" instance=ExtResource("4_necklace_stand_emerald")]
+[node name="Stand1" parent="Showroom/WestEntryDisplay" instance=ExtResource("4_necklace_stand_emerald")]
 position = Vector3(-0.47, 0.799, 0)
 
-[node name="WestEntryStand2" parent="Showroom/WestEntryDisplay" instance=ExtResource("5_necklace_stand_diamond")]
+[node name="Stand2" parent="Showroom/WestEntryDisplay" instance=ExtResource("5_necklace_stand_diamond")]
 position = Vector3(0, 0.799, 0)
 
-[node name="WestEntryStand3" parent="Showroom/WestEntryDisplay" instance=ExtResource("6_necklace_stand_ruby")]
+[node name="Stand3" parent="Showroom/WestEntryDisplay" instance=ExtResource("6_necklace_stand_ruby")]
 position = Vector3(0.47, 0.799, 0)
 
 [node name="WestOuterDisplay" parent="Showroom" instance=ExtResource("3_case_entry")]
-position = Vector3(-7.09, 0.1608, -8.1)
+position = Vector3(-10.54, 0.1608, -14.212)
+rotation_degrees = Vector3(0, 90, 0)
 
-[node name="SapphireStand" parent="Showroom/WestOuterDisplay" instance=ExtResource("8_necklace_stand_sapphire")]
+[node name="Stand1" parent="Showroom/WestOuterDisplay" instance=ExtResource("6_necklace_stand_ruby")]
 position = Vector3(-0.47, 0.799, 0)
 
-[node name="RubyStand" parent="Showroom/WestOuterDisplay" instance=ExtResource("6_necklace_stand_ruby")]
+[node name="Stand2" parent="Showroom/WestOuterDisplay" instance=ExtResource("8_necklace_stand_sapphire")]
 position = Vector3(0, 0.799, 0)
 
-[node name="EmeraldStand" parent="Showroom/WestOuterDisplay" instance=ExtResource("4_necklace_stand_emerald")]
+[node name="Stand3" parent="Showroom/WestOuterDisplay" instance=ExtResource("5_necklace_stand_diamond")]
 position = Vector3(0.47, 0.799, 0)
 
 [node name="EastRingIsland" parent="Showroom" instance=ExtResource("1_case_ring_island")]
-position = Vector3(4.85, 0.1608, -8.1)
+position = Vector3(-0.67, 0.1608, -10.95)
 
-[node name="EastRingTrayA" parent="Showroom/EastRingIsland" instance=ExtResource("2_ring_tray")]
+[node name="LeftTray" parent="Showroom/EastRingIsland" instance=ExtResource("2_ring_tray")]
 position = Vector3(-0.64, 0.849, -0.03)
 
-[node name="EastRingTrayB" parent="Showroom/EastRingIsland" instance=ExtResource("2_ring_tray")]
+[node name="RightTray" parent="Showroom/EastRingIsland" instance=ExtResource("2_ring_tray")]
+position = Vector3(0.64, 0.849, -0.03)
+
+[node name="EastFrontOuterRings" parent="Showroom" instance=ExtResource("1_case_ring_island")]
+position = Vector3(2.02, 0.1608, -10.95)
+
+[node name="LeftTray" parent="Showroom/EastFrontOuterRings" instance=ExtResource("2_ring_tray")]
+position = Vector3(-0.64, 0.849, -0.03)
+
+[node name="RightTray" parent="Showroom/EastFrontOuterRings" instance=ExtResource("2_ring_tray")]
+position = Vector3(0.64, 0.849, -0.03)
+
+[node name="EastRearInnerRings" parent="Showroom" instance=ExtResource("1_case_ring_island")]
+position = Vector3(-0.67, 0.1608, -15.69)
+rotation_degrees = Vector3(0, 180, 0)
+
+[node name="LeftTray" parent="Showroom/EastRearInnerRings" instance=ExtResource("2_ring_tray")]
+position = Vector3(-0.64, 0.849, -0.03)
+
+[node name="RightTray" parent="Showroom/EastRearInnerRings" instance=ExtResource("2_ring_tray")]
+position = Vector3(0.64, 0.849, -0.03)
+
+[node name="EastRearOuterRings" parent="Showroom" instance=ExtResource("1_case_ring_island")]
+position = Vector3(2.02, 0.1608, -15.69)
+rotation_degrees = Vector3(0, 180, 0)
+
+[node name="LeftTray" parent="Showroom/EastRearOuterRings" instance=ExtResource("2_ring_tray")]
+position = Vector3(-0.64, 0.849, -0.03)
+
+[node name="RightTray" parent="Showroom/EastRearOuterRings" instance=ExtResource("2_ring_tray")]
 position = Vector3(0.64, 0.849, -0.03)
 
 [node name="EastEntryDisplay" parent="Showroom" instance=ExtResource("3_case_entry")]
-position = Vector3(2.61, 0.1608, -8.1)
+position = Vector3(2.94, 0.1608, -12.428)
+rotation_degrees = Vector3(0, -90, 0)
 
-[node name="EastEntryStand1" parent="Showroom/EastEntryDisplay" instance=ExtResource("4_necklace_stand_emerald")]
+[node name="Stand1" parent="Showroom/EastEntryDisplay" instance=ExtResource("4_necklace_stand_emerald")]
 position = Vector3(-0.47, 0.799, 0)
 
-[node name="EastEntryStand2" parent="Showroom/EastEntryDisplay" instance=ExtResource("5_necklace_stand_diamond")]
+[node name="Stand2" parent="Showroom/EastEntryDisplay" instance=ExtResource("5_necklace_stand_diamond")]
 position = Vector3(0, 0.799, 0)
 
-[node name="EastEntryStand3" parent="Showroom/EastEntryDisplay" instance=ExtResource("6_necklace_stand_ruby")]
+[node name="Stand3" parent="Showroom/EastEntryDisplay" instance=ExtResource("6_necklace_stand_ruby")]
 position = Vector3(0.47, 0.799, 0)
 
 [node name="EastOuterDisplay" parent="Showroom" instance=ExtResource("3_case_entry")]
-position = Vector3(7.09, 0.1608, -8.1)
+position = Vector3(2.94, 0.1608, -14.212)
+rotation_degrees = Vector3(0, -90, 0)
 
-[node name="RubyStand" parent="Showroom/EastOuterDisplay" instance=ExtResource("6_necklace_stand_ruby")]
+[node name="Stand1" parent="Showroom/EastOuterDisplay" instance=ExtResource("6_necklace_stand_ruby")]
 position = Vector3(-0.47, 0.799, 0)
 
-[node name="SapphireStand" parent="Showroom/EastOuterDisplay" instance=ExtResource("8_necklace_stand_sapphire")]
+[node name="Stand2" parent="Showroom/EastOuterDisplay" instance=ExtResource("8_necklace_stand_sapphire")]
 position = Vector3(0, 0.799, 0)
 
-[node name="DiamondStand" parent="Showroom/EastOuterDisplay" instance=ExtResource("5_necklace_stand_diamond")]
+[node name="Stand3" parent="Showroom/EastOuterDisplay" instance=ExtResource("5_necklace_stand_diamond")]
 position = Vector3(0.47, 0.799, 0)
 
 [node name="WestWindowDisplay" parent="Showroom" instance=ExtResource("7_case_window")]
-position = Vector3(-7.8, 0.1608, -5.456)
+position = Vector3(-12.45, 0.1608, -7.687)
 rotation = Vector3(0, 3.141593, 0)
 
 [node name="WestWindowStand1" parent="Showroom/WestWindowDisplay" instance=ExtResource("8_necklace_stand_sapphire")]
@@ -116,7 +187,7 @@ position = Vector3(0, 0.559, 0)
 position = Vector3(0.64, 0.559, 0)
 
 [node name="EastWindowDisplay" parent="Showroom" instance=ExtResource("7_case_window")]
-position = Vector3(7.8, 0.1608, -5.456)
+position = Vector3(4.95, 0.1608, -7.687)
 rotation = Vector3(0, 3.141593, 0)
 
 [node name="EastWindowStand1" parent="Showroom/EastWindowDisplay" instance=ExtResource("8_necklace_stand_sapphire")]
@@ -129,7 +200,7 @@ position = Vector3(0, 0.559, 0)
 position = Vector3(0.64, 0.559, 0)
 
 [node name="WestInnerWindowDisplay" parent="Showroom" instance=ExtResource("7_case_window")]
-position = Vector3(-5.15, 0.1608, -5.456)
+position = Vector3(-9.8, 0.1608, -7.687)
 rotation = Vector3(0, 3.141593, 0)
 
 [node name="LeftTray" parent="Showroom/WestInnerWindowDisplay" instance=ExtResource("2_ring_tray")]
@@ -139,7 +210,7 @@ position = Vector3(-0.62, 0.559, 0)
 position = Vector3(0.62, 0.559, 0)
 
 [node name="EastInnerWindowDisplay" parent="Showroom" instance=ExtResource("7_case_window")]
-position = Vector3(5.15, 0.1608, -5.456)
+position = Vector3(2.3, 0.1608, -7.687)
 rotation = Vector3(0, 3.141593, 0)
 
 [node name="LeftTray" parent="Showroom/EastInnerWindowDisplay" instance=ExtResource("2_ring_tray")]
@@ -149,7 +220,7 @@ position = Vector3(-0.62, 0.559, 0)
 position = Vector3(0.62, 0.559, 0)
 
 [node name="SignatureCollection" parent="Showroom" instance=ExtResource("9_case_signature")]
-position = Vector3(0, 0.1608, -12.12)
+position = Vector3(-4.4, 0.1608, -19.577)
 
 [node name="SignatureStand1" parent="Showroom/SignatureCollection" instance=ExtResource("6_necklace_stand_ruby")]
 position = Vector3(-0.66, 0.809, 0)
@@ -161,7 +232,7 @@ position = Vector3(0, 0.809, 0)
 position = Vector3(0.66, 0.809, 0)
 
 [node name="WestSignatureDisplay" parent="Showroom" instance=ExtResource("10_case_wall")]
-position = Vector3(-2.565, 0.1608, -12.12)
+position = Vector3(-6.965, 0.1608, -19.622)
 
 [node name="LeftTray" parent="Showroom/WestSignatureDisplay" instance=ExtResource("2_ring_tray")]
 position = Vector3(-0.51, 0.859, 0)
@@ -170,7 +241,7 @@ position = Vector3(-0.51, 0.859, 0)
 position = Vector3(0.51, 0.859, 0)
 
 [node name="EastSignatureDisplay" parent="Showroom" instance=ExtResource("10_case_wall")]
-position = Vector3(2.565, 0.1608, -12.12)
+position = Vector3(-1.835, 0.1608, -19.622)
 
 [node name="LeftTray" parent="Showroom/EastSignatureDisplay" instance=ExtResource("2_ring_tray")]
 position = Vector3(-0.51, 0.859, 0)
@@ -178,8 +249,52 @@ position = Vector3(-0.51, 0.859, 0)
 [node name="RightTray" parent="Showroom/EastSignatureDisplay" instance=ExtResource("2_ring_tray")]
 position = Vector3(0.51, 0.859, 0)
 
+[node name="StaffCorridorRingDisplay" parent="Showroom" instance=ExtResource("10_case_wall")]
+position = Vector3(0.983, 0.1608, -19.622)
+
+[node name="LeftTray" parent="Showroom/StaffCorridorRingDisplay" instance=ExtResource("2_ring_tray")]
+position = Vector3(-0.51, 0.859, 0)
+
+[node name="RightTray" parent="Showroom/StaffCorridorRingDisplay" instance=ExtResource("2_ring_tray")]
+position = Vector3(0.51, 0.859, 0)
+
+[node name="StaffDoorRingDisplay" parent="Showroom" instance=ExtResource("10_case_wall")]
+position = Vector3(3.217, 0.1608, -19.622)
+
+[node name="LeftTray" parent="Showroom/StaffDoorRingDisplay" instance=ExtResource("2_ring_tray")]
+position = Vector3(-0.51, 0.859, 0)
+
+[node name="RightTray" parent="Showroom/StaffDoorRingDisplay" instance=ExtResource("2_ring_tray")]
+position = Vector3(0.51, 0.859, 0)
+
+[node name="WestWindowNecklaceDisplay" parent="Showroom" instance=ExtResource("3_case_entry")]
+position = Vector3(-15.152, 0.1608, -10.044)
+rotation_degrees = Vector3(0, 90, 0)
+
+[node name="Stand1" parent="Showroom/WestWindowNecklaceDisplay" instance=ExtResource("6_necklace_stand_ruby")]
+position = Vector3(-0.47, 0.799, 0)
+
+[node name="Stand2" parent="Showroom/WestWindowNecklaceDisplay" instance=ExtResource("8_necklace_stand_sapphire")]
+position = Vector3(0, 0.799, 0)
+
+[node name="Stand3" parent="Showroom/WestWindowNecklaceDisplay" instance=ExtResource("5_necklace_stand_diamond")]
+position = Vector3(0.47, 0.799, 0)
+
+[node name="WestRearNecklaceDisplay" parent="Showroom" instance=ExtResource("3_case_entry")]
+position = Vector3(-15.152, 0.1608, -17.712)
+rotation_degrees = Vector3(0, 90, 0)
+
+[node name="Stand1" parent="Showroom/WestRearNecklaceDisplay" instance=ExtResource("5_necklace_stand_diamond")]
+position = Vector3(-0.47, 0.799, 0)
+
+[node name="Stand2" parent="Showroom/WestRearNecklaceDisplay" instance=ExtResource("4_necklace_stand_emerald")]
+position = Vector3(0, 0.799, 0)
+
+[node name="Stand3" parent="Showroom/WestRearNecklaceDisplay" instance=ExtResource("6_necklace_stand_ruby")]
+position = Vector3(0.47, 0.799, 0)
+
 [node name="WestWallDisplay" parent="Showroom" instance=ExtResource("10_case_wall")]
-position = Vector3(-9.70, 0.1608, -8.316)
+position = Vector3(-15.137, 0.1608, -12.761)
 rotation = Vector3(0, 1.570796, 0)
 
 [node name="WestWallTrayA" parent="Showroom/WestWallDisplay" instance=ExtResource("2_ring_tray")]
@@ -189,7 +304,7 @@ position = Vector3(-0.51, 0.859, -0.018)
 position = Vector3(0.51, 0.859, -0.018)
 
 [node name="WestWallRearDisplay" parent="Showroom" instance=ExtResource("10_case_wall")]
-position = Vector3(-9.70, 0.1608, -10.55)
+position = Vector3(-15.137, 0.1608, -14.995)
 rotation = Vector3(0, 1.570796, 0)
 
 [node name="LeftTray" parent="Showroom/WestWallRearDisplay" instance=ExtResource("2_ring_tray")]
@@ -199,7 +314,7 @@ position = Vector3(-0.51, 0.859, 0)
 position = Vector3(0.51, 0.859, 0)
 
 [node name="EastWallDisplay" parent="Showroom" instance=ExtResource("10_case_wall")]
-position = Vector3(9.70, 0.1608, -9.20)
+position = Vector3(7.872, 0.1608, -15.156)
 rotation = Vector3(0, -1.570796, 0)
 
 [node name="EastWallTrayA" parent="Showroom/EastWallDisplay" instance=ExtResource("2_ring_tray")]
@@ -209,83 +324,145 @@ position = Vector3(-0.51, 0.859, -0.018)
 position = Vector3(0.51, 0.859, -0.018)
 
 [node name="NecklaceTower1" parent="Showroom" instance=ExtResource("11_case_necklace_tower")]
-position = Vector3(9.70, 0.1608, -10.77)
+position = Vector3(7.927, 0.1608, -16.726)
 rotation = Vector3(0, -1.570796, 0)
 
 [node name="TowerStand1" parent="Showroom/NecklaceTower1" instance=ExtResource("8_necklace_stand_sapphire")]
 position = Vector3(0, 0.959, 0)
 
 [node name="NecklaceTower2" parent="Showroom" instance=ExtResource("11_case_necklace_tower")]
-position = Vector3(9.70, 0.1608, -13.494)
+position = Vector3(7.927, 0.1608, -19.45)
 rotation = Vector3(0, -1.570796, 0)
 
 [node name="TowerStand2" parent="Showroom/NecklaceTower2" instance=ExtResource("4_necklace_stand_emerald")]
 position = Vector3(0, 0.959, 0)
 
 [node name="NecklaceTower3" parent="Showroom" instance=ExtResource("11_case_necklace_tower")]
-position = Vector3(9.70, 0.1608, -11.678)
+position = Vector3(7.927, 0.1608, -17.634)
 rotation = Vector3(0, -1.570796, 0)
 
 [node name="DiamondStand" parent="Showroom/NecklaceTower3" instance=ExtResource("5_necklace_stand_diamond")]
 position = Vector3(0, 0.959, 0)
 
 [node name="NecklaceTower4" parent="Showroom" instance=ExtResource("11_case_necklace_tower")]
-position = Vector3(9.70, 0.1608, -12.586)
+position = Vector3(7.927, 0.1608, -18.542)
 rotation = Vector3(0, -1.570796, 0)
 
 [node name="RubyStand" parent="Showroom/NecklaceTower4" instance=ExtResource("6_necklace_stand_ruby")]
 position = Vector3(0, 0.959, 0)
 
 [node name="CashWrap" parent="Showroom" instance=ExtResource("12_cash_wrap")]
-position = Vector3(-7.968, 0.1608, -11.45)
+position = Vector3(-11.7, 0.1608, -17.7)
 
-[node name="OfficeDesk" parent="Office" instance=ExtResource("13_office_desk")]
-position = Vector3(-3.468, 0.1608, -15.288)
+[node name="OfficeDesk" parent="ManagerOffice" instance=ExtResource("13_office_desk")]
+position = Vector3(-9.5, 0.1608, -25.7)
+scale = Vector3(1.1, 1.1, 1.1)
 
-[node name="OfficeMonitor" parent="Office/OfficeDesk" instance=ExtResource("14_desk_monitor")]
+[node name="OfficeMonitor" parent="ManagerOffice/OfficeDesk" instance=ExtResource("14_desk_monitor")]
 position = Vector3(-0.33, 0.782, -0.176)
 rotation = Vector3(0, 3.141593, 0)
 
-[node name="OfficeKeyboard" parent="Office/OfficeDesk" instance=ExtResource("15_desk_keyboard")]
+[node name="OfficeKeyboard" parent="ManagerOffice/OfficeDesk" instance=ExtResource("15_desk_keyboard")]
 position = Vector3(-0.31, 0.782, -0.006)
 rotation = Vector3(0, 3.141593, 0)
 
-[node name="OfficeLamp" parent="Office/OfficeDesk" instance=ExtResource("16_desk_lamp")]
+[node name="OfficeLamp" parent="ManagerOffice/OfficeDesk" instance=ExtResource("16_desk_lamp")]
 position = Vector3(0.818, 0.782, -0.243)
 
-[node name="DeskDocuments" parent="Office/OfficeDesk" instance=ExtResource("17_desk_documents")]
+[node name="DeskDocuments" parent="ManagerOffice/OfficeDesk" instance=ExtResource("17_desk_documents")]
 position = Vector3(0.49, 0.782, 0.159)
 
-[node name="DeskChair" parent="Office" instance=ExtResource("18_office_chair")]
-position = Vector3(-3.468, 0.1608, -16.228)
+[node name="DeskChair" parent="ManagerOffice" instance=ExtResource("18_office_chair")]
+position = Vector3(-9.5, 0.1608, -26.84)
+scale = Vector3(1.1, 1.1, 1.1)
 
-[node name="VisitorChair" parent="Office" instance=ExtResource("19_visitor_chair")]
-position = Vector3(-3.388, 0.1608, -14.208)
+[node name="VisitorChair" parent="ManagerOffice" instance=ExtResource("19_visitor_chair")]
+position = Vector3(-10.12, 0.1608, -24.4)
+scale = Vector3(1.1, 1.1, 1.1)
 rotation = Vector3(0, 3.141593, 0)
 
 [node name="OfficeCredenza" parent="Office" instance=ExtResource("20_office_credenza")]
-position = Vector3(-0.288, 0.1608, -13.54)
+position = Vector3(-2.75, 0.1608, -20.74)
+scale = Vector3(1.1, 1.1, 1.1)
 rotation = Vector3(0, 3.141593, 0)
 
 [node name="OfficeFilingCabinet" parent="Office" instance=ExtResource("21_file_cabinet")]
-position = Vector3(2.246, 0.1608, -14.46)
+position = Vector3(3.57, 0.1608, -26.35)
+scale = Vector3(1.1, 1.1, 1.1)
 rotation = Vector3(0, -1.570796, 0)
 
+[node name="WorkDesk" parent="Office" instance=ExtResource("13_office_desk")]
+position = Vector3(-2.15, 0.1608, -25.75)
+scale = Vector3(1.1, 1.1, 1.1)
+
+[node name="WorkMonitor" parent="Office/WorkDesk" instance=ExtResource("14_desk_monitor")]
+position = Vector3(-0.33, 0.782, -0.176)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="WorkKeyboard" parent="Office/WorkDesk" instance=ExtResource("15_desk_keyboard")]
+position = Vector3(-0.31, 0.782, -0.006)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="WorkChair" parent="Office" instance=ExtResource("18_office_chair")]
+position = Vector3(-2.15, 0.1608, -26.89)
+scale = Vector3(1.1, 1.1, 1.1)
+
 [node name="OfficeBookcase" parent="Office" instance=ExtResource("22_office_bookcase")]
-position = Vector3(-0.516, 0.1608, -18.262)
+position = Vector3(2.45, 0.1608, -27.46)
+scale = Vector3(1.1, 1.1, 1.1)
 
-[node name="OfficePlant" parent="Office" instance=ExtResource("23_office_plant")]
-position = Vector3(-9.584, 0.1608, -18.042)
+[node name="OfficePlant" parent="ManagerOffice" instance=ExtResource("23_office_plant")]
+position = Vector3(-14.95, 0.1608, -27.2)
+scale = Vector3(1.1, 1.1, 1.1)
 
-[node name="OfficeWallClock" parent="Office" instance=ExtResource("24_wall_clock")]
-position = Vector3(-7.152, 2.0668, -18.503)
+[node name="OfficeWallClock" parent="ManagerOffice" instance=ExtResource("24_wall_clock")]
+position = Vector3(-10.85, 2.0668, -27.819)
 
 [node name="OfficeNoticeBoard" parent="Office" instance=ExtResource("25_wall_board")]
-position = Vector3(-3.516, 1.7568, -18.503)
+position = Vector3(-2.15, 1.7568, -27.819)
 
-[node name="Safe" parent="Office" instance=ExtResource("office_safe")]
-position = Vector3(-7.38, 0.1608, -17.982)
+[node name="Safe" parent="ManagerOffice" instance=ExtResource("office_safe")]
+position = Vector3(-12.65, 0.1608, -27.258)
+
+[node name="SecondWorkDesk" parent="Office" instance=ExtResource("13_office_desk")]
+position = Vector3(1.12, 0.1608, -25.75)
+scale = Vector3(1.1, 1.1, 1.1)
+
+[node name="SecondWorkMonitor" parent="Office/SecondWorkDesk" instance=ExtResource("14_desk_monitor")]
+position = Vector3(-0.33, 0.782, -0.176)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="SecondWorkKeyboard" parent="Office/SecondWorkDesk" instance=ExtResource("15_desk_keyboard")]
+position = Vector3(-0.31, 0.782, -0.006)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="SecondWorkChair" parent="Office" instance=ExtResource("18_office_chair")]
+position = Vector3(1.12, 0.1608, -26.89)
+scale = Vector3(1.1, 1.1, 1.1)
+
+[node name="OfficeCornerPlant" parent="Office" instance=ExtResource("23_office_plant")]
+position = Vector3(3.43, 0.1608, -20.99)
+scale = Vector3(1.1, 1.1, 1.1)
+
+[node name="SecondVisitorChair" parent="ManagerOffice" instance=ExtResource("19_visitor_chair")]
+position = Vector3(-8.55, 0.1608, -24.4)
+scale = Vector3(1.1, 1.1, 1.1)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="ManagerCredenza" parent="ManagerOffice" instance=ExtResource("20_office_credenza")]
+position = Vector3(-13.65, 0.1608, -20.82)
+scale = Vector3(1.1, 1.1, 1.1)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="ManagerBookcase" parent="ManagerOffice" instance=ExtResource("22_office_bookcase")]
+position = Vector3(-6.67, 0.1608, -27.46)
+scale = Vector3(1.1, 1.1, 1.1)
+
+[node name="ManagerFilingCabinet" parent="ManagerOffice" instance=ExtResource("21_file_cabinet")]
+position = Vector3(-15.19, 0.1608, -25.5)
+scale = Vector3(1.1, 1.1, 1.1)
+rotation = Vector3(0, 1.570796, 0)
 
 [node name="RearExitDoors" parent="." instance=ExtResource("rear_doors")]
-position = Vector3(7.38, 0.1608, -18.96)
+position = Vector3(6.3, 0.1608, -28.44)
 starts_open = false

@@ -1,0 +1,94 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/auirel_surveillance.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/objects/auirel_cctv_monitor.tscn" id="2_monitor"]
+
+[sub_resource type="ViewportTexture" id="ShowroomFeed"]
+resource_local_to_scene = true
+viewport_path = NodePath("ShowroomView")
+
+[sub_resource type="StandardMaterial3D" id="ShowroomScreenMaterial"]
+resource_local_to_scene = true
+shading_mode = 0
+albedo_texture = SubResource("ShowroomFeed")
+
+[sub_resource type="ViewportTexture" id="RearExitFeed"]
+resource_local_to_scene = true
+viewport_path = NodePath("RearExitView")
+
+[sub_resource type="StandardMaterial3D" id="RearExitScreenMaterial"]
+resource_local_to_scene = true
+shading_mode = 0
+albedo_texture = SubResource("RearExitFeed")
+
+[sub_resource type="QuadMesh" id="ScreenMesh"]
+size = Vector2(1.6, 0.9)
+
+[sub_resource type="BoxShape3D" id="SecurityRoom"]
+size = Vector3(8.2, 4, 7.8)
+
+[node name="Surveillance" type="Area3D"]
+collision_layer = 0
+monitorable = false
+script = ExtResource("1")
+
+[node name="SecurityRoom" type="CollisionShape3D" parent="."]
+position = Vector3(12.1, 2, -24.08)
+shape = SubResource("SecurityRoom")
+
+[node name="RefreshTimer" type="Timer" parent="."]
+wait_time = 0.0833333
+
+[node name="ShowroomView" type="SubViewport" parent="."]
+gui_disable_input = true
+size = Vector2i(320, 180)
+positional_shadow_atlas_size = 0
+render_target_update_mode = 0
+
+[node name="Camera3D" type="Camera3D" parent="ShowroomView"]
+position = Vector3(-13.67, 4.343, -8.784)
+rotation_degrees = Vector3(-16.14, -59.64, 0)
+cull_mask = 786427
+current = true
+fov = 85.0
+far = 40.0
+
+[node name="RearExitView" type="SubViewport" parent="."]
+gui_disable_input = true
+size = Vector2i(320, 180)
+positional_shadow_atlas_size = 0
+render_target_update_mode = 0
+
+[node name="Camera3D" type="Camera3D" parent="RearExitView"]
+position = Vector3(4.684, 4.288, -21.25)
+rotation_degrees = Vector3(-28.71, -17.95, 0)
+cull_mask = 786427
+current = true
+fov = 72.0
+far = 40.0
+
+[node name="ShowroomMonitor" parent="." instance=ExtResource("2_monitor")]
+position = Vector3(11.366, 1.93, -27.52)
+rotation_degrees = Vector3(0, 8, 0)
+
+[node name="ShowroomScreen" type="MeshInstance3D" parent="ShowroomMonitor"]
+position = Vector3(0, 0, 0.086)
+layers = 4
+cast_shadow = 0
+material_override = SubResource("ShowroomScreenMaterial")
+mesh = SubResource("ScreenMesh")
+
+[node name="RearExitMonitor" parent="." instance=ExtResource("2_monitor")]
+position = Vector3(13.134, 1.93, -27.52)
+rotation_degrees = Vector3(0, -8, 0)
+
+[node name="RearExitScreen" type="MeshInstance3D" parent="RearExitMonitor"]
+position = Vector3(0, 0, 0.086)
+layers = 4
+cast_shadow = 0
+material_override = SubResource("RearExitScreenMaterial")
+mesh = SubResource("ScreenMesh")
+
+[connection signal="body_entered" from="." to="." method="_on_body_entered"]
+[connection signal="body_exited" from="." to="." method="_on_body_exited"]
+[connection signal="timeout" from="RefreshTimer" to="." method="_refresh_views"]

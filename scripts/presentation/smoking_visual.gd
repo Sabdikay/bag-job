@@ -24,7 +24,6 @@ var _grip: SkeletonModifier3D
 var _hand_weight: float = 0.0
 var _motion: Tween
 var _mouth_weight: float = 0.0
-const OWNER_HIDDEN_LAYER := 1 << 19
 const VIEW_MOUTH := Vector3(0.025, -0.065, -0.07)
 const VIEW_HAND := Vector3(0.24, -0.26, -0.43)
 
@@ -67,6 +66,8 @@ func show_state(kind: int, state: int) -> void:
 			_head_attachment.add_child(_mouth)
 			_hand_attachment.add_child(_hand)
 			_camera.add_child(_view)
+			for part: GeometryInstance3D in _view.find_children("*", "GeometryInstance3D", true, false):
+				part.layers = PlayerViewLayers.FIRST_PERSON
 			_mouth.position = Vector3(0.025, 0.06, 0.14)
 			_mouth.rotation_degrees.x = 100.0
 			_hand.position = Vector3(0.0, 0.05, 0.0)
@@ -144,8 +145,8 @@ func _update_owner_layers() -> void:
 	# Only the owning camera excludes this actor's external copies. Other
 	# players retain their normal layer and remain visible to that camera.
 	var local_view := _camera.current
-	_camera.cull_mask &= ~OWNER_HIDDEN_LAYER
+	_camera.cull_mask &= ~PlayerViewLayers.EXTERNAL_BODY
 	for prop: SmokingProp in [_mouth, _hand]:
 		for geometry: GeometryInstance3D in prop.find_children("*", "GeometryInstance3D", true, false):
-			geometry.layers = OWNER_HIDDEN_LAYER if local_view and not (prop == _hand and _state == HAND and _camera.rotation.x < -0.45) else 1
+			geometry.layers = PlayerViewLayers.EXTERNAL_BODY if local_view and not (prop == _hand and _state == HAND and _camera.rotation.x < -0.45) else 1
 	_view.visible = local_view and _state != OFF and not (_state == HAND and _camera.rotation.x < -0.45)

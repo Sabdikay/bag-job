@@ -22,6 +22,8 @@ func _run() -> void:
 		await process_frame
 		_check_framing(camera, aim, weapon)
 		_check_ads(camera, aim, weapon)
+		await _check_obstruction(aim, weapon)
+		aim.restore_weapon_shadows()
 		weapon.free()
 	camera.free()
 	print("Weapon motion smoke check: %s" % ("PASS" if _failures == 0 else "%d FAILURES" % _failures))
@@ -77,6 +79,13 @@ func _check_springs() -> void:
 			motion.update_motion(STEP, 0.0, Vector2.ZERO, Basis.IDENTITY, Basis.IDENTITY)
 			peak_transfer = maxf(peak_transfer, -motion.position.x * direction)
 		_check(peak_transfer > 0.008, "Strafe changes transfer the weapon against the acceleration")
+	motion.reset()
+	var resting_offset := Vector3(0.0007, 0.0005, 0.0006)
+	for frame in 32:
+		motion.sample_movement(resting_offset if frame % 2 == 0 else Vector3.ZERO, true, STEP)
+		motion.update_motion(STEP, 0.0, Vector2.ZERO, Basis.IDENTITY, Basis.IDENTITY)
+	_check(motion.transform.is_equal_approx(Transform3D.IDENTITY),
+		"Small grounded contact corrections leave the weapon steady")
 	motion.movement_inertia = 0.0
 	motion.bob_amplitude = 0.014
 	var walk := _bob_travel(motion, 4.0)
@@ -203,6 +212,69 @@ func _check_framing(camera: Camera3D, aim: PistolAim, weapon: PistolWeapon) -> v
 			var visible_bore := camera.global_basis.inverse() * -muzzle.global_basis.z
 			var visible_yaw := absf(atan2(visible_bore.x, -visible_bore.z))
 			_check(stock_depth > 0.19 and visible_yaw < deg_to_rad(42.0), "The rifle keeps its stock clear and its visual yaw restrained")
+
+
+func _check_obstruction(aim: PistolAim, weapon: PistolWeapon) -> void:
+	var muzzle := weapon.find_child("Muzzle", true, false) as Node3D
+	var wall := StaticBody3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(2.0, 2.0, 0.04)
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	wall.add_child(collision)
+	root.add_child(wall)
+	for aiming: bool in [false, true]:
+		aim.reset_aim()
+		aim.update_pose(2.0, aiming)
+		var extended := muzzle.global_position
+		var grip := weapon.right_hand_grip.global_position
+		var grip_span := grip.distance_to(extended)
+		wall.position.z = extended.z + 0.18
+		await physics_frame
+		await physics_frame
+		aim.sample_obstruction()
+		aim.update_pose(STEP, aiming)
+		var held := muzzle.global_position
+		_check(held.z > extended.z and not grip.is_equal_approx(weapon.right_hand_grip.global_position)
+			and is_equal_approx(grip_span, held.distance_to(weapon.right_hand_grip.global_position)),
+			"%s tucks the whole grip at a thin wall (ADS %s)" % [weapon.display_name, aiming])
+		aim.sample_obstruction()
+		aim.update_pose(STEP, aiming)
+		_check(muzzle.global_position.is_equal_approx(held), "Holding against the wall keeps the weapon steady")
+		wall.position.z = -0.075
+		await physics_frame
+		await physics_frame
+		aim.sample_obstruction()
+		aim.update_pose(STEP, aiming)
+		var camera := aim.get_parent() as Camera3D
+		var framed := aim.get_pullback() > 0.9
+		for anchor: Node3D in [muzzle, weapon.right_hand_grip, weapon.left_hand_grip]:
+			framed = framed and camera.to_local(anchor.global_position).z < -0.20 and camera.is_position_in_frustum(anchor.global_position)
+		_check(framed, "The muzzle and both grips stay in frame at full contact")
+		held = muzzle.global_position
+		wall.position.z = -4.0
+		await physics_frame
+		await physics_frame
+		aim.sample_obstruction()
+		aim.update_pose(STEP, aiming)
+		_check(muzzle.global_position.z < held.z and muzzle.global_position.z > extended.z,
+			"Leaving cover eases the weapon forward")
+		aim.update_pose(2.0, aiming)
+		_check(muzzle.global_position.is_equal_approx(extended), "The original weapon pose is restored")
+
+	aim.reset_aim()
+	aim.update_pose(STEP, false)
+	var hip_muzzle := muzzle.global_position
+	shape.size = Vector3(0.04, 0.08, 0.04)
+	wall.collision_layer = CarryableLoot.PHYSICS_LAYER
+	wall.position = hip_muzzle + Vector3(0.055, 0.0, 0.0)
+	await physics_frame
+	await physics_frame
+	aim.sample_obstruction()
+	aim.update_pose(STEP, false)
+	_check(aim.get_pullback() > 0.02 and muzzle.global_position.distance_to(hip_muzzle) > 0.01,
+		"%s clears the edge of an off-center physical prop" % weapon.display_name)
+	wall.free()
 
 
 func _check(condition: bool, message: String) -> void:

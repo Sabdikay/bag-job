@@ -32,6 +32,10 @@ material = SubResource("Brass")
 radius = 0.0336
 height = 0.468
 
+[sub_resource type="BoxMesh" id="HandleMountMesh"]
+material = SubResource("Brass")
+size = Vector3(0.1824, 0.054, 0.063)
+
 [sub_resource type="BoxMesh" id="HingeMountMesh"]
 material = SubResource("Brass")
 size = Vector3(0.126, 0.23, 0.254)
@@ -44,6 +48,9 @@ size = Vector3(0.0876, 3.24, 0.1152)
 
 [sub_resource type="BoxShape3D" id="RailShape"]
 size = Vector3(1.572, 0.1056, 0.114)
+
+[sub_resource type="BoxShape3D" id="HandleMountShape"]
+size = Vector3(0.1824, 0.054, 0.063)
 
 [sub_resource type="SceneReplicationConfig" id="DoorReplication"]
 properties/0/path = NodePath(".:open_fraction")
@@ -136,6 +143,22 @@ position = Vector3(0, 1.65, 0)
 [node name="UpperHingeHardware" parent="LeftHinge" instance=ExtResource("3_hinge")]
 position = Vector3(0, 2.81, 0)
 
+[node name="InsideHandleMount" type="MeshInstance3D" parent="LeftHinge"]
+position = Vector3(1.4784, 1.332, -0.077)
+mesh = SubResource("HandleMountMesh")
+
+[node name="InsideHandleMountCollision" type="CollisionShape3D" parent="LeftHinge"]
+position = Vector3(1.4784, 1.332, -0.077)
+shape = SubResource("HandleMountShape")
+
+[node name="OutsideHandleMount" type="MeshInstance3D" parent="LeftHinge"]
+position = Vector3(1.4784, 1.332, 0.077)
+mesh = SubResource("HandleMountMesh")
+
+[node name="OutsideHandleMountCollision" type="CollisionShape3D" parent="LeftHinge"]
+position = Vector3(1.4784, 1.332, 0.077)
+shape = SubResource("HandleMountShape")
+
 [node name="InsideHandle" type="MeshInstance3D" parent="LeftHinge"]
 position = Vector3(1.41, 1.332, -0.1056)
 mesh = SubResource("HandleMesh")
@@ -197,6 +220,22 @@ position = Vector3(0, 1.65, 0)
 
 [node name="UpperHingeHardware" parent="RightHinge" instance=ExtResource("3_hinge")]
 position = Vector3(0, 2.81, 0)
+
+[node name="InsideHandleMount" type="MeshInstance3D" parent="RightHinge"]
+position = Vector3(-1.4784, 1.332, -0.077)
+mesh = SubResource("HandleMountMesh")
+
+[node name="InsideHandleMountCollision" type="CollisionShape3D" parent="RightHinge"]
+position = Vector3(-1.4784, 1.332, -0.077)
+shape = SubResource("HandleMountShape")
+
+[node name="OutsideHandleMount" type="MeshInstance3D" parent="RightHinge"]
+position = Vector3(-1.4784, 1.332, 0.077)
+mesh = SubResource("HandleMountMesh")
+
+[node name="OutsideHandleMountCollision" type="CollisionShape3D" parent="RightHinge"]
+position = Vector3(-1.4784, 1.332, 0.077)
+shape = SubResource("HandleMountShape")
 
 [node name="InsideHandle" type="MeshInstance3D" parent="RightHinge"]
 position = Vector3(-1.41, 1.332, -0.1056)

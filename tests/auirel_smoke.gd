@@ -3,6 +3,7 @@ extends SceneTree
 
 const TEST_ROOM := "res://scenes/greybox_test_room.tscn"
 const AUIREL := "res://scenes/levels/auirel.tscn"
+const THROW_POINT := Vector3(-7.4, 0.184, -2.475)
 var _failures: int = 0
 
 
@@ -11,7 +12,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	create_timer(25.0).timeout.connect(func() -> void:
+	create_timer(40.0).timeout.connect(func() -> void:
 		push_error("Auirel smoke check timed out")
 		quit(1))
 	_check(change_scene_to_file(TEST_ROOM) == OK, "Test Room loads")
@@ -31,8 +32,18 @@ func _run() -> void:
 	player.set_physics_process(false)
 	await _frames(3)
 
+	var music := level.get_node("BackgroundMusic") as AudioStreamPlayer
+	_check(music.playing and music.stream is AudioStreamOggVorbis and music.stream.loop
+		and music.bus == &"Music", "Auirel starts the looping music through the Music bus")
+	var music_reference: WeakRef = weakref(music)
+
 	_check_scale(level, player)
+	await _check_mirror(level, player)
+	await _check_surveillance(level, player)
+	await _check_interior_doors(level, player)
 	_check_store_layout(level, player)
+	await _check_furniture_contact(level, player)
+	_check_entrance_guards(level)
 	await _check_storefront(level, player)
 	await _check_doors(level, player)
 	await _check_jewelry(level, player)
@@ -47,8 +58,32 @@ func _run() -> void:
 		await process_frame
 	_check(current_scene.scene_file_path == TEST_ROOM and not paused and not settings.visible,
 		"Return loads the original room and resumes the game")
+	_check(music_reference.get_ref() == null, "Leaving Auirel removes its music player")
 	print("Auirel smoke check: %d failures" % _failures)
 	quit(0 if _failures == 0 else 1)
+
+
+func _check_mirror(level: Node3D, player: CharacterBody3D) -> void:
+	var mirror := level.get_node("RestroomMirror") as MeshInstance3D
+	var view := mirror.get_node("Reflection") as SubViewport
+	var camera := view.get_camera_3d()
+	var viewer := player.get_node("Camera3D") as Camera3D
+	var head := player.find_child("CH_Head", true, false) as MeshInstance3D
+	_check((camera.cull_mask & head.layers) != 0 and (viewer.cull_mask & head.layers) == 0
+		and (camera.cull_mask & (PlayerViewLayers.FIRST_PERSON | mirror.layers)) == 0,
+		"The mirror shows the player's head and excludes first-person models and the mirror surface")
+	var start := player.position
+	for shift: float in [0.0, 1.15]:
+		player.position = Vector3(13.0, 0.161, -11.2 + shift)
+		await process_frame
+		await process_frame
+		var eye := mirror.to_local(viewer.get_camera_transform().origin)
+		var reflected := mirror.to_local(camera.global_position)
+		_check(reflected.is_equal_approx(Vector3(eye.x, eye.y, -eye.z))
+			and is_equal_approx(camera.near, eye.z)
+			and camera.frustum_offset.is_equal_approx(Vector2(eye.x, -eye.y)),
+			"The reflected eye and clipping plane follow the viewer")
+	player.position = start
 
 
 func _check_scale(level: Node3D, player: CharacterBody3D) -> void:
@@ -57,40 +92,93 @@ func _check_scale(level: Node3D, player: CharacterBody3D) -> void:
 	var checkout := level.get_node("Furniture/Showroom/CashWrap") as AuirelMovableFurniture
 	var glass := level.get_node("Furniture/Showroom/WestRingIsland/GlassCollision") as CollisionShape3D
 	var capsule := player.get_node("CollisionShape3D") as CollisionShape3D
-	_check((road.shape as BoxShape3D).size.is_equal_approx(Vector3(99.6, 0.504, 60.0)),
-		"District footprint grows by 20%")
-	_check((shop.shape as BoxShape3D).size.is_equal_approx(Vector3(20.928, 0.0192, 13.764)),
-		"Showroom floor grows by 20%")
+	_check((road.shape as BoxShape3D).size.is_equal_approx(Vector3(149.4, 0.504, 90.0)),
+		"District is 50% wider and deeper")
+	_check((shop.shape as BoxShape3D).size.is_equal_approx(Vector3(31.392, 0.0192, 20.646)),
+		"Shop floor matches the enlarged building")
 	_check(checkout.global_basis.get_scale().is_equal_approx(Vector3.ONE),
 		"Checkout keeps its original model scale")
 	_check(is_equal_approx((glass.shape as BoxShape3D).size.x, 2.674),
 		"Display case keeps its original width")
 	_check(is_equal_approx((capsule.shape as CapsuleShape3D).height, 1.8),
 		"Player retains the original height")
-	var safe := level.get_node("Furniture/Office/Safe") as OpenableSafe
+	var desk := level.get_node("Furniture/Office/SecondWorkDesk") as AuirelMovableFurniture
+	var desk_model := desk.get_node("Model") as Node3D
+	var desk_mesh := desk_model.get_child(0) as MeshInstance3D
+	var desk_shape := desk.get_node("Collision") as CollisionShape3D
+	var desk_bounds := desk_model.transform * desk_mesh.transform * desk_mesh.get_aabb()
+	_check(desk.scale.is_equal_approx(Vector3.ONE) and desk_model.scale.is_equal_approx(Vector3.ONE * 1.1)
+		and (desk_shape.shape as BoxShape3D).size.is_equal_approx(desk_bounds.size),
+		"Larger office furniture has a matching collision shape on an unscaled body")
+	var safe := level.get_node("Furniture/ManagerOffice/Safe") as OpenableSafe
 	var back := safe.get_node("BackWallCollision") as CollisionShape3D
 	var back_size := (back.shape as BoxShape3D).size
-	var gap := back.global_position.z - back_size.z * 0.5 + 15.46 * 1.2
+	var wall := level.get_node("WorldCollision/Rear_wall_west_001") as CollisionShape3D
+	var wall_face := wall.global_position.z + (wall.shape as BoxShape3D).size.z * 0.5
+	var gap := back.global_position.z - back_size.z * 0.5 - wall_face
 	_check(is_equal_approx(back_size.z, 0.108) and absf(gap - 0.03) < 0.001,
 		"Compact safe keeps its size and sits 3 cm from the rear wall")
 	var ground := level.get_world_3d().direct_space_state
-	for center_z: float in [-0.54, 6.66]:
-		var ramp_point := Vector3(-25.86, 0.072, center_z)
+	for center_z: float in [-0.81, 9.99]:
+		var ramp_point := Vector3(-38.79, 0.072, center_z)
 		var ray := PhysicsRayQueryParameters3D.create(ramp_point + Vector3.UP, ramp_point + Vector3.DOWN)
 		var hit := ground.intersect_ray(ray)
 		_check(not hit.is_empty() and absf((hit.position as Vector3).y - ramp_point.y) < 0.002,
 			"Crosswalk curb has a continuous ramp from the road")
 
 
+func _check_entrance_guards(level: Node3D) -> void:
+	var guards := level.get_node_or_null("EntranceGuards")
+	_check(guards != null and guards.get_child_count() == 2, "Two guards are posted at the main entrance")
+	if guards == null:
+		return
+
+	var front := level.get_node("FrontDoors") as Node3D
+	var space := level.get_world_3d().direct_space_state
+	var min_x := INF
+	var max_x := -INF
+	for guard: Node3D in guards.get_children():
+		var animation := guard.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		_check(animation != null and animation.is_playing() and String(animation.current_animation).begins_with("Idle"),
+			"%s is playing the standing guard animation" % guard.name)
+		var body := guard.get_node("CollisionBody") as StaticBody3D
+		_check(body.collision_layer == 1 and guard.get_node_or_null("DamageHitboxes") is HumanoidHitboxController,
+			"%s reuses the guard's physical body and hitboxes" % guard.name)
+
+		var feet := guard.global_position
+		var query := PhysicsRayQueryParameters3D.create(feet + Vector3.UP, feet + Vector3.DOWN * 0.2, 1, [body.get_rid()])
+		var ground := space.intersect_ray(query)
+		_check(ground.get("collider") == level.get_node("WorldCollision")
+			and absf((ground.position as Vector3).y - feet.y) < 0.01 and feet.z > front.global_position.z,
+			"%s stands on the sidewalk in front of the doors" % guard.name)
+		min_x = minf(min_x, feet.x)
+		max_x = maxf(max_x, feet.x)
+	_check(min_x < (front.get_node("LeftHinge") as Node3D).global_position.x
+		and max_x > (front.get_node("RightHinge") as Node3D).global_position.x,
+		"Guards stand on either side of the main entrance")
+
+
 func _check_storefront(level: Node3D, player: CharacterBody3D) -> void:
 	var windows := level.get_node("StorefrontWindows")
 	var west := windows.get_node("WestOuter") as AuirelBreakableWindow
+	var front := level.get_node("FrontDoors") as Node3D
 	var sidelight := windows.get_node("WestSidelight/Collision") as CollisionShape3D
-	_check(windows.get_child_count() == 6 and is_equal_approx((sidelight.shape as BoxShape3D).size.x, 0.396),
-		"Six storefront panes have independent collision, including the narrow sidelight")
+	_check(windows.get_child_count() == 5 and is_equal_approx((sidelight.shape as BoxShape3D).size.x, 0.396),
+		"Five storefront panes have independent collision, including the narrow sidelight")
 	var aim := Vector3(west.global_position.x + 0.65, 1.64, west.global_position.z)
-	player.position = Vector3(aim.x, 0.184, -3.42)
+	# Sweep above the sill and the window displays, so only the glass can stop the player.
+	for pane: AuirelBreakableWindow in windows.get_children():
+		if pane.pane_width < 1.0:
+			continue
+		for side: float in [-1.0, 1.0]:
+			player.position = Vector3(pane.position.x + 0.65, 1.36, pane.position.z + side)
+			var hit := player.move_and_collide(Vector3.FORWARD * side * 2.0)
+			_check(hit != null and hit.get_collider() == pane, "%s blocks the player from either side" % pane.name)
+	player.position = Vector3(aim.x, 0.184, west.global_position.z + 1.24)
 	var space := level.get_world_3d().direct_space_state
+	var private_bay := PhysicsRayQueryParameters3D.create(Vector3(12.2, 1.64, -6), Vector3(12.2, 1.64, -7.1))
+	_check(space.intersect_ray(private_bay).get("collider") == level.get_node("WorldCollision"),
+		"The restroom bay is solid at the storefront")
 	var through_pane := PhysicsRayQueryParameters3D.create(aim + Vector3.BACK, aim + Vector3.FORWARD * 0.45)
 	_check(space.intersect_ray(through_pane).get("collider") == west, "Intact storefront glass blocks the ray")
 	_interact(player, west, aim)
@@ -102,13 +190,22 @@ func _check_storefront(level: Node3D, player: CharacterBody3D) -> void:
 	_check(space.intersect_ray(mullion).get("collider") == level.get_node("WorldCollision"),
 		"Storefront mullion remains solid after the pane breaks")
 	_check(not windows.get_node("WestInner").broken, "Breaking a pane leaves the neighboring pane intact")
-	player.position = Vector3(-0.564, 0.184, -2.616)
+	var opening := Vector3(aim.x, 1.36, aim.z)
+	_check_passage(player, opening + Vector3.BACK, opening + Vector3.FORWARD, "The player can cross the broken pane")
+	player.position = front.global_position + Vector3(-0.564, 0.0232, 2.052)
 
 
 func _check_doors(level: Node3D, player: CharacterBody3D) -> void:
 	var front := level.get_node("FrontDoors") as AuirelRearDoors
 	var back := level.get_node("Furniture/RearExitDoors") as AuirelRearDoors
+	_check_hinge_hardware(front)
+	_check_hinge_hardware(back)
 	_check(front.open_fraction == 0.0 and back.open_fraction == 0.0, "Both entrances start closed")
+	var approach := player.position
+	var closed_hit := player.move_and_collide(Vector3.FORWARD * 3.18)
+	_check(closed_hit != null and closed_hit.get_collider() == front.get_node("LeftHinge"),
+		"The closed glass door stops the player")
+	player.position = approach
 	_interact(player, front.get_node("LeftHinge"), front.global_position + Vector3(-0.564, 1.45, 0))
 	await _frames(50)
 	_check(front.open_fraction == 1.0, "Front doors open against actual level collision")
@@ -136,11 +233,59 @@ func _check_doors(level: Node3D, player: CharacterBody3D) -> void:
 	_check(back.open_fraction == 0.0, "Rear doors close from the yard")
 
 
+func _check_interior_doors(level: Node3D, player: CharacterBody3D) -> void:
+	var start := player.position
+	var doors := level.get_node("InteriorDoors")
+	_check(doors.get_child_count() == 8, "All room and stall entrances have doors")
+	for door: AuirelRearDoors in doors.get_children():
+		_check_hinge_hardware(door)
+		var approach := door.to_global(Vector3(0, 0.0242, 1.55))
+		var destination := door.to_global(Vector3(0, 0.0242, -1.55))
+		player.position = approach
+		_check(door.open_fraction == 0.0 and player.move_and_collide(destination - approach) != null,
+			"%s is solid when closed" % door.name)
+		player.position = approach
+		var aim_x := -0.54 if door.has_node("RightHinge") else 0.14
+		_interact(player, door.get_node("LeftHinge"), door.to_global(Vector3(aim_x, 1.38, 0)))
+		await _frames(45)
+		_check(is_equal_approx(door.open_fraction, 1.0), "%s opens fully with E" % door.name)
+		_check_passage(player, approach, destination, "%s is passable when open" % door.name)
+
+	var security := doors.get_node("Security") as AuirelRearDoors
+	var hinge := security.get_node("LeftHinge") as AnimatableBody3D
+	player.position = security.to_global(Vector3(0, 0.0242, -2.3))
+	_interact(player, hinge, hinge.to_global(Vector3(0.8, 1.38, 0)))
+	await _frames(45)
+	_check(is_zero_approx(security.open_fraction), "The security door closes from inside the room")
+	_interact(player, hinge, security.to_global(Vector3(0.14, 1.38, 0)))
+	await _frames(45)
+	_check(is_equal_approx(security.open_fraction, 1.0), "The security door opens from inside the room")
+	player.position = start
+
+
+func _check_hinge_hardware(door: Node3D) -> void:
+	for hinge_name: String in ["LeftHinge", "RightHinge"]:
+		var hinge := door.get_node_or_null(hinge_name) as Node3D
+		if hinge == null:
+			continue
+		var lower := hinge.get_node_or_null("LowerHingeHardware") as Node3D
+		var upper := hinge.get_node_or_null("UpperHingeHardware") as Node3D
+		_check(lower != null and upper != null and lower.is_visible_in_tree() and upper.is_visible_in_tree()
+			and Vector2(lower.position.x, lower.position.z).is_zero_approx()
+			and Vector2(upper.position.x, upper.position.z).is_zero_approx(),
+			"%s %s has visible hardware on its swing axis" % [door.name, hinge.name])
+
+
 func _check_jewelry(level: Node3D, player: CharacterBody3D) -> void:
 	var showroom := level.get_node("Furniture/Showroom")
 	var rings := showroom.get_node("WestRingIsland") as AuirelDisplayCase
 	var necklaces := showroom.get_node("SignatureCollection") as AuirelDisplayCase
 	_check(_pickups(rings).is_empty() and not rings.broken, "Intact glass protects jewelry")
+	var glass_shape := rings.get_node("GlassCollision") as CollisionShape3D
+	player.global_position = rings.global_position + Vector3(0, 0.91, 1.32)
+	var glass_hit := player.move_and_collide(Vector3.FORWARD * 1.32)
+	_check(glass_hit != null and glass_hit.get_collider_shape() == glass_shape,
+		"The player cannot pass through the display glass above the cabinet")
 	player.position = rings.global_position + Vector3(0, 0.025, 1.12)
 	_break_case(player, rings)
 	await _frames(3)
@@ -265,7 +410,7 @@ func _check_duffel(player: CharacterBody3D, bag: JewelryDuffel) -> void:
 
 func _check_duffel_landing(bag: JewelryDuffel) -> void:
 	var space := bag.get_world_3d().direct_space_state
-	var point := Vector3(-3.0, 0.184, -3.25)
+	var point := THROW_POINT
 	var ray := PhysicsRayQueryParameters3D.create(point + Vector3.UP, point + Vector3.DOWN, 1, [bag.get_rid()])
 	var floor_hit := space.intersect_ray(ray)
 	_check(not floor_hit.is_empty(), "Landing check has a floor surface")
@@ -317,22 +462,56 @@ func _check_store_layout(level: Node3D, player: CharacterBody3D) -> void:
 	for child: Node in showroom.get_children():
 		if child is AuirelDisplayCase:
 			case_count += 1
-	_check(case_count == 20, "Expected 20 separately movable display cases, found %d" % case_count)
-	_check_case_row(showroom, ["WestOuterDisplay", "WestRingIsland", "WestEntryDisplay"], Vector3.AXIS_X)
-	_check_case_row(showroom, ["EastEntryDisplay", "EastRingIsland", "EastOuterDisplay"], Vector3.AXIS_X)
+	_check(case_count == 30, "Expected 30 separately movable display cases, found %d" % case_count)
+	for side: String in ["West", "East"]:
+		var outer := side + "FrontOuterRings"
+		var inner := side + "RingIsland"
+		var rear_outer := side + "RearOuterRings"
+		var rear_inner := side + "RearInnerRings"
+		var front_row: Array[String] = [outer, inner]
+		var rear_row: Array[String] = [rear_outer, rear_inner]
+		if side == "East":
+			front_row.reverse()
+			rear_row.reverse()
+		_check_case_row(showroom, front_row, Vector3.AXIS_X)
+		_check_case_row(showroom, rear_row, Vector3.AXIS_X)
+		_check_case_row(showroom, [rear_outer, side + "OuterDisplay", side + "EntryDisplay", outer], Vector3.AXIS_Z)
+		var end_bounds := _case_bounds(showroom.get_node(side + "EntryDisplay"))
+		var front_bounds := _case_bounds(showroom.get_node(outer))
+		var edge := end_bounds.position.x - front_bounds.position.x if side == "West" else end_bounds.end.x - front_bounds.end.x
+		_check(absf(edge) < 0.03, "%s necklace cases join the ring rows at the outer edge" % side)
+		for name_suffix: String in ["FrontOuterRings", "RingIsland", "RearOuterRings", "RearInnerRings"]:
+			_check(showroom.get_node(side + name_suffix).find_children("Slots", "Node3D", true, false).size() == 2,
+				"Both horizontal arms have stocked ring trays")
 	_check_case_row(showroom, ["WestWindowDisplay", "WestInnerWindowDisplay"], Vector3.AXIS_X)
 	_check_case_row(showroom, ["EastInnerWindowDisplay", "EastWindowDisplay"], Vector3.AXIS_X)
 	_check_case_row(showroom, ["WestSignatureDisplay", "SignatureCollection", "EastSignatureDisplay"], Vector3.AXIS_X)
+	_check_case_row(showroom, ["StaffCorridorRingDisplay", "StaffDoorRingDisplay"], Vector3.AXIS_X)
+	for case_name: String in ["WestWindowNecklaceDisplay", "WestRearNecklaceDisplay"]:
+		var display := showroom.get_node(case_name) as AuirelDisplayCase
+		_check(display.find_children("Necklace", "Node3D", true, false).size() == 3,
+			"%s holds three necklaces" % case_name)
 	_check_case_row(showroom, ["WestWallRearDisplay", "WestWallDisplay"], Vector3.AXIS_Z)
+	var west_front_ring := _case_bounds(showroom.get_node("WestWallDisplay"))
+	var west_rear_ring := _case_bounds(showroom.get_node("WestWallRearDisplay"))
+	var west_front_necklace := _case_bounds(showroom.get_node("WestWindowNecklaceDisplay"))
+	var west_rear_necklace := _case_bounds(showroom.get_node("WestRearNecklaceDisplay"))
+	var west_front_gap := west_front_necklace.position.z - west_front_ring.end.z
+	var west_rear_gap := west_rear_ring.position.z - west_rear_necklace.end.z
+	_check(is_equal_approx((west_front_ring.position.z + west_rear_ring.end.z) * 0.5, -13.878)
+		and west_front_gap > 0.0 and absf(west_front_gap - west_rear_gap) < 0.002,
+		"The west wall cases are centered below the fixtures with matching side gaps")
 	_check_case_row(showroom, ["NecklaceTower2", "NecklaceTower4", "NecklaceTower3", "NecklaceTower1",
 		"EastWallDisplay"], Vector3.AXIS_Z)
-	var east_wall_trim_x := 10.146
-	for tower_name: String in ["NecklaceTower1", "NecklaceTower2", "NecklaceTower3", "NecklaceTower4"]:
+	for tower_name: String in ["EastWallDisplay", "NecklaceTower1", "NecklaceTower2", "NecklaceTower3", "NecklaceTower4"]:
 		var bounds := _case_bounds(showroom.get_node(tower_name) as AuirelDisplayCase)
-		var gap := east_wall_trim_x - bounds.end.x
-		_check(gap >= 0.0 and gap < 0.09, "%s sits by the right wall trim" % tower_name)
+		var gap := 8.31 - bounds.end.x
+		_check(gap >= 0.0 and gap < 0.012, "%s sits flush with the restroom partition" % tower_name)
+	for case_name: String in ["WestSignatureDisplay", "SignatureCollection", "EastSignatureDisplay", "StaffCorridorRingDisplay", "StaffDoorRingDisplay"]:
+		var gap := _case_bounds(showroom.get_node(case_name)).position.z + 20.06
+		_check(gap >= 0.0 and gap < 0.012, "%s sits flush with the rear partition" % case_name)
 	var necklaces := showroom.find_children("Necklace", "Node3D", true, false)
-	_check(necklaces.size() == 25, "Every necklace stand is stocked")
+	_check(necklaces.size() == 31, "Every necklace stand is stocked")
 	var fitted: bool = true
 	for necklace: Node3D in necklaces:
 		var stand := necklace.get_parent().get_parent().get_parent() as Node3D
@@ -347,16 +526,96 @@ func _check_store_layout(level: Node3D, player: CharacterBody3D) -> void:
 		fitted = fitted and (necklace.get_parent() as Node3D).scale.is_equal_approx(Vector3.ONE * 0.35)
 	_check(fitted, "The scaled game necklaces and cushions fit inside the case glazing")
 	var start := player.position
-	player.position = Vector3(0, 0.185, -5.75)
-	player.move_and_collide(Vector3(0, 0, -5.15))
-	_check(player.position.z < -10.88, "The middle aisle is clear from the entrance")
-	player.position = Vector3(8.9, 0.185, -8.8)
-	player.move_and_collide(Vector3(0, 0, -5.5))
-	_check(player.position.z < -14.28, "Player can walk alongside the right display row")
-	player.position = Vector3(7.38, 0.185, -9.3)
-	player.move_and_collide(Vector3(0, 0, -8.0))
-	_check(player.position.z < -17.28, "Service corridor remains open to the rear exit")
+	_check_passage(player, Vector3(-3.8, 0.185, -8.4), Vector3(-3.8, 0.185, -17.5),
+		"The middle aisle is clear from the main entrance")
+	_check_passage(player, Vector3(6.6, 0.185, -14.8), Vector3(6.6, 0.185, -19.25),
+		"Player can walk alongside the right display row")
+	_check_passage(player, Vector3(6.3, 0.185, -14.8), Vector3(6.3, 0.185, -26.7),
+		"The showroom opens into the corridor to the rear exit")
+	_check_passage(player, Vector3(6.3, 0.185, -23.8), Vector3(-2.5, 0.185, -23.8),
+		"The office opens onto the corridor")
+	_check_passage(player, Vector3(-2.5, 0.185, -24.1), Vector3(-7.2, 0.185, -24.1),
+		"The manager's office is accessible through the office")
+	_check_passage(player, Vector3(6.3, 0.185, -24.9), Vector3(12.5, 0.185, -24.9),
+		"The security room opens onto the corridor")
+	_check_passage(player, Vector3(7.4, 0.185, -12.78), Vector3(12.5, 0.185, -12.78),
+		"The restrooms open onto the showroom")
+	_check_passage(player, Vector3(11.3, 0.185, -15.86), Vector3(14.0, 0.185, -15.86),
+		"The restroom stall has a clear entrance")
+	player.position = Vector3(10.5, 0.185, -18.3)
+	var partition_hit := player.move_and_collide(Vector3(0, 0, -4.8))
+	_check(partition_hit != null and partition_hit.get_collider() == level.get_node("WorldCollision")
+		and player.position.z > -20.2, "The security room and restrooms are separated by a solid wall")
 	player.position = start
+
+
+func _check_passage(player: CharacterBody3D, from: Vector3, to: Vector3, message: String) -> void:
+	player.position = from
+	player.move_and_collide(to - from)
+	_check(player.position.distance_to(to) < 0.03, message)
+
+
+func _check_furniture_contact(level: Node3D, player: CharacterBody3D) -> void:
+	var start := player.global_transform
+	var display := level.get_node("Furniture/Showroom/WestRingIsland") as PhysicalFurniture
+	player.global_position = display.global_position + Vector3(-1.437, 0.0232, 1.582)
+	player.velocity = Vector3.ZERO
+	var step := 1.0 / float(Engine.physics_ticks_per_second)
+	var settled_position := Vector3.ZERO
+	var steady := true
+	for frame: int in range(66):
+		await physics_frame
+		player.call("set_server_input", Vector2.UP, true, false, 0.0, 0.0)
+		player.call("_simulate_server_movement", step)
+		if frame == 40:
+			settled_position = player.global_position
+		elif frame > 40:
+			steady = steady and player.global_position.distance_to(settled_position) < 0.005
+			steady = steady and player.get("locomotion_animation") == &"Idle_loop"
+	_check(steady and player.is_on_wall(), "Holding movement against the display seam stays still and idle")
+	player.call("set_server_input", Vector2.ZERO, false, false, 0.0, 0.0)
+	player.global_transform = start
+	player.velocity = Vector3.ZERO
+
+
+func _check_surveillance(level: Node3D, player: CharacterBody3D) -> void:
+	var surveillance := level.get_node("Surveillance")
+	var left := surveillance.get_node("ShowroomMonitor") as Node3D
+	var right := surveillance.get_node("RearExitMonitor") as Node3D
+	var housing := left.get_node("Housing") as MeshInstance3D
+	var half_size := (housing.mesh as BoxMesh).size * 0.5
+	var left_edge := left.to_global(Vector3(half_size.x, 0, half_size.z))
+	var right_edge := right.to_global(Vector3(-half_size.x, 0, half_size.z))
+	_check(left.global_basis.z.x > 0.0 and right.global_basis.z.x < 0.0
+		and right_edge.x >= left_edge.x and left_edge.distance_to(right_edge) < 0.01,
+		"The two monitors angle inward and meet at their inside edges")
+
+	var space := level.get_world_3d().direct_space_state
+	var seat := level.get_node("Furniture/SecurityRoom/MonitorSeat") as Node3D
+	var guard := seat.get_node("Guard") as Node3D
+	var animation := guard.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	_check(animation.current_animation == &"seat/Seated" and not guard.get("patrol_enabled"),
+		"The security guard stays seated at the monitors")
+	var skeleton := guard.find_child("Skeleton3D", true, false) as Skeleton3D
+	var hip := skeleton.get_bone_global_pose(skeleton.find_bone("Hips")).origin
+	var knee := skeleton.get_bone_global_pose(skeleton.find_bone("LeftLowerLeg")).origin
+	_check(knee.z > hip.z + 0.28 and absf(hip.y - 0.55) < 0.01, "The guard's hips and knees fit the chair")
+	for monitor: Node3D in [left, right]:
+		var query := PhysicsRayQueryParameters3D.create(monitor.to_global(Vector3.BACK * 0.4), monitor.global_position)
+		_check(space.intersect_ray(query).get("collider") == monitor, "The monitor glass is solid")
+	var tower_ray := PhysicsRayQueryParameters3D.create(Vector3(14.75, 0.48, -26.4), Vector3(14.75, 0.48, -27.2))
+	_check(space.intersect_ray(tower_ray).get("collider") == level.get_node("WorldCollision"),
+		"The security computer tower has solid collision")
+
+	var timer := surveillance.get_node("RefreshTimer") as Timer
+	_check(timer.is_stopped(), "Security monitors wait for the player to enter")
+	var start := player.position
+	player.position = Vector3(12.5, 0.185, -24.9)
+	await _frames(4)
+	_check(not timer.is_stopped(), "Entering the security room enables both camera feeds")
+	player.position = start
+	await _frames(4)
+	_check(timer.is_stopped(), "The camera feeds stop refreshing after the player leaves")
 
 
 func _check_case_row(showroom: Node3D, names: Array[String], axis: Vector3.Axis) -> void:
@@ -406,8 +665,8 @@ func _check_moving_furniture(level: Node3D, player: CharacterBody3D) -> void:
 	_check(not checkout.is_held_by(player) and checkout.global_position.z > start.z + 0.20 and bag.is_held_by(player),
 		"Pressing E puts down the furniture and keeps the duffel on the back")
 
-	var display := level.get_node("Furniture/Showroom/WestOuterDisplay") as AuirelDisplayCase
-	var neighbor := level.get_node("Furniture/Showroom/WestRingIsland") as AuirelDisplayCase
+	var display := level.get_node("Furniture/Showroom/WestRearInnerRings") as AuirelDisplayCase
+	var neighbor := level.get_node("Furniture/Showroom/WestRearOuterRings") as AuirelDisplayCase
 	var case_start := display.global_position
 	var neighbor_start := neighbor.global_position
 	player.rotation.y = PI
@@ -448,7 +707,7 @@ func _check_shooting_glass(level: Node3D, player: CharacterBody3D) -> void:
 	await _frames(2)
 	_check(display.broken and _pickups(display).size() == 2, "The weapon ray exposes the ring trays")
 
-	var window := level.get_node("StorefrontWindows/EastOuter") as AuirelBreakableWindow
+	var window := level.get_node("StorefrontWindows/EastInner") as AuirelBreakableWindow
 	var window_point := window.global_position + Vector3(0.65, -0.6, 0)
 	start = window_point + Vector3.FORWARD * 0.72
 	pistol._on_fired(Transform3D(Basis.looking_at(window_point - start), start))
@@ -456,14 +715,14 @@ func _check_shooting_glass(level: Node3D, player: CharacterBody3D) -> void:
 	_check(window.broken and not window.get_node("Pane").visible, "A shot from inside shatters the storefront pane")
 
 	var near_window := level.get_node("StorefrontWindows/WestInner") as AuirelBreakableWindow
-	player.position = Vector3(near_window.position.x + 0.65, 0.184, -4.28)
+	player.position = Vector3(near_window.position.x + 0.65, 0.184, near_window.position.z + 0.376)
 	await _fire_at_entrance(player, pistol)
 	_check(near_window.broken, "A pistol shot shatters the pane even when the muzzle extends through it")
 
 	var front := level.get_node("FrontDoors") as AuirelRearDoors
 	var left := front.get_node("LeftHinge") as AuirelFrontDoorLeaf
 	var right := front.get_node("RightHinge") as AuirelFrontDoorLeaf
-	player.position = Vector3(-1.12, 0.184, -4.28)
+	player.position = front.global_position + Vector3(-1.12, 0.0232, 0.388)
 	await _fire_at_entrance(player, pistol)
 	_check(left.glass_broken and not left.get_node("Glazing").visible and not right.glass_broken,
 		"A shot through the closed left door shatters only its glass")
@@ -480,7 +739,7 @@ func _check_shooting_glass(level: Node3D, player: CharacterBody3D) -> void:
 	pistol.queue_free()
 	player.call("equip_pistol", rifle)
 	rifle.shot_audio.stream = null
-	player.position = Vector3(0.55, 0.184, -4.28)
+	player.position = front.global_position + Vector3(0.55, 0.0232, 0.388)
 	var camera := player.get_node("Camera3D") as Camera3D
 	camera.look_at(camera.global_position + Vector3.FORWARD)
 	var mount := rifle.get_parent() as PistolAim
@@ -492,12 +751,34 @@ func _check_shooting_glass(level: Node3D, player: CharacterBody3D) -> void:
 	await _frames(3)
 	_check(rifle.ammo == AR15Weapon.MAGAZINE_SIZE - 1 and right.glass_broken,
 		"The rifle shatters the right door glass from close range")
+	_check_front_handle_mounts(left, player)
+	_check_front_handle_mounts(right, player)
 
 	var stile := left.get_node("LatchStileCollision") as CollisionShape3D
-	player.position = Vector3(stile.global_position.x, 0.184, -2.72)
+	player.position = Vector3(stile.global_position.x, 0.184, front.global_position.z + 1.948)
 	_interact(player, left, stile.global_position)
 	await _frames(50)
 	_check(front.open_fraction == 1.0, "The solid frame still opens after its glass breaks")
+	_check_front_handle_mounts(left, player)
+	_check_front_handle_mounts(right, player)
+
+
+func _check_front_handle_mounts(leaf: AuirelFrontDoorLeaf, player: CharacterBody3D) -> void:
+	var stile := leaf.get_node("LatchStile") as MeshInstance3D
+	var stile_bounds := stile.transform * stile.get_aabb()
+	for side: String in ["Inside", "Outside"]:
+		var handle := leaf.get_node(side + "Handle") as MeshInstance3D
+		var mount := leaf.get_node(side + "HandleMount") as MeshInstance3D
+		var collision := leaf.get_node(side + "HandleMountCollision") as CollisionShape3D
+		var bounds := mount.transform * mount.get_aabb()
+		var ray_origin := mount.global_position + leaf.global_basis.z * signf(mount.position.z) * 0.16
+		var ray := PhysicsRayQueryParameters3D.create(ray_origin, mount.global_position, 1, [player.get_rid()])
+		var hit := leaf.get_world_3d().direct_space_state.intersect_ray(ray)
+		var hits_mount: bool = (hit.get("collider") == leaf
+			and leaf.shape_owner_get_owner(leaf.shape_find_owner(hit.shape)) == collision)
+		_check(mount.is_visible_in_tree() and bounds.intersects(stile_bounds)
+			and bounds.intersects(handle.transform * handle.get_aabb()) and hits_mount,
+			"%s %s handle has a solid connection to the frame" % [leaf.name, side.to_lower()])
 
 
 func _check_armed_duffel(level: Node3D, player: CharacterBody3D, pistol: PistolWeapon) -> void:
@@ -545,8 +826,8 @@ func _check_armed_duffel(level: Node3D, player: CharacterBody3D, pistol: PistolW
 	_check(pistol.pistol.is_reloading() and carrier.worn_duffel == bag,
 		"Reload input works while wearing the duffel")
 	await create_timer(1.6).timeout
-	# Throw from open pavement clear of the display cases.
-	player.global_position = Vector3(-3.0, 0.184, -3.25)
+	# Throw from open pavement clear of display cases and entrance guards.
+	player.global_position = THROW_POINT
 	camera.look_at(camera.global_position + Vector3.UP * 0.25 + Vector3.BACK)
 	await _frames(3)
 	if DisplayServer.get_name() == "headless":

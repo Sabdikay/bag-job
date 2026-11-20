@@ -62,6 +62,7 @@ var _right_ik: SkeletonIK3D
 var _left_ik: SkeletonIK3D
 var _sleeve_bend: ArmMesh
 var _weapon_kind := PistolWeapon.Kind.PISTOL
+var _view_materials := WeaponViewMaterials.new()
 
 
 func setup(source: Skeleton3D, body_hands: MeshInstance3D, body_sweater: MeshInstance3D) -> void:
@@ -91,15 +92,16 @@ func setup(source: Skeleton3D, body_hands: MeshInstance3D, body_sweater: MeshIns
 
 func set_drawn(drawn: bool) -> void:
 	visible = drawn
-	var shadow_mode := GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if drawn else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	_body_hands.cast_shadow = shadow_mode
-	_body_sweater.cast_shadow = shadow_mode
+	var body_layer := PlayerViewLayers.EXTERNAL_BODY if drawn else 1
+	_body_hands.layers = body_layer
+	_body_sweater.layers = body_layer
 	_right_ik.active = drawn
 	_left_ik.active = drawn
 	_sleeve_bend.active = drawn
 
 
-func follow(weapon: PistolWeapon) -> void:
+func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
+	_view_materials.set_pullback(pullback)
 	if weapon.kind != _weapon_kind:
 		_set_grip(weapon.kind)
 	var camera := get_parent() as Camera3D
@@ -112,6 +114,9 @@ func follow(weapon: PistolWeapon) -> void:
 		position = Vector3(center.x * 0.68, center.y - 1.18, center.z + 0.30)
 		position.z += _sleeve_bend.limit_pistol_shoulder_shift(PISTOL_SHOULDER_SHIFT,
 			camera.global_basis.z, weapon.left_hand_grip.global_position, weapon.right_hand_grip.global_position)
+	# Let the wrists come back toward the shoulders instead of carrying the
+	# whole arm rig backward with them. The existing elbow poles guide the bend.
+	position.z -= 0.065 * pullback
 	_right_ik.target = weapon.right_hand_grip.global_transform.orthonormalized()
 	var reload_weight := weapon.get_reload_hand_weight()
 	_left_ik.target = weapon.left_hand_grip.global_transform.orthonormalized().interpolate_with(
@@ -155,10 +160,12 @@ func _set_grip(kind: PistolWeapon.Kind) -> void:
 func _add_mesh(source: MeshInstance3D, mesh: Mesh, skin: Skin, source_skeleton: Skeleton3D) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
 	part.name = source.name
+	part.layers = PlayerViewLayers.FIRST_PERSON
 	part.mesh = mesh
 	part.skin = skin
 	part.skeleton = NodePath("..")
 	part.transform = source_skeleton.global_transform.affine_inverse() * source.global_transform
+	_view_materials.bind(part)
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_skeleton.add_child(part)
 	return part

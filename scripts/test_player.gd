@@ -182,8 +182,10 @@ var _body_ar15: BoneAttachment3D
 var _body_ar15_aim: PistolBodyAim
 var pistol_drawn: bool = false
 var pistol_aim_offset := Vector2.ZERO
+var weapon_pullback := 0.0
 var equipped_weapon_kind: PistolWeapon.Kind = PistolWeapon.Kind.PISTOL
 var locomotion_animation: StringName = &"Idle_loop"
+var _locomotion_velocity := Vector2.ZERO
 var furniture_path := NodePath()
 var _furniture_ik_weight: float = 0.0
 var _health: float
@@ -287,6 +289,7 @@ func configure_network_owner(peer_id: int) -> void:
 	var multiplayer_api: MultiplayerAPI = get_multiplayer()
 	_is_local_player = multiplayer_api != null and owner_peer_id == multiplayer_api.get_unique_id()
 	camera.current = _is_local_player
+	camera.cull_mask &= ~PlayerViewLayers.EXTERNAL_BODY
 	if _is_local_player:
 		var game_settings := get_node_or_null("/root/GameSettings")
 		if game_settings != null:
@@ -379,6 +382,7 @@ func _update_pistol_presentation(delta: float) -> void:
 		pistol_drawn = drawn
 		if not drawn:
 			pistol_aim_offset = Vector2.ZERO
+			weapon_pullback = 0.0
 	var rifle := equipped_weapon_kind == PistolWeapon.Kind.AR15
 	if drawn and rifle and _smoke_state == SmokingVisual.HAND:
 		_start_taunt(_smoke_kind, SmokingVisual.MOUTH)
@@ -421,7 +425,7 @@ func _update_pistol_presentation(delta: float) -> void:
 		if _pistol_hands.visible != show_hands:
 			_pistol_hands.set_drawn(show_hands)
 		if show_hands:
-			_pistol_hands.follow(_pistol)
+			_pistol_hands.follow(_pistol, pistol_mount.get_pullback())
 	if _body_pistol_aim != null:
 		_body_pistol_aim.active = drawn and not rifle
 		_body_ar15_aim.active = drawn and rifle
@@ -429,6 +433,7 @@ func _update_pistol_presentation(delta: float) -> void:
 			var offset := pistol_mount.get_aim_offset() if show_hands else pistol_aim_offset
 			var body_aim := _body_ar15_aim if rifle else _body_pistol_aim
 			body_aim.aim_direction = pistol_mount.get_aim_direction(offset)
+			body_aim.pullback = pistol_mount.get_pullback() if show_hands else weapon_pullback
 
 
 func _setup_body_weapon_aim(attachment: BoneAttachment3D, node_name: StringName) -> PistolBodyAim:
@@ -443,11 +448,10 @@ func _setup_body_weapon_aim(attachment: BoneAttachment3D, node_name: StringName)
 func _update_body_pistol_shadows() -> void:
 	if _body_pistol == null:
 		return
-	var shadow_mode := GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if _is_local_player else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var body_layer := PlayerViewLayers.EXTERNAL_BODY if _is_local_player else 1
 	for attachment: BoneAttachment3D in [_body_pistol, _body_ar15]:
 		for part: GeometryInstance3D in attachment.find_children("*", "GeometryInstance3D", true, false):
-			if part.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-				part.cast_shadow = shadow_mode
+			part.layers = body_layer
 
 
 func _setup_pistol_hands() -> void:
@@ -791,11 +795,11 @@ func _set_bone_rotation(bone_idx: int, target_euler: Vector3, weight: float) -> 
 
 func _update_head_visibility() -> void:
 	const HEAD_MESH_NAMES: Array[StringName] = [&"CH_Head", &"CH_Eyes", &"CH_Hair", &"CH_Cap"]
-	var shadow_mode := GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if _is_local_player else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var body_layer := PlayerViewLayers.EXTERNAL_BODY if _is_local_player else 1
 	for mesh_name: StringName in HEAD_MESH_NAMES:
 		var node: Node = find_child(String(mesh_name), true, false)
 		if node is GeometryInstance3D:
-			(node as GeometryInstance3D).cast_shadow = shadow_mode
+			(node as GeometryInstance3D).layers = body_layer
 			(node as GeometryInstance3D).visible = true
 
 
@@ -923,6 +927,7 @@ func _physics_process(delta: float) -> void:
 		_update_interaction_prompt()
 	if _is_local_player and is_instance_valid(_pistol) and _is_pistol_drawn():
 		_pistol.motion.sample_movement(global_position, not multiplayer.is_server() or is_on_floor(), delta)
+		pistol_mount.sample_obstruction()
 
 
 func _collect_and_submit_input() -> void:
@@ -940,24 +945,25 @@ func _collect_and_submit_input() -> void:
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		movement = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var aim_offset := pistol_mount.get_aim_offset() if pistol_mount != null and _is_pistol_drawn() else Vector2.ZERO
+	var pullback := pistol_mount.get_pullback() if pistol_mount != null and _is_pistol_drawn() else 0.0
 	var crouching: bool = Input.is_action_pressed("crouch")
 	var interacting: bool = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed("interact")
 	var network_world: NetworkWorld = _network_world()
 	if network_world != null and _is_network_active():
 		network_world.submit_player_input(
 			movement, Input.is_action_pressed("sprint"), Input.is_action_pressed("jump"),
-			_look_yaw, _look_pitch, aim_offset, crouching, interacting
+			_look_yaw, _look_pitch, aim_offset, crouching, interacting, pullback
 		)
 	else:
 		set_server_input(
 			movement, Input.is_action_pressed("sprint"), Input.is_action_pressed("jump"),
-			_look_yaw, _look_pitch, aim_offset, crouching, interacting
+			_look_yaw, _look_pitch, aim_offset, crouching, interacting, pullback
 		)
 
 
 func set_server_input(
 	movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float,
-	aim_offset: Vector2 = Vector2.ZERO, crouching: bool = false, interacting: bool = false
+	aim_offset: Vector2 = Vector2.ZERO, crouching: bool = false, interacting: bool = false, pullback: float = 0.0
 ) -> void:
 	if not multiplayer.is_server():
 		return
@@ -970,6 +976,7 @@ func set_server_input(
 	rotation.y = yaw
 	_apply_camera_pose(pitch)
 	pistol_aim_offset = pistol_mount.clamp_aim_offset(aim_offset) if pistol_mount != null and _is_pistol_drawn() else Vector2.ZERO
+	weapon_pullback = clampf(pullback, 0.0, 1.0) if _is_pistol_drawn() and is_finite(pullback) else 0.0
 
 
 func _simulate_server_movement(delta: float) -> void:
@@ -996,7 +1003,11 @@ func _simulate_server_movement(delta: float) -> void:
 	if furniture != null:
 		velocity = furniture.limit_actor_motion(self, velocity, delta)
 	move_and_slide()
-	var is_moving: bool = Vector2(velocity.x, velocity.z).length() > 0.1
+	# Contact recovery can briefly change requested velocity while the player is blocked.
+	var travel := get_real_velocity()
+	_locomotion_velocity = _locomotion_velocity.lerp(Vector2(travel.x, travel.z), 1.0 - exp(-30.0 * delta))
+	var movement_threshold := 0.16 if locomotion_animation == &"Idle_loop" else 0.10
+	var is_moving := _locomotion_velocity.length_squared() > movement_threshold * movement_threshold
 	locomotion_animation = &"Run_loop" if is_sprinting and is_moving else (&"Walk_loop" if is_moving else &"Idle_loop")
 	if _is_local_player:
 		_update_interaction_prompt()
@@ -1536,7 +1547,9 @@ func restart_for_round(spawn: Transform3D) -> void:
 	_look_yaw = rotation.y
 	_look_pitch = camera.rotation.x
 	locomotion_animation = &"Idle_loop"
+	_locomotion_velocity = Vector2.ZERO
 	pistol_drawn = false
+	weapon_pullback = 0.0
 	pistol_aim_offset = Vector2.ZERO
 	if pistol_mount != null:
 		pistol_mount.restore_weapon_shadows()
@@ -1577,7 +1590,9 @@ func server_reset_to_spawn() -> void:
 		_damage_hitboxes.position = _standing_hitbox_position
 	camera.rotation = _spawn_camera_rotation
 	locomotion_animation = &"Idle_loop"
+	_locomotion_velocity = Vector2.ZERO
 	pistol_aim_offset = Vector2.ZERO
+	weapon_pullback = 0.0
 	if _pistol != null:
 		pistol_mount.reset_aim()
 	velocity = Vector3.ZERO

@@ -1,0 +1,36 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/auirel_mirror.gd" id="1_mirror"]
+
+[sub_resource type="ViewportTexture" id="ReflectionTexture"]
+resource_local_to_scene = true
+viewport_path = NodePath("Reflection")
+
+[sub_resource type="StandardMaterial3D" id="SilveredGlass"]
+resource_local_to_scene = true
+shading_mode = 0
+albedo_texture = SubResource("ReflectionTexture")
+uv1_scale = Vector3(-1, 1, 1)
+uv1_offset = Vector3(1, 0, 0)
+texture_repeat = false
+
+[sub_resource type="QuadMesh" id="Glass"]
+size = Vector2(3.54, 0.93)
+
+[node name="RestroomMirror" type="MeshInstance3D"]
+layers = 4
+cast_shadow = 0
+mesh = SubResource("Glass")
+material_override = SubResource("SilveredGlass")
+process_priority = 110
+script = ExtResource("1_mirror")
+
+[node name="Reflection" type="SubViewport" parent="."]
+gui_disable_input = true
+size = Vector2i(944, 248)
+positional_shadow_atlas_size = 1024
+render_target_update_mode = 0
+
+[node name="Camera3D" type="Camera3D" parent="Reflection"]
+current = true
+cull_mask = 786427

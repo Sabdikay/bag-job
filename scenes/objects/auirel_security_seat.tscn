@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/office_chair.glb" id="1_chair"]
+[ext_resource type="PackedScene" path="res://scenes/characters/security_guard.tscn" id="2_guard"]
+[ext_resource type="AnimationLibrary" path="res://assets/characters/security_guard/monitor_seat.tres" id="3_pose"]
+
+[sub_resource type="BoxShape3D" id="SeatShape"]
+size = Vector3(0.59, 0.48, 0.54)
+
+[sub_resource type="CapsuleShape3D" id="SeatedBody"]
+radius = 0.25
+height = 1.03
+
+[node name="MonitorSeat" type="StaticBody3D"]
+
+[node name="Chair" parent="." instance=ExtResource("1_chair")]
+scale = Vector3(1, 0.92, 1)
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.24, 0)
+shape = SubResource("SeatShape")
+
+[node name="Guard" parent="." instance=ExtResource("2_guard")]
+animation_name = &"seat/Seated"
+patrol_enabled = false
+
+[node name="AnimationPlayer" parent="Guard/SecurityGuardModel" index="1"]
+libraries/seat = ExtResource("3_pose")
+
+[node name="Shape" parent="Guard/CollisionBody" index="0"]
+position = Vector3(0, 0.805, 0.015)
+shape = SubResource("SeatedBody")
+
+[editable path="Guard"]
+[editable path="Guard/SecurityGuardModel"]

@@ -5,12 +5,19 @@ extends SkeletonModifier3D
 const MIN_PITCH := deg_to_rad(-52.0)
 const MAX_PITCH := deg_to_rad(65.0)
 const MAX_YAW := deg_to_rad(24.0)
+# CoolGuy faces +Z. The trigger hand sits just in front of the sternum,
+# with the fore-end crossing the chest toward the support hand.
+const CHEST_GRIP := Vector3(-0.085, -0.005, 0.165)
+const CHEST_BORE := Vector3(0.95, -0.11, 0.29)
 
 var aim_direction := Vector3.FORWARD
+var pullback := 0.0
 
 var _left_shoulder: int
 var _right_shoulder: int
 var _right_hand: int
+var _left_hand: int
+var _chest: int
 var _weapon_in_hand: Transform3D
 
 
@@ -19,6 +26,8 @@ func setup(attachment: BoneAttachment3D) -> void:
 	_left_shoulder = skeleton.find_bone(&"LeftShoulder")
 	_right_shoulder = skeleton.find_bone(&"RightShoulder")
 	_right_hand = skeleton.find_bone(attachment.bone_name)
+	_left_hand = skeleton.find_bone(&"LeftHand")
+	_chest = skeleton.find_bone(&"Chest")
 	_weapon_in_hand = (attachment.get_child(0) as Node3D).transform
 
 
@@ -29,11 +38,54 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var weapon := skeleton.get_bone_global_pose(_right_hand) * _weapon_in_hand
 	var target := (skeleton.global_basis.inverse() * aim_direction).normalized()
 	var turn := Basis(Quaternion(-weapon.basis.z.normalized(), _limit_direction(target)))
+	turn = turn.slerp(Basis.IDENTITY, pullback)
 	# A shared pivot preserves the relative transform of both hands and the pistol.
 	var pivot := (left.origin + right.origin) * 0.5
 	var shoulder_turn := Transform3D(turn, pivot - turn * pivot)
 	skeleton.set_bone_global_pose(_left_shoulder, shoulder_turn * left)
 	skeleton.set_bone_global_pose(_right_shoulder, shoulder_turn * right)
+	if pullback <= 0.0001:
+		return
+
+	var trigger := skeleton.get_bone_global_pose(_right_hand)
+	var support := skeleton.get_bone_global_pose(_left_hand)
+	var bore := -(trigger.basis * _weapon_in_hand.basis).z.normalized()
+	var fold := Basis(Quaternion.IDENTITY.slerp(Quaternion(bore, CHEST_BORE.normalized()), pullback))
+	var chest_target := skeleton.get_bone_global_pose(_chest).origin + CHEST_GRIP
+	var grip := trigger.origin.lerp(chest_target, pullback)
+	var grip_motion := Transform3D(fold, grip - fold * trigger.origin)
+	_fold_arm(skeleton, _right_hand, grip_motion * trigger, -1.0)
+	_fold_arm(skeleton, _left_hand, grip_motion * support, 1.0)
+
+
+func _fold_arm(skeleton: Skeleton3D, hand_idx: int, goal: Transform3D, side: float) -> void:
+	var lower_idx := skeleton.get_bone_parent(hand_idx)
+	var upper_idx := skeleton.get_bone_parent(lower_idx)
+	var upper := skeleton.get_bone_global_pose(upper_idx)
+	var lower := skeleton.get_bone_global_pose(lower_idx)
+	var hand := skeleton.get_bone_global_pose(hand_idx)
+	var upper_link := lower.origin - upper.origin
+	var forearm := hand.origin - lower.origin
+	var a := upper_link.length()
+	var b := forearm.length()
+	var reach := goal.origin - upper.origin
+	var axis := reach.normalized()
+	var distance := clampf(reach.length(), absf(a - b) + 0.001, a + b - 0.001)
+	var along := (a * a - b * b + distance * distance) / (2.0 * distance)
+	# Keep the elbow on the authored side while folding it down beside the ribs.
+	var ribs := Vector3(side * 0.18, -1.0, -0.12).slide(axis).normalized()
+	var bend := upper_link.slide(axis).normalized().lerp(ribs, pullback).normalized()
+	var elbow := upper.origin + along * axis + sqrt(maxf(0.0, a * a - along * along)) * bend
+	upper.basis = Basis(Quaternion(upper_link.normalized(), (elbow - upper.origin).normalized())) * upper.basis
+	skeleton.set_bone_global_pose(upper_idx, upper)
+	lower = skeleton.get_bone_global_pose(lower_idx)
+	hand = skeleton.get_bone_global_pose(hand_idx)
+	var wrist := upper.origin + axis * distance
+	lower.basis = Basis(Quaternion((hand.origin - lower.origin).normalized(), (wrist - lower.origin).normalized())) * lower.basis
+	skeleton.set_bone_global_pose(lower_idx, lower)
+	hand = skeleton.get_bone_global_pose(hand_idx)
+	hand.basis = goal.basis
+	skeleton.set_bone_global_pose(hand_idx, hand)
 
 
 func _limit_direction(target: Vector3) -> Vector3:

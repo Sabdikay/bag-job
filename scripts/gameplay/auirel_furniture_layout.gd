@@ -18,7 +18,7 @@ const DECK_HEIGHTS := {
 func _ready() -> void:
 	if not playable:
 		return
-	for group: Node3D in [$Showroom, $Office]:
+	for group: Node3D in [$Showroom, $Office, $ManagerOffice]:
 		for model: Node3D in group.get_children():
 			var asset := model.scene_file_path.get_file().get_basename()
 			if asset not in ["auirel_office_safe", "wall_clock", "wall_board"]:
@@ -28,14 +28,15 @@ func _ready() -> void:
 func _make_movable(group: Node3D, model: Node3D, asset: String) -> void:
 	var mesh := model.get_child(0) as MeshInstance3D
 	assert(mesh != null, "Auirel furniture GLBs must contain a local mesh.")
-	var bounds := mesh.transform * mesh.get_aabb()
+	var visual_transform := Transform3D(Basis.from_scale(model.scale), Vector3.ZERO)
+	var bounds := visual_transform * mesh.transform * mesh.get_aabb()
 	var case_body: AuirelDisplayCase
 	var body: AuirelMovableFurniture
 	var glass_bounds := AABB()
 	if DECK_HEIGHTS.has(asset):
 		case_body = AuirelDisplayCase.new()
 		body = case_body
-		var deck: float = DECK_HEIGHTS[asset] + 0.02
+		var deck: float = (DECK_HEIGHTS[asset] + 0.02) * model.scale.y
 		glass_bounds = bounds
 		glass_bounds.position.y = deck
 		glass_bounds.size.y = bounds.end.y - deck
@@ -44,7 +45,8 @@ func _make_movable(group: Node3D, model: Node3D, asset: String) -> void:
 		body = AuirelMovableFurniture.new()
 	var label := "display case" if case_body != null else asset.replace("_", " ")
 	body.name = model.name
-	body.transform = model.transform
+	body.position = model.position
+	body.rotation = model.rotation
 	body.configure(label, bounds)
 	if case_body != null:
 		case_body.configure_weight(glass_bounds.size)
@@ -52,7 +54,7 @@ func _make_movable(group: Node3D, model: Node3D, asset: String) -> void:
 	group.add_child(body)
 	model.reparent(body, false)
 	model.name = "Model"
-	model.transform = Transform3D.IDENTITY
+	model.transform = visual_transform
 	if case_body != null:
 		case_body.configure_display(model, glass_bounds)
 		case_body.jewelry_collection_requested.connect(jewelry_collection_requested.emit)

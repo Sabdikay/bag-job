@@ -11,7 +11,7 @@ var open_fraction: float
 var target_open: bool
 
 @onready var _left: AnimatableBody3D = $LeftHinge
-@onready var _right: AnimatableBody3D = $RightHinge
+@onready var _right := get_node_or_null("RightHinge") as AnimatableBody3D
 
 var _applied_fraction: float
 var _swing_query := PhysicsShapeQueryParameters3D.new()
@@ -20,8 +20,12 @@ var _swing_query := PhysicsShapeQueryParameters3D.new()
 func _ready() -> void:
 	target_open = starts_open
 	open_fraction = 1.0 if starts_open else 0.0
-	_swing_query.exclude = [_left.get_rid(), _right.get_rid()]
-	_swing_query.collision_mask = _left.collision_mask | _right.collision_mask | CarryableLoot.PHYSICS_LAYER
+	var excluded: Array[RID] = [_left.get_rid()]
+	_swing_query.collision_mask = _left.collision_mask | CarryableLoot.PHYSICS_LAYER
+	if _right != null:
+		excluded.append(_right.get_rid())
+		_swing_query.collision_mask |= _right.collision_mask
+	_swing_query.exclude = excluded
 	_apply_pose()
 
 
@@ -31,7 +35,7 @@ func _physics_process(delta: float) -> void:
 		var next_fraction := move_toward(open_fraction, goal, delta / SWING_DURATION)
 		var space := get_world_3d().direct_space_state
 		var angle := next_fraction * deg_to_rad(open_angle_degrees)
-		if _can_swing(space, _left, angle) and _can_swing(space, _right, -angle):
+		if _can_swing(space, _left, angle) and (_right == null or _can_swing(space, _right, -angle)):
 			open_fraction = next_fraction
 	if _applied_fraction != open_fraction:
 		_apply_pose()
@@ -49,6 +53,8 @@ func request_toggle(actor: CharacterBody3D) -> bool:
 
 
 func get_prompt() -> String:
+	if _right == null:
+		return "E — Close door" if target_open else "E — Open door"
 	return "E — Close doors" if target_open else "E — Open doors"
 
 
@@ -74,5 +80,6 @@ func _can_swing(space: PhysicsDirectSpaceState3D, hinge: AnimatableBody3D, angle
 
 func _apply_pose() -> void:
 	_left.rotation.y = open_fraction * deg_to_rad(open_angle_degrees)
-	_right.rotation.y = -_left.rotation.y
+	if _right != null:
+		_right.rotation.y = -_left.rotation.y
 	_applied_fraction = open_fraction

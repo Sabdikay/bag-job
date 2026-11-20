@@ -15,6 +15,7 @@ func _run() -> void:
 		return
 	var world: NetworkWorld = scene.instantiate() as NetworkWorld
 	root.add_child(world)
+	current_scene = world
 	await process_frame
 	_check(NetworkWorld.MAX_PLAYERS == 4, "Session capacity is four peers")
 	_check(world.player_scene != null, "Remote player scene is configured")
@@ -34,6 +35,7 @@ func _run() -> void:
 		"Cash packing progress and completion are replicated")
 	_check(world.has_node("Props/CashPacking/Duffel/NetworkState"), "Packed duffel transform is replicated")
 	var pocket_sync := world.get_node("TestPlayer/NetworkTransform") as MultiplayerSynchronizer
+	_check(pocket_sync.replication_config.has_property(NodePath(".:weapon_pullback")), "Observers receive the weapon pullback weight")
 	_check(pocket_sync.replication_config.has_property(NodePath(".:pocket_cash")), "Pocket total is host-replicated")
 	var note_sync := world.get_node("Props/MoneyDisplay/BanknoteSingle/NetworkState") as MultiplayerSynchronizer
 	_check(note_sync.replication_config.has_property(NodePath(".:collector_peer_id")), "Loose-cash collection state is host-replicated")

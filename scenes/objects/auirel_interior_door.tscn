@@ -1,0 +1,105 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/auirel_interior_door.gd" id="1_door"]
+[ext_resource type="Script" path="res://scripts/gameplay/auirel_rear_door_leaf.gd" id="2_leaf"]
+[ext_resource type="PackedScene" path="res://scenes/objects/auirel_front_door_hinge.tscn" id="3_hardware"]
+
+[sub_resource type="StandardMaterial3D" id="Petrol"]
+albedo_color = Color(0.058, 0.145, 0.15, 1)
+roughness = 0.52
+
+[sub_resource type="StandardMaterial3D" id="Enamel"]
+albedo_color = Color(0.095, 0.225, 0.22, 1)
+roughness = 0.47
+
+[sub_resource type="StandardMaterial3D" id="Brass"]
+albedo_color = Color(0.68, 0.47, 0.24, 1)
+metallic = 0.65
+roughness = 0.39
+
+[sub_resource type="BoxMesh" id="Panel"]
+material = SubResource("Petrol")
+size = Vector3(1, 1, 0.09)
+
+[sub_resource type="BoxMesh" id="Inset"]
+material = SubResource("Enamel")
+size = Vector3(0.86, 0.76, 0.101)
+
+[sub_resource type="BoxMesh" id="Kickplate"]
+material = SubResource("Brass")
+size = Vector3(0.9, 0.072, 0.10)
+
+[sub_resource type="BoxMesh" id="Latch"]
+material = SubResource("Brass")
+size = Vector3(0.045, 0.088, 0.114)
+
+[sub_resource type="BoxMesh" id="Lever"]
+material = SubResource("Brass")
+size = Vector3(0.072, 0.012, 0.045)
+
+[sub_resource type="BoxMesh" id="HingePlate"]
+material = SubResource("Brass")
+size = Vector3(0.099, 0.092, 0.016)
+
+[sub_resource type="BoxShape3D" id="LeafShape"]
+resource_local_to_scene = true
+size = Vector3(1.662, 2.45, 0.10)
+
+[node name="InteriorDoor" type="Node3D"]
+script = ExtResource("1_door")
+starts_open = false
+open_angle_degrees = 90.0
+
+[node name="LeftHinge" type="AnimatableBody3D" parent="."]
+position = Vector3(-0.859, 0, 0)
+sync_to_physics = false
+script = ExtResource("2_leaf")
+
+[node name="Collision" type="CollisionShape3D" parent="LeftHinge"]
+position = Vector3(0.859, 1.27, 0)
+shape = SubResource("LeafShape")
+
+[node name="Panel" type="MeshInstance3D" parent="LeftHinge"]
+position = Vector3(0.859, 1.27, 0)
+scale = Vector3(1.69, 2.45, 1)
+mesh = SubResource("Panel")
+
+[node name="Inset" type="MeshInstance3D" parent="LeftHinge/Panel"]
+position = Vector3(0, 0.04, 0)
+mesh = SubResource("Inset")
+
+[node name="Kickplate" type="MeshInstance3D" parent="LeftHinge/Panel"]
+position = Vector3(0, -0.446, 0)
+mesh = SubResource("Kickplate")
+
+[node name="Latch" type="MeshInstance3D" parent="LeftHinge/Panel"]
+position = Vector3(0.427, -0.061, 0)
+mesh = SubResource("Latch")
+
+[node name="AisleLever" type="MeshInstance3D" parent="LeftHinge/Panel"]
+position = Vector3(0.403, -0.047, 0.071)
+mesh = SubResource("Lever")
+
+[node name="RoomLever" type="MeshInstance3D" parent="LeftHinge/Panel"]
+position = Vector3(0.403, -0.047, -0.071)
+mesh = SubResource("Lever")
+
+[node name="LowerHingeHardware" type="Node3D" parent="LeftHinge"]
+position = Vector3(0, 0.486, 0)
+
+[node name="Barrel" parent="LeftHinge/LowerHingeHardware" instance=ExtResource("3_hardware")]
+scale = Vector3(0.42, 0.52, 0.42)
+
+[node name="LeafPlate" type="MeshInstance3D" parent="LeftHinge/LowerHingeHardware"]
+position = Vector3(0.064, 0, 0.043)
+mesh = SubResource("HingePlate")
+
+[node name="UpperHingeHardware" type="Node3D" parent="LeftHinge"]
+position = Vector3(0, 2.054, 0)
+
+[node name="Barrel" parent="LeftHinge/UpperHingeHardware" instance=ExtResource("3_hardware")]
+scale = Vector3(0.42, 0.52, 0.42)
+
+[node name="LeafPlate" type="MeshInstance3D" parent="LeftHinge/UpperHingeHardware"]
+position = Vector3(0.064, 0, 0.043)
+mesh = SubResource("HingePlate")

@@ -79,10 +79,17 @@ Furniture uses the existing physical carry slot with an upright
 floor-level hold point. The greybox remains the default scene and the current
 Steam lobby stays in Test Room.
 
-Auirel's architecture and world collision use the enlarged 99.6 × 60 m
-footprint. The shop footprint is 21.6 × 14.4 m. Furniture and player physics
-keep their original dimensions, with furniture placed against the updated
-walls and doorways as needed.
+Auirel's district is 149.4 × 90 m, with a 32.4 × 21.6 m shop. The front
+entrance opens into the showroom. Aim at a door and press E to open or close
+the staff corridor, office, manager's office, security room, restrooms, or
+individual restroom stalls. The manager's safe is reached through the office.
+A seated guard watches two live monitors showing the showroom and rear corridor.
+The mirror above the restroom sinks reflects the room and the player's animated
+body from the viewing position. Both CCTV and the mirror exclude first-person
+hands and equipment. The central showroom islands open toward each other, with
+ring cases along the front and rear and necklace cases joining the outer ends.
+The occupied chair is fixed at the workstation. Intact storefront and display
+glass blocks player movement until it breaks.
 
 ## Physical valuables
 

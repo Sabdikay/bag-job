@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="HousingMaterial"]
+albedo_color = Color(0.026, 0.032, 0.038, 1)
+roughness = 0.68
+
+[sub_resource type="StandardMaterial3D" id="StandMaterial"]
+albedo_color = Color(0.042, 0.065, 0.075, 1)
+metallic = 0.25
+roughness = 0.54
+
+[sub_resource type="BoxMesh" id="HousingMesh"]
+material = SubResource("HousingMaterial")
+size = Vector3(1.76, 1.04, 0.16)
+
+[sub_resource type="BoxMesh" id="BackMesh"]
+material = SubResource("HousingMaterial")
+size = Vector3(1.61, 0.89, 0.072)
+
+[sub_resource type="BoxMesh" id="PostMesh"]
+material = SubResource("StandMaterial")
+size = Vector3(0.16, 0.52, 0.115)
+
+[sub_resource type="BoxMesh" id="FootMesh"]
+material = SubResource("StandMaterial")
+size = Vector3(0.43, 0.034, 0.32)
+
+[sub_resource type="BoxShape3D" id="ScreenCollision"]
+size = Vector3(1.76, 1.04, 0.176)
+
+[node name="CctvMonitor" type="StaticBody3D"]
+
+[node name="ScreenCollision" type="CollisionShape3D" parent="."]
+shape = SubResource("ScreenCollision")
+
+[node name="Housing" type="MeshInstance3D" parent="."]
+mesh = SubResource("HousingMesh")
+
+[node name="Back" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, -0.092)
+mesh = SubResource("BackMesh")
+
+[node name="Post" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.69, -0.025)
+mesh = SubResource("PostMesh")
+
+[node name="Foot" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.948, 0)
+mesh = SubResource("FootMesh")

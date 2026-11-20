@@ -49,12 +49,16 @@ func configure_display(model: Node3D, glass_bounds: AABB) -> void:
 		return mat is BaseMaterial3D and mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED)
 	assert(_glazing != null, "Auirel case GLB must contain transparent glass.")
 	_glazing.name = "Glazing"
+	_glazing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for surface: int in _glazing.mesh.get_surface_count():
 		var material := _glazing.mesh.surface_get_material(surface).duplicate() as BaseMaterial3D
 		var tint := material.albedo_color
-		tint.a = 0.19
+		tint.a = 0.10
 		material.albedo_color = tint
+		material.cull_mode = BaseMaterial3D.CULL_BACK
+		material.metallic_specular = 0.24
 		_glazing.set_surface_override_material(surface, material)
+	_add_display_light(glass_bounds)
 	_glass_collision = _make_box(glass_bounds, "GlassCollision")
 	add_child(_glass_collision)
 	_glass_target = AuirelGlassTarget.new()
@@ -66,6 +70,24 @@ func configure_display(model: Node3D, glass_bounds: AABB) -> void:
 	# Put the ray target just outside the solid glass envelope.
 	_glass_target.add_child(_make_box(glass_bounds.grow(0.018), "RayTarget"))
 	add_child(_glass_target)
+
+
+func _add_display_light(glass_bounds: AABB) -> void:
+	# The opal strips are part of the model. The actual light stays with the case
+	# when it moves and lights the tray from above, at the height of the strips.
+	var size := glass_bounds.size
+	var light := AreaLight3D.new()
+	light.name = "DisplayLight"
+	light.position = glass_bounds.get_center() + Vector3(0, size.y * 0.5 - 0.028, size.z * 0.09)
+	light.rotation_degrees.x = -90.0
+	light.area_size = Vector2(size.x * 0.78, size.z * 0.63)
+	light.area_range = 0.76
+	light.area_attenuation = 0.72
+	light.area_normalize_energy = false
+	light.light_color = Color(1.0, 0.94, 0.83)
+	light.light_energy = 1.45
+	light.light_specular = 0.55
+	add_child(light)
 
 
 func break_from_hit(shape_index: int) -> bool:
