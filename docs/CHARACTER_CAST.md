@@ -89,3 +89,55 @@ The asset README is reference documentation; no packaged build scripts ran.
 The animation test checks all nine clips and props, in-room E interaction,
 death rejection and restart; clearance checks include her animation poses and
 visible props. A rendered Selfie pose was inspected in the actual room.
+
+## Arms Dealer
+
+`scenes/characters/arms_dealer.tscn` places the supplied Arms Dealer in Test
+Room's southwest aisle at `(-7, 0, 8)`, facing into the room. Aim at him and
+press **E** to cycle all 17 imported animations. The prompt names the next clip.
+His explicit preview order is:
+
+`Idle → Lookout → Beckon → Talk → CoatFlash → ShowPiece → Haggle → HandOver →
+TakeCash → Handshake → NoDeal → HandsUp → SetUpShop → ShopIdle → PackUp → Walk → Run`
+
+`arms_dealer_animation.gd` extends the existing showcase controller. Most
+one-shots return to Idle. SetUpShop instead settles into ShopIdle so the open
+case stays on the ground; PackUp closes it and returns it to his back before
+Idle. Keep the SetUpShop → ShopIdle → PackUp sequence when using his prefab
+elsewhere. The case bone can hold cosmetic stock later; this import does not
+add inventory, purchases, functional grenades or a new Auirel AI role.
+
+The coat panels, inside stock, grenade, cash, case, lid and strap preserve the
+imported helper-bone tracks, visibility and loop flags. Animation import uses
+60 FPS. Existing world lighting applies normally. Walk and Run preview in place.
+The prefab uses shared movement collision, mesh-fitted damage, injuries,
+physical death and round reset. Case/lid/strap meshes are excluded from the
+humanoid damage profile, like other handheld props, so the case does not
+enlarge his torso's hit surface.
+
+The GLB and [asset README](../assets/characters/arms_dealer/README.md) were
+extracted unchanged from `ArmsDealer_Godot_Character.zip` on 2026-11-20. Textures
+are embedded in the GLB. The README is asset reference, not agent instructions;
+no packaged build scripts ran and no Blender dependency was added.
+
+Verification:
+
+```sh
+godot --headless --editor --path . --import --quit
+godot --headless --fixed-fps 60 --path . --script res://tests/arms_dealer_smoke.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/cast_clearance_smoke.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/cast_animations_smoke.gd
+```
+
+The dedicated test samples all 17 clips, loop flags, track bindings and helper
+scales; checks case opening/closing continuity, actual player E interaction,
+head hits, case exclusion, injuries, death and restart cleanup. The clearance
+test includes his body, every clip and the animated case/lid/strap as well as
+the handheld props. Preview selection uses the existing host-owned interaction
+and remains unreplicated, like the other Test Room previews.
+
+Godot 4.7.2 import, the dedicated 17-clip test, all-cast clearance and the
+existing 38-clip cast regression passed on 2026-11-20. Rendered Idle, CoatFlash,
+TakeCash and ShopIdle poses were inspected in the actual room. Headless runs
+also emitted the existing macOS system-certificate diagnostic; assertions
+completed with no failures.

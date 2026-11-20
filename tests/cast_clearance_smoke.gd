@@ -27,7 +27,7 @@ func _run() -> void:
 			floor_only = floor_only and bounds.end.y <= 0.06
 		if floor_only:
 			floor_rids.append((body as StaticBody3D).get_rid())
-	for actor_name: String in ["JewelrySalesman", "MafiaBoss", "RegularCitizen", "StreetDealer", "RegularCitizen2", "Bouncer", "SecurityGuard", "SalesAssistant"]:
+	for actor_name: String in ["JewelrySalesman", "MafiaBoss", "RegularCitizen", "StreetDealer", "RegularCitizen2", "Bouncer", "SecurityGuard", "SalesAssistant", "ArmsDealer"]:
 		var actor := room.get_node(actor_name) as Node3D
 		var excluded: Array[RID] = floor_rids.duplicate()
 		excluded.append(actor.get_node("CollisionBody").get_rid())
@@ -37,7 +37,7 @@ func _run() -> void:
 		_check_shape(room, body_shape.shape, body_shape.global_transform, excluded, actor_name + " standing body")
 		var props: Dictionary = {}
 		for mesh: MeshInstance3D in actor.find_children("*", "MeshInstance3D", true, false):
-			if not String(mesh.name).begins_with("CH_Prop") and mesh.name != &"CH_RingBox":
+			if not String(mesh.name).begins_with("CH_Prop") and mesh.name not in [&"CH_RingBox", &"CH_GuitarCase", &"CH_CaseLid", &"CH_CaseStrap"]:
 				continue
 			var binds: Array[int] = []
 			for surface: int in mesh.mesh.get_surface_count():

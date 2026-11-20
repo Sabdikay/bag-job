@@ -35,6 +35,8 @@
 
 [ext_resource type="PackedScene" path="res://scenes/characters/regular_citizen_2.tscn" id="cast_citizen2"]
 
+[ext_resource type="PackedScene" path="res://scenes/characters/arms_dealer.tscn" id="cast_arms_dealer"]
+
 [sub_resource type="BoxMesh" id="GuardDoorMesh"]
 size = Vector3(0.4, 3.6, 5.9)
 
@@ -904,6 +906,10 @@ rotation = Vector3(0, 1.5707963, 0)
 
 [node name="RegularCitizen2" parent="." instance=ExtResource("cast_citizen2")]
 position = Vector3(-6.5, 0, -8.7)
+
+[node name="ArmsDealer" parent="." instance=ExtResource("cast_arms_dealer")]
+position = Vector3(-7, 0, 8)
+rotation = Vector3(0, 1.5707963, 0)
 
 [node name="OverviewCamera" type="Camera3D" parent="." unique_id=1603000625]
 transform = Transform3D(0.73981565, -0.42305797, 0.5231584, 0, 0.7775727, 0.628793, -0.6728096, -0.46519092, 0.57526046, 20, 25, 22)

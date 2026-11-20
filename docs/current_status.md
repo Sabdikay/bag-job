@@ -1,6 +1,6 @@
 # Current project status
 
-Last verified: 2026-11-18
+Last verified: 2026-11-20
 Verified baseline commit: `b9fef56`
 Active milestone: **M1 — Offline core loop**  
 Active execution plan: [`sprints/week-2.md`](sprints/week-2.md)
@@ -10,6 +10,13 @@ agents. It describes what is present in the repository, not what a planning
 document assumes is present.
 
 ## Working now
+
+- Arms Dealer is in Test Room's southwest aisle at `(-7, 0, 8)` with all
+  17 imported animations selectable through E in a deliberate preview order.
+  SetUpShop settles into ShopIdle with the case open; PackUp restores Idle.
+  His coat stock, grenade, cash, guitar case and textures retain their authored
+  animation bindings. He shares fitted hit detection, injuries, ragdoll death
+  and whole-room restart. See `CHARACTER_CAST.md` for controls and verification.
 
 - Auirel now includes all nine cast members with physical daily routines:
   a seated cash-counting boss and security in the safe office, bouncer close
