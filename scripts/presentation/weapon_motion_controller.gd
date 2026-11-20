@@ -96,15 +96,16 @@ func sample_movement(world_position: Vector3, grounded: bool, delta: float) -> v
 		_ground_speed = 0.0
 
 
-func add_recoil() -> void:
+func add_recoil(shot_strength: float = 1.0) -> void:
 	var side := _recoil_random.randf_range(-1.0, 1.0)
-	var impulse := recoil_strength * lerpf(hip_recoil_multiplier, 1.0, ads_weight)
+	var strength := recoil_strength * shot_strength
+	var impulse := strength * lerpf(hip_recoil_multiplier, 1.0, ads_weight)
 	var weapon_impulse := impulse / weapon_mass
 	_recoil.position.velocity += Vector3(0.0, recoil_lift_impulse, recoil_impulse) * weapon_impulse
 	var weapon_angles := Vector3(recoil_pitch_impulse, side * recoil_yaw_randomness, -side * recoil_roll_impulse)
 	_recoil.rotation.velocity += weapon_angles * (PI / 180.0) * weapon_impulse
 	var camera_angles := Vector3(camera_kick, side * camera_yaw_randomness, 0.0)
-	_camera_recoil.velocity += camera_angles * (PI / 180.0) * recoil_strength
+	_camera_recoil.velocity += camera_angles * (PI / 180.0) * strength
 
 
 func get_aim_recoil_basis() -> Basis:

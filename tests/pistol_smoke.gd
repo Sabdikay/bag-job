@@ -262,6 +262,10 @@ func _check_burst() -> void:
 	var weapon := stand.weapon
 	weapon.shot_audio.stream = null
 	weapon.cocking_audio.stream = null
+	var burst_audio := weapon.get_node("BurstShotAudio") as AudioStreamPlayer3D
+	_check(burst_audio.stream != null and burst_audio.stream.get_length() < CartoonPistol.BURST_SHOT_INTERVAL,
+		"The short burst report finishes before the next round")
+	burst_audio.stream = null
 	await physics_frame
 	stand.interact(player)
 	await process_frame
@@ -282,18 +286,20 @@ func _check_burst() -> void:
 	await physics_frame
 	await physics_frame
 	_check(weapon.pistol.ammo == 14 and burst_ticks.size() == 1, "The first burst round fires on the next physics tick")
-	await create_timer(0.14).timeout
-	var shot_gap := roundi(0.05 * Engine.physics_ticks_per_second)
+	await create_timer(0.28).timeout
+	var shot_gap := 0.12 * Engine.physics_ticks_per_second
 	_check(weapon.pistol.ammo == 12 and burst_ticks.size() == 3 and recoil_kicks.min() > 0.0
-		and burst_ticks[1] - burst_ticks[0] == shot_gap and burst_ticks[2] - burst_ticks[1] == shot_gap,
-		"One tap fires three rounds with recoil, spaced 50 ms apart")
+		and absf(burst_ticks[1] - burst_ticks[0] - shot_gap) <= 1.0
+		and absf(burst_ticks[2] - burst_ticks[1] - shot_gap) <= 1.0,
+		"One tap fires three rounds with recoil, spaced about 120 ms apart")
 	var marks: Array[Vector3] = []
 	for mark: MeshInstance3D in weapon._impact_pool:
 		if mark.visible:
 			marks.append(mark.global_position)
-	_check(marks.size() == 3 and marks[0].y + 0.03 < marks[1].y and marks[1].y + 0.03 < marks[2].y,
+	_check(marks.size() == 3 and marks[0].y + 0.10 < marks[1].y and marks[1].y + 0.10 < marks[2].y,
 		"The three burst rounds make distinct wall marks that climb with recoil")
 	_check(weapon._active_casings.size() == 3, "Three burst rounds eject three casings")
+	_check(weapon._tracer_index == 0, "Burst rounds use impact marks and muzzle flashes without glowing tracers")
 
 	var earliest_repeat := burst_ticks[0] + roundi(0.5 * Engine.physics_ticks_per_second) if not burst_ticks.is_empty() else 0
 	while burst_ticks.size() == 3 and Engine.get_physics_frames() < earliest_repeat + 4:
@@ -336,6 +342,8 @@ func _check_burst() -> void:
 	await create_timer(0.65).timeout
 	weapon.release_trigger()
 	_check(weapon.pistol.ammo == 3 and recoil_kicks.size() == 10, "Semi fires one round for a held trigger")
+	_check(recoil_kicks.size() == 10 and recoil_kicks[0] >= recoil_kicks.back() * 1.70,
+		"Burst mode kicks substantially harder than a semi shot")
 	arena.queue_free()
 	await process_frame
 

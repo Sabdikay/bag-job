@@ -45,20 +45,18 @@ a local host-authoritative raycast against the existing character damage
 hitboxes and displays the hit body part. Guest firing, ammo and damage
 replication are separate work.
 
-Audio uses the supplied clips in [assets/audio/pistol](../assets/audio/pistol):
-the shot plays on firing, reload starts with the cocking sound and follows with
-the loading sound, and switching fire modes plays the cocking sound.
+Audio uses the supplied clips in [assets/audio/pistol](../assets/audio/pistol).
+Reload starts with the cocking sound and follows with the loading sound.
+Switching fire modes plays the cocking sound. Burst uses a short edit of the
+supplied shot clip for each round, with space between the reports.
 One trigger pull fires a burst even if the player releases the button during
 it. The first round fires on the next physics tick, the next two are spaced
-50 ms apart, and the next burst can start 500 ms after the first round. Each
-round applies recoil, raising the next impact. With fewer than three rounds
-in the magazine, the burst fires the remaining rounds. The timing comes from
-an archived [CS:GO game data export](https://gist.github.com/rmkane/5f0cf10606cf0099bde0).
-Each shot also shows a short visible tracer and leaves a dark impact mark on
-non-character collision surfaces. The pistol's slide animation cues one
-world-space casing, and the rifle ejects a casing on each shot. Impact marks
-are capped at 24 and casings are capped at 8 active objects and removed after
-12 seconds.
+about 120 ms apart, and the next burst can start 500 ms after the first round.
+Each burst round applies 1.75 times the semi shot's recoil impulse and raises
+the aim for the next shot. The burst fires up to the remaining magazine count.
+Burst displays a muzzle flash, casing, and impact for each round. Semi shots
+and the rifle also show a short tracer. Surface impact marks are capped at 24.
+Up to 8 active casings are kept, with a 12-second lifetime.
 
 Character targets have 100 health: torso and leg hits deal 20 damage, while a
 headshot deals 100 damage. A defeated character's hitboxes and movement
@@ -109,7 +107,7 @@ The `Recoil` node exposes these settings in the Inspector.
    rise and move toward you, the scenery should shift less, and the sight
    should settle back to center. Check that the casing clears to the right.
 3. With the pistol drawn, press **F** until the prompt shows **BURST**. Tap
-   **left click** and check for three closely spaced kicks and wall marks.
+   **left click** and check for three separate reports, kicks, and wall marks.
    Hold the button for the next burst and confirm it stops after three rounds.
    Compare aimed and hip fire.
 

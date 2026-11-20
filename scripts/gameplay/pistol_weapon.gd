@@ -24,6 +24,7 @@ class TravelState extends RefCounted:
 @onready var right_hand_grip: Marker3D = _grips.get_node("RightHandGrip") as Marker3D
 @onready var left_hand_grip: Marker3D = _grips.get_node("LeftHandGrip") as Marker3D
 @onready var shot_audio: AudioStreamPlayer3D = $ShotAudio
+@onready var _burst_shot_audio := get_node_or_null("BurstShotAudio") as AudioStreamPlayer3D
 @onready var cocking_audio: AudioStreamPlayer3D = $CockingAudio
 @onready var loading_audio: AudioStreamPlayer3D = $LoadingAudio
 
@@ -57,10 +58,11 @@ const IMPACT_MARK_POOL_SIZE := 24
 const BULLET_TRAVEL_TIME := 0.045
 const CASING_LIFETIME := 12.0
 const RIFLE_MUZZLE_TO_CHAMBER := 0.57
-const BURST_RECOIL_STEP := Vector2(-0.002, 0.015)
+const BURST_KICK_MULTIPLIER := 1.75
+const BURST_RECOIL_STEP := Vector2(-0.0035, 0.028)
 const BURST_RECOIL_LIMIT := BURST_RECOIL_STEP * CartoonPistol.BURST_ROUNDS
-const BURST_RECOIL_HOLD := 0.12
-const BURST_RECOIL_RECOVERY := 0.20
+const BURST_RECOIL_HOLD := 0.14
+const BURST_RECOIL_RECOVERY := 0.65
 
 
 func _ready() -> void:
@@ -110,6 +112,8 @@ func deactivate() -> void:
 	if pistol != null:
 		pistol.reset_state()
 	shot_audio.stop()
+	if _burst_shot_audio != null:
+		_burst_shot_audio.stop()
 	cocking_audio.stop()
 	loading_audio.stop()
 
@@ -213,21 +217,22 @@ func get_ballistic_transform(visible_muzzle: Transform3D) -> Transform3D:
 func _on_pistol_shot(visible_muzzle: Transform3D) -> void:
 	if not is_active():
 		return
-	_fire_from_view(visible_muzzle)
-	if pistol.anim.current_animation == &"ShootRapid":
-		# Each round kicks normally and leaves some aim climb for the next round.
+	var burst_round := pistol.anim.current_animation == &"ShootRapid"
+	_fire_from_view(visible_muzzle, burst_round)
+	if burst_round:
+		# Carry some of the kick into the aim for the next round.
 		motion.aim_recoil = (motion.aim_recoil + BURST_RECOIL_STEP).clamp(
 			Vector2(BURST_RECOIL_LIMIT.x, 0.0), Vector2(0.0, BURST_RECOIL_LIMIT.y))
 		_burst_recoil_hold = BURST_RECOIL_HOLD
 
 
-func _fire_from_view(visible_muzzle: Transform3D) -> void:
+func _fire_from_view(visible_muzzle: Transform3D, burst_round: bool = false) -> void:
 	var camera := _owner.get_node_or_null("Camera3D") as Camera3D
 	var eye := camera.global_position if camera != null else Vector3.INF
 	var aim := Vector3.ZERO
 	if camera != null and camera.is_ancestor_of(self):
 		aim = -(camera.global_basis * motion.get_aim_recoil_basis()).z.normalized()
-	_on_fired(get_ballistic_transform(visible_muzzle), visible_muzzle.origin, eye, aim)
+	_on_fired(get_ballistic_transform(visible_muzzle), visible_muzzle.origin, eye, aim, burst_round)
 
 
 func _get_bore_start(muzzle: Vector3, direction: Vector3, eye: Vector3) -> Vector3:
@@ -239,12 +244,13 @@ func _get_bore_start(muzzle: Vector3, direction: Vector3, eye: Vector3) -> Vecto
 
 func _on_fired(
 	muzzle_transform: Transform3D, visual_origin: Vector3 = Vector3.INF, eye: Vector3 = Vector3.INF,
-	view_aim: Vector3 = Vector3.ZERO
+	view_aim: Vector3 = Vector3.ZERO, burst_round: bool = false
 ) -> void:
 	if not is_active():
 		return
-	shot_audio.play()
-	motion.add_recoil()
+	var sound := _burst_shot_audio if burst_round and _burst_shot_audio != null else shot_audio
+	sound.play()
+	motion.add_recoil(BURST_KICK_MULTIPLIER if burst_round else 1.0)
 	var world := get_world_3d()
 	if world == null:
 		return
@@ -322,7 +328,7 @@ func _on_fired(
 		if not shattered:
 			_spawn_impact_mark(endpoint, world_hit["normal"] as Vector3, collider)
 
-	if (endpoint - muzzle).dot(direction) > 0.0:
+	if not burst_round and (endpoint - muzzle).dot(direction) > 0.0:
 		_spawn_bullet_tracer(visual_origin if visual_origin.is_finite() else muzzle, endpoint)
 
 

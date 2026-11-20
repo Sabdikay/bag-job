@@ -45,7 +45,7 @@ const SHOT_TIME := 3.0 / 60.0
 const EJECT_TIME := 6.0 / 60.0
 const BURST_FLASH_TIME := 2.0 / 60.0
 const BURST_ROUNDS := 3
-const BURST_SHOT_INTERVAL := 0.05
+const BURST_SHOT_INTERVAL := 0.12
 const BURST_CYCLE_TIME := 0.50
 const TIMING_EPSILON := 0.00001
 
