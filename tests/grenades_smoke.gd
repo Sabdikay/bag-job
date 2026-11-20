@@ -213,15 +213,22 @@ func _shop_and_glass() -> void:
 	await _frames(190)
 	_check(dealer.case_is_open() and dealer._case_stock.size() == 2 and dealer._case_stock[0].visible and dealer._case_stock[1].visible,
 		"Selecting a firearm opens the guitar case with both models inside")
-	shop._buy.pressed.emit()
-	await _frames(3)
+	await _start_firearm_handoff(shop, dealer, player, PistolWeapon.Kind.AR15)
+	await _aim_at(player, approach_point + Vector3.BACK * 3.5, dealer_chest)
+	_check(not dealer_body.shop_purchase_pending() and player.pocket_cash == 1000 and not player.owns_weapon(PistolWeapon.Kind.AR15)
+		and dealer._case_stock[1].visible and dealer._case_stock[1].get_parent() == dealer._case_mount,
+		"Leaving during a firearm handoff returns the display model to the case and preserves cash")
+	await _aim_at(player, approach_point, dealer_chest)
+	player._request_interaction()
+	(shop._list.get_child(ArmsDealerSales.Item.RIFLE) as Button).pressed.emit()
+	await _start_firearm_handoff(shop, dealer, player, PistolWeapon.Kind.AR15)
+	await _frames(55)
 	_check(player.pocket_cash == 0 and player._pistol is AR15Weapon and not dealer._case_stock[1].visible,
 		"Buying the AR-15 costs $1,000, equips it, and removes the display rifle")
 	player.pocket_cash = 500
 	(shop._list.get_child(ArmsDealerSales.Item.PISTOL) as Button).pressed.emit()
-	await process_frame
-	shop._buy.pressed.emit()
-	await _frames(3)
+	await _start_firearm_handoff(shop, dealer, player, PistolWeapon.Kind.PISTOL)
+	await _frames(55)
 	_check(player.pocket_cash == 0 and player.owns_weapon(PistolWeapon.Kind.PISTOL) and player.selected_weapon_slot == 2
 		and shop._buy.disabled and not dealer._case_stock[0].visible,
 		"Buying the pistol costs $500 and blocks duplicate purchases")
@@ -252,6 +259,32 @@ func _shop_and_glass() -> void:
 		var top := (showcase_glass.shape as BoxShape3D).size.y * 0.5
 		_burst(level, GrenadeModel.Kind.FRAG, showcase_glass.to_global(Vector3.UP * (top + 0.16)))
 		_check(display.broken and display.has_node("JewelryPickup"), "Frag breaks display glazing and exposes jewelry")
+
+
+func _start_firearm_handoff(shop: DealerShop, dealer: ArmsDealerAnimation, player: CharacterBody3D, kind: PistolWeapon.Kind) -> void:
+	for frame: int in 320:
+		if dealer.case_is_open():
+			break
+		await physics_frame
+	var gun := dealer._case_stock[kind]
+	var case_origin := dealer._case_mount.global_position
+	var stock_position := gun.global_position
+	var cash: int = player.pocket_cash
+	var pickup_distance := INF
+	shop._buy.pressed.emit()
+	shop._buy.pressed.emit()
+	for frame: int in 110:
+		await physics_frame
+		if pickup_distance == INF and gun.get_parent() == dealer._firearm_hand:
+			pickup_distance = gun.global_position.distance_to(stock_position)
+		if dealer.firearm_handoff_time() >= 1.4:
+			break
+	_check(pickup_distance < 0.04, "The dealer's hand meets the firearm in the case before lifting it")
+	_check(gun.visible and gun.get_parent() == dealer._firearm_hand and gun.global_position.y > stock_position.y + 0.5
+		and dealer._case_mount.global_position.distance_to(case_origin) < 0.025,
+		"The dealer lifts the selected firearm and presents it while the open case stays on the ground")
+	_check(player.pocket_cash == cash and not player.owns_weapon(kind) and shop._buy.disabled,
+		"The firearm sale remains pending until the dealer lets go")
 
 
 func _aim_at(player: CharacterBody3D, position: Vector3, target: Vector3) -> void:

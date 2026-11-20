@@ -1432,12 +1432,12 @@ func buy_weapon(kind: PistolWeapon.Kind, price: int) -> bool:
 	if not multiplayer.is_server() or _is_dead or owns_weapon(kind) or price <= 0 or pocket_cash < price or pistol_mount == null:
 		return false
 	var scene := VIEW_AR15 if kind == PistolWeapon.Kind.AR15 else VIEW_PISTOL
-	equip_pistol(scene.instantiate() as PistolWeapon)
+	equip_pistol(scene.instantiate() as PistolWeapon, true)
 	pocket_cash -= price
 	return true
 
 
-func equip_pistol(weapon: PistolWeapon) -> void:
+func equip_pistol(weapon: PistolWeapon, draw_animation: bool = false) -> void:
 	if not multiplayer.is_server() or _is_dead or not is_instance_valid(weapon):
 		return
 	if pistol_mount == null or _owned_weapons.has(weapon.kind):
@@ -1445,7 +1445,9 @@ func equip_pistol(weapon: PistolWeapon) -> void:
 	_owned_weapons[weapon.kind] = weapon
 	weapon_inventory_mask |= 1 << weapon.kind
 	weapon.hit_confirmed.connect(_on_pistol_hit)
-	_draw_weapon(weapon)
+	if draw_animation:
+		_weapon_raise = 0.0
+	_draw_weapon(weapon, null, draw_animation)
 	if weapon.kind == PistolWeapon.Kind.PISTOL:
 		pistol_equipped.emit()
 	show_interaction_message("%s equipped" % weapon.display_name)

@@ -164,5 +164,6 @@ func _refresh() -> void:
 		_buy.text = "Need $%d more" % shortfall
 	if _vendor is ArmsDealerSales:
 		_status.text = _vendor.shop_feedback
+		_buyer.set_dealer_shop_focus(_vendor.shop_focus(int(item.id)))
 	for row: Button in _list.get_children():
 		row.disabled = pending

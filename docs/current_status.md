@@ -20,7 +20,8 @@ document assumes is present.
 
 - Auirel starts with $1,000 in pocket cash and both dealers use E to open a
   purchase menu. The Arms Dealer shows and hands over $50 grenades and opens
-  his guitar case for a $500 pistol and $1,000 AR-15. Test Room offers repeatable
+  his guitar case for a $500 pistol and $1,000 AR-15. He lifts each purchased
+  firearm from the case and hands it to the player. Test Room offers repeatable
   free grenade stock. Frags deal damage out to 7 m based on distance and
   cover, smoke obscures player and NPC sight, and flashes temporarily blind
   players and NPCs based on distance and facing. Frags and flashes can shatter

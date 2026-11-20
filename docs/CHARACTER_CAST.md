@@ -107,8 +107,11 @@ Idle. Keep the SetUpShop → ShopIdle → PackUp sequence when using his prefab
 elsewhere. In Auirel, E opens the Arms Dealer's menu. Grenade browsing uses
 CoatFlash and ShowPiece, with the selected prop attached to the grenade bone.
 The sale completes when HandOver releases the prop. Selecting a firearm opens
-the case through SetUpShop and ShopIdle. The pistol and AR-15 models follow
-the GuitarCase bone, and PackUp returns the case to his back. See [Grenades](GRENADES.md).
+the case through SetUpShop and ShopIdle. Both display models sit within the
+case lining. On purchase, the dealer crouches, lifts the selected model and
+hands it forward while the case stays open. The sale charges and equips the
+weapon at release. An interrupted handoff returns the model to the case.
+PackUp returns the case to his back. See [Grenades](GRENADES.md).
 
 The coat panels, inside stock, grenade, cash, case, lid and strap preserve the
 imported helper-bone tracks, visibility and loop flags. Animation import uses

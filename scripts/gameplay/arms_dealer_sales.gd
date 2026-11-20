@@ -59,7 +59,8 @@ func close_shop_preview() -> void:
 
 func shop_focus(item: int) -> Vector3:
 	if item >= Item.PISTOL:
-		return global_position + global_basis.z * 0.68 + Vector3.UP * 0.20
+		var case_point := global_position + global_basis.z * 0.68 + Vector3.UP * 0.20
+		return _dealer.firearm_handoff_focus(case_point)
 	return global_position + Vector3.UP * 1.15
 
 
@@ -103,18 +104,15 @@ func buy_shop_item(actor: CharacterBody3D, item: int) -> String:
 
 func _physics_process(_delta: float) -> void:
 	if not can_shop(_buyer):
-		_dealer.cancel_grenade_handoff()
+		if _pending_item >= Item.PISTOL:
+			_dealer.cancel_firearm_handoff()
+		else:
+			_dealer.cancel_grenade_handoff()
 		_finish_sale("Sale cancelled")
 		return
 	var offer := OFFERS[_pending_item]
 	if _pending_item >= Item.PISTOL:
-		if _dealer.case_is_open():
-			var kind := _weapon_kind(_pending_item)
-			if _buyer.buy_weapon(kind, int(offer.price)):
-				_dealer.set_case_stock(kind, false)
-				_finish_sale("%s equipped" % offer.name)
-			else:
-				_finish_sale("Sale unavailable")
+		_advance_firearm_sale(offer)
 		return
 	if _handoff_started:
 		var time := _dealer.grenade_handoff_time()
@@ -129,6 +127,26 @@ func _physics_process(_delta: float) -> void:
 			shop_feedback = "Handing over %s…" % offer.name
 		else:
 			_finish_sale("Sale unavailable")
+
+
+func _advance_firearm_sale(offer: Dictionary) -> void:
+	var kind := _weapon_kind(_pending_item)
+	if not _handoff_started:
+		if _dealer.case_is_open():
+			_handoff_started = _dealer.begin_firearm_handoff(kind)
+			if _handoff_started:
+				shop_feedback = "Handing over %s…" % offer.name
+			else:
+				_finish_sale("Sale unavailable")
+		return
+	var time := _dealer.firearm_handoff_time()
+	if time < 0.0:
+		_dealer.cancel_firearm_handoff()
+		_finish_sale("Sale cancelled")
+	elif time >= ArmsDealerAnimation.FIREARM_RELEASE_TIME:
+		var delivered: bool = _buyer.buy_weapon(kind, int(offer.price))
+		_dealer.complete_firearm_handoff(delivered)
+		_finish_sale("%s equipped" % offer.name if delivered else "Sale unavailable")
 
 
 func _finish_sale(message: String) -> void:
