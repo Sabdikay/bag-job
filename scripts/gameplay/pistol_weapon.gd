@@ -59,8 +59,8 @@ const CASING_LIFETIME := 12.0
 const RIFLE_MUZZLE_TO_CHAMBER := 0.57
 const BURST_RECOIL_STEP := Vector2(-0.002, 0.015)
 const BURST_RECOIL_LIMIT := BURST_RECOIL_STEP * CartoonPistol.BURST_ROUNDS
-const BURST_RECOIL_HOLD := 0.20
-const BURST_RECOIL_RECOVERY := 0.15
+const BURST_RECOIL_HOLD := 0.12
+const BURST_RECOIL_RECOVERY := 0.20
 
 
 func _ready() -> void:
@@ -201,9 +201,6 @@ func toggle_fire_mode() -> String:
 func _process(delta: float) -> void:
 	if pistol == null or motion.aim_recoil.is_zero_approx():
 		return
-	# Limit the held pose after all three rounds have used the rising aim.
-	motion.aim_recoil = motion.aim_recoil.clamp(
-		Vector2(BURST_RECOIL_LIMIT.x, 0.0), Vector2(0.0, BURST_RECOIL_LIMIT.y))
 	_burst_recoil_hold = maxf(0.0, _burst_recoil_hold - delta)
 	if _burst_recoil_hold == 0.0:
 		motion.aim_recoil = motion.aim_recoil.move_toward(Vector2.ZERO, BURST_RECOIL_RECOVERY * delta)
@@ -219,7 +216,8 @@ func _on_pistol_shot(visible_muzzle: Transform3D) -> void:
 	_fire_from_view(visible_muzzle)
 	if pistol.anim.current_animation == &"ShootRapid":
 		# Each round kicks normally and leaves some aim climb for the next round.
-		motion.aim_recoil += BURST_RECOIL_STEP
+		motion.aim_recoil = (motion.aim_recoil + BURST_RECOIL_STEP).clamp(
+			Vector2(BURST_RECOIL_LIMIT.x, 0.0), Vector2(0.0, BURST_RECOIL_LIMIT.y))
 		_burst_recoil_hold = BURST_RECOIL_HOLD
 
 

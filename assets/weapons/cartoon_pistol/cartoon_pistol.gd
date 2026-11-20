@@ -36,7 +36,8 @@ var shell_eject: Node3D
 var _cooldown := 0.0
 var _held := false
 var _reloading := false
-var _burst_pending := false
+var _burst_rounds_left := 0
+var _burst_delay := 0.0
 var _muzzle_rest := Transform3D()      # muzzle relative to this node, measured at rest (no kick)
 var _has_rest := false
 
@@ -44,6 +45,9 @@ const SHOT_TIME := 3.0 / 60.0
 const EJECT_TIME := 6.0 / 60.0
 const BURST_FLASH_TIME := 2.0 / 60.0
 const BURST_ROUNDS := 3
+const BURST_SHOT_INTERVAL := 0.05
+const BURST_CYCLE_TIME := 0.50
+const TIMING_EPSILON := 0.00001
 
 
 func _ready() -> void:
@@ -73,22 +77,27 @@ func get_aim_transform() -> Transform3D:
 	return muzzle.global_transform if muzzle else global_transform
 
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	_cooldown = maxf(_cooldown - delta, 0.0)
-
-
-func _physics_process(_delta: float) -> void:
-	if not _burst_pending:
+	if _burst_rounds_left == 0:
 		return
-	_burst_pending = false
-	_cooldown = semi_cooldown
+	if _burst_rounds_left == BURST_ROUNDS:
+		_cooldown = BURST_CYCLE_TIME
+	else:
+		_burst_delay -= delta
+		if _burst_delay > TIMING_EPSILON:
+			return
+	_burst_rounds_left -= 1
+	_burst_delay += BURST_SHOT_INTERVAL
 	anim.stop()
-	anim.play(&"ShootRapid")
+	var rapid_clip := anim.get_animation(&"ShootRapid")
+	var cycle_speed := (rapid_clip.length - BURST_FLASH_TIME) / BURST_SHOT_INTERVAL
+	anim.play(&"ShootRapid", -1.0, cycle_speed)
 	anim.seek(BURST_FLASH_TIME, true)
-	var muzzle_pose := get_aim_transform()
-	for _round_index: int in mini(ammo, BURST_ROUNDS):
-		_emit_round(muzzle_pose)
-		_on_eject()
+	_emit_round(get_aim_transform())
+	_on_eject()
+	if ammo == 0:
+		_burst_rounds_left = 0
 
 
 # ------------------------------------------------------------------ public API
@@ -98,8 +107,9 @@ func pull_trigger() -> void:
 	_held = true
 	if not burst_enabled or ammo <= 0:
 		fire()
-	elif not _reloading and _cooldown <= 0.0:
-		_burst_pending = true
+	elif not _reloading and _cooldown <= TIMING_EPSILON and _burst_rounds_left == 0:
+		_burst_rounds_left = BURST_ROUNDS
+		_burst_delay = 0.0
 
 
 func release_trigger() -> void:
@@ -108,7 +118,7 @@ func release_trigger() -> void:
 
 func cancel_burst() -> void:
 	release_trigger()
-	_burst_pending = false
+	_burst_rounds_left = 0
 	if anim.current_animation == &"ShootRapid":
 		anim.stop()
 		anim.play(&"Idle")
@@ -118,7 +128,7 @@ func reset_state() -> void:
 	_held = false
 	_reloading = false
 	_cooldown = 0.0
-	_burst_pending = false
+	_burst_rounds_left = 0
 	burst_enabled = false
 	ammo = magazine_size
 	anim.speed_scale = 1.0
@@ -127,7 +137,7 @@ func reset_state() -> void:
 
 
 func fire() -> bool:
-	if _reloading or _cooldown > 0.0 or _burst_pending:
+	if _reloading or _cooldown > TIMING_EPSILON or _burst_rounds_left > 0:
 		return false
 	if ammo <= 0:
 		anim.speed_scale = 1.0
@@ -148,7 +158,7 @@ func reload() -> void:
 		return
 	_reloading = true
 	_held = false
-	_burst_pending = false
+	_burst_rounds_left = 0
 	anim.speed_scale = 1.0
 	anim.stop()
 	anim.play("Reload")
