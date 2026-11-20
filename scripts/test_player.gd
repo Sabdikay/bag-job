@@ -439,7 +439,7 @@ func _update_pistol_presentation(delta: float) -> void:
 			_pistol.queue_free()
 		var view_scene := VIEW_AR15 if rifle else VIEW_PISTOL
 		_pistol = view_scene.instantiate() as PistolWeapon
-		pistol_mount.mount_weapon(_pistol)
+		pistol_mount.mount_weapon(_pistol, _weapon_raise)
 		_pistol.visible = true
 	var was_showing_hands := pistol_mount.visible
 	if not show_hands and was_showing_hands:
@@ -465,8 +465,7 @@ func _update_pistol_presentation(delta: float) -> void:
 			var camera_delta := pistol_mount.follow_free_aim(delta, pitch_range)
 			if not camera_delta.is_zero_approx():
 				_apply_look_delta(camera_delta)
-		pistol_mount.update_pose(delta, aiming, following_camera, _pistol.get_reload_hand_weight())
-		pistol_mount.apply_weapon_draw(_weapon_raise)
+		pistol_mount.update_pose(delta, aiming, following_camera, _pistol.get_reload_hand_weight(), _weapon_raise)
 	if show_hands or was_showing_hands:
 		_apply_camera_pose(_look_pitch)
 	if _pistol_hands != null:
@@ -480,13 +479,9 @@ func _update_pistol_presentation(delta: float) -> void:
 		if drawn:
 			var offset := pistol_mount.get_aim_offset() if show_hands else pistol_aim_offset
 			var body_aim := _body_ar15_aim if rifle else _body_pistol_aim
-<<<<<<< HEAD
-			body_aim.aim_direction = pistol_mount.get_aim_direction(offset)
-			body_aim.pullback = pistol_mount.get_pullback() if show_hands else weapon_pullback
-=======
 			var lowered := (-global_basis.z + Vector3.DOWN + global_basis.x * 0.23).normalized()
 			body_aim.aim_direction = lowered.slerp(pistol_mount.get_aim_direction(offset), smoothstep(0.0, 1.0, _weapon_raise))
->>>>>>> fc9eef2 (feat: implement weapon switching mechanics and quick bar updates; add hand icon for unarmed state)
+			body_aim.pullback = pistol_mount.get_pullback() if show_hands else weapon_pullback
 
 
 func _setup_body_weapon_aim(attachment: BoneAttachment3D, node_name: StringName) -> PistolBodyAim:
@@ -1373,7 +1368,7 @@ func _draw_weapon(weapon: PistolWeapon, saved: PistolWeapon.TravelState = null, 
 	weapon_switch_phase = WeaponSwitch.RAISING if animate else WeaponSwitch.READY
 	if not animate:
 		_weapon_raise = 1.0
-	pistol_mount.mount_weapon(weapon)
+	pistol_mount.mount_weapon(weapon, _weapon_raise)
 	weapon.activate(self)
 	if saved != null:
 		weapon.restore_travel_state(saved)

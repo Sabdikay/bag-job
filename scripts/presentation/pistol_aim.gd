@@ -80,7 +80,7 @@ func _ready() -> void:
 		_obstruction_query.exclude = [player.get_rid()]
 
 
-func mount_weapon(weapon: PistolWeapon) -> void:
+func mount_weapon(weapon: PistolWeapon, raised: float = 1.0) -> void:
 	var previous_parent := weapon.get_parent()
 	if previous_parent != null:
 		previous_parent.remove_child(weapon)
@@ -108,6 +108,8 @@ func mount_weapon(weapon: PistolWeapon) -> void:
 	_hip_position = RIFLE_HIP_POSITION if rifle else HIP_POSITION
 	_hip_roll = RIFLE_HIP_ROLL if rifle else HIP_ROLL
 	reset_aim()
+	transform = _draw_pose(transform, raised)
+	_extended_pose = transform * _motion.transform
 	visible = true
 
 
@@ -186,7 +188,10 @@ func get_aim_direction(offset: Vector2) -> Vector3:
 	return _camera.global_basis * -_aim_basis(offset).z
 
 
-func update_pose(delta: float, aiming: bool, following_camera: bool = true, reload_weight: float = 0.0) -> void:
+func update_pose(
+	delta: float, aiming: bool, following_camera: bool = true, reload_weight: float = 0.0,
+	raised: float = 1.0
+) -> void:
 	if delta <= 0.0:
 		return
 	var blend := 1.0 - exp(-ADS_BLEND_SPEED * delta)
@@ -230,26 +235,30 @@ func update_pose(delta: float, aiming: bool, following_camera: bool = true, relo
 			# Bring the magazine well into view while the support hand works.
 			_motion.position += basis.inverse() * Vector3(0, 0.14 * reload_weight, 0)
 		_frame_weapon(yaw_limit)
+		transform = _draw_pose(transform, raised)
 		_extended_pose = transform * _motion.transform
 		# Follow contact immediately, then ease the hands back to full reach.
 		_pullback = maxf(_required_pullback, lerpf(_pullback, _required_pullback, 1.0 - exp(-EXTEND_RESPONSE * delta)))
-		_apply_pullback()
+		_apply_pullback(raised)
 	_camera_turn = Vector2.ZERO
 
 
-<<<<<<< HEAD
 func get_pullback() -> float:
 	return _pullback
 
 
-func _apply_pullback() -> void:
+func _apply_pullback(raised: float) -> void:
 	_view_materials.set_pullback(_pullback)
 	if _pullback <= 0.00001:
 		return
 	# Interpolate the grip, not the muzzle. Even a wall flush with the eye
 	# can only bring the hands as far back as the camera-relative tucked pose.
-	var grip := (_extended_pose * _grip_pivot).lerp(TUCKED_GRIP, _pullback)
-	var turn := _extended_pose.basis.slerp(Basis.from_euler(TUCKED_ANGLES), _pullback)
+	var tucked_basis := Basis.from_euler(TUCKED_ANGLES)
+	var tucked_pose := Transform3D(tucked_basis, TUCKED_GRIP - tucked_basis * _grip_pivot)
+	# Lower the tucked endpoint too so full wall contact cannot hold up the gun.
+	tucked_pose = _draw_pose(tucked_pose, raised)
+	var grip := (_extended_pose * _grip_pivot).lerp(tucked_pose * _grip_pivot, _pullback)
+	var turn := _extended_pose.basis.slerp(tucked_pose.basis, _pullback)
 	_motion.transform = transform.affine_inverse() * Transform3D(turn, grip - turn * _grip_pivot)
 
 
@@ -274,17 +283,17 @@ func sample_obstruction() -> void:
 		_obstruction_query.motion = _camera.global_basis * reach * travel
 		var fractions := space.cast_motion(_obstruction_query)
 		_required_pullback = maxf(_required_pullback, travel * (1.0 - fractions[0]))
-=======
-func apply_weapon_draw(raised: float) -> void:
+
+
+func _draw_pose(pose: Transform3D, raised: float) -> Transform3D:
 	if raised >= 1.0:
-		return
+		return pose
 	var tucked := 1.0 - smoothstep(0.0, 1.0, raised)
-	var grip := transform * _grip_pivot
+	var grip := pose * _grip_pivot
 	var tip_down := Basis(Vector3.RIGHT, deg_to_rad(-28.0) * tucked)
-	var tucked_basis := tip_down * basis
+	var lowered_basis := tip_down * pose.basis
 	var offset := Vector3(0.14, -0.49, 0.10) if _is_rifle else Vector3(0.09, -0.46, 0.14)
-	transform = Transform3D(tucked_basis, grip + offset * tucked - tucked_basis * _grip_pivot)
->>>>>>> fc9eef2 (feat: implement weapon switching mechanics and quick bar updates; add hand icon for unarmed state)
+	return Transform3D(lowered_basis, grip + offset * tucked - lowered_basis * _grip_pivot)
 
 
 func _frame_weapon(yaw_limit: float) -> void:

@@ -251,6 +251,12 @@ func _check_obstruction(aim: PistolAim, weapon: PistolWeapon) -> void:
 		for anchor: Node3D in [muzzle, weapon.right_hand_grip, weapon.left_hand_grip]:
 			framed = framed and camera.to_local(anchor.global_position).z < -0.20 and camera.is_position_in_frustum(anchor.global_position)
 		_check(framed, "The muzzle and both grips stay in frame at full contact")
+		var tucked_height := camera.to_local(weapon.right_hand_grip.global_position).y
+		aim.update_pose(STEP, aiming, false, 0.0, 0.45)
+		_check(aim.get_pullback() > 0.9
+			and camera.to_local(weapon.right_hand_grip.global_position).y < tucked_height - 0.15,
+			"%s can lower its grip while tucked against the wall" % weapon.display_name)
+		aim.update_pose(STEP, aiming)
 		held = muzzle.global_position
 		wall.position.z = -4.0
 		await physics_frame
