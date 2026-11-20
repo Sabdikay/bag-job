@@ -53,14 +53,22 @@ Weapons exclude their shooter from both physics raycasts and custom triangle
 surface queries. Close downward shots at corpses cannot hit the shooter’s own
 skin or start self-injuries. `corpse_shooting_smoke.gd` covers both pistol and
 AR-15 angles that cross the shooter’s skin before reaching a corpse.
-Weapons query the triangle surfaces in the current bone pose; movement
-capsules do not catch misses. Real walls and props still block shots. This
-avoids placing wounds on the outside of an oversized capsule. Small flattened
-wound meshes remain attached to the hit bone, with a 3 mm surface offset.
+Player-mounted weapons use the camera aim point at all ranges. Hip fire shows
+a center reticle, and rifle spray uses the same pattern in hip fire and ADS.
+Cover can block the sight ray or the portion of the barrel before the target.
+The rendered gun still sways, transitions into ADS, and kicks on a shot.
+Weapons query fitted triangle surfaces in the current bone pose. The impact
+mark follows the struck bone, with a small surface offset and a higher-contrast
+rim for visibility on dark clothing. Head and neck marks are smaller. The
+existing brief droplets and neck-bleeding behavior remain.
 
 Triangles follow their dominant anatomical region. Blended shoulder/elbow
 seams are an approximation, not per-frame CPU skinning of every mesh vertex.
 New humanoid rigs need mapped bones and a surface/pose regression check.
+`tests/npc_view_shot_smoke.gd` checks fitted head, torso, arm and leg surfaces
+across the ten cast prefabs. It also fires both weapons at close range in hip
+fire and ADS and checks actual health loss and surface attachment on the
+officer and security guard.
 
 `humanoid_ragdoll.gd` owns physical bones, bounded drag impulses and authoritative
 snapshots. `corpse_bone.gd` exposes interaction through the existing player

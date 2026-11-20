@@ -22,15 +22,16 @@ func _on_hit(part: String, _multiplier: float, point: Vector3, normal: Vector3, 
 	if not multiplayer.is_server() or float(get_parent().get("_health")) <= 0.0:
 		return
 	_recorded_hit = true
-	_add_wound(hitbox, point, normal, part == "neck")
+	_add_wound(hitbox, point, normal, part == "neck", not hitbox.get_parent() is HumanoidHitboxController)
 
 
-func _add_wound(hitbox: DamageHitbox, point: Vector3, normal: Vector3, neck: bool) -> void:
+func _add_wound(hitbox: DamageHitbox, point: Vector3, normal: Vector3, neck: bool, stain: bool = true) -> void:
 	if _wounds.size() >= MAX_WOUNDS:
 		var old := _wounds.pop_front() as BulletWound
 		old.get_parent().remove_child(old)
 		old.queue_free()
 	var wound := BulletWound.new()
+	wound.show_stain = stain
 	hitbox.attach_impact_mark(wound, point, normal)
 	wound.start(neck)
 	_wounds.append(wound)

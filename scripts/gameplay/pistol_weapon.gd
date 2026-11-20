@@ -190,9 +190,16 @@ func get_ballistic_transform(visible_muzzle: Transform3D) -> Transform3D:
 func _on_pistol_shot(visible_muzzle: Transform3D) -> void:
 	if not is_active():
 		return
+	_fire_from_view(visible_muzzle)
+
+
+func _fire_from_view(visible_muzzle: Transform3D) -> void:
 	var camera := _owner.get_node_or_null("Camera3D") as Camera3D
 	var eye := camera.global_position if camera != null else Vector3.INF
-	_on_fired(get_ballistic_transform(visible_muzzle), visible_muzzle.origin, eye)
+	var aim := Vector3.ZERO
+	if camera != null and camera.is_ancestor_of(self):
+		aim = -(camera.global_basis * motion.get_aim_recoil_basis()).z.normalized()
+	_on_fired(get_ballistic_transform(visible_muzzle), visible_muzzle.origin, eye, aim)
 
 
 func _get_bore_start(muzzle: Vector3, direction: Vector3, eye: Vector3) -> Vector3:
@@ -203,7 +210,8 @@ func _get_bore_start(muzzle: Vector3, direction: Vector3, eye: Vector3) -> Vecto
 
 
 func _on_fired(
-	muzzle_transform: Transform3D, visual_origin: Vector3 = Vector3.INF, eye: Vector3 = Vector3.INF
+	muzzle_transform: Transform3D, visual_origin: Vector3 = Vector3.INF, eye: Vector3 = Vector3.INF,
+	view_aim: Vector3 = Vector3.ZERO
 ) -> void:
 	if not is_active():
 		return
@@ -214,9 +222,12 @@ func _on_fired(
 		return
 	shot_fired.emit(muzzle_transform.origin)
 	var muzzle := muzzle_transform.origin
-	var direction := -muzzle_transform.basis.z.normalized()
-	var start := _get_bore_start(muzzle, direction, eye)
-	var ray_end := muzzle + direction * 100.0
+	var bore := -muzzle_transform.basis.z.normalized()
+	var bore_start := _get_bore_start(muzzle, bore, eye)
+	var view_shot := not view_aim.is_zero_approx()
+	var direction := view_aim if view_shot else bore
+	var start := eye if view_shot else bore_start
+	var ray_end := start + direction * 100.0
 
 	var hitbox_ray := PhysicsRayQueryParameters3D.create(start, ray_end, 2)
 	hitbox_ray.collide_with_areas = true
@@ -249,9 +260,15 @@ func _on_fired(
 		target = null
 
 	var world_ray := PhysicsRayQueryParameters3D.create(start, ray_end, EFFECT_COLLISION_MASK, [_owner.get_rid()])
-	var world_hit: Dictionary
 	# Movement capsules are not visible skin and must not catch missed shots.
-	world_hit = _trace_cover(world_ray)
+	var world_hit := _trace_cover(world_ray)
+	if view_shot:
+		var depth := direction.dot((hitbox_hit.get("position", ray_end) as Vector3) - eye)
+		var obstruction := _trace_muzzle_cover(eye, bore_start, muzzle, direction, depth)
+		if not obstruction.is_empty() and (world_hit.is_empty() or
+				direction.dot((obstruction.position as Vector3) - eye) < direction.dot((world_hit.position as Vector3) - eye)):
+			world_hit = obstruction
+			hitbox = null
 
 	var endpoint := world_hit.get("position", ray_end) as Vector3
 	if hitbox != null and start.distance_squared_to(hitbox_hit["position"]) <= start.distance_squared_to(endpoint):
@@ -279,6 +296,23 @@ func _on_fired(
 
 	if (endpoint - muzzle).dot(direction) > 0.0:
 		_spawn_bullet_tracer(visual_origin if visual_origin.is_finite() else muzzle, endpoint)
+
+
+func _trace_muzzle_cover(
+	eye: Vector3, bore_start: Vector3, muzzle: Vector3, aim: Vector3, target_depth: float
+) -> Dictionary:
+	# The sight ray handles targets closer than the muzzle. Check the actual
+	# barrel only up to the target depth, so cover behind a target cannot block it.
+	var barrel := muzzle - bore_start
+	var barrel_depth := barrel.dot(aim)
+	var length := clampf((target_depth - (bore_start - eye).dot(aim)) / maxf(barrel_depth, 0.001), 0.0, 1.0)
+	var query := PhysicsRayQueryParameters3D.create(eye, bore_start, EFFECT_COLLISION_MASK, [_owner.get_rid()])
+	var cover := _trace_cover(query) if not eye.is_equal_approx(bore_start) else {}
+	if cover.is_empty() and length > 0.0:
+		query.from = bore_start
+		query.to = bore_start + barrel * length
+		cover = _trace_cover(query)
+	return cover
 
 
 func _damage_target(node: Node) -> Node:

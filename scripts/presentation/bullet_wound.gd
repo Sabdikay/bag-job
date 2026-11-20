@@ -3,9 +3,20 @@ extends Node3D
 ## Bounded surface stain and short droplets; neck wounds pulse until stopped.
 
 var droplets: CPUParticles3D
+var show_stain: bool = true
 
 
 func _ready() -> void:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.23, 0.012, 0.018)
+	material.roughness = 0.45
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if show_stain:
+		_add_stain(material)
+	_add_droplets(material)
+
+
+func _add_stain(material: StandardMaterial3D) -> void:
 	var stain := SurfaceTool.new()
 	stain.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for index: int in 14:
@@ -15,15 +26,14 @@ func _ready() -> void:
 		stain.add_vertex(Vector3(cos(angle), sin(angle), 0) * (0.023 if index % 3 else 0.017))
 		stain.add_vertex(Vector3(cos(next), sin(next), 0) * (0.023 if (index + 1) % 3 else 0.017))
 	stain.generate_normals()
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.23, 0.012, 0.018)
-	material.roughness = 0.45
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var mark := MeshInstance3D.new()
 	mark.mesh = stain.commit()
 	mark.material_override = material
 	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mark)
+
+
+func _add_droplets(material: StandardMaterial3D) -> void:
 	droplets = CPUParticles3D.new()
 	droplets.amount = 16
 	droplets.lifetime = 0.45

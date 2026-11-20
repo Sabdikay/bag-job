@@ -5,7 +5,6 @@ const MAGAZINE_SIZE := 20
 const ROUNDS_PER_MINUTE := 800
 const SHOT_INTERVAL := 60.0 / ROUNDS_PER_MINUTE
 const SPRAY_STRENGTH := 0.70
-const HIP_SPRAY_MULTIPLIER := 1.55
 const SPRAY_RISE_TIME := 0.060
 const SPRAY_RECOVERY_START := 0.105
 const SPRAY_RECOVERY_END := 0.34
@@ -130,8 +129,7 @@ func _physics_process(delta: float) -> void:
 		if _spray_elapsed >= SPRAY_RECOVERY_END or not is_visible_in_tree():
 			_reset_spray()
 		else:
-			var mode_scale := lerpf(HIP_SPRAY_MULTIPLIER, 1.0, motion.ads_weight)
-			motion.aim_recoil = _get_spray_offset() * (PI / 180.0) * SPRAY_STRENGTH * mode_scale
+			motion.aim_recoil = _get_spray_offset() * (PI / 180.0) * SPRAY_STRENGTH
 	if _cooldown > 0.0:
 		_cooldown -= delta
 		if is_zero_approx(_cooldown):
@@ -151,16 +149,6 @@ func get_ballistic_transform(visible_muzzle: Transform3D) -> Transform3D:
 
 func _fire() -> void:
 	var visible_muzzle := _muzzle.global_transform
-	var shot := get_ballistic_transform(visible_muzzle).orthonormalized()
-	var camera := _owner.get_node_or_null("Camera3D") as Camera3D
-	var eye := camera.global_position if camera != null else Vector3.INF
-	if eye.is_finite():
-		var start := _get_bore_start(shot.origin, -shot.basis.z, eye)
-		var cover := PhysicsRayQueryParameters3D.create(
-			eye, start, EFFECT_COLLISION_MASK, [_owner.get_rid()]
-		)
-		if not _trace_cover(cover).is_empty():
-			return
 	# Carry the fraction of a physics tick that elapsed after the shot was due.
 	_cooldown += SHOT_INTERVAL
 	_spray_start = _get_spray_offset()
@@ -168,7 +156,7 @@ func _fire() -> void:
 	_spray_elapsed = 0.0
 	ammo -= 1
 	ammo_changed.emit(ammo, MAGAZINE_SIZE)
-	_on_fired(shot, visible_muzzle.origin, eye)
+	_fire_from_view(visible_muzzle)
 	_on_shell_ejected(_ejection.global_transform.orthonormalized())
 	_flash.burst()
 

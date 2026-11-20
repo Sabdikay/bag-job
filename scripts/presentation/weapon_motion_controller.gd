@@ -99,7 +99,7 @@ func add_recoil() -> void:
 	var weapon_angles := Vector3(recoil_pitch_impulse, side * recoil_yaw_randomness, -side * recoil_roll_impulse)
 	_recoil.rotation.velocity += weapon_angles * (PI / 180.0) * weapon_impulse
 	var camera_angles := Vector3(camera_kick, side * camera_yaw_randomness, 0.0)
-	_camera_recoil.velocity += camera_angles * (PI / 180.0) * impulse
+	_camera_recoil.velocity += camera_angles * (PI / 180.0) * recoil_strength
 
 
 func get_aim_recoil_basis() -> Basis:

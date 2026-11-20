@@ -9,8 +9,7 @@ var _skeleton: Skeleton3D
 var _hitboxes: Array[DamageHitbox] = []
 var _bone_indices: Dictionary = {} # DamageHitbox -> int
 var _wound_pool: Array[MeshInstance3D] = []
-var _wound_material: StandardMaterial3D
-var _wound_mesh: SphereMesh
+static var _wound_mesh: QuadMesh
 
 const MAX_WOUNDS_PER_CHARACTER := 16
 
@@ -61,13 +60,13 @@ func _process(_delta: float) -> void:
 
 
 func _init_resources() -> void:
-	_wound_mesh = SphereMesh.new()
-	_wound_mesh.radius = 0.018
-	_wound_mesh.height = 0.004
-	_wound_material = StandardMaterial3D.new()
-	_wound_material.albedo_color = Color(0.1, 0.02, 0.02)
-	_wound_material.roughness = 0.85
-	_wound_mesh.material = _wound_material
+	if _wound_mesh != null:
+		return
+	_wound_mesh = QuadMesh.new()
+	_wound_mesh.size = Vector2(0.051, 0.051)
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://scripts/presentation/bullet_impact.gdshader")
+	_wound_mesh.material = material
 
 
 func _find_skeleton() -> void:
@@ -172,10 +171,11 @@ func spawn_injury_effect(impact_position: Vector3, normal: Vector3, hitbox: Dama
 	else:
 		mark = MeshInstance3D.new()
 		mark.mesh = _wound_mesh
-
-	hitbox.attach_impact_mark(mark, impact_position, normal)
-	# SphereMesh is flattened along Y; attach_impact_mark aligns local -Z.
-	mark.rotate_object_local(Vector3.RIGHT, PI / 2.0)
+		mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var skin := hitbox.body_part in ["head", "neck"]
+	# Cloth can move slightly across the fitted triangle at joints.
+	hitbox.attach_impact_mark(mark, impact_position, normal, 0.004 if skin else 0.009)
+	mark.scale = Vector3.ONE * (0.82 if skin else 1.0)
 	_wound_pool.append(mark)
 
 

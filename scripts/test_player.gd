@@ -429,7 +429,7 @@ func _update_pistol_presentation(delta: float) -> void:
 		pistol_mount.reset_aim()
 	pistol_mount.visible = show_hands
 	if _is_local_player and interaction_crosshair != null:
-		interaction_crosshair.visible = not drawn
+		interaction_crosshair.visible = not drawn or not _is_aiming_pistol()
 	if show_hands:
 		if _pistol_hands == null:
 			_setup_pistol_hands()
