@@ -4,7 +4,7 @@ extends Node3D
 
 const MAX_PLAYERS: int = 4
 const DEVELOPMENT_APP_ID: int = 480
-const PROTOCOL: String = "bag-job-w2-v11"
+const PROTOCOL: String = "bag-job-w2-v12"
 const LOBBY_TYPE_FRIENDS_ONLY: int = 1
 const LOBBY_COMPARISON_EQUAL: int = 0
 const CHAT_ROOM_ENTER_SUCCESS: int = 1
@@ -208,14 +208,14 @@ func request_quick_slot(slot: int) -> void:
 		_request_quick_slot.rpc_id(1, slot, round_generation)
 
 
-func launch_grenade(kind: int, origin: Vector3, launch_velocity: Vector3) -> void:
+func launch_grenade(kind: int, release: Transform3D, launch_velocity: Vector3, thrower_peer_id: int = 0) -> void:
 	if not multiplayer.is_server() or _restart_pending:
 		return
 	_grenade_serial += 1
 	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
-		GameGrenade.spawn(self, _grenade_serial, kind, origin, launch_velocity)
+		GameGrenade.spawn(self, _grenade_serial, kind, release, launch_velocity, _peer_players.get(thrower_peer_id) as PhysicsBody3D)
 	else:
-		_rpc_launch_grenade.rpc(round_generation, _grenade_serial, kind, origin, launch_velocity)
+		_rpc_launch_grenade.rpc(round_generation, _grenade_serial, kind, release, launch_velocity, thrower_peer_id)
 
 
 func finish_grenade(serial: int, kind: int, origin: Vector3) -> void:
@@ -224,9 +224,9 @@ func finish_grenade(serial: int, kind: int, origin: Vector3) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _rpc_launch_grenade(generation: int, serial: int, kind: int, origin: Vector3, launch_velocity: Vector3) -> void:
+func _rpc_launch_grenade(generation: int, serial: int, kind: int, release: Transform3D, launch_velocity: Vector3, thrower_peer_id: int) -> void:
 	if generation == round_generation:
-		GameGrenade.spawn(self, serial, kind, origin, launch_velocity)
+		GameGrenade.spawn(self, serial, kind, release, launch_velocity, _peer_players.get(thrower_peer_id) as PhysicsBody3D)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -700,7 +700,7 @@ func _attach_transform_synchronizer(player: CharacterBody3D, _peer_id: int = 1) 
 		NodePath(".:weapon_inventory_mask"), NodePath(".:joint_stock"), NodePath(".:cigar_stock"),
 		NodePath(".:preferred_smoke_kind"), NodePath(".:inventory_smoking"),
 		NodePath(".:selected_weapon_slot"), NodePath(".:weapon_switch_phase"),
-		NodePath(".:grenade_stock"), NodePath(".:grenade_kind"), NodePath(".:grenade_throwing")
+		NodePath(".:grenade_stock"), NodePath(".:grenade_kind"), NodePath(".:grenade_throw_phase")
 	]:
 		configuration.add_property(path)
 		configuration.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)

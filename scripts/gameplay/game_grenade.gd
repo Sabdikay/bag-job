@@ -7,6 +7,8 @@ const FRAG_RADIUS := 5.5
 const FLASH_RADIUS := 9.0
 const GLASS_RADIUS := 4.2
 const COVER_MASK := 1 | CarryableLoot.PHYSICS_LAYER
+const CLEARANCE_RADIUS := 0.106
+const THROWER_CLEARANCE_TIME := 0.18
 
 var kind: int
 var _level: Node3D
@@ -14,21 +16,26 @@ var _serial: int
 var _fuse := FUSE
 var _spent := false
 var _authoritative := false
+var _thrower: PhysicsBody3D
 
 
-static func spawn(level: Node3D, serial: int, grenade_kind: int, origin: Vector3, launch_velocity: Vector3) -> GameGrenade:
+static func spawn(level: Node3D, serial: int, grenade_kind: int, release: Transform3D, launch_velocity: Vector3, thrower: PhysicsBody3D = null) -> GameGrenade:
 	var grenade := (load("res://scripts/gameplay/game_grenade.gd") as Script).new() as GameGrenade
 	grenade.name = "Grenade_%d" % serial
 	grenade.kind = grenade_kind
 	grenade._serial = serial
 	grenade._level = level
+	grenade._thrower = thrower
 	var parent := level.get_node_or_null("Props") as Node3D
 	if parent == null:
 		parent = level
-	grenade.position = parent.to_local(origin)
+	grenade.transform = parent.global_transform.affine_inverse() * release
 	parent.add_child(grenade)
+	if is_instance_valid(thrower):
+		grenade.add_collision_exception_with(thrower)
 	grenade.linear_velocity = launch_velocity
-	grenade.angular_velocity = Vector3(7.0, -3.0, 2.0)
+	if launch_velocity.length_squared() > 0.01:
+		grenade.angular_velocity = -release.basis.x * (7.0 if grenade_kind == GrenadeModel.Kind.FRAG else 9.5) + release.basis.z * 2.5
 	return grenade
 
 
@@ -37,15 +44,28 @@ func _ready() -> void:
 	collision_layer = 0
 	collision_mask = COVER_MASK
 	continuous_cd = true
-	mass = 0.28
+	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	linear_damp = 0.10
+	angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	angular_damp = 0.72
+	var frag := kind == GrenadeModel.Kind.FRAG
+	mass = 0.32 if frag else 0.23
 	var material := PhysicsMaterial.new()
-	material.bounce = 0.32
-	material.friction = 0.72
+	material.bounce = 0.24 if frag else 0.16
+	material.friction = 0.74 if frag else 0.58
+	material.rough = true
 	physics_material_override = material
 	var collision := CollisionShape3D.new()
-	var ball := SphereShape3D.new()
-	ball.radius = 0.065
-	collision.shape = ball
+	if frag:
+		var ball := SphereShape3D.new()
+		ball.radius = 0.060
+		collision.shape = ball
+	else:
+		var canister := CylinderShape3D.new()
+		canister.radius = 0.046
+		canister.height = 0.168
+		collision.shape = canister
+		collision.position.y = 0.008
 	add_child(collision)
 	add_child(GrenadeModel.create(kind))
 
@@ -54,6 +74,9 @@ func _physics_process(delta: float) -> void:
 	if _spent:
 		return
 	_fuse -= delta
+	if is_instance_valid(_thrower) and _fuse <= FUSE - THROWER_CLEARANCE_TIME:
+		remove_collision_exception_with(_thrower)
+		_thrower = null
 	if _fuse <= 0.0 and _authoritative:
 		detonate()
 	elif _fuse < -3.0:

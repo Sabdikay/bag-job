@@ -11,6 +11,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await _practice()
+	await _physical_flight()
 	await _effects()
 	await _shop_and_glass()
 	print("Grenade smoke check: %d failures" % _failures)
@@ -40,18 +41,58 @@ func _practice() -> void:
 	_check(player.grenade_kind == GrenadeModel.Kind.SMOKE, "Pressing 3 again cycles into smoke")
 	player.server_select_quick_slot(3)
 	_check(player.grenade_kind == GrenadeModel.Kind.FLASH, "Pressing 3 again cycles into flash")
+	player.position = Vector3(0, 0.05, 7.5)
+	player.camera.rotation = Vector3.ZERO
+	await _frames(2)
+	# Keep movement fixed while allowing the throw to inherit a running velocity.
+	player.velocity = Vector3.RIGHT * 3.0
 	player._handle_captured_fire_press()
-	_check(player.grenade_throwing and player.grenade_stock.z == 1, "Left click winds up with the selected grenade in hand")
-	player._advance_grenade_throw(0.3)
+	player._advance_grenade_throw(0.20)
+	_check(player.grenade_throw_phase == player.GrenadeThrow.WINDUP and player.grenade_stock.z == 1 and not room.has_node("Props/Grenade_1"), "Wind-up keeps the grenade in hand and stock intact")
+	player._advance_grenade_throw(0.14)
 	var projectile := room.get_node_or_null("Props/Grenade_1") as GameGrenade
-	_check(is_instance_valid(projectile) and player.grenade_stock == Vector3i(2, 1, 0), "Release consumes exactly one grenade")
+	_check(is_instance_valid(projectile) and player.grenade_stock == Vector3i(2, 1, 0) and player.grenade_throw_phase == player.GrenadeThrow.FOLLOW_THROUGH, "Release consumes one grenade and starts the follow-through")
 	if projectile != null:
 		var origin := projectile.global_position
+		_check(origin.distance_to(player.camera.global_position) < 0.4 and projectile.linear_velocity.x > 2.0, "Grenade releases near the hand and inherits sideways player motion")
+		_check(player in projectile.get_collision_exceptions(), "The released grenade initially clears the thrower")
 		await _frames(12)
 		_check(projectile.global_position.distance_to(origin) > 0.5, "The released grenade follows a physical arc")
+		_check(player not in projectile.get_collision_exceptions(), "Thrower collision returns after release clearance")
+	player._advance_grenade_throw(0.45)
+	_check(player.grenade_throw_phase == player.GrenadeThrow.IDLE, "The follow-through returns to ready")
 	_check(room.restart_round(), "Round restart is available during the fuse")
 	await _frames(3)
 	_check(player.grenade_count() == 0 and not is_instance_valid(projectile), "Restart clears stock and pending grenades")
+
+
+func _physical_flight() -> void:
+	var world := Node3D.new()
+	var previous := current_scene
+	root.add_child(world)
+	current_scene = world
+	previous.free()
+	var floor := StaticBody3D.new()
+	floor.position.y = -0.15
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(16, 0.3, 16)
+	shape.shape = box
+	floor.add_child(shape)
+	world.add_child(floor)
+	_add_wall(world, Vector3(1.9, 0.85, -2))
+	var frag := GameGrenade.spawn(world, 1, GrenadeModel.Kind.FRAG, Transform3D(Basis.IDENTITY, Vector3(0, 1.2, 0)), Vector3(2, 0, 0))
+	var smoke := GameGrenade.spawn(world, 2, GrenadeModel.Kind.SMOKE, Transform3D(Basis(Vector3.FORWARD, 0.6), Vector3(0, 1.2, 2)), Vector3(2, 0, 0))
+	var flash := GameGrenade.spawn(world, 3, GrenadeModel.Kind.FLASH, Transform3D(Basis.IDENTITY, Vector3(0, 1.2, -2)), Vector3(15, 0, 0))
+	_check(frag.get_child(0).shape is SphereShape3D and smoke.get_child(0).shape is CylinderShape3D, "Frag and canister have different profiles")
+	await _frames(12)
+	_check(frag.linear_velocity.y < -1.0 and smoke.angular_velocity.length() > 1.0, "Gravity pulls the projectiles down while the canister tumbles")
+	_check(flash.global_position.x < 1.83 and flash.linear_velocity.x <= 0.0, "The fast canister ricochets off a thin wall")
+	var bounced := false
+	for frame: int in 75:
+		await physics_frame
+		bounced = bounced or frag.linear_velocity.y > 0.12
+	_check(bounced and frag.global_position.y < 0.12 and smoke.global_position.y < 0.14, "The frag bounces and the canister settles against the floor")
 
 
 func _effects() -> void:
@@ -78,12 +119,19 @@ func _effects() -> void:
 	player.camera.look_at(Vector3(0, 1.3, 2.2))
 	await _frames(2)
 	_burst(world, GrenadeModel.Kind.FLASH, Vector3(0, 1.3, 2.2))
-	var direct: float = player._grenade_screen._flash.color.a
-	_check(direct > 0.94, "Looking directly at a nearby flash causes a full screen flash")
+	var overlay: ColorRect = player._grenade_screen._flash
+	_check(overlay.color == Color.WHITE and overlay.get_parent().layer > 5, "A direct nearby flash covers the whole game HUD with opaque white")
+	await _frames(55)
+	player._grenade_screen.show_flash(0.2)
+	_check(overlay.color == Color.WHITE, "Whiteout lasts through the first second and a weaker flash cannot shorten it")
+	await _frames(60)
+	_check(overlay.color.a > 0.0 and overlay.color.a < 1.0, "Whiteout fades after the hold")
+	await _frames(105)
+	_check(overlay.color.a < 0.01, "The direct flash clears after recovery")
 	player._grenade_screen.clear()
 	player.camera.look_at(Vector3(0, 1.3, 6.0))
 	_burst(world, GrenadeModel.Kind.FLASH, Vector3(0, 1.3, 2.2))
-	_check(player._grenade_screen._flash.color.a < direct * 0.4, "Looking away sharply reduces the flash")
+	_check(overlay.color.a < 0.4, "Looking away sharply reduces the flash")
 	_check(officer.is_flash_blind() and not protected_actor.is_flash_blind(), "NPCs in sight are blinded and cover keeps the other NPC clear")
 	_check(GameGrenade.flash_strength(2, 1) > GameGrenade.flash_strength(5, 1), "Flash exposure falls off with distance")
 	await _frames(235)
@@ -169,7 +217,7 @@ func _add_wall(world: Node3D, at: Vector3) -> void:
 
 func _burst(level: Node3D, kind: int, at: Vector3) -> void:
 	_serial += 1
-	GameGrenade.spawn(level, _serial, kind, at, Vector3.ZERO).detonate()
+	GameGrenade.spawn(level, _serial, kind, Transform3D(Basis.IDENTITY, at), Vector3.ZERO).detonate()
 
 
 func _frames(count: int) -> void:
