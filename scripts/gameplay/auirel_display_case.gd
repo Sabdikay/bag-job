@@ -101,14 +101,14 @@ func break_from_hit(shape_index: int) -> bool:
 	return shape_owner_get_owner(shape_find_owner(shape_index)) == _glass_collision and break_glass()
 
 
-func break_glass() -> bool:
+func break_glass(blast_origin: Vector3 = Vector3.INF) -> bool:
 	if broken or not multiplayer.is_server() or not is_multiplayer_authority():
 		return false
 	broken = true
 	_glazing.hide()
 	_glass_collision.set_deferred("disabled", true)
 	_glass_target.collision_layer = 0
-	AuirelGlassShards.burst(self, _glass_collision, 26)
+	AuirelGlassShards.burst(self, _glass_collision, 26, blast_origin)
 	for display: Node in _model.get_children():
 		if not display is Node3D or display is MeshInstance3D:
 			continue

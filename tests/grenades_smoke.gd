@@ -49,17 +49,17 @@ func _practice() -> void:
 	player._handle_captured_fire_press()
 	player._advance_grenade_throw(0.20)
 	_check(player.grenade_throw_phase == player.GrenadeThrow.WINDUP and player.grenade_stock.z == 1 and not room.has_node("Props/Grenade_1"), "Wind-up keeps the grenade in hand and stock intact")
-	player._advance_grenade_throw(0.14)
+	player._advance_grenade_throw(player.GRENADE_WINDUP - 0.19)
 	var projectile := room.get_node_or_null("Props/Grenade_1") as GameGrenade
 	_check(is_instance_valid(projectile) and player.grenade_stock == Vector3i(2, 1, 0) and player.grenade_throw_phase == player.GrenadeThrow.FOLLOW_THROUGH, "Release consumes one grenade and starts the follow-through")
 	if projectile != null:
 		var origin := projectile.global_position
-		_check(origin.distance_to(player.camera.global_position) < 0.4 and projectile.linear_velocity.x > 2.0, "Grenade releases near the hand and inherits sideways player motion")
+		_check(origin.distance_to(player.camera.global_position) < 0.52 and projectile.linear_velocity.x > 2.0, "Grenade releases near the hand and inherits sideways player motion")
 		_check(player in projectile.get_collision_exceptions(), "The released grenade initially clears the thrower")
 		await _frames(12)
 		_check(projectile.global_position.distance_to(origin) > 0.5, "The released grenade follows a physical arc")
 		_check(player not in projectile.get_collision_exceptions(), "Thrower collision returns after release clearance")
-	player._advance_grenade_throw(0.45)
+	player._advance_grenade_throw(player.GRENADE_FOLLOW_THROUGH + 0.01)
 	_check(player.grenade_throw_phase == player.GrenadeThrow.IDLE, "The follow-through returns to ready")
 	_check(room.restart_round(), "Round restart is available during the fuse")
 	await _frames(3)
@@ -81,13 +81,17 @@ func _physical_flight() -> void:
 	floor.add_child(shape)
 	world.add_child(floor)
 	_add_wall(world, Vector3(1.9, 0.85, -2))
+	_add_wall(world, Vector3(1.9, 0.85, 4.4))
 	var frag := GameGrenade.spawn(world, 1, GrenadeModel.Kind.FRAG, Transform3D(Basis.IDENTITY, Vector3(0, 1.2, 0)), Vector3(2, 0, 0))
 	var smoke := GameGrenade.spawn(world, 2, GrenadeModel.Kind.SMOKE, Transform3D(Basis(Vector3.FORWARD, 0.6), Vector3(0, 1.2, 2)), Vector3(2, 0, 0))
 	var flash := GameGrenade.spawn(world, 3, GrenadeModel.Kind.FLASH, Transform3D(Basis.IDENTITY, Vector3(0, 1.2, -2)), Vector3(15, 0, 0))
-	_check(frag.get_child(0).shape is SphereShape3D and smoke.get_child(0).shape is CylinderShape3D, "Frag and canister have different profiles")
+	var glance := GameGrenade.spawn(world, 4, GrenadeModel.Kind.FRAG, Transform3D(Basis.IDENTITY, Vector3(1.57, 1.0, 3.9)), Vector3(3, 0, 11))
+	_check(frag.get_child(0).shape is CapsuleShape3D and smoke.get_child(0).shape is CylinderShape3D, "The rounded frag shell and canister have different profiles")
 	await _frames(12)
 	_check(frag.linear_velocity.y < -1.0 and smoke.angular_velocity.length() > 1.0, "Gravity pulls the projectiles down while the canister tumbles")
 	_check(flash.global_position.x < 1.83 and flash.linear_velocity.x <= 0.0, "The fast canister ricochets off a thin wall")
+	_check(glance.global_position.x < 1.84 and absf(glance.linear_velocity.z) < 7.1,
+		"A glancing impact loses sideways speed before the grenade skates away")
 	var bounced := false
 	for frame: int in 75:
 		await physics_frame
@@ -109,6 +113,9 @@ func _effects() -> void:
 	var protected_actor := _add_officer(world, Vector3(2.5, 0, 0))
 	var distant_actor := _add_officer(world, Vector3(-6.2, 0, 0))
 	_add_wall(world, Vector3(1.0, 0.85, 0))
+	var loose := (load("res://scenes/objects/brilliant.tscn") as PackedScene).instantiate() as CarryableLoot
+	loose.position = Vector3(-1.6, 0.35, 0.9)
+	world.add_child(loose)
 	await _frames(3)
 	var center := Vector3.UP * 0.20
 	_burst(world, GrenadeModel.Kind.FRAG, center)
@@ -117,6 +124,8 @@ func _effects() -> void:
 	_check(distant_actor.get_health() > 90.0 and distant_actor.get_health() < 100.0 and GameGrenade.frag_damage(7.1) == 0.0,
 		"The larger blast reaches 6.2 m with falloff and ends at 7 m")
 	_check(is_equal_approx(protected_actor.get_health(), 100), "A solid wall shields an NPC from blast damage")
+	await _frames(2)
+	_check(loose.linear_velocity.x < -1.0, "Frag knocks loose physics props away from its center")
 	player.restart_for_round(Transform3D.IDENTITY)
 	player.position = Vector3(0, 0, 4.0)
 	player.camera.look_at(Vector3(0, 1.3, 2.2))
@@ -155,6 +164,12 @@ func _effects() -> void:
 	_check(not pane.broken, "Flash leaves glass intact at 5 m")
 	_burst(world, GrenadeModel.Kind.FRAG, blast_point)
 	_check(pane.broken, "The larger frag blast shatters exposed glass at 5 m")
+	var doors := (load("res://scenes/objects/auirel_front_doors.tscn") as PackedScene).instantiate() as Node3D
+	doors.position = Vector3(12, 0, 0)
+	world.add_child(doors)
+	await _frames(2)
+	_burst(world, GrenadeModel.Kind.FLASH, doors.global_position + Vector3(0, 1.4, 1.0))
+	_check(doors.get_node("LeftHinge").glass_broken and doors.get_node("RightHinge").glass_broken, "Flash shatters both door panes in range")
 
 
 func _shop_and_glass() -> void:
@@ -236,29 +251,49 @@ func _shop_and_glass() -> void:
 	_check(not player._interaction_menu_open and dealer._clip_name() == "PackUp", "Closing the menu gives back player control and packs up the case")
 	var left := level.get_node("FrontDoors/LeftHinge") as AuirelFrontDoorLeaf
 	var right := level.get_node("FrontDoors/RightHinge") as AuirelFrontDoorLeaf
-	var pane := level.get_node("StorefrontWindows/WestOuter") as AuirelBreakableWindow
-	_burst(level, GrenadeModel.Kind.SMOKE, pane.global_position + Vector3.BACK * 0.45)
-	_check(not pane.broken, "Smoke leaves glass intact")
-	_burst(level, GrenadeModel.Kind.FRAG, pane.global_position + Vector3.BACK * 0.45)
-	_check(not pane.broken, "The solid facade shields the outer pane from this angle")
-	_burst(level, GrenadeModel.Kind.FRAG, pane.global_position + Vector3.FORWARD * 0.45)
-	_check(pane.broken, "Frag shatters nearby storefront glass")
-	var glass := left.get_glass_collision()
-	_burst(level, GrenadeModel.Kind.FLASH, glass.global_position + Vector3.BACK * 0.45)
-	_check(left.glass_broken and right.glass_broken, "Flash breaks nearby door glazing")
-	_check(not left.get_node("FrameCollision").disabled if left.has_node("FrameCollision") else left.collision_layer != 0,
-		"Shattering leaves the door frame available")
+	var doorway := (level.get_node("FrontDoors") as Node3D).global_position
+	var near_panes: Array[Node] = [
+		level.get_node("StorefrontWindows/WestInner"), level.get_node("StorefrontWindows/WestSidelight"),
+		level.get_node("StorefrontWindows/EastSidelight"), level.get_node("StorefrontWindows/EastInner"),
+	]
+	_burst(level, GrenadeModel.Kind.SMOKE, doorway + Vector3(0, 0.75, 0.6))
+	_check(not left.glass_broken and not near_panes[0].broken, "Smoke leaves door and window glass intact")
+	await _aim_at(player, doorway + Vector3(0.0, 0.02, 2.8), doorway + Vector3(0.0, 1.1, 0.0))
+	player.server_select_quick_slot(3)
+	player._advance_weapon_switch(0.30)
+	player._handle_captured_fire_press()
+	player._advance_grenade_throw(player.GRENADE_WINDUP + 0.01)
+	var thrown := level.get_node_or_null("Grenade_1") as GameGrenade
+	_check(is_instance_valid(thrown), "The normal throw path launches a frag toward the Auirel doors")
+	for frame: int in 130:
+		if not is_instance_valid(thrown):
+			break
+		await physics_frame
+	_check(not is_instance_valid(thrown) and left.glass_broken and right.glass_broken,
+		"The thrown frag detonates and shatters both door leaves")
+	_check(near_panes.all(func(pane: Node) -> bool: return pane.broken),
+		"The same blast shatters the storefront windows and sidelights across the facade")
+	_check(not level.get_node("StorefrontWindows/WestOuter").broken, "Glass beyond the blast radius stays intact")
+	if left.glass_broken:
+		_check(left.get_glass_collision().disabled and right.get_glass_collision().disabled
+			and not left.get_node("LatchStileCollision").disabled and not right.get_node("LatchStileCollision").disabled,
+			"Both door panes lose collision while their frames remain solid")
 	var display: AuirelDisplayCase
 	for pane_node: Node in get_nodes_in_group("blast_glass"):
 		if pane_node is AuirelDisplayCase and not pane_node.broken:
 			display = pane_node
 			break
-	_check(display != null, "The showroom has an intact glass display")
+	_check(display != null, "Displays deeper inside the showroom remain intact")
 	if display != null:
 		var showcase_glass := display.get_glass_collision()
 		var top := (showcase_glass.shape as BoxShape3D).size.y * 0.5
 		_burst(level, GrenadeModel.Kind.FRAG, showcase_glass.to_global(Vector3.UP * (top + 0.16)))
 		_check(display.broken and display.has_node("JewelryPickup"), "Frag breaks display glazing and exposes jewelry")
+	var mirror := level.get_node("RestroomMirror") as MeshInstance3D
+	_check(not mirror.broken, "The distant mirror survives the storefront blast")
+	_burst(level, GrenadeModel.Kind.FRAG, mirror.to_global(Vector3.BACK))
+	_check(mirror.broken and not mirror.visible and mirror.get_node("Reflection").render_target_update_mode == SubViewport.UPDATE_DISABLED,
+		"A nearby blast shatters the restroom mirror and stops its reflection")
 
 
 func _start_firearm_handoff(shop: DealerShop, dealer: ArmsDealerAnimation, player: CharacterBody3D, kind: PistolWeapon.Kind) -> void:

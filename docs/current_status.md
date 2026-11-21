@@ -24,8 +24,10 @@ document assumes is present.
   firearm from the case and hands it to the player. Test Room offers repeatable
   free grenade stock. Frags deal damage out to 7 m based on distance and
   cover, smoke obscures player and NPC sight, and flashes temporarily blind
-  players and NPCs based on distance and facing. Frags and flashes can shatter
-  exposed glass. See [Grenades](GRENADES.md).
+  players and NPCs based on distance and facing. Frags and flashes shatter
+  all breakable glass in range, including both Auirel door leaves and nearby
+  windows. Frags also jolt loose props and produce a fireball, smoke and
+  surface dust. See [Grenades](GRENADES.md).
 
 - Arms Dealer is in Test Room's southwest aisle at `(-7, 0, 8)` with all
   17 imported animations selectable through E in a deliberate preview order.

@@ -3,7 +3,8 @@ extends Node3D
 
 const SMOKE_RADIUS := 3.8
 const SMOKE_TIME := 12.0
-const EFFECT_LIFETIMES: Array[float] = [2.2, SMOKE_TIME + 2.5, 1.75]
+const EFFECT_LIFETIMES: Array[float] = [3.15, SMOKE_TIME + 2.5, 1.75]
+const FragVisual := preload("res://scripts/presentation/frag_blast_visual.gd")
 const AUDIO: Array[String] = [
 	"res://assets/audio/grenades/frag.wav",
 	"res://assets/audio/grenades/smoke.wav",
@@ -22,13 +23,15 @@ func _ready() -> void:
 	sound.max_distance = 60.0 if frag else 45.0
 	add_child(sound)
 	sound.play()
-	if kind == GrenadeModel.Kind.SMOKE:
+	if frag:
+		add_child(FragVisual.new())
+	elif kind == GrenadeModel.Kind.SMOKE:
 		add_to_group("grenade_smoke")
 		_cloud(Color(0.64, 0.66, 0.65), true)
 	else:
-		_pop_light(Color(1, 0.53, 0.22) if frag else Color(0.88, 0.95, 1), frag)
-		_cloud(Color(0.54, 0.39, 0.28) if frag else Color(0.76, 0.82, 0.87), false)
-		_sparks(frag)
+		_flash_pop()
+		_cloud(Color(0.76, 0.82, 0.87), false)
+		_flash_sparks()
 
 
 func _physics_process(delta: float) -> void:
@@ -70,15 +73,16 @@ static func density_at(observer: Node3D, point: Vector3) -> float:
 	return density
 
 
-func _pop_light(color: Color, frag: bool) -> void:
+func _flash_pop() -> void:
+	var color := Color(0.88, 0.95, 1)
 	var light := OmniLight3D.new()
 	light.light_color = color
-	light.light_energy = 8.0 if frag else 5.0
-	light.omni_range = 14.0 if frag else 8.0
+	light.light_energy = 5.0
+	light.omni_range = 8.0
 	add_child(light)
-	create_tween().tween_property(light, "light_energy", 0.0, 0.30 if frag else 0.24)
+	create_tween().tween_property(light, "light_energy", 0.0, 0.24)
 	var ball := SphereMesh.new()
-	ball.radius = 0.32 if frag else 0.21
+	ball.radius = 0.21
 	ball.height = ball.radius * 2.0
 	var glow := StandardMaterial3D.new()
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -87,16 +91,14 @@ func _pop_light(color: Color, frag: bool) -> void:
 	ball.material = glow
 	var core := MeshInstance3D.new()
 	core.mesh = ball
-	core.position.y = 0.30 if frag else 0.0
 	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(core)
 	var bloom := create_tween().set_parallel()
-	bloom.tween_property(core, "scale", Vector3.ONE * (5.2 if frag else 4.0), 0.28 if frag else 0.22)
-	bloom.tween_property(glow, "albedo_color:a", 0.0, 0.23 if frag else 0.18)
+	bloom.tween_property(core, "scale", Vector3.ONE * 4.0, 0.22)
+	bloom.tween_property(glow, "albedo_color:a", 0.0, 0.18)
 
 
 func _cloud(tint: Color, lasting: bool) -> void:
-	var frag := kind == GrenadeModel.Kind.FRAG
 	var puff := CPUParticles3D.new()
 	puff.name = "Cloud"
 	puff.position.y = 0.24 if lasting else 0.04
@@ -112,20 +114,6 @@ func _cloud(tint: Color, lasting: bool) -> void:
 	puff.gravity = Vector3.UP * 0.05
 	puff.initial_velocity_min = 0.36
 	puff.initial_velocity_max = 0.94 if lasting else 1.8
-	if frag:
-		puff.position.y = 0.34
-		puff.amount = 42
-		puff.lifetime = 1.65
-		puff.emission_sphere_radius = 0.45
-		puff.spread = 105
-		puff.initial_velocity_max = 3.4
-	puff.angle_min = -180
-	puff.angle_max = 180
-	puff.angular_velocity_min = -18
-	puff.angular_velocity_max = 18
-	puff.scale_amount_min = 0.65
-	puff.scale_amount_max = 1.3
-	puff.visibility_aabb = AABB(Vector3(-6, -2, -6), Vector3(12, 9, 12))
 	puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var fade := Gradient.new()
 	fade.offsets = PackedFloat32Array([0.0, 0.16, 0.62, 1.0])
@@ -133,8 +121,6 @@ func _cloud(tint: Color, lasting: bool) -> void:
 	puff.color_ramp = fade
 	var mesh := QuadMesh.new()
 	mesh.size = Vector2(3.6, 2.9) if lasting else Vector2(1.25, 1.0)
-	if frag:
-		mesh.size = Vector2(2.2, 1.85)
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://scripts/presentation/smoking_wisp.gdshader")
 	material.set_shader_parameter("wisp", SmokingProp._smoke_texture())
@@ -144,22 +130,22 @@ func _cloud(tint: Color, lasting: bool) -> void:
 	add_child(puff)
 
 
-func _sparks(frag: bool) -> void:
+func _flash_sparks() -> void:
 	var particles := CPUParticles3D.new()
-	particles.amount = 48 if frag else 12
-	particles.lifetime = 0.62 if frag else 0.44
+	particles.amount = 12
+	particles.lifetime = 0.44
 	particles.one_shot = true
 	particles.explosiveness = 1
 	particles.direction = Vector3.UP
 	particles.spread = 100
 	particles.initial_velocity_min = 1.5
-	particles.initial_velocity_max = 9.0 if frag else 4.0
+	particles.initial_velocity_max = 4.0
 	particles.gravity = Vector3.DOWN * 6
 	var chip := BoxMesh.new()
 	chip.size = Vector3(0.025, 0.022, 0.09)
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color(1, 0.56, 0.22) if frag else Color(0.90, 0.95, 1.0)
+	material.albedo_color = Color(0.90, 0.95, 1.0)
 	chip.material = material
 	particles.mesh = chip
 	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

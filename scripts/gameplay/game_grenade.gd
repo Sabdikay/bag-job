@@ -5,7 +5,6 @@ extends RigidBody3D
 const FUSE := 1.8
 const FRAG_RADIUS := 7.0
 const FLASH_RADIUS := 9.0
-const FRAG_GLASS_RADIUS := 5.5
 const FLASH_GLASS_RADIUS := 4.2
 const COVER_MASK := 1 | CarryableLoot.PHYSICS_LAYER
 const CLEARANCE_RADIUS := 0.106
@@ -18,6 +17,7 @@ var _fuse := FUSE
 var _spent := false
 var _authoritative := false
 var _thrower: PhysicsBody3D
+var _had_contact := false
 
 
 static func spawn(level: Node3D, serial: int, grenade_kind: int, release: Transform3D, launch_velocity: Vector3, thrower: PhysicsBody3D = null) -> GameGrenade:
@@ -45,10 +45,11 @@ func _ready() -> void:
 	collision_layer = 0
 	collision_mask = COVER_MASK
 	continuous_cd = true
+	max_contacts_reported = 4
 	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
 	linear_damp = 0.10
 	angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
-	angular_damp = 0.72
+	angular_damp = 0.96
 	var frag := kind == GrenadeModel.Kind.FRAG
 	mass = 0.32 if frag else 0.23
 	var material := PhysicsMaterial.new()
@@ -58,9 +59,11 @@ func _ready() -> void:
 	physics_material_override = material
 	var collision := CollisionShape3D.new()
 	if frag:
-		var ball := SphereShape3D.new()
-		ball.radius = 0.060
-		collision.shape = ball
+		var rounded_shell := CapsuleShape3D.new()
+		rounded_shell.radius = 0.058
+		rounded_shell.height = 0.154
+		collision.shape = rounded_shell
+		collision.position.y = 0.011
 	else:
 		var canister := CylinderShape3D.new()
 		canister.radius = 0.046
@@ -69,6 +72,16 @@ func _ready() -> void:
 		collision.position.y = 0.008
 	add_child(collision)
 	add_child(GrenadeModel.create(kind))
+
+
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	var touching := state.get_contact_count() > 0
+	# Brief contacts with a frame edge can preserve nearly all sideways speed.
+	# Soften those fast ricochets while retaining low-speed hops and rolling.
+	if touching and not _had_contact and state.linear_velocity.length_squared() > 16.0:
+		state.linear_velocity *= 0.50
+		state.angular_velocity *= 0.72
+	_had_contact = touching
 
 
 func _physics_process(delta: float) -> void:
@@ -92,6 +105,8 @@ func detonate() -> void:
 	if kind != GrenadeModel.Kind.SMOKE:
 		_affect_actors(center)
 		_break_glass(center)
+	if kind == GrenadeModel.Kind.FRAG:
+		_push_loose_props(center)
 	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer or not _level.has_method("finish_grenade"):
 		finish(_level, _serial, kind, center)
 	else:
@@ -155,7 +170,7 @@ func _affect_actors(center: Vector3) -> void:
 
 
 func _break_glass(center: Vector3) -> void:
-	var radius := FRAG_GLASS_RADIUS if kind == GrenadeModel.Kind.FRAG else FLASH_GLASS_RADIUS
+	var radius := FRAG_RADIUS if kind == GrenadeModel.Kind.FRAG else FLASH_GLASS_RADIUS
 	for pane: Node3D in get_tree().get_nodes_in_group("blast_glass"):
 		if pane.get_world_3d() != get_world_3d():
 			continue
@@ -169,9 +184,29 @@ func _break_glass(center: Vector3) -> void:
 		var surface := collision.to_global(local.clamp(-box.size * 0.5, box.size * 0.5))
 		if surface.distance_squared_to(center) > radius * radius:
 			continue
-		var hit := _cover_ray(center, surface + (surface - center).normalized() * 0.03)
-		if hit.is_empty() or hit.get("collider") == pane:
-			pane.break_glass()
+		pane.break_glass(center)
+
+
+func _push_loose_props(center: Vector3) -> void:
+	var sphere := SphereShape3D.new()
+	sphere.radius = FRAG_RADIUS
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = sphere
+	query.transform.origin = center
+	query.collision_mask = CarryableLoot.PHYSICS_LAYER
+	var seen: Dictionary[CarryableLoot, bool] = {}
+	for contact: Dictionary in get_world_3d().direct_space_state.intersect_shape(query, 64):
+		var prop := contact.collider as CarryableLoot
+		if prop == null or seen.has(prop):
+			continue
+		seen[prop] = true
+		var target := prop._pickup_point()
+		var offset := target - center
+		var falloff := 1.0 - smoothstep(0.0, FRAG_RADIUS, offset.length())
+		var cover := _cover_ray(center, target)
+		if falloff > 0.0 and (cover.is_empty() or cover.get("collider") == prop):
+			var outward := (offset.normalized() + Vector3.UP * 0.28).normalized()
+			prop.apply_blast_push(outward * minf(16.0, prop.mass * 3.5) * falloff)
 
 
 func _cover_ray(from: Vector3, to: Vector3) -> Dictionary:

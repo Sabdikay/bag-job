@@ -264,6 +264,12 @@ func is_held_by(actor: CharacterBody3D) -> bool:
 	return is_instance_valid(_holder) and _holder == actor
 
 
+func apply_blast_push(impulse: Vector3) -> void:
+	if _has_authority() and not freeze and not _reset_requested and not is_instance_valid(_holder):
+		sleeping = false
+		apply_central_impulse(impulse)
+
+
 func release(actor: CharacterBody3D, throw_direction: Vector3 = Vector3.ZERO) -> bool:
 	if not _has_authority() or not is_held_by(actor):
 		return false

@@ -11,21 +11,27 @@ with $1,000, and returning from Test Room restores the balance from that visit.
 Press **3** to equip, **3** again to cycle through the types you have, and
 **left click** to throw. Press **0** to return to bare hands. The grenade slot
 shows the selected type and its remaining count. The release consumes one and
-starts a 1.8-second fuse. The arm draws back and follows through after the
-grenade leaves the opening hand. Throws follow the aim and inherit player
-movement. Frags roll on a rounded shell, while the smoke and flash canisters
-tumble and land on their sides or ends. Round restart clears thrown grenades
+starts a 1.8-second fuse. The torso winds up, the hand accelerates into the
+release, and the arm follows through across the body. The projectile starts
+at the throw pose, arcs in the aimed direction and inherits player movement.
+Frags roll on a rounded shell, while the smoke and flash canisters
+tumble and land on their sides or ends. Fast ricochets lose speed when they
+hit a hard surface. Round restart clears thrown grenades
 and clouds as well as inventory.
 
 | Type | In-game effect |
 | --- | --- |
-| Frag | Deals up to 100 HP at close range and falls off to zero at 7 m. The blast produces a wide flash, sparks, and a dust plume. Solid cover can block the blast. |
+| Frag | Deals up to 100 HP at close range and falls off to zero at 7 m. The brief fireball is followed by embers, smoke and a low sweep of dust near the ground. Exposed loose props are knocked away. Solid cover shields actors. |
 | Smoke | Expands to about 3.8 m and clears after roughly 12 seconds. Dense smoke obscures the player’s view and blocks NPC sight checks. |
 | Flash | Temporarily blinds players and NPCs out to 9 m. A strong direct hit makes the entire screen white for 1.25 seconds before fading. Looking away reduces the effect, and solid cover can block it. |
 
-Frag can shatter exposed glass within 5.5 m and flash can shatter it within
-4.2 m. The door and storefront frames stay in place when glass breaks. Each
-grenade type has its own throw prop, sound, and burst effect.
+Frag shatters every breakable pane within 7 m. Flash shatters panes within
+4.2 m. The range is measured to the nearest point on the glass, so one blast
+can take out both front-door panes, the windows, sidelights and display
+glazing in the same area. A blast near the restroom can also shatter its
+mirror. The door and storefront frames stay in place.
+Fragments scatter away from the blast and each pane plays the glass-break
+sound. Each grenade type has its own throw prop, sound and burst effect.
 
 ## Verification
 

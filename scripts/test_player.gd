@@ -37,8 +37,12 @@ const CROUCH_HIP_DROP: float = 0.48
 @onready var _duffel_standing_y: float = _duffel_mount.position.y if _duffel_mount != null else 0.0
 
 const THROW_DURATION: float = 0.35
-const GRENADE_WINDUP := 0.32
-const GRENADE_FOLLOW_THROUGH := 0.40
+const GRENADE_WINDUP := 0.46
+const GRENADE_FOLLOW_THROUGH := 0.45
+const GRENADE_GRIP := Transform3D(
+	Basis(Vector3(0.955336, -0.295520, 0), Vector3(0.295520, 0.955336, 0), Vector3.BACK),
+	Vector3(-0.057, 0.072, 0.006)
+)
 const REACH_DURATION: float = 0.32
 const SAFE_GRIP_OUTWARD_OFFSET: float = 0.32
 const SAFE_GRIP_TOWARD_PLAYER_OFFSET: float = 0.18
@@ -415,7 +419,8 @@ func _process(delta: float) -> void:
 		_look_pitch = lerpf(_look_pitch, _interaction_menu_target_pitch, 1.0 - exp(-8.0 * delta))
 		_apply_camera_pose(_look_pitch)
 	if grenade_throw_phase != GrenadeThrow.IDLE:
-		_grenade_pose_time += delta
+		_grenade_pose_time = _grenade_phase_time if multiplayer.is_server() else _grenade_pose_time + delta
+		_update_grenade_torso()
 	_update_hand_ik(furniture, delta)
 	_update_arm_animation(delta)
 	_update_grenade_hand()
@@ -643,19 +648,42 @@ func _grenade_wrist_pose() -> Transform3D:
 	var ready_pose := Transform3D(Basis(Vector3.RIGHT, -0.36), Vector3(0.18, -0.035, -0.42))
 	if grenade_throw_phase == GrenadeThrow.IDLE:
 		return ready_pose
-	var release := Transform3D(Basis.from_euler(Vector3(-1.12, -0.08, 0.21)), Vector3(0.14, 0.08, -0.55))
+	var release := _grenade_release_wrist()
 	if grenade_throw_phase == GrenadeThrow.WINDUP:
-		var draw := Transform3D(Basis.from_euler(Vector3(0.25, -0.52, 0.66)), Vector3(0.34, 0.16, -0.17))
+		var draw := Transform3D(Basis.from_euler(Vector3(0.44, -0.58, 0.55)), Vector3(0.39, 0.13, -0.09))
 		var windup_progress := _grenade_pose_time / GRENADE_WINDUP
-		if windup_progress < 0.62:
-			return ready_pose.interpolate_with(draw, smoothstep(0.0, 0.62, windup_progress))
-		var forward_swing := clampf(inverse_lerp(0.62, 1.0, windup_progress), 0.0, 1.0)
+		if windup_progress < 0.65:
+			return ready_pose.interpolate_with(draw, smoothstep(0.0, 0.65, windup_progress))
+		var forward_swing := clampf(inverse_lerp(0.65, 1.0, windup_progress), 0.0, 1.0)
 		return draw.interpolate_with(release, forward_swing * forward_swing)
-	var finish := Transform3D(Basis.from_euler(Vector3(-1.45, 0.32, -0.18)), Vector3(0.035, -0.07, -0.49))
+	var finish := Transform3D(Basis.from_euler(Vector3(-1.40, 0.50, -0.20)), Vector3(-0.05, -0.24, -0.41))
 	var follow_through_progress := _grenade_pose_time / GRENADE_FOLLOW_THROUGH
 	if follow_through_progress < 0.38:
 		return release.interpolate_with(finish, 1.0 - pow(1.0 - follow_through_progress / 0.38, 2.0))
 	return finish.interpolate_with(ready_pose, smoothstep(0.38, 1.0, follow_through_progress))
+
+
+func _grenade_release_wrist() -> Transform3D:
+	return Transform3D(Basis.from_euler(Vector3(-1.13, -0.08, 0.32)), Vector3(0.16, -0.04, -0.46))
+
+
+func _update_grenade_torso() -> void:
+	if _skeleton == null or not _can_use_grenade_hand():
+		return
+	var twist: float
+	if grenade_throw_phase == GrenadeThrow.WINDUP:
+		var phase := _grenade_pose_time / GRENADE_WINDUP
+		twist = -0.33 * smoothstep(0.0, 0.65, phase) + 0.51 * smoothstep(0.65, 1.0, phase)
+	else:
+		var phase := _grenade_pose_time / GRENADE_FOLLOW_THROUGH
+		twist = (0.18 + 0.13 * smoothstep(0.0, 0.22, phase)) * (1.0 - smoothstep(0.22, 1.0, phase))
+	var chest := _skeleton.find_bone(&"Chest")
+	if chest < 0:
+		return
+	var chest_pose := _skeleton.get_bone_global_pose(chest)
+	var up := (_skeleton.global_basis.inverse() * Vector3.UP).normalized()
+	chest_pose.basis = Basis(up, twist) * chest_pose.basis
+	_skeleton.set_bone_global_pose(chest, chest_pose)
 
 
 func _furniture_wrist_pose(grip: Node3D, right_hand: bool) -> Transform3D:
@@ -1787,8 +1815,7 @@ func _update_grenade_hand() -> void:
 			_held_grenade.hide()
 		_held_grenade = GrenadeModel.create(grenade_kind)
 		_grenade_hand.add_child(_held_grenade)
-		_held_grenade.position = Vector3(-0.057, 0.072, 0.006)
-		_held_grenade.rotation.z = -0.30
+		_held_grenade.transform = GRENADE_GRIP
 		_held_grenade_kind = grenade_kind
 	_grenade_hand.show()
 
@@ -1808,11 +1835,13 @@ func _advance_grenade_throw(delta: float) -> void:
 		return
 	var eye := camera.global_position
 	var aim := -camera.global_basis.z
-	var grip_pose := camera.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.14, -0.16, -0.22))
-	if is_instance_valid(_held_grenade) and _held_grenade_kind == grenade_kind and _held_grenade.is_visible_in_tree():
-		var actual_grip := _held_grenade.global_transform.orthonormalized()
-		if aim.dot(actual_grip.origin - eye) > 0.06:
-			grip_pose = actual_grip
+	var wrist := camera.global_transform * _grenade_release_wrist()
+	# Compute the same reachable endpoint for every render rate and remote throw.
+	if _skeleton != null and _bone_right_upper >= 0 and _bone_right_lower >= 0 and _bone_right_hand >= 0:
+		var shoulder := _skeleton.to_global(_skeleton.get_bone_global_pose(_bone_right_upper).origin)
+		var reach := _skeleton.get_bone_rest(_bone_right_lower).origin.length() + _skeleton.get_bone_rest(_bone_right_hand).origin.length()
+		wrist.origin = shoulder + (wrist.origin - shoulder).limit_length(reach)
+	var grip_pose := (wrist * GRENADE_GRIP).orthonormalized()
 	var clearance := SphereShape3D.new()
 	clearance.radius = GameGrenade.CLEARANCE_RADIUS
 	var cast := PhysicsShapeQueryParameters3D.new()
@@ -1828,8 +1857,8 @@ func _advance_grenade_throw(delta: float) -> void:
 	cast.motion = grip_pose.origin - eye
 	var sweep := space.cast_motion(cast)
 	grip_pose.origin = eye + cast.motion * sweep[0]
-	var direction := (aim + Vector3.UP * 0.12).normalized()
-	var launch_velocity := direction * (9.2 if is_crouching else 10.8) + velocity * 0.78
+	var direction := (aim + camera.global_basis.y * 0.10).normalized()
+	var launch_velocity := direction * (9.4 if is_crouching else 11.2) + velocity * 0.88
 	var kind := grenade_kind
 	grenade_throw_phase = GrenadeThrow.FOLLOW_THROUGH
 	grenade_stock[kind] -= 1

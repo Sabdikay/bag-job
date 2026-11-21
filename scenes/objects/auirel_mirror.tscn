@@ -17,6 +17,9 @@ texture_repeat = false
 [sub_resource type="QuadMesh" id="Glass"]
 size = Vector2(3.54, 0.93)
 
+[sub_resource type="BoxShape3D" id="BlastBounds"]
+size = Vector3(3.54, 0.93, 0.026)
+
 [node name="RestroomMirror" type="MeshInstance3D"]
 layers = 4
 cast_shadow = 0
@@ -34,3 +37,12 @@ render_target_update_mode = 0
 [node name="Camera3D" type="Camera3D" parent="Reflection"]
 current = true
 cull_mask = 786427
+
+[node name="BlastGlass" type="Area3D" parent="."]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+
+[node name="Bounds" type="CollisionShape3D" parent="BlastGlass"]
+shape = SubResource("BlastBounds")

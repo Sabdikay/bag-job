@@ -39,12 +39,12 @@ func get_prompt() -> String:
 	return "E — Break window"
 
 
-func break_glass() -> bool:
+func break_glass(blast_origin: Vector3 = Vector3.INF) -> bool:
 	if broken or not multiplayer.is_server() or not is_multiplayer_authority():
 		return false
 	broken = true
 	_pane.hide()
 	_collision.set_deferred("disabled", true)
 	collision_layer = 0
-	AuirelGlassShards.burst(self, _collision, clampi(roundi(pane_width * 22.0), 16, 72))
+	AuirelGlassShards.burst(self, _collision, clampi(roundi(pane_width * 22.0), 16, 72), blast_origin)
 	return true
