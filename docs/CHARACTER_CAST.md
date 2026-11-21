@@ -147,3 +147,24 @@ existing 38-clip cast regression passed on 2026-11-20. Rendered Idle, CoatFlash,
 TakeCash and ShopIdle poses were inspected in the actual room. Headless runs
 also emitted the existing macOS system-certificate diagnostic; assertions
 completed with no failures.
+
+## SWAT operator
+
+`scenes/characters/swat_operator.tscn` places the operator in Test Room's
+northeast aisle at `(10.4, 0, -8.35)`. Aim at him and press **E** to cycle
+Idle, Walk, Run, Aim, Fire, Reload, HandSignal, KneelAim, and DoorKick.
+Walk and Run play in place. Fire settles into Aim, and the other one-shots
+return to Idle. The preview control uses the existing host-owned interaction.
+
+The supplied carbine GLB attaches to the right hand. Its muzzle flash,
+casing and magazine animate with the operator's Fire and Reload clips.
+The operator uses the cast's fitted damage surfaces, ragdoll and round
+restart.
+
+The two GLBs under `assets/characters/swat/` come from the supplied
+`SWAT_Godot_Character.zip`. The package README is an asset reference.
+Both GLBs use 60 FPS animation sampling and embedded Basis Universal
+textures. [Godot glTF texture import modes](https://docs.godotengine.org/en/4.7/classes/class_gltfstate.html#enum-gltfstate-handlebinaryimagemode)
+
+Run `tests/swat_operator_smoke.gd` and `tests/cast_clearance_smoke.gd`
+with Godot 4.7.2 in headless mode at a fixed 60 FPS.

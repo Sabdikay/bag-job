@@ -33,6 +33,9 @@ document assumes is present.
   His coat stock, grenade, cash, guitar case and textures retain their authored
   animation bindings. He shares fitted hit detection, injuries, ragdoll death
   and whole-room restart. See `CHARACTER_CAST.md` for controls and verification.
+- The SWAT operator stands in Test Room's northeast aisle. E previews all
+  nine imported animations, with the supplied carbine following his hand
+  and playing its matching visual effects during Fire and Reload.
 
 - Auirel now includes all nine cast members with physical daily routines:
   a seated cash-counting boss and security in the safe office, bouncer close

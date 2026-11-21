@@ -27,7 +27,7 @@ func _run() -> void:
 			floor_only = floor_only and bounds.end.y <= 0.06
 		if floor_only:
 			floor_rids.append((body as StaticBody3D).get_rid())
-	for actor_name: String in ["JewelrySalesman", "MafiaBoss", "RegularCitizen", "StreetDealer", "RegularCitizen2", "Bouncer", "SecurityGuard", "SalesAssistant", "ArmsDealer"]:
+	for actor_name: String in ["JewelrySalesman", "MafiaBoss", "RegularCitizen", "StreetDealer", "RegularCitizen2", "Bouncer", "SecurityGuard", "SalesAssistant", "ArmsDealer", "SWATOperator"]:
 		var actor := room.get_node(actor_name) as Node3D
 		var excluded: Array[RID] = floor_rids.duplicate()
 		excluded.append(actor.get_node("CollisionBody").get_rid())
