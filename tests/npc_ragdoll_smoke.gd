@@ -65,6 +65,13 @@ func _run() -> void:
 		_check(physical_head.global_position.y < 0.8 and physical_head.global_position.y > 0.0, persona + " head settles above the floor")
 		controller.sync_hitboxes()
 		_check(head.global_transform.is_equal_approx(physical_head.global_transform * physical_head.body_offset.affine_inverse()), persona + " damage region follows the physical bone")
+		var contact_shape := physical_head.get_child(0) as CollisionShape3D
+		_check(contact_shape.shape is SphereShape3D, persona + " uses a primitive head contact shape")
+		for frame: int in 240:
+			if ragdoll._parked:
+				break
+			await physics_frame
+		_check(ragdoll._parked, persona + " stationary corpse leaves the dynamic solver")
 		var hips: PhysicalBone3D = ragdoll._bodies[0]
 		_check(not hips.global_basis.is_equal_approx(physical_head.global_basis), persona + " joints produce independent limb orientation")
 		for body: PhysicalBone3D in ragdoll._bodies:
@@ -78,7 +85,7 @@ func _run() -> void:
 		_check(target != null, persona + " corpse is targetable through the real interaction ray")
 		if target != null:
 			player.server_interact(target)
-			_check(player._dragged_corpse == ragdoll, persona + " E starts dragging")
+			_check(player._dragged_corpse == ragdoll and not ragdoll._parked, persona + " E wakes and drags the corpse")
 			var start: Vector3 = hips.global_position
 			for frame: int in 150:
 				player.position.z += 0.02

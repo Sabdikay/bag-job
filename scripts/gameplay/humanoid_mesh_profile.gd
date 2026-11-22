@@ -110,6 +110,7 @@ static func build(skeleton: Skeleton3D, hitboxes: Array[DamageHitbox]) -> Dictio
 		var surface := triangle_source.generate_triangle_mesh()
 		if surface != null:
 			shape.set_meta("hit_surface", surface)
+			shape.set_meta("hit_bounds", triangle_source.get_aabb().grow(0.001))
 			shape.set_meta("hit_faces", triangle_vertices)
 	_cache[key] = shapes
 	return shapes

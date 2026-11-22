@@ -147,7 +147,9 @@ func sync_hitboxes() -> void:
 		if b_idx < 0:
 			continue
 		var bone_pose: Transform3D = _current_bone_pose(b_idx)
-		hb.global_transform = sk_global * bone_pose * hb.local_transform
+		var pose := sk_global * bone_pose * hb.local_transform
+		if hb.global_transform != pose:
+			hb.global_transform = pose
 
 
 func clear_injury_effects() -> void:
@@ -196,11 +198,17 @@ func intersect_shot(from: Vector3, to: Vector3) -> Dictionary:
 		# Sample the current skeleton pose directly, not last physics frame's area.
 		var pose: Transform3D = _skeleton.global_transform * _current_bone_pose(hitbox.bone_index)
 		var inverse: Transform3D = pose.affine_inverse()
+		var local_from := inverse * from
+		var local_to := inverse * to
+		if shape.has_meta("hit_bounds"):
+			var bounds: AABB = shape.get_meta("hit_bounds")
+			if not bounds.intersects_segment(local_from, local_to):
+				continue
 		var hit: Dictionary = {}
 		if surface.has_method("intersect_segment"):
-			hit = surface.call("intersect_segment", inverse * from, inverse * to)
+			hit = surface.call("intersect_segment", local_from, local_to)
 		else:
-			hit = _intersect_faces(shape.get_meta("hit_faces", PackedVector3Array()), inverse * from, inverse * to)
+			hit = _intersect_faces(shape.get_meta("hit_faces", PackedVector3Array()), local_from, local_to)
 		if hit.is_empty():
 			continue
 		var point: Vector3 = pose * (hit.position as Vector3)

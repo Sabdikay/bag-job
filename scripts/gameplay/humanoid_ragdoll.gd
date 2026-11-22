@@ -4,6 +4,9 @@ extends Node3D
 
 const BONE_SCRIPT = preload("res://scripts/gameplay/corpse_bone.gd")
 const CORPSE_LAYER: int = 8
+const REST_SAMPLE_INTERVAL := 0.25
+const REST_LINEAR_SPEED_SQUARED := 0.16 * 0.16
+const REST_ANGULAR_SPEED_SQUARED := 2.5 * 2.5
 var _actor: Node3D
 var _skeleton: Skeleton3D
 var _simulator: PhysicalBoneSimulator3D
@@ -11,6 +14,9 @@ var _bodies: Array[PhysicalBone3D] = []
 var _active: bool = false
 var _drag_actor: CharacterBody3D
 var _drag_body: PhysicalBone3D
+var _rest_timer := 0.0
+var _quiet_samples := 0
+var _parked := false
 var _snapshot_time: float = 0.0
 var _bone_bodies: Dictionary = {}
 var _remote_pose: SkeletonModifier3D
@@ -26,7 +32,8 @@ func _ready() -> void:
 	var hitboxes: Array[DamageHitbox] = controller._hitboxes.duplicate()
 	hitboxes.sort_custom(func(a: DamageHitbox, b: DamageHitbox) -> bool: return a.bone_index < b.bone_index)
 	for hitbox: DamageHitbox in hitboxes:
-		var original := hitbox.get_node("Shape") as CollisionShape3D
+		# Keep render-mesh detail on the shot-query path.
+		var shape_pose := hitbox.local_transform * hitbox.ragdoll_shape_transform
 		var body: PhysicalBone3D = BONE_SCRIPT.new()
 		body.name = "Body_" + String(hitbox.bone_name)
 		body.set("ragdoll", self)
@@ -38,15 +45,15 @@ func _ready() -> void:
 		body.angular_damp = 1.5
 		_simulator.add_child(body)
 		body.set("bone_name", hitbox.bone_name)
-		var center: Vector3 = original.transform * original.shape.get_debug_mesh().get_aabb().get_center()
+		var center: Vector3 = shape_pose.origin
 		body.body_offset = Transform3D(Basis.IDENTITY, center)
 		body.joint_offset = body.body_offset.affine_inverse()
 		body.joint_type = PhysicalBone3D.JOINT_TYPE_CONE
 		body.set("joint_constraints/swing_span", 55.0)
 		body.set("joint_constraints/twist_span", 25.0)
 		var shape := CollisionShape3D.new()
-		shape.shape = original.shape
-		shape.transform = body.body_offset.affine_inverse() * original.transform
+		shape.shape = hitbox.ragdoll_shape
+		shape.transform = body.body_offset.affine_inverse() * shape_pose
 		body.add_child(shape)
 		_bodies.append(body)
 		_bone_bodies[hitbox.bone_index] = body
@@ -76,6 +83,8 @@ func start() -> void:
 	if _active or not multiplayer.is_server() or not _actor.get("_dead"):
 		return
 	_active = true
+	_rest_timer = -1.0
+	_quiet_samples = 0
 	# A paused animation does not restore translations written by procedural
 	# aim/crouch. Those offsets would become permanent lengths of un-simulated
 	# intermediary bones (especially shoulders), stretching the fallen skin.
@@ -94,6 +103,7 @@ func start() -> void:
 func stop() -> void:
 	stop_drag()
 	_active = false
+	_parked = false
 	_remote_pose.poses.clear()
 	_simulator.active = true
 	_simulator.physical_bones_stop_simulation()
@@ -110,6 +120,7 @@ func apply_shot_impulse(bone_index: int, impulse: Vector3) -> void:
 		return
 	for body: PhysicalBone3D in _bodies:
 		if body.get_bone_id() == bone_index:
+			_wake()
 			body.apply_central_impulse(impulse.limit_length(4.0))
 			return
 
@@ -127,6 +138,7 @@ func try_drag(actor: CharacterBody3D, body: PhysicalBone3D) -> bool:
 	ray.force_raycast_update()
 	if ray.get_collider() != body:
 		return false
+	_wake()
 	_drag_actor = actor
 	_drag_body = body
 	actor.set("_dragged_corpse", self)
@@ -162,6 +174,10 @@ func _physics_process(delta: float) -> void:
 			_drag_body.apply_central_impulse(force.limit_length(300.0) * delta)
 	elif _drag_body != null:
 		stop_drag()
+	if is_instance_valid(_drag_actor):
+		_quiet_samples = 0
+	elif not _parked:
+		_check_rest(delta)
 	_snapshot_time += delta
 	if _snapshot_time >= 0.05 and multiplayer.has_multiplayer_peer() and not multiplayer.get_peers().is_empty():
 		_snapshot_time = 0.0
@@ -170,6 +186,37 @@ func _physics_process(delta: float) -> void:
 			poses.append(get_bone_pose(body.get_bone_id()))
 		var drag_path: NodePath = _actor.get_parent().get_path_to(_drag_actor) if is_instance_valid(_drag_actor) else NodePath()
 		_receive_pose.rpc(_round_generation(), _actor.global_transform, poses, drag_path)
+
+
+func _check_rest(delta: float) -> void:
+	_rest_timer += delta
+	if _rest_timer < REST_SAMPLE_INTERVAL:
+		return
+	_rest_timer = 0.0
+	for body: PhysicalBone3D in _bodies:
+		if body.linear_velocity.length_squared() > REST_LINEAR_SPEED_SQUARED \
+				or body.angular_velocity.length_squared() > REST_ANGULAR_SPEED_SQUARED:
+			_quiet_samples = 0
+			return
+	_quiet_samples += 1
+	if _quiet_samples >= 3:
+		# Keep the pose and interaction shapes while removing resting limbs
+		# from the dynamic contact solver. Nearby ragdolls can still land on them.
+		_parked = true
+		for body: PhysicalBone3D in _bodies:
+			body.linear_velocity = Vector3.ZERO
+			body.angular_velocity = Vector3.ZERO
+			PhysicsServer3D.body_set_mode(body.get_rid(), PhysicsServer3D.BODY_MODE_STATIC)
+
+
+func _wake() -> void:
+	_quiet_samples = 0
+	if not _parked:
+		return
+	_parked = false
+	_rest_timer = -0.5
+	for body: PhysicalBone3D in _bodies:
+		PhysicsServer3D.body_set_mode(body.get_rid(), PhysicsServer3D.BODY_MODE_RIGID)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")

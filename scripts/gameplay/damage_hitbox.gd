@@ -10,11 +10,17 @@ extends Area3D
 signal hit_registered(body_part: String, damage_multiplier: float)
 signal hit_detailed(body_part: String, damage_multiplier: float, hit_position: Vector3, hit_normal: Vector3)
 
+var ragdoll_shape: Shape3D
+var ragdoll_shape_transform: Transform3D
+
 var bone_index: int = -1
 var local_transform: Transform3D = Transform3D.IDENTITY
 
 
 func _ready() -> void:
+	var collider := get_node("Shape") as CollisionShape3D
+	ragdoll_shape = collider.shape
+	ragdoll_shape_transform = collider.transform
 	collision_layer = 2
 	collision_mask = 0
 
