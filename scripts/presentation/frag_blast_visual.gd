@@ -12,12 +12,12 @@ func _ready() -> void:
 	var light := OmniLight3D.new()
 	light.position.y = 0.23
 	light.light_color = Color(1.0, 0.72, 0.43)
-	light.light_energy = 10.0
-	light.omni_range = 10.0
+	light.light_energy = 12.5
+	light.omni_range = 13.0
 	add_child(light)
 	create_tween().tween_property(light, "light_energy", 0.0, 0.19).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	_plume(&"Fireball", Vector3.UP * 0.23, 20, 0.39, 1.55, 3.9, 1.0)
-	_plume(&"RisingSmoke", Vector3.UP * 0.30, 34, 2.5, 1.85, 2.5, 0.0)
+	_plume(&"Fireball", Vector3.UP * 0.28, 25, 0.42, 2.35, 5.8, 1.0)
+	_plume(&"RisingSmoke", Vector3.UP * 0.38, 40, 2.5, 2.45, 3.3, 0.0)
 	_embers()
 	var surface := _floor_below()
 	if surface.is_finite():
@@ -52,7 +52,7 @@ func _plume(label: StringName, origin: Vector3, count: int, duration: float, siz
 
 
 func _ground_dust(origin: Vector3) -> void:
-	var dust := _oneshot(&"SurfaceDust", 34, 1.46)
+	var dust := _oneshot(&"SurfaceDust", 40, 1.55)
 	dust.position = origin + Vector3.UP * 0.13
 	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_DIRECTED_POINTS
 	var points := PackedVector3Array()
@@ -60,14 +60,14 @@ func _ground_dust(origin: Vector3) -> void:
 	for index: int in dust.amount:
 		var angle := TAU * index / dust.amount
 		var radial := Vector3(cos(angle), 0.0, sin(angle))
-		points.append(radial * 0.25)
+		points.append(radial * 0.34)
 		normals.append((radial + Vector3.UP * 0.19).normalized())
 	dust.emission_points = points
 	dust.emission_normals = normals
 	dust.direction = Vector3.BACK
 	dust.spread = 12.0
-	dust.initial_velocity_min = 2.4
-	dust.initial_velocity_max = 5.4
+	dust.initial_velocity_min = 3.2
+	dust.initial_velocity_max = 7.2
 	dust.damping_min = 2.0
 	dust.damping_max = 3.3
 	dust.gravity = Vector3.UP * 0.04
@@ -75,7 +75,7 @@ func _ground_dust(origin: Vector3) -> void:
 	dust.angle_max = 180.0
 	dust.scale_amount_curve = _curve(Vector3(0.36, 0.94, 1.48))
 	dust.color_ramp = _fade(0.58, 0.10)
-	dust.mesh = _billboard(1.28, 0.0, Color(0.10, 0.078, 0.055), Color(0.32, 0.24, 0.17))
+	dust.mesh = _billboard(1.7, 0.0, Color(0.10, 0.078, 0.055), Color(0.32, 0.24, 0.17))
 	_emit(dust)
 
 
@@ -85,7 +85,7 @@ func _embers() -> void:
 	sparks.direction = Vector3.UP
 	sparks.spread = 87.0
 	sparks.initial_velocity_min = 2.0
-	sparks.initial_velocity_max = 9.5
+	sparks.initial_velocity_max = 12.0
 	sparks.gravity = Vector3.DOWN * 8.8
 	sparks.scale_amount_min = 0.45
 	sparks.scale_amount_max = 1.35
@@ -114,7 +114,7 @@ func _scorch(origin: Vector3) -> void:
 	var mark := Decal.new()
 	mark.name = "Scorch"
 	mark.position = origin + Vector3.UP * 0.015
-	mark.size = Vector3(1.55, 0.15, 1.55)
+	mark.size = Vector3(1.95, 0.15, 1.95)
 	mark.texture_albedo = SCORCH_TEXTURE
 	mark.modulate.a = 0.85
 	add_child(mark)

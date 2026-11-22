@@ -13,7 +13,10 @@ const MODELS: Array[PackedScene] = [
 const BODY_SIZE: Array[Vector2] = [Vector2(0.064, 0.086), Vector2(0.063, 0.138), Vector2(0.046, 0.136)]
 const BODY_BOTTOM: Array[float] = [-0.0315, -0.0604, -0.06]
 const PIN_PULL_TIME := 0.6
+const PIN_CLEARS_TIME := 0.4
 const LEVER_RELEASE_TIME := 0.1
+const PIN_PULL_SOUND := preload("res://assets/audio/grenades/pin_pull.wav")
+const LEVER_RELEASE_SOUND := preload("res://assets/audio/grenades/lever_release.wav")
 const GRIP_CURL: Array[float] = [
 	24.5, 45.5, 35.0, 38.5, 56.0, 42.0, 42.0, 59.5, 45.5,
 	40.6, 56.0, 42.0, 38.5, 52.5, 38.5,
@@ -43,6 +46,19 @@ static func create(grenade_kind: int) -> GrenadeModel:
 	model.kind = grenade_kind
 	model.add_child(MODELS[grenade_kind].instantiate())
 	return model
+
+
+static func play_foley(parent: Node3D, clip: AudioStream, gain_db: float) -> void:
+	var sound := AudioStreamPlayer3D.new()
+	sound.name = clip.resource_path.get_file().get_basename()
+	sound.stream = clip
+	sound.bus = &"SFX"
+	sound.volume_db = gain_db
+	sound.unit_size = 0.85
+	sound.max_distance = 9.0
+	parent.add_child(sound)
+	sound.finished.connect(sound.queue_free)
+	sound.play()
 
 
 static func finger_pose(joint: int, left: bool, weight: float) -> Vector3:

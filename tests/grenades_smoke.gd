@@ -64,6 +64,15 @@ func _practice() -> void:
 		and (view.find_child("GrenadeBody", true, false) as MeshInstance3D).layers == PlayerViewLayers.FIRST_PERSON
 		and (player._held_grenade.find_child("GrenadeBody", true, false) as MeshInstance3D).layers == PlayerViewLayers.EXTERNAL_BODY,
 		"First-person and external grips sample the same clip without drawing a second grenade")
+	_check(not player._grenade_hand.has_node("pin_pull"), "The pin stays quiet while the hand reaches for it")
+	player._advance_grenade_throw(GrenadeModel.PIN_CLEARS_TIME - 0.24 + 0.01)
+	player._process(0.016)
+	var pin_sound := player._grenade_hand.get_node_or_null("pin_pull") as AudioStreamPlayer3D
+	_check(pin_sound != null and pin_sound.stream == GrenadeModel.PIN_PULL_SOUND and pin_sound.bus == &"SFX",
+		"The pin plays a positional sound when it clears")
+	player._process(0.016)
+	_check(player._grenade_hand.find_children("*", "AudioStreamPlayer3D", false, false).size() == 1,
+		"Sampling the same pin pose does not replay the sound")
 	player._advance_grenade_throw(GrenadeModel.PIN_PULL_TIME)
 	player._advance_grenade_throw(1.0)
 	player._process(0.016)
@@ -84,8 +93,12 @@ func _practice() -> void:
 		var origin := projectile.global_position
 		_check(origin.distance_to(player.camera.global_position) < 0.52 and projectile.linear_velocity.x > 2.0, "Grenade releases near the hand and inherits sideways player motion")
 		_check(player in projectile.get_collision_exceptions(), "The released grenade initially clears the thrower")
-		await _frames(12)
+		await _frames(8)
 		_check(not projectile._model.lever.visible and room.has_node("Props/GrenadeLever_1"), "The released lever separates into a loose physics body")
+		var lever_sound := room.get_node_or_null("Props/GrenadeLever_1/lever_release") as AudioStreamPlayer3D
+		_check(lever_sound != null and lever_sound.stream == GrenadeModel.LEVER_RELEASE_SOUND,
+			"The detached lever plays its own positional snap")
+		await _frames(4)
 		_check(projectile.global_position.distance_to(origin) > 0.5, "The released grenade follows a physical arc")
 		_check(player not in projectile.get_collision_exceptions(), "Thrower collision returns after release clearance")
 	player._advance_grenade_throw(player.GRENADE_FOLLOW_THROUGH + 0.01)
@@ -143,7 +156,7 @@ func _effects() -> void:
 	player.set_process(false)
 	var officer := _add_officer(world, Vector3(0, 0, -3.0))
 	var protected_actor := _add_officer(world, Vector3(2.5, 0, 0))
-	var distant_actor := _add_officer(world, Vector3(-6.2, 0, 0))
+	var distant_actor := _add_officer(world, Vector3(-7.5, 0, 0))
 	_add_wall(world, Vector3(1.0, 0.85, 0))
 	var loose := (load("res://scenes/objects/brilliant.tscn") as PackedScene).instantiate() as CarryableLoot
 	loose.position = Vector3(-1.6, 0.35, 0.9)
@@ -151,10 +164,13 @@ func _effects() -> void:
 	await _frames(3)
 	var center := Vector3.UP * 0.20
 	_burst(world, GrenadeModel.Kind.FRAG, center)
+	var fireball := world.find_child("Fireball", true, false) as CPUParticles3D
+	_check(fireball != null and (fireball.mesh as QuadMesh).size.x > 2.0 and fireball.initial_velocity_max > 5.0,
+		"The frag has a larger, faster-expanding fireball")
 	_check(player._is_dead and player._health == 0, "Frag deals 100 HP at the player's feet")
 	_check(officer.get_health() > 0 and officer.get_health() < 100, "Frag deals partial damage farther away")
-	_check(distant_actor.get_health() > 90.0 and distant_actor.get_health() < 100.0 and GameGrenade.frag_damage(7.1) == 0.0,
-		"The larger blast reaches 6.2 m with falloff and ends at 7 m")
+	_check(distant_actor.get_health() > 90.0 and distant_actor.get_health() < 100.0 and GameGrenade.frag_damage(8.1) == 0.0,
+		"The larger blast reaches 7.5 m with falloff and ends at 8 m")
 	_check(is_equal_approx(protected_actor.get_health(), 100), "A solid wall shields an NPC from blast damage")
 	await _frames(2)
 	_check(loose.linear_velocity.x < -1.0, "Frag knocks loose physics props away from its center")
@@ -173,13 +189,21 @@ func _effects() -> void:
 	await _frames(105)
 	_check(overlay.color.a < 0.01, "The direct flash clears after recovery")
 	player._grenade_screen.clear()
-	player.camera.look_at(Vector3(0, 1.3, 6.0))
-	_burst(world, GrenadeModel.Kind.FLASH, Vector3(0, 1.3, 2.2))
-	_check(overlay.color.a < 0.4, "Looking away sharply reduces the flash")
-	_check(officer.is_flash_blind() and not protected_actor.is_flash_blind(), "NPCs in sight are blinded and cover keeps the other NPC clear")
-	_check(GameGrenade.flash_strength(2, 1) > GameGrenade.flash_strength(5, 1), "Flash exposure falls off with distance")
+	player.position = Vector3(2.5, 0, 0.6)
+	player.camera.look_at(player.camera.global_position + Vector3.RIGHT)
+	await _frames(2)
+	var flash_origin := Vector3(0, 1.3, 0)
+	var cover_ray := PhysicsRayQueryParameters3D.create(flash_origin, player.camera.global_position, 1)
+	_check(not world.get_world_3d().direct_space_state.intersect_ray(cover_ray).is_empty(), "A wall stands between the viewer and the flash")
+	_burst(world, GrenadeModel.Kind.FLASH, flash_origin)
+	_check(overlay.color == Color.WHITE, "The screen whites out through the wall while the player looks away")
+	_check(officer.is_flash_blind() and protected_actor.is_flash_blind(), "NPCs in range are blinded on both sides of the wall")
 	await _frames(235)
 	_check(not officer.is_flash_blind() and player._grenade_screen._flash.color.a < 0.01, "Player and NPC vision recover")
+	player.position = Vector3(9.2, 0, 0)
+	await _frames(2)
+	_burst(world, GrenadeModel.Kind.FLASH, flash_origin)
+	_check(overlay.color.a == 0.0, "A player beyond the flash radius keeps clear vision")
 	_burst(world, GrenadeModel.Kind.SMOKE, Vector3.ZERO)
 	await _frames(85)
 	_check(GrenadeBurst.blocks_sight(player, Vector3(0, 1.1, -7), Vector3(0, 1.1, 7)), "Smoke blocks a sight line even when both actors are outside")
@@ -314,7 +338,7 @@ func _shop_and_glass() -> void:
 		"The thrown frag detonates and shatters both door leaves")
 	_check(near_panes.all(func(pane: Node) -> bool: return pane.broken),
 		"The same blast shatters the storefront windows and sidelights across the facade")
-	_check(not level.get_node("StorefrontWindows/WestOuter").broken, "Glass beyond the blast radius stays intact")
+	_check(level.get_node("StorefrontWindows/WestOuter").broken, "The larger blast reaches the western outer storefront pane")
 	if left.glass_broken:
 		_check(left.get_glass_collision().disabled and right.get_glass_collision().disabled
 			and not left.get_node("LatchStileCollision").disabled and not right.get_node("LatchStileCollision").disabled,

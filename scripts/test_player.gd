@@ -237,10 +237,13 @@ var grenade_throw_phase: GrenadeThrow = GrenadeThrow.IDLE:
 			_grenade_pose_time = 0.0
 			if value == GrenadeThrow.IDLE:
 				_grenade_release_requested = false
+			if value in [GrenadeThrow.IDLE, GrenadeThrow.PULLING_PIN]:
+				_grenade_pin_sound_played = false
 		grenade_throw_phase = value
 var _grenade_phase_time := 0.0
 var _grenade_pose_time := 0.0
 var _grenade_release_requested: bool = false
+var _grenade_pin_sound_played: bool = false
 var _grenade_serial: int = 0
 var _grenade_hand: BoneAttachment3D
 var _held_grenade: GrenadeModel
@@ -2067,13 +2070,17 @@ func _update_grenade_hand() -> void:
 			for part: GeometryInstance3D in _held_grenade.find_children("*", "GeometryInstance3D", true, false):
 				part.layers = PlayerViewLayers.EXTERNAL_BODY
 		_held_grenade_kind = grenade_kind
+	var pin_time := 0.0
 	match grenade_throw_phase:
 		GrenadeThrow.PULLING_PIN:
-			_held_grenade.sample(&"PullPin", minf(_grenade_pose_time, GrenadeModel.PIN_PULL_TIME))
+			pin_time = minf(_grenade_pose_time, GrenadeModel.PIN_PULL_TIME)
 		GrenadeThrow.PRIMED, GrenadeThrow.WINDUP:
-			_held_grenade.sample(&"PullPin", GrenadeModel.PIN_PULL_TIME)
-		_:
-			_held_grenade.sample(&"Idle", 0.0)
+			pin_time = GrenadeModel.PIN_PULL_TIME
+	var clip := &"Idle" if grenade_throw_phase == GrenadeThrow.IDLE else &"PullPin"
+	_held_grenade.sample(clip, pin_time)
+	if not _grenade_pin_sound_played and pin_time >= GrenadeModel.PIN_CLEARS_TIME:
+		_grenade_pin_sound_played = true
+		GrenadeModel.play_foley(_grenade_hand, GrenadeModel.PIN_PULL_SOUND, -3.0)
 	_grenade_hand.show()
 
 

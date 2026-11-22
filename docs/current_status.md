@@ -27,9 +27,9 @@ document assumes is present.
   purchase menu. The Arms Dealer shows and hands over $50 grenades and opens
   his guitar case for a $500 pistol and $1,000 AR-15. He lifts each purchased
   firearm from the case and hands it to the player. Test Room offers repeatable
-  free grenade stock. Frags deal damage out to 7 m based on distance and
-  cover, smoke obscures player and NPC sight, and flashes temporarily blind
-  players and NPCs based on distance and facing. Frags and flashes shatter
+  free grenade stock. The pin and lever each have a metal sound. Frags deal damage
+  out to 8 m based on distance and cover, smoke obscures player and NPC sight,
+  and flashes fully blind players and NPCs within 9 m through cover. Frags and flashes shatter
   all breakable glass in range, including both Auirel door leaves and nearby
   windows. Frags also jolt loose props and produce a fireball, smoke and
   surface dust. See [Grenades](GRENADES.md).

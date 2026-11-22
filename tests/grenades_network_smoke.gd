@@ -23,6 +23,8 @@ func _run() -> void:
 	var saw_primed := false
 	var saw_windup := false
 	var saw_release := false
+	var heard_pin := false
+	var heard_lever := false
 	var deadline := Time.get_ticks_msec() + 18000
 	while Time.get_ticks_msec() < deadline:
 		var guest: CharacterBody3D
@@ -34,6 +36,8 @@ func _run() -> void:
 			saw_primed = saw_primed or guest.grenade_throw_phase == guest.GrenadeThrow.PRIMED
 			saw_windup = saw_windup or guest.grenade_throw_phase == guest.GrenadeThrow.WINDUP
 			saw_release = saw_release or guest.grenade_throw_phase == guest.GrenadeThrow.FOLLOW_THROUGH
+			heard_pin = heard_pin or (is_instance_valid(guest._grenade_hand) and guest._grenade_hand.has_node("pin_pull"))
+			heard_lever = heard_lever or world.has_node("Props/GrenadeLever_1/lever_release")
 			if host and stage == 0:
 				guest.add_grenade(GrenadeModel.Kind.SMOKE, 0)
 				stage = 1
@@ -64,9 +68,10 @@ func _run() -> void:
 			elif not host and stage == 4 and guest._is_dead and guest._health == 0.0:
 				stage = 5
 			elif (host and stage == 2 or not host and stage == 5) and world.round_generation == 1 and get_nodes_in_group("grenade_smoke").is_empty():
-				var cleared: bool = saw_pin and saw_primed and saw_windup and saw_release and guest.grenade_count() == 0 and guest._grenade_screen._flash.color.a == 0.0 and not guest._is_dead and guest._health == guest.maximum_health
+				var cleared: bool = saw_pin and saw_primed and saw_windup and saw_release and heard_pin and heard_lever and guest.grenade_count() == 0 and guest._grenade_screen._flash.color.a == 0.0 and not guest._is_dead and guest._health == guest.maximum_health
 				if not cleared:
 					print("Observed pin, primed, windup, release: ", [saw_pin, saw_primed, saw_windup, saw_release],
+						"; pin and lever audio: ", [heard_pin, heard_lever],
 						"; stock, flash, dead, health: ", [guest.grenade_count(), guest._grenade_screen._flash.color.a, guest._is_dead, guest._health])
 				# Let both peers observe the completed restart before disconnecting.
 				await create_timer(0.6 if host else 0.25).timeout

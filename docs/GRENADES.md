@@ -15,6 +15,7 @@ holster without using one. The grenade slot shows the selected type and
 its remaining count. The off hand follows the pin ring, then the throwing arm
 winds up and follows through across the body. The projectile leaves the throw
 pose, sheds its lever, arcs in the aimed direction and inherits player movement.
+The pin and lever each make a distinct metal sound when they separate.
 The throw consumes one grenade and starts the 1.8-second fuse.
 Frags roll on a rounded shell, while the smoke and flash canisters
 tumble and land on their sides or ends. The spent canisters keep moving and vent
@@ -29,11 +30,11 @@ The project’s grenade controller owns the fuse, physics and gameplay effects.
 
 | Type | In-game effect |
 | --- | --- |
-| Frag | Deals up to 100 HP at close range and falls off to zero at 7 m. The brief fireball is followed by embers, smoke and a low sweep of dust near the ground. Forward+ and Mobile show a short-lived scorch mark on the surface below the blast. Exposed loose props are knocked away. Solid cover shields actors. |
+| Frag | Deals up to 100 HP at close range and falls off to zero at 8 m. The expanding fireball is followed by embers, smoke and a wide sweep of dust near the ground. Forward+ and Mobile show a short-lived scorch mark on the surface below the blast. Exposed loose props are knocked away. Solid cover shields actors. |
 | Smoke | Expands to about 3.8 m and clears after roughly 12 seconds. Dense smoke obscures the player’s view and blocks NPC sight checks. |
-| Flash | Temporarily blinds players and NPCs out to 9 m. A strong direct hit makes the entire screen white for 1.25 seconds before fading. Looking away reduces the effect, and solid cover can block it. |
+| Flash | Temporarily blinds players and NPCs within 9 m, even through walls and while facing away. The entire screen goes white for 1.25 seconds before fading. |
 
-Frag shatters every breakable pane within 7 m. Flash shatters panes within
+Frag shatters every breakable pane within 8 m. Flash shatters panes within
 4.2 m. The range is measured to the nearest point on the glass, so one blast
 can take out both front-door panes, the windows, sidelights and display
 glazing in the same area. A blast near the restroom can also shatter its
@@ -48,13 +49,15 @@ flight and impacts, restart, damage and cover, flash timing, and Auirel glass. R
 `tests/guard_ai_smoke.gd` for smoke and flash against combat guard vision.
 Run `tests/grenades_network_smoke.gd` in two local Godot processes with
 `-- --grenade-host` and `-- --grenade-client` for guest stock, a replicated
-throw and smoke cloud, flash feedback, guest frag damage and death, and
+throw with both handling sounds, a smoke cloud, flash feedback, guest frag damage and death, and
 restart cleanup.
 
 For a packaged co-op check, use the same build on both peers and join a
 private Test Room session as a guest. Have the guest take smoke, hold left
 mouse through the pin pull, then release to throw. Check the hand motion
-on both screens and confirm the inventory drops by one on release. Walk both players into the cloud and
-watch it fade. Throw a flash while one player faces it and the other looks away.
+on both screens, listen for the pin and lever, and confirm the inventory drops
+by one on release. Walk both players into the cloud and watch it fade. Throw
+a flash with one player behind a wall and facing away. Both screens should
+go fully white when both players are within range.
 Have the host restart while a grenade is in flight and check both clients for
 cleared inventory and effects. Auirel’s merchant is in the offline level.

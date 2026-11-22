@@ -3,7 +3,7 @@ extends RigidBody3D
 ## Host-owned fuse and effects. Peers only simulate a short cosmetic flight.
 
 const FUSE := 1.8
-const FRAG_RADIUS := 7.0
+const FRAG_RADIUS := 8.0
 const FLASH_RADIUS := 9.0
 const FLASH_GLASS_RADIUS := 4.2
 const COVER_MASK := 1 | CarryableLoot.PHYSICS_LAYER
@@ -127,6 +127,7 @@ func _release_lever() -> void:
 	lever.global_transform = _model.lever_transform().orthonormalized()
 	lever.linear_velocity = linear_velocity * 0.52 - global_basis.z * 1.2 + Vector3.UP * 0.85
 	lever.angular_velocity = global_basis.x * 19.0
+	GrenadeModel.play_foley(lever, GrenadeModel.LEVER_RELEASE_SOUND, -1.0)
 	get_tree().create_timer(1.25).timeout.connect(lever.queue_free)
 
 
@@ -172,12 +173,6 @@ static func frag_damage(distance: float) -> float:
 	return 100.0 * (1.0 - smoothstep(0.35, FRAG_RADIUS, distance))
 
 
-static func flash_strength(distance: float, facing: float) -> float:
-	var falloff := 1.0 - smoothstep(0.55, FLASH_RADIUS, distance)
-	var exposure := lerpf(0.20, 1.30, pow(clampf(facing, 0.0, 1.0), 2.0))
-	return clampf(falloff * exposure, 0.0, 1.0)
-
-
 func _affect_actors(center: Vector3) -> void:
 	for controller: HumanoidHitboxController in get_tree().get_nodes_in_group("humanoid_hit_surfaces"):
 		if controller.get_world_3d() != get_world_3d():
@@ -193,20 +188,15 @@ func _affect_actors(center: Vector3) -> void:
 				actor.apply_weapon_damage(damage, "blast")
 		elif actor.has_method("apply_grenade_flash"):
 			var eye := actor.global_position + Vector3.UP * 1.55
-			var forward := actor.global_basis.z
 			var camera := actor.get_node_or_null("Camera3D") as Camera3D
 			if camera != null:
 				eye = camera.global_position
-				forward = -camera.global_basis.z
 			else:
 				var head := controller.get_hitbox_by_part("head")
 				if head != null:
 					eye = head.global_position + Vector3.UP * 0.12
-					forward = head.global_basis.z
-			var toward := center - eye
-			var strength := flash_strength(toward.length(), forward.dot(toward.normalized()))
-			if strength > 0.025 and _cover_ray(center, eye).is_empty():
-				actor.apply_grenade_flash(strength)
+			if eye.distance_squared_to(center) <= FLASH_RADIUS * FLASH_RADIUS:
+				actor.apply_grenade_flash(1.0)
 
 
 func _break_glass(center: Vector3) -> void:
