@@ -86,13 +86,84 @@ func _run() -> void:
 		if target != null:
 			player.server_interact(target)
 			_check(player._dragged_corpse == ragdoll and not ragdoll._parked, persona + " E wakes and drags the corpse")
-			var start: Vector3 = hips.global_position
-			for frame: int in 150:
-				player.position.z += 0.02
+			for frame: int in 120:
 				await physics_frame
-			_check(hips.global_position.distance_to(start) > 0.25, persona + " dragging moves the connected corpse")
+			var start: Vector3 = hips.global_position
+			for motion: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+				var player_start: Vector3 = player.global_position
+				player.velocity = Vector3.ZERO
+				player._server_movement = motion
+				for frame: int in 100:
+					player._simulate_server_movement(1.0 / 60.0)
+					await physics_frame
+				var moved := (player.global_position - player_start).dot(Vector3(motion.x, 0.0, motion.y))
+				_check(moved > 0.10, persona + " hold permits input " + str(motion))
+				var gap := (ragdoll._chest.global_position - player.global_position).slide(Vector3.UP)
+				_check(gap.dot(-player.global_basis.z) > 0.19, persona + " body stays ahead of the player")
+			player._server_movement = Vector2.ZERO
+			var open_speed := ragdoll.limit_drag_velocity(player, Vector3.FORWARD).length()
+			var obstacle := StaticBody3D.new()
+			var obstacle_shape := CollisionShape3D.new()
+			var obstacle_box := BoxShape3D.new()
+			obstacle_box.size = Vector3(3.0, 2.0, 0.2)
+			obstacle_shape.shape = obstacle_box
+			obstacle.add_child(obstacle_shape)
+			var front := minf(ragdoll._chest.global_position.z, hips.global_position.z)
+			obstacle.position = Vector3(hips.global_position.x, 1.0, front - 0.29)
+			world.add_child(obstacle)
+			await physics_frame
+			var limited := ragdoll.limit_drag_velocity(player, Vector3.FORWARD)
+			_check(limited.length() < open_speed * 0.65, persona + " player brakes when the held body approaches a wall")
+			obstacle.queue_free()
+			await process_frame
+
+			var heading := player.rotation.y
+			player.rotation.y += PI
+			_check(is_zero_approx(ragdoll.get_drag_walk_factor(player)),
+				persona + " a sharp turn waits for the body to follow")
+			player.rotation.y = heading
+
+			_check(hips.global_position.distance_to(start) > 0.15, persona + " dragging moves the connected corpse")
+			var right_grip := ragdoll.get_underarm_grip(true)
+			var left_grip := ragdoll.get_underarm_grip(false)
+			var chest_basis := ragdoll._chest.global_basis
+			for rotation_axis: Vector3 in [Vector3.UP, Vector3.RIGHT, Vector3.FORWARD]:
+				ragdoll._chest.global_basis = chest_basis.rotated(rotation_axis, PI)
+				var reversed_right := ragdoll.get_underarm_grip(true)
+				var reversed_left := ragdoll.get_underarm_grip(false)
+				_check(reversed_right.basis.is_equal_approx(right_grip.basis)
+					and reversed_left.basis.is_equal_approx(left_grip.basis)
+					and (reversed_right.origin - reversed_left.origin).dot(player.global_basis.x) > 0.25,
+					persona + " reversed corpse pose keeps wrist roll and hand sides")
+			ragdoll._chest.global_basis = chest_basis
+
+			player._update_hand_ik(null, 1.0 / 60.0)
+			_check(player._right_hand_target.global_transform.is_equal_approx(right_grip)
+				and player._left_hand_target.global_transform.is_equal_approx(left_grip),
+				persona + " both player hands target their respective underarms")
+
+			var facing := ((ragdoll._chest.global_basis * ragdoll._chest_rest_basis.inverse()).z).normalized()
+			_check(right_grip.origin.distance_to(left_grip.origin) > 0.25
+				and right_grip.origin.y > hips.global_position.y + 0.15
+				and facing.dot(-player.global_basis.z) > 0.6,
+				persona + " underarm hold raises the shoulders and faces the body forward")
 			player.server_interact(null)
 			_check(player._dragged_corpse == null and ragdoll._drag_actor == null, persona + " E releases even when looking away")
+		for frame: int in 360:
+			if ragdoll._parked:
+				break
+			await physics_frame
+		_check(ragdoll._parked, persona + " returns to rest after release")
+		player.global_position = Vector3(hips.global_position.x, 0.0, hips.global_position.z - 0.31)
+		player._push_nearby_corpses(Vector3.BACK, 1.0 / 60.0)
+		_check(not ragdoll._parked, persona + " foot contact wakes a released corpse")
+		var push_start := hips.global_position
+		for frame: int in 90:
+			player.global_position = Vector3(hips.global_position.x, 0.0, hips.global_position.z - 0.31)
+			player._push_nearby_corpses(Vector3.BACK, 1.0 / 60.0)
+			await physics_frame
+		_check(hips.global_position.z > push_start.z + 0.10, persona + " walking pushes the body along the floor")
+
 		npc.reset_for_round(Transform3D.IDENTITY)
 		await physics_frame
 		await physics_frame
@@ -105,6 +176,40 @@ func _run() -> void:
 		npc.reset_for_round(Transform3D.IDENTITY)
 		await process_frame
 		_check(not ragdoll.is_active(), persona + " immediate restart cancels deferred ragdoll start")
+		var wall := StaticBody3D.new()
+		var wall_collider := CollisionShape3D.new()
+		var wall_box := BoxShape3D.new()
+		wall_box.size = Vector3(6.0, 3.0, 0.5)
+		wall_collider.shape = wall_box
+		wall.add_child(wall_collider)
+		wall.position = Vector3(0, 1.5, 0.35)
+		world.add_child(wall)
+		await physics_frame
+		npc.apply_weapon_damage(1000.0, "head")
+		await process_frame
+		await physics_frame
+		_check(npc.position.z < -0.025, persona + " clears the wall before simulating intersecting limbs")
+		for frame: int in 240:
+			await physics_frame
+		_check(physical_head.global_position.z < 0.1 and physical_head.global_position.y < 0.8,
+			persona + " falls on the original side of the wall")
+		var peak_hips_y := hips.global_position.y
+		for frame: int in 120:
+			player.global_position = Vector3(hips.global_position.x, 0.0, hips.global_position.z - 0.31)
+			player._push_nearby_corpses(Vector3.BACK, 1.0 / 60.0)
+			await physics_frame
+			peak_hips_y = maxf(peak_hips_y, hips.global_position.y)
+		_check(peak_hips_y < 0.8, persona + " stays low when pushed against a wall")
+		var skeleton := controller.get_skeleton()
+		var wrist := skeleton.find_bone("RightHand")
+		var detached_pose := ragdoll.get_bone_pose(wrist)
+		detached_pose.origin += Vector3(2.0, 0.0, 0.0)
+		ragdoll._remote_pose.poses[wrist] = detached_pose
+		await skeleton.skeleton_updated
+		_check(skeleton.get_bone_pose_position(wrist).is_equal_approx(skeleton.get_bone_rest(wrist).origin),
+			persona + " skinning preserves wrist length even when the physical pose separates")
+		ragdoll._remote_pose.poses.erase(wrist)
+		wall.queue_free()
 		npc.queue_free()
 		await process_frame
 	world.queue_free()

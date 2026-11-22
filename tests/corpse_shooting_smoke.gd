@@ -31,13 +31,14 @@ func _run() -> void:
 	var corpse := npc.get_node("DamageHitboxes") as HumanoidHitboxController
 	var shooter := player.get_node("DamageHitboxes") as HumanoidHitboxController
 	var head_shape := corpse.get_hitbox_by_part("head").get_node("Shape") as CollisionShape3D
-	var center := head_shape.global_transform * head_shape.shape.get_debug_mesh().get_aabb().get_center()
 	for path: String in ["res://scenes/objects/pistol_weapon.tscn", "res://scenes/objects/ar15_weapon.tscn"]:
 		var weapon := (load(path) as PackedScene).instantiate() as PistolWeapon
 		world.add_child(weapon)
 		weapon.activate(player)
 		weapon.shot_audio.stream = null
 		await process_frame
+		corpse.sync_hitboxes()
+		var center := head_shape.global_transform * head_shape.shape.get_debug_mesh().get_aabb().get_center()
 		var pose := Transform3D.IDENTITY
 		var eye := Vector3.ZERO
 		var found := false

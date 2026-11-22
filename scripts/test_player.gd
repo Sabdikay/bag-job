@@ -50,6 +50,8 @@ const TAUNT_DURATION: float = 1.8
 const TAUNT_BLEND_SPEED_IN: float = 8.5
 const TAUNT_BLEND_SPEED_OUT: float = 5.5
 const MAX_LOOK_PITCH := deg_to_rad(85.0)
+var _corpse_push_query := PhysicsShapeQueryParameters3D.new()
+
 const SPRINT_LOCOMOTION := preload("res://assets/characters/cool_guy/sprint_locomotion.tres")
 const PISTOL_LOCOMOTION := preload("res://assets/characters/cool_guy/pistol_locomotion.tres")
 const BODY_PISTOL := preload("res://scenes/objects/pistol_body.tscn")
@@ -180,6 +182,7 @@ var _server_jumping: bool = false
 var _server_crouching: bool = false
 var _server_interacting: bool = false
 var _dragged_corpse: Node3D
+var _corpse_grip_weight := 0.0
 var _packing_input_ms: int = 0
 var _packing_station: CashPackingStation
 var _restart_input_blocked: bool = false
@@ -448,6 +451,8 @@ func _update_furniture_body(furniture: PhysicalFurniture, delta: float) -> void:
 		target.origin += global_basis.inverse() * toward.normalized() * 0.12
 		if furniture.hold_mode == PhysicalFurniture.Mode.DRAG:
 			target.origin.y -= 0.08
+	elif is_instance_valid(_dragged_corpse):
+		target.origin += Vector3(0.0, 0.0, -0.14)
 	elif _is_dead or _body_model.transform.is_equal_approx(target):
 		return
 	_body_model.transform = _body_model.transform.interpolate_with(target, minf(delta * 12.0, 1.0))
@@ -603,6 +608,15 @@ func _setup_crouch_leg_ik() -> void:
 
 func _update_hand_ik(furniture: PhysicalFurniture, delta: float) -> void:
 	if _right_hand_ik == null or _left_hand_ik == null:
+		return
+	var corpse := _dragged_corpse as HumanoidRagdoll
+	var dragging := is_instance_valid(corpse)
+	_corpse_grip_weight = move_toward(_corpse_grip_weight, 1.0 if dragging else 0.0, delta * 6.0)
+	if dragging:
+		_right_hand_target.global_transform = corpse.get_underarm_grip(true)
+		_left_hand_target.global_transform = corpse.get_underarm_grip(false)
+		_right_hand_ik.set_influence(_corpse_grip_weight)
+		_left_hand_ik.set_influence(_corpse_grip_weight)
 		return
 	if _is_grenade_ready() or _is_grenade_recovering():
 		_right_hand_target.global_transform = camera.global_transform * _grenade_wrist_pose()
@@ -1062,7 +1076,7 @@ func _apply_camera_pose(pitch: float) -> void:
 func _is_pistol_drawn() -> bool:
 	if not multiplayer.is_server():
 		return pistol_drawn
-	return is_instance_valid(_pistol) and (_pistol.is_active() or weapon_switch_phase == WeaponSwitch.LOWERING) and not _is_dead and not _safe_carrying and not _hands_occupied and not is_instance_valid(_packing_station) and _cash_reach_time <= 0.0
+	return is_instance_valid(_pistol) and (_pistol.is_active() or weapon_switch_phase == WeaponSwitch.LOWERING) and not _is_dead and not _safe_carrying and not _hands_occupied and not is_instance_valid(_dragged_corpse) and not is_instance_valid(_packing_station) and _cash_reach_time <= 0.0
 
 
 func _can_fire_weapon() -> bool:
@@ -1173,21 +1187,36 @@ func _simulate_server_movement(delta: float) -> void:
 
 	_update_authoritative_crouch()
 	var furniture := _held_furniture()
-	var direction: Vector3 = global_basis * Vector3(_server_movement.x, 0.0, _server_movement.y)
-	if _server_jumping and not _server_jump_was_pressed and is_on_floor() and not is_crouching and furniture == null:
+	var corpse := _dragged_corpse as HumanoidRagdoll
+	var dragging := is_instance_valid(corpse)
+	var movement := _server_movement
+	if dragging:
+		# Backpedalling has the most leverage. Side steps and pushing forward
+		# stay slower so the body can follow the grip.
+		movement.x *= 0.60
+		if movement.y < 0.0:
+			movement.y *= 0.50
+	var direction: Vector3 = global_basis * Vector3(movement.x, 0.0, movement.y)
+	if not dragging and _server_jumping and not _server_jump_was_pressed and is_on_floor() and not is_crouching and furniture == null:
 		velocity.y = jump_speed
 	_server_jump_was_pressed = _server_jumping
 
 	var is_sprinting: bool = (
-		_server_sprinting and not is_crouching and furniture == null and direction.length_squared() > 0.01
+		_server_sprinting and not dragging and not is_crouching and furniture == null and direction.length_squared() > 0.01
 	)
 	var speed := crouch_speed if is_crouching else (sprint_speed if is_sprinting else walk_speed)
 	if _safe_carrying:
 		speed = minf(speed, 1.5)
+	if dragging:
+		speed = minf(speed, 1.2)
 	velocity.x = move_toward(velocity.x, direction.x * speed, acceleration * delta)
 	velocity.z = move_toward(velocity.z, direction.z * speed, acceleration * delta)
 	if furniture != null:
 		velocity = furniture.limit_actor_motion(self, velocity, delta)
+	if dragging:
+		var planar_velocity := velocity.slide(Vector3.UP).limit_length(speed)
+		velocity = corpse.limit_drag_velocity(self, planar_velocity) + Vector3.UP * velocity.y
+	_push_nearby_corpses(direction, delta)
 	move_and_slide()
 	# Contact recovery can briefly change requested velocity while the player is blocked.
 	var travel := get_real_velocity()
@@ -1195,11 +1224,37 @@ func _simulate_server_movement(delta: float) -> void:
 	var movement_threshold := 0.16 if locomotion_animation == &"Idle_loop" else 0.10
 	var is_moving := _locomotion_velocity.length_squared() > movement_threshold * movement_threshold
 	locomotion_animation = &"Run_loop" if is_sprinting and is_moving else (&"Walk_loop" if is_moving else &"Idle_loop")
+	if dragging and is_moving and travel.dot(global_basis.z) > 0.10:
+		locomotion_animation = &"DragBack"
+
 	if _is_local_player:
 		_update_interaction_prompt()
 
 	if global_position.y < -5.0:
 		server_reset_to_spawn()
+
+
+func _push_nearby_corpses(direction: Vector3, delta: float) -> void:
+	# Query only at foot height. Corpse contacts use explicit impulses so
+	# walk speed and capsule recovery cannot inject energy into limb joints.
+	var query := _corpse_push_query
+	if query.shape == null:
+		var reach := SphereShape3D.new()
+		reach.radius = 0.52
+		query.shape = reach
+		query.collision_mask = HumanoidRagdoll.CORPSE_LAYER
+	query.transform.origin = global_position + Vector3.UP * 0.25
+	var touched: Array[HumanoidRagdoll] = []
+	var forward := direction.normalized()
+	for hit: Dictionary in get_world_3d().direct_space_state.intersect_shape(query, 32):
+		var bone := hit.collider as CorpseBone
+		if bone == null:
+			continue
+		var ragdoll := bone.ragdoll as HumanoidRagdoll
+		if ragdoll == null or ragdoll in touched:
+			continue
+		ragdoll.push_from_player(self, forward, delta)
+		touched.append(ragdoll)
 
 
 func _update_authoritative_crouch() -> void:
@@ -1259,9 +1314,10 @@ func _has_standing_clearance() -> bool:
 
 
 func _update_crouch_presentation(delta: float) -> void:
-	_crouch_blend = move_toward(
-		_crouch_blend, 1.0 if is_crouching else 0.0, CROUCH_TRANSITION_SPEED * delta
-	)
+	var stance_weight := 1.0 if is_crouching else 0.0
+	if is_instance_valid(_dragged_corpse):
+		stance_weight = maxf(stance_weight, 0.57)
+	_crouch_blend = move_toward(_crouch_blend, stance_weight, CROUCH_TRANSITION_SPEED * delta)
 	_crouch_weight = smoothstep(0.0, 1.0, _crouch_blend)
 	# Camera, body and carried duffel share the same eased crouch phase.
 	camera.position.y = lerpf(STANDING_CAMERA_Y, CROUCH_CAMERA_Y, _crouch_weight)
@@ -1326,7 +1382,7 @@ func _update_interaction_prompt() -> void:
 	var target: Node3D = interaction_ray.get_collider() as Node3D
 	var prompt: String = ""
 	if is_instance_valid(_dragged_corpse):
-		prompt = "E — Release body"
+		prompt = "Move slowly to drag  ·  E — Release"
 	if _interaction_message_time > 0.0:
 		prompt = _interaction_message
 	if loot_carrier != null:
@@ -1359,6 +1415,11 @@ func _update_locomotion_animation() -> void:
 			animation_name = &"ar15/Idle" if animation_name == &"Idle_loop" else &"ar15/Walk"
 		else:
 			animation_name = &"pistol/Idle" if animation_name == &"Idle_loop" else &"pistol/Walk"
+	if animation_name == &"DragBack":
+		animation_name = &"Walk_loop"
+		playback_speed = -1.2 / maxf(walk_speed, 0.01)
+	elif is_instance_valid(_dragged_corpse) and animation_name == &"Walk_loop":
+		playback_speed = 0.8 / maxf(walk_speed, 0.01)
 	_play_character_animation(animation_name, playback_speed)
 
 
@@ -1373,7 +1434,7 @@ func _play_character_animation(animation_name: StringName, playback_speed: float
 		return
 	_character_animation_player.speed_scale = playback_speed
 	if _character_animation_player.current_animation != resolved_name:
-		_character_animation_player.play(resolved_name)
+		_character_animation_player.play(resolved_name, -1.0, 1.0, playback_speed < 0.0)
 
 
 func _resolve_animation_name(requested_name: StringName) -> StringName:
@@ -1797,7 +1858,7 @@ func _is_grenade_recovering() -> bool:
 
 
 func _can_use_grenade_hand() -> bool:
-	return not _is_dead and not _hands_occupied and not _safe_carrying and not is_instance_valid(_packing_station)
+	return not _is_dead and not _hands_occupied and not _safe_carrying and not is_instance_valid(_dragged_corpse) and not is_instance_valid(_packing_station)
 
 
 func _update_grenade_hand() -> void:
@@ -2128,6 +2189,7 @@ func restart_for_round(spawn: Transform3D) -> void:
 		server_reset_to_spawn()
 	global_transform = spawn
 	velocity = Vector3.ZERO
+	_corpse_grip_weight = 0.0
 	_server_movement = Vector2.ZERO
 	_server_sprinting = false
 	_server_jumping = false

@@ -64,7 +64,7 @@ func _run() -> void:
 						_check(world.restart_round(), "Host restarts during active guest dragging")
 						phase = 3
 						ticks = 0
-				elif phase == 3 and ticks > 60:
+				elif phase == 3 and ticks > 2:
 					_check(not npc.is_dead() and not ragdoll.is_active() and guest._dragged_corpse == null, "Host reset clears corpse and drag ownership")
 					finished = true
 					break
