@@ -17,8 +17,45 @@ func _run() -> void:
 	assert(officer_prop != null and officer_prop.kind == 1, "Officer cigar binds to his head")
 	var npc_smoking: Node = officer.get_node("Smoking")
 	assert(npc_smoking.mouth_position.z < 0.13, "Cigar mouth end penetrates the face surface instead of hovering outside")
+	var contact: Transform3D = preload("res://scripts/presentation/smoking_grip.gd").wrist_pose(
+		npc_smoking._smoking_pose(0.0), true
+	)
+	var skeleton: Skeleton3D = npc_smoking._skeleton
+	var walk_wrist := skeleton.global_transform * skeleton.get_bone_global_pose(npc_smoking._wrist_bone)
+	var free_start: Transform3D = npc_smoking._free_hand_pose(contact, 0.0)
+	var free_middle: Transform3D = npc_smoking._free_hand_pose(contact, 0.5)
+	var free_end: Transform3D = npc_smoking._free_hand_pose(contact, 1.0)
+	assert(free_start.is_equal_approx(walk_wrist) and free_end.is_equal_approx(contact),
+		"Empty-hand motion joins the current walk pose and the cigar grip without a jump")
+	assert(free_middle.origin.distance_to(walk_wrist.origin.lerp(contact.origin, 0.5)) < 0.12,
+		"Empty wrist stays near its direct path instead of swinging out in front")
+	var previous_lower_y: float = officer.to_local(npc_smoking._smoking_pose(0.0).origin).y
+	var previous_raise_y: float = officer.to_local(npc_smoking._smoking_pose(0.0, true).origin).y
+	for travel_weight: float in [0.1, 0.25, 0.5, 0.75, 0.9, 1.0]:
+		var lowering_point: Vector3 = officer.to_local(npc_smoking._smoking_pose(travel_weight).origin)
+		var raising_point: Vector3 = officer.to_local(npc_smoking._smoking_pose(travel_weight, true).origin)
+		if travel_weight >= 0.25:
+			for travel_point: Vector3 in [lowering_point, raising_point]:
+				assert(travel_point.x < -0.10 and travel_point.z > 0.11,
+					"Officer moves his smoking hand around the right-front of his chest instead of through it")
+		assert(lowering_point.y <= previous_lower_y and raising_point.y <= previous_raise_y,
+			"Officer's smoking hand travels monotonically without a vertical loop or eye-level overshoot")
+		previous_lower_y = lowering_point.y
+		previous_raise_y = raising_point.y
+	assert(npc_smoking._smoking_pose(0.5).origin.distance_to(npc_smoking._smoking_pose(0.5, true).origin) > 0.015,
+		"Officer uses distinct lowering and raising arcs instead of reversing one mechanical path")
+	var elbow_positions: Array[Vector3] = []
+	var elbow_bone := skeleton.find_bone("RightLowerArm")
+	var observe_elbow := func():
+		if npc_smoking._clock >= 3.95 and npc_smoking._clock <= 4.2:
+			elbow_positions.append(officer.to_local(skeleton.to_global(skeleton.get_bone_global_pose(elbow_bone).origin)))
+	skeleton.skeleton_updated.connect(observe_elbow)
 	for frame: int in 360:
 		await physics_frame
+	skeleton.skeleton_updated.disconnect(observe_elbow)
+	assert(not elbow_positions.is_empty())
+	for elbow in elbow_positions:
+		assert(elbow.y < 1.12 and elbow.z > 0.12, "Elbow stays low and in front at mouth contact")
 	assert(npc_smoking._lower_weight > 0.95 and npc_smoking._ik.interpolation > 0.95, "Officer holds the cigar away from his mouth with the arm engaged")
 	assert(npc_smoking._ik.override_tip_basis and npc_smoking._grip.grip > 0.95, "NPC uses an oriented wrist and finger pinch while holding the cigar")
 	for frame: int in 300:

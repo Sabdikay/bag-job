@@ -17,13 +17,15 @@ func _process_modification() -> void:
 			var bone := skeleton.find_bone("%s%s%s" % [hand_side, finger, segments[segment]])
 			if bone < 0:
 				continue
-			var curls := PackedFloat32Array([0.18, 0.65, 0.45]) if finger in ["Index", "Middle"] else PackedFloat32Array([0.85, 1.1, 0.8])
+			var curls := PackedFloat32Array([0.12, 0.42, 0.34]) if finger in ["Index", "Middle"] else PackedFloat32Array([0.55, 0.72, 0.58])
 			var curl: float = curls[segment]
 			if finger == "Thumb":
-				curl = [0.35, 0.65, 0.5][segment]
-			var spread: float = 0.07 if finger == "Index" else (-0.07 if finger == "Middle" else 0.0)
-			var target := Quaternion.from_euler(Vector3(curl, 0, spread if segment == 0 else 0.0))
-			skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(target, grip))
+				curl = [0.18, 0.42, 0.32][segment]
+			var spread: float = 0.04 if finger == "Index" else (-0.04 if finger == "Middle" else 0.0)
+			var source := skeleton.get_bone_pose_rotation(bone)
+			var offset := Quaternion.from_euler(Vector3(-curl, 0, spread if segment == 0 else 0.0))
+			var target := source * offset
+			skeleton.set_bone_pose_rotation(bone, source.slerp(target, grip))
 
 
 static func wrist_pose(prop_pose: Transform3D, left: bool = false) -> Transform3D:

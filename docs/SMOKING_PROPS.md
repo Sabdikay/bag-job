@@ -73,8 +73,11 @@ over 0.48 seconds. The first-room officer wears a head-attached cigar through
 `npc_smoking.gd`; its smoke stops on death/knockout and returns after reset.
 
 The officer uses a 12-second cosmetic cycle: rest at the lips, reach with the
-right arm, lower the cigar, pause, then return and release it. Death disables
-the arm IK and emission. The adjustable mouth anchor is inside the lip surface.
+right arm, lower the cigar, pause, then return and release it. Separate cubic
+lowering and raising arcs keep both paths monotonic while the IK uses a
+right-side elbow pole, keeping the wrist, forearm and elbow clear of the torso.
+Death disables the arm IK and emission. The adjustable mouth anchor is inside
+the lip surface.
 Smoke uses rotating, expanding billboard wisps with a procedural feathered noise
 texture and lifetime opacity fade: pale white for joints and darker gray for cigars.
 
