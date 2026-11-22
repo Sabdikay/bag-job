@@ -14,9 +14,25 @@ const HANDOFF_SPEED := 1.55
 const CASE_PISTOL := preload("res://assets/weapons/cartoon_pistol/cartoon_pistol.glb")
 const CASE_RIFLE := preload("res://assets/weapons/cartoon_ar15/cartoon_ar15.glb")
 const FIREARM_SALE_LIBRARY := &"firearm_sales"
+const COAT_SURFACES: Array[String] = ["M_CoatLeather", "M_CoatLining", "M_CoatButton", "M_HolsterStrap"]
+const COAT_GRENADE_SCALE: Array[float] = [0.84, 0.69, 0.83]
+# The authored strap centers in the dealer skeleton's rest space.
+const COAT_GRENADE_POSITIONS: Array[Vector3] = [
+	Vector3(-0.1594, 1.0027, 0.0753), Vector3(-0.0967, 1.0007, 0.1195),
+	Vector3(-0.1508, 0.8711, 0.0711), Vector3(-0.0980, 0.8687, 0.1246),
+	Vector3(-0.1546, 0.7439, 0.0634), Vector3(-0.0985, 0.7419, 0.1105),
+	Vector3(0.1616, 1.0027, 0.0767), Vector3(0.0988, 1.0005, 0.1237),
+	Vector3(0.0943, 0.8711, 0.1183), Vector3(0.1562, 0.8687, 0.0748),
+	Vector3(0.1005, 0.7440, 0.1138), Vector3(0.1537, 0.7418, 0.0627),
+]
+const COAT_GRENADE_KINDS: Array[GrenadeModel.Kind] = [
+	GrenadeModel.Kind.SMOKE, GrenadeModel.Kind.FRAG, GrenadeModel.Kind.FRAG,
+	GrenadeModel.Kind.FLASH, GrenadeModel.Kind.FRAG, GrenadeModel.Kind.SMOKE,
+	GrenadeModel.Kind.FLASH, GrenadeModel.Kind.SMOKE, GrenadeModel.Kind.FRAG,
+	GrenadeModel.Kind.SMOKE, GrenadeModel.Kind.FLASH, GrenadeModel.Kind.FRAG,
+]
 
 var _handoff_mount: BoneAttachment3D
-var _original_grenade: MeshInstance3D
 var _shop_preview_active: bool = false
 var _browse_firearms: bool = false
 var _coat_shown: bool = false
@@ -34,6 +50,27 @@ var _case_transforms: Array[Transform3D] = [
 ]
 
 
+func _enter_tree() -> void:
+	var old_prop := find_child("CH_PropGrenade", true, false) as MeshInstance3D
+	if old_prop != null:
+		old_prop.hide()
+	var coat := find_child("CH_Coat", true, false) as MeshInstance3D
+	if coat == null:
+		return
+	var original := coat.mesh as ArrayMesh
+	var cloth := ArrayMesh.new()
+	for surface: int in original.get_surface_count():
+		var material := original.surface_get_material(surface)
+		if material == null or not COAT_SURFACES.has(material.resource_name):
+			continue
+		var flags := original.surface_get_format(surface) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+		cloth.add_surface_from_arrays(original.surface_get_primitive_type(surface), original.surface_get_arrays(surface), [], {}, flags)
+		var index := cloth.get_surface_count() - 1
+		cloth.surface_set_name(index, original.surface_get_name(surface))
+		cloth.surface_set_material(index, material)
+	coat.mesh = cloth
+
+
 func _ready() -> void:
 	super._ready()
 	var imported := preview_clips.duplicate()
@@ -45,7 +82,36 @@ func _ready() -> void:
 	for clip: StringName in imported:
 		if not preview_clips.has(clip):
 			preview_clips.append(clip)
-	_original_grenade = find_child("CH_PropGrenade", true, false) as MeshInstance3D
+	_mount_coat_stock()
+
+
+func _mount_coat_stock() -> void:
+	var skeleton := find_child("Skeleton3D", true, false) as Skeleton3D
+	for side: int in 2:
+		var coat := BoneAttachment3D.new()
+		coat.name = "CoatStockL" if side == 1 else "CoatStockR"
+		coat.bone_name = &"CoatL" if side == 1 else &"CoatR"
+		skeleton.add_child(coat)
+		var inverse_rest := skeleton.get_bone_global_rest(skeleton.find_bone(coat.bone_name)).affine_inverse()
+		for strap: int in 6:
+			var index := side * 6 + strap
+			var kind := COAT_GRENADE_KINDS[index]
+			var center := COAT_GRENADE_POSITIONS[index]
+			var tilt := Basis.from_euler(Vector3(0.08, -signf(center.x) * 0.65, signf(center.x) * 0.07))
+			var display := GrenadeModel.create(kind)
+			display.name = "Grenade_%d" % strap
+			coat.add_child(display)
+			display.transform = inverse_rest * Transform3D(tilt.scaled(Vector3.ONE * COAT_GRENADE_SCALE[kind]), center)
+
+
+func play_animation(clip: StringName) -> bool:
+	if not super.play_animation(clip):
+		return false
+	if clip in [&"ShowPiece", &"HandOver"]:
+		_mount_grenade(GrenadeModel.Kind.FRAG)
+	else:
+		_clear_grenade_handoff()
+	return true
 
 
 func _process(delta: float) -> void:
@@ -70,6 +136,7 @@ func _mount_grenade(kind: int) -> bool:
 	var skeleton := find_child("Skeleton3D", true, false) as Skeleton3D
 	if skeleton == null or skeleton.find_bone(&"PropGrenade") < 0 or not preview_clips.has(&"HandOver"):
 		return false
+	_clear_grenade_handoff()
 	_handoff_mount = BoneAttachment3D.new()
 	_handoff_mount.name = "GrenadeHandoff"
 	_handoff_mount.bone_name = &"PropGrenade"
@@ -78,8 +145,6 @@ func _mount_grenade(kind: int) -> bool:
 	if kind != GrenadeModel.Kind.FRAG:
 		grenade.rotation.z = PI * 0.5
 	_handoff_mount.add_child(grenade)
-	if _original_grenade != null:
-		_original_grenade.hide()
 	return true
 
 
@@ -240,8 +305,6 @@ func _clear_grenade_handoff() -> void:
 	_handoff_mount.hide()
 	_handoff_mount.queue_free()
 	_handoff_mount = null
-	if _original_grenade != null:
-		_original_grenade.show()
 
 
 func _on_preview_finished(clip: StringName) -> void:
@@ -264,4 +327,9 @@ func _on_preview_finished(clip: StringName) -> void:
 
 func reset_for_round(authored_transform: Transform3D) -> void:
 	complete_firearm_handoff(false)
+	_clear_grenade_handoff()
+	_shop_preview_active = false
+	_browse_firearms = false
+	_coat_shown = false
+	_shown_grenade = -1
 	super.reset_for_round(authored_transform)

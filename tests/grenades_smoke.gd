@@ -14,6 +14,8 @@ func _run() -> void:
 	await _physical_flight()
 	await _effects()
 	await _shop_and_glass()
+	current_scene.queue_free()
+	await process_frame
 	print("Grenade smoke check: %d failures" % _failures)
 	quit(0 if _failures == 0 else 1)
 
@@ -29,6 +31,10 @@ func _practice() -> void:
 	var rack := room.get_node("Props/WestCrate/GrenadePracticeRack")
 	for kind: int in 3:
 		var offer := rack.get_child(kind) as Area3D
+		var display := offer.get_node("GrenadeModel") as GrenadeModel
+		_check(display.kind == kind and display.animator.current_animation == &"Idle"
+			and display.animator.has_animation(&"PullPin") and display.animator.has_animation(&"Release"),
+			"The rack displays the imported %s with all three clips" % GrenadeModel.LABELS[kind])
 		await _aim_at(player, offer.global_position + Vector3(0, -1.40, 1.0), offer.global_position)
 		player._request_interaction()
 	var frag := rack.get_child(0) as Area3D
@@ -47,16 +53,39 @@ func _practice() -> void:
 	# Keep movement fixed while allowing the throw to inherit a running velocity.
 	player.velocity = Vector3.RIGHT * 3.0
 	player._handle_captured_fire_press()
+	player._advance_grenade_throw(0.24)
+	player._process(0.016)
+	_check(player.grenade_throw_phase == player.GrenadeThrow.PULLING_PIN
+		and player._held_grenade.animator.current_animation == &"PullPin"
+		and player._held_grenade.pin.visible and player._grenade_pin_weight() > 0.95,
+		"Left click starts the imported pin pull with the off hand on the ring")
+	var view := player._pistol_hands._grenade as GrenadeModel
+	_check(view.visible and view.animator.current_animation == &"PullPin"
+		and (view.find_child("GrenadeBody", true, false) as MeshInstance3D).layers == PlayerViewLayers.FIRST_PERSON
+		and (player._held_grenade.find_child("GrenadeBody", true, false) as MeshInstance3D).layers == PlayerViewLayers.EXTERNAL_BODY,
+		"First-person and external grips sample the same clip without drawing a second grenade")
+	player._advance_grenade_throw(GrenadeModel.PIN_PULL_TIME)
+	player._advance_grenade_throw(1.0)
+	player._process(0.016)
+	_check(player.grenade_throw_phase == player.GrenadeThrow.PRIMED and not player._held_grenade.pin.visible
+		and player._held_grenade.lever.visible and player.grenade_stock.z == 1 and not room.has_node("Props/Grenade_1"),
+		"Holding after the pin pull keeps the lever in hand and stock intact")
+	var mouse_up := InputEventMouseButton.new()
+	mouse_up.button_index = MOUSE_BUTTON_LEFT
+	player._unhandled_input(mouse_up)
 	player._advance_grenade_throw(0.20)
 	_check(player.grenade_throw_phase == player.GrenadeThrow.WINDUP and player.grenade_stock.z == 1 and not room.has_node("Props/Grenade_1"), "Wind-up keeps the grenade in hand and stock intact")
 	player._advance_grenade_throw(player.GRENADE_WINDUP - 0.19)
 	var projectile := room.get_node_or_null("Props/Grenade_1") as GameGrenade
 	_check(is_instance_valid(projectile) and player.grenade_stock == Vector3i(2, 1, 0) and player.grenade_throw_phase == player.GrenadeThrow.FOLLOW_THROUGH, "Release consumes one grenade and starts the follow-through")
 	if projectile != null:
+		_check(projectile._model.kind == GrenadeModel.Kind.FLASH and projectile._model.animator.current_animation == &"Release"
+			and not projectile._model.pin.visible, "The imported flashbang leaves the palm and plays its release clip")
 		var origin := projectile.global_position
 		_check(origin.distance_to(player.camera.global_position) < 0.52 and projectile.linear_velocity.x > 2.0, "Grenade releases near the hand and inherits sideways player motion")
 		_check(player in projectile.get_collision_exceptions(), "The released grenade initially clears the thrower")
 		await _frames(12)
+		_check(not projectile._model.lever.visible and room.has_node("Props/GrenadeLever_1"), "The released lever separates into a loose physics body")
 		_check(projectile.global_position.distance_to(origin) > 0.5, "The released grenade follows a physical arc")
 		_check(player not in projectile.get_collision_exceptions(), "Thrower collision returns after release clearance")
 	player._advance_grenade_throw(player.GRENADE_FOLLOW_THROUGH + 0.01)
@@ -97,6 +126,9 @@ func _physical_flight() -> void:
 		await physics_frame
 		bounced = bounced or frag.linear_velocity.y > 0.12
 	_check(bounced and frag.global_position.y < 0.12 and smoke.global_position.y < 0.14, "The frag bounces and the canister settles against the floor")
+	await _frames(26)
+	_check(not is_instance_valid(frag) and smoke.has_node("CanisterVapor") and flash.has_node("CanisterVapor"),
+		"Smoke and flash leave spent canisters venting after the frag disappears")
 
 
 func _effects() -> void:
@@ -182,6 +214,11 @@ func _shop_and_glass() -> void:
 	var dealer := level.get_node("ArmsDealer") as ArmsDealerAnimation
 	var dealer_body := dealer.get_node("CollisionBody") as ArmsDealerSales
 	var shop := level.get_node("DealerShop") as DealerShop
+	var coat := dealer.find_child("CH_Coat", true, false) as MeshInstance3D
+	var rig := dealer.find_child("Skeleton3D", true, false) as Skeleton3D
+	_check(coat.mesh.get_surface_count() == ArmsDealerAnimation.COAT_SURFACES.size()
+		and rig.get_node("CoatStockL").get_child_count() == 6 and rig.get_node("CoatStockR").get_child_count() == 6
+		and not dealer.find_child("CH_PropGrenade", true, false).visible, "The imported stock fills both coat panels without the old prop meshes")
 	_check(player.pocket_cash == 1000, "New Auirel session gives $1,000 in pocket cash")
 	_check(not level.has_node("GrenadeStall"), "Auirel uses the dealer instead of a grenade stall")
 	var approach_point := dealer.global_position + Vector3.BACK * 1.6
@@ -213,8 +250,10 @@ func _shop_and_glass() -> void:
 		var offered_in_hand := false
 		for frame: int in 420:
 			await physics_frame
-			shown_in_hand = shown_in_hand or (dealer._clip_name() == "ShowPiece" and dealer._handoff_mount != null)
-			offered_in_hand = offered_in_hand or (dealer._clip_name() == "HandOver" and dealer._handoff_mount != null)
+			if dealer._handoff_mount != null:
+				var offered := dealer._handoff_mount.get_child(0) as GrenadeModel
+				shown_in_hand = shown_in_hand or (dealer._clip_name() == "ShowPiece" and offered.kind == kind)
+				offered_in_hand = offered_in_hand or (dealer._clip_name() == "HandOver" and offered.kind == kind)
 			if not dealer_body.shop_purchase_pending():
 				break
 		_check(shown_in_hand and offered_in_hand, "Dealer shows %s on his palm before handing it over" % GrenadeModel.LABELS[kind])
@@ -262,6 +301,8 @@ func _shop_and_glass() -> void:
 	player.server_select_quick_slot(3)
 	player._advance_weapon_switch(0.30)
 	player._handle_captured_fire_press()
+	player._request_throw(true)
+	player._advance_grenade_throw(GrenadeModel.PIN_PULL_TIME + 0.01)
 	player._advance_grenade_throw(player.GRENADE_WINDUP + 0.01)
 	var thrown := level.get_node_or_null("Grenade_1") as GameGrenade
 	_check(is_instance_valid(thrown), "The normal throw path launches a frag toward the Auirel doors")

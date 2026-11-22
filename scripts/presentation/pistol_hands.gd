@@ -61,7 +61,8 @@ var _sleeves: MeshInstance3D
 var _right_ik: SkeletonIK3D
 var _left_ik: SkeletonIK3D
 var _sleeve_bend: ArmMesh
-var _weapon_kind := PistolWeapon.Kind.PISTOL
+var _weapon_kind: int = PistolWeapon.Kind.PISTOL
+var _grenade: GrenadeModel
 var _view_materials := WeaponViewMaterials.new()
 var _rifle_left_fingers: Array[Quaternion] = []
 
@@ -99,9 +100,13 @@ func set_drawn(drawn: bool) -> void:
 	_right_ik.active = drawn
 	_left_ik.active = drawn
 	_sleeve_bend.active = drawn
+	if not drawn and is_instance_valid(_grenade):
+		_grenade.hide()
 
 
 func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
+	if is_instance_valid(_grenade):
+		_grenade.hide()
 	_view_materials.set_pullback(pullback)
 	if weapon.kind != _weapon_kind:
 		_set_grip(weapon.kind)
@@ -143,6 +148,41 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 			var bone := _skeleton.find_bone("Left" + FINGER_JOINTS[joint])
 			var curl := -0.25 if joint >= 3 else 0.08
 			_skeleton.set_bone_pose_rotation(bone, _rifle_left_fingers[joint] * Quaternion(Vector3.RIGHT, curl * reload_weight))
+
+
+func follow_grenade(place: Transform3D, source: GrenadeModel, pin_weight: float, grip_weight: float, held: bool) -> void:
+	var camera := get_parent() as Camera3D
+	if _weapon_kind != -1:
+		_set_grip(PistolWeapon.Kind.PISTOL)
+		_weapon_kind = -1
+	_view_materials.set_pullback(0.0)
+	# Keep first-person sleeves below the eye with both wrists in reach of the ring.
+	position = Vector3(0.0, -1.30, -0.13)
+	if _grenade == null or _grenade.kind != source.kind:
+		if _grenade != null:
+			_grenade.hide()
+			_grenade.queue_free()
+		_grenade = GrenadeModel.create(source.kind)
+		add_child(_grenade)
+		for part: GeometryInstance3D in _grenade.find_children("*", "GeometryInstance3D", true, false):
+			part.layers = PlayerViewLayers.FIRST_PERSON
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_grenade.global_transform = camera.global_transform * place
+	_grenade.visible = held
+	if held:
+		_grenade.sample(source.animator.current_animation, source.animator.current_animation_position)
+	_right_ik.target = _grenade.global_transform * source.wrist_pose(false)
+	var pin := place * source.wrist_pose(true)
+	var lowered := Transform3D(pin.basis, Vector3(-0.28, -0.47, -0.27))
+	_left_ik.target = camera.global_transform * lowered.interpolate_with(pin, pin_weight)
+	for joint: int in FINGER_JOINTS.size():
+		for side: String in ["Right", "Left"]:
+			var bone := _skeleton.find_bone(side + FINGER_JOINTS[joint])
+			var rest := _skeleton.get_bone_rest(bone)
+			var left := side == "Left"
+			var curl := GrenadeModel.finger_pose(joint, left, pin_weight if left else grip_weight)
+			_skeleton.set_bone_pose_rotation(bone, rest.basis.get_rotation_quaternion() * Quaternion.from_euler(curl))
+			_skeleton.set_bone_pose_position(bone, rest.origin)
 
 
 func _set_grip(kind: PistolWeapon.Kind) -> void:

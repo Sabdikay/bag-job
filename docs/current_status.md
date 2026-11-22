@@ -16,7 +16,8 @@ document assumes is present.
   Mouse wheel cycles owned weapons, grenades, and bare hands. 0 holsters the weapon.
   Quick slot changes lower and raise the weapon with the hand grips attached.
   Auirel’s street dealer sells joints and cigars for pocket cash, usable via Q.
-  Slot 3 equips and cycles frag, smoke, and flash grenades. See [Quick bar](QUICK_BAR.md).
+  Slot 3 equips and cycles frag, smoke, and flash grenades. Hold left mouse to pull
+  the pin with the off hand, then release to throw. See [Quick bar](QUICK_BAR.md).
   Slot 4 equips the revolver and shows its six-chamber ammo count. F cocks
   the hammer and R plays the speedloader reload with animated hand targets.
   The revolver deals 35 HP to either torso region. It uses the original shot
@@ -36,9 +37,10 @@ document assumes is present.
 - Arms Dealer is in Test Room's southwest aisle at `(-7, 0, 8)` with all
   17 imported animations selectable through E in a deliberate preview order.
   SetUpShop settles into ShopIdle with the case open; PackUp restores Idle.
-  His coat stock, grenade, cash, guitar case and textures retain their authored
-  animation bindings. He shares fitted hit detection, injuries, ragdoll death
-  and whole-room restart. See `CHARACTER_CAST.md` for controls and verification.
+  The Cartoon Grenades stock follows his coat panels and handoff animation.
+  His cash and guitar case retain their authored bindings. He shares fitted hit
+  detection, injuries, ragdoll death and whole-room restart. See
+  `CHARACTER_CAST.md` for controls and verification.
 - The SWAT operator stands in Test Room's northeast aisle. E previews all
   nine imported animations, with the supplied carbine following his hand
   and playing its matching visual effects during Fire and Reload.

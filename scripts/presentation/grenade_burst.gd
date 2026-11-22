@@ -5,6 +5,7 @@ const SMOKE_RADIUS := 3.8
 const SMOKE_TIME := 12.0
 const EFFECT_LIFETIMES: Array[float] = [3.15, SMOKE_TIME + 2.5, 1.75]
 const FragVisual := preload("res://scripts/presentation/frag_blast_visual.gd")
+const FLASH_TEXTURE := preload("res://assets/weapons/cartoon_grenades/fx/flash_glow.png")
 const AUDIO: Array[String] = [
 	"res://assets/audio/grenades/frag.wav",
 	"res://assets/audio/grenades/smoke.wav",
@@ -81,21 +82,23 @@ func _flash_pop() -> void:
 	light.omni_range = 8.0
 	add_child(light)
 	create_tween().tween_property(light, "light_energy", 0.0, 0.24)
-	var ball := SphereMesh.new()
-	ball.radius = 0.21
-	ball.height = ball.radius * 2.0
-	var glow := StandardMaterial3D.new()
-	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.albedo_color = Color(color, 0.94)
-	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ball.material = glow
+	var glow := ShaderMaterial.new()
+	glow.shader = FragVisual.PLUME_SHADER
+	glow.set_shader_parameter("puff_profile", FLASH_TEXTURE)
+	glow.set_shader_parameter("smoke_profile", 1.0)
+	glow.set_shader_parameter("soot", Vector3(color.r, color.g, color.b) * 1.6)
+	glow.set_shader_parameter("lit_dust", Vector3(color.r, color.g, color.b) * 2.4)
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * 0.87
+	quad.material = glow
 	var core := MeshInstance3D.new()
-	core.mesh = ball
+	core.mesh = quad
+	core.position.y = 0.08
 	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(core)
 	var bloom := create_tween().set_parallel()
-	bloom.tween_property(core, "scale", Vector3.ONE * 4.0, 0.22)
-	bloom.tween_property(glow, "albedo_color:a", 0.0, 0.18)
+	bloom.tween_property(core, "scale", Vector3.ONE * 3.2, 0.22)
+	bloom.tween_method(func(alpha: float) -> void: glow.set_shader_parameter(&"opacity_scale", alpha), 1.0, 0.0, 0.18)
 
 
 func _cloud(tint: Color, lasting: bool) -> void:
@@ -119,15 +122,48 @@ func _cloud(tint: Color, lasting: bool) -> void:
 	fade.offsets = PackedFloat32Array([0.0, 0.16, 0.62, 1.0])
 	fade.colors = PackedColorArray([Color(tint, 0), Color(tint, 0.87), Color(tint, 0.64), Color(tint, 0)])
 	puff.color_ramp = fade
-	var mesh := QuadMesh.new()
-	mesh.size = Vector2(3.6, 2.9) if lasting else Vector2(1.25, 1.0)
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://scripts/presentation/smoking_wisp.gdshader")
-	material.set_shader_parameter("wisp", SmokingProp._smoke_texture())
-	material.set_shader_parameter("smoke_tint", Vector3(tint.r, tint.g, tint.b))
-	mesh.material = material
-	puff.mesh = mesh
+	puff.mesh = _smoke_mesh(Vector2(3.6, 2.9) if lasting else Vector2(1.25, 1.0), tint)
 	add_child(puff)
+
+
+static func add_canister_vapor(canister: Node3D, smoke: bool) -> void:
+	var vapor := CPUParticles3D.new()
+	vapor.name = "CanisterVapor"
+	vapor.position.y = 0.069
+	vapor.amount = 20 if smoke else 12
+	vapor.lifetime = 0.85
+	vapor.direction = Vector3.UP
+	vapor.spread = 21.0 if smoke else 38.0
+	vapor.initial_velocity_min = 0.5
+	vapor.initial_velocity_max = 1.25
+	vapor.gravity = Vector3.UP * 0.19
+	vapor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.17, 1.0])
+	fade.colors = PackedColorArray([Color(1, 1, 1, 0.16), Color(1, 1, 1, 0.54), Color(1, 1, 1, 0)])
+	vapor.color_ramp = fade
+	vapor.mesh = _smoke_mesh(Vector2(0.42, 0.40), Color(0.83, 0.84, 0.83))
+	canister.add_child(vapor)
+	var duration := SMOKE_TIME - 1.0 if smoke else 1.1
+	var settle := canister.create_tween()
+	settle.tween_interval(duration)
+	settle.tween_property(vapor, "emitting", false, 0.0)
+	settle.tween_interval(vapor.lifetime)
+	settle.tween_callback(canister.queue_free)
+
+
+static func _smoke_mesh(size: Vector2, tint: Color) -> QuadMesh:
+	var mesh := QuadMesh.new()
+	mesh.size = size
+	var material := ShaderMaterial.new()
+	material.shader = FragVisual.PLUME_SHADER
+	var smoke_color := Vector3(tint.r, tint.g, tint.b)
+	material.set_shader_parameter("soot", smoke_color * 0.72)
+	material.set_shader_parameter("lit_dust", smoke_color * 1.06)
+	material.set_shader_parameter("puff_profile", FragVisual.SMOKE_TEXTURE)
+	material.set_shader_parameter("smoke_profile", 0.8)
+	mesh.material = material
+	return mesh
 
 
 func _flash_sparks() -> void:
@@ -141,12 +177,6 @@ func _flash_sparks() -> void:
 	particles.initial_velocity_min = 1.5
 	particles.initial_velocity_max = 4.0
 	particles.gravity = Vector3.DOWN * 6
-	var chip := BoxMesh.new()
-	chip.size = Vector3(0.025, 0.022, 0.09)
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color(0.90, 0.95, 1.0)
-	chip.material = material
-	particles.mesh = chip
+	particles.mesh = FragVisual.spark_mesh(Color(0.9, 0.95, 1.0), Vector2(0.050, 0.13))
 	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(particles)

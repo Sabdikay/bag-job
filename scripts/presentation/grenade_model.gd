@@ -1,61 +1,99 @@
 class_name GrenadeModel
-extends RefCounted
-## Original stylized props shared by the rack, the held item and the projectile.
+extends Node3D
+## Shared visual for the rack, dealer, hands and thrown body.
 
 enum Kind { FRAG, SMOKE, FLASH }
 const LABELS: Array[String] = ["Frag", "Smoke", "Flash"]
-const COLORS: Array[Color] = [Color("#59653d"), Color("#6f8f92"), Color("#c5a85e")]
+const MODELS: Array[PackedScene] = [
+	preload("res://assets/weapons/cartoon_grenades/he_grenade.glb"),
+	preload("res://assets/weapons/cartoon_grenades/smoke_grenade.glb"),
+	preload("res://assets/weapons/cartoon_grenades/flashbang.glb"),
+]
+# Bounds are the authored body and cap, with the traveling pin and lever excluded.
+const BODY_SIZE: Array[Vector2] = [Vector2(0.064, 0.086), Vector2(0.063, 0.138), Vector2(0.046, 0.136)]
+const BODY_BOTTOM: Array[float] = [-0.0315, -0.0604, -0.06]
+const PIN_PULL_TIME := 0.6
+const LEVER_RELEASE_TIME := 0.1
+const GRIP_CURL: Array[float] = [
+	24.5, 45.5, 35.0, 38.5, 56.0, 42.0, 42.0, 59.5, 45.5,
+	40.6, 56.0, 42.0, 38.5, 52.5, 38.5,
+]
+# CoolGuy's thumb and index pads meet here in wrist space.
+const PINCH_CONTACT := Vector3(0.0484, 0.0793, 0.0241)
+const PINCH_EULER: Array[Vector3] = [
+	Vector3(-36, 20, 17), Vector3(-9, -8, -11), Vector3(-9, -5, -14),
+	Vector3(-47, 0, -6), Vector3(-31, 1, 0), Vector3(-11, 0, 1),
+]
+const FOLDED_FINGER := Vector3(-43, -66, -37)
+
+var kind: int
+var animator: AnimationPlayer
+var lever: MeshInstance3D
+var pin: MeshInstance3D
+var ring: MeshInstance3D
+var _rig: Skeleton3D
+var _right_hand: int
+var _left_hand: int
+var _ring_bone: int
 
 
-static func create(kind: int) -> Node3D:
-	var model := Node3D.new()
-	var body: PrimitiveMesh
-	if kind == Kind.FRAG:
-		var shell := SphereMesh.new()
-		shell.radius = 0.057
-		shell.height = 0.128
-		shell.radial_segments = 12
-		shell.rings = 6
-		body = shell
-	else:
-		body = _cylinder(0.044, 0.148)
-	_part(model, body, COLORS[kind], Vector3.ZERO)
-	if kind == Kind.FRAG:
-		for height: float in [-0.023, 0.012]:
-			_part(model, _cylinder(0.056, 0.009), Color("#3b432d"), Vector3.UP * height)
-	else:
-		_part(model, _cylinder(0.045, 0.024), Color("#ebe2b9") if kind == Kind.SMOKE else Color("#343839"), Vector3.UP * 0.028)
-	_part(model, _cylinder(0.029, 0.024), Color("#333a3b"), Vector3.UP * 0.078)
-	var lever := BoxMesh.new()
-	lever.size = Vector3(0.018, 0.086, 0.026)
-	_part(model, lever, Color("#737471"), Vector3(0.043, 0.057, 0.0)).rotation.z = -0.23
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.009
-	ring.outer_radius = 0.015
-	ring.rings = 10
-	ring.ring_segments = 6
-	_part(model, ring, Color("#d2cebe"), Vector3(-0.026, 0.088, 0.0)).rotation.x = PI * 0.5
+static func create(grenade_kind: int) -> GrenadeModel:
+	var model := GrenadeModel.new()
+	model.name = "GrenadeModel"
+	model.kind = grenade_kind
+	model.add_child(MODELS[grenade_kind].instantiate())
 	return model
 
 
-static func _cylinder(radius: float, height: float) -> CylinderMesh:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
-	mesh.height = height
-	mesh.radial_segments = 12
-	mesh.rings = 1
-	return mesh
+static func finger_pose(joint: int, left: bool, weight: float) -> Vector3:
+	if left:
+		var pinch := PINCH_EULER[joint] if joint < PINCH_EULER.size() else Vector3(FOLDED_FINGER[joint % 3], 0, 0)
+		return pinch * (PI / 180.0 * weight)
+	return Vector3(deg_to_rad(lerpf(4.0, -GRIP_CURL[joint], weight)), 0, 0)
 
 
-static func _part(parent: Node3D, mesh: PrimitiveMesh, color: Color, point: Vector3) -> MeshInstance3D:
-	var instance := MeshInstance3D.new()
-	var paint := StandardMaterial3D.new()
-	paint.albedo_color = color
-	paint.roughness = 0.68
-	paint.metallic = 0.18
-	mesh.material = paint
-	instance.mesh = mesh
-	instance.position = point
-	parent.add_child(instance)
-	return instance
+func _ready() -> void:
+	animator = find_child("AnimationPlayer", true, false) as AnimationPlayer
+	_rig = find_child("Skeleton3D", true, false) as Skeleton3D
+	lever = find_child("GrenadeLever", true, false) as MeshInstance3D
+	pin = find_child("GrenadePin", true, false) as MeshInstance3D
+	ring = find_child("GrenadeRing", true, false) as MeshInstance3D
+	_right_hand = _rig.find_bone(&"HandIK_R")
+	_left_hand = _rig.find_bone(&"HandIK_L")
+	_ring_bone = _rig.find_bone(&"Ring")
+	animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	sample(&"Idle", 0.0)
+
+
+func sample(clip: StringName, seconds: float) -> void:
+	var switching := animator.current_animation != clip
+	if switching or not is_equal_approx(animator.current_animation_position, seconds):
+		if switching:
+			animator.play(clip)
+		animator.seek(minf(seconds, animator.current_animation_length), true)
+	var show_pin := clip == &"Idle" or (clip == &"PullPin" and seconds < PIN_PULL_TIME)
+	pin.visible = show_pin
+	ring.visible = show_pin
+	lever.visible = clip != &"Release" or seconds < LEVER_RELEASE_TIME
+
+
+func wrist_pose(left: bool) -> Transform3D:
+	var model_from_rig := global_transform.affine_inverse() * _rig.global_transform
+	var palm := (model_from_rig * _rig.get_bone_global_pose(_left_hand if left else _right_hand)).orthonormalized()
+	var inward := palm.basis.z
+	var fingers := palm.basis.y
+	# CoolGuy's hand +Z points toward the thumb, while the prop's +Z is the palm normal.
+	var wrist_basis := Basis(inward, fingers, -palm.basis.x) if left else Basis(-inward, fingers, palm.basis.x)
+	if left:
+		var animated_ring := model_from_rig * _rig.get_bone_global_pose(_ring_bone) * ring.transform
+		var ring_center := animated_ring * ring.get_aabb().get_center()
+		return Transform3D(wrist_basis, ring_center - wrist_basis * PINCH_CONTACT)
+	var wrist := palm.origin - fingers * 0.049 + inward * (0.012 if kind == Kind.FLASH else 0.006)
+	return Transform3D(wrist_basis, wrist)
+
+
+func lever_transform() -> Transform3D:
+	var attachment := lever.get_parent() as BoneAttachment3D
+	if attachment != null:
+		attachment.on_skeleton_update()
+	return lever.global_transform

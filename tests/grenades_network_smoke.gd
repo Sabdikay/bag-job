@@ -19,6 +19,8 @@ func _run() -> void:
 		quit(1)
 		return
 	var stage := 0
+	var saw_pin := false
+	var saw_primed := false
 	var saw_windup := false
 	var saw_release := false
 	var deadline := Time.get_ticks_msec() + 18000
@@ -28,6 +30,8 @@ func _run() -> void:
 			if actor.owner_peer_id != 1:
 				guest = actor
 		if guest != null:
+			saw_pin = saw_pin or guest.grenade_throw_phase == guest.GrenadeThrow.PULLING_PIN
+			saw_primed = saw_primed or guest.grenade_throw_phase == guest.GrenadeThrow.PRIMED
 			saw_windup = saw_windup or guest.grenade_throw_phase == guest.GrenadeThrow.WINDUP
 			saw_release = saw_release or guest.grenade_throw_phase == guest.GrenadeThrow.FOLLOW_THROUGH
 			if host and stage == 0:
@@ -39,6 +43,9 @@ func _run() -> void:
 			elif not host and stage == 1 and guest.selected_weapon_slot == 3:
 				guest._request_throw()
 				stage = 2
+			elif not host and stage == 2 and guest.grenade_throw_phase == guest.GrenadeThrow.PRIMED and guest._grenade_pose_time >= 0.15:
+				guest._request_throw(true)
+				stage = 3
 			elif host and stage == 1 and guest.grenade_count() == 0 and not get_nodes_in_group("grenade_smoke").is_empty():
 				var center: Vector3 = guest.camera.global_position - guest.camera.global_basis.z * 1.5
 				world.launch_grenade(GrenadeModel.Kind.FLASH, Transform3D(Basis.IDENTITY, center), Vector3.ZERO)
@@ -52,12 +59,15 @@ func _run() -> void:
 				(world.get_node("Props/Grenade_4") as GameGrenade).detonate()
 				await create_timer(0.40).timeout
 				world.restart_round()
-			elif not host and stage == 2 and guest._grenade_screen._flash.color == Color.WHITE and not get_nodes_in_group("grenade_smoke").is_empty() and guest._health < guest.maximum_health and not guest._is_dead:
-				stage = 3
-			elif not host and stage == 3 and guest._is_dead and guest._health == 0.0:
-					stage = 4
-			elif (host and stage == 2 or not host and stage == 4) and world.round_generation == 1 and get_nodes_in_group("grenade_smoke").is_empty():
-				var cleared: bool = saw_windup and saw_release and guest.grenade_count() == 0 and guest._grenade_screen._flash.color.a == 0.0 and not guest._is_dead and guest._health == guest.maximum_health
+			elif not host and stage == 3 and guest._grenade_screen._flash.color == Color.WHITE and not get_nodes_in_group("grenade_smoke").is_empty() and guest._health < guest.maximum_health and not guest._is_dead:
+				stage = 4
+			elif not host and stage == 4 and guest._is_dead and guest._health == 0.0:
+				stage = 5
+			elif (host and stage == 2 or not host and stage == 5) and world.round_generation == 1 and get_nodes_in_group("grenade_smoke").is_empty():
+				var cleared: bool = saw_pin and saw_primed and saw_windup and saw_release and guest.grenade_count() == 0 and guest._grenade_screen._flash.color.a == 0.0 and not guest._is_dead and guest._health == guest.maximum_health
+				if not cleared:
+					print("Observed pin, primed, windup, release: ", [saw_pin, saw_primed, saw_windup, saw_release],
+						"; stock, flash, dead, health: ", [guest.grenade_count(), guest._grenade_screen._flash.color.a, guest._is_dead, guest._health])
 				# Let both peers observe the completed restart before disconnecting.
 				await create_timer(0.6 if host else 0.25).timeout
 				world.leave_session(false)

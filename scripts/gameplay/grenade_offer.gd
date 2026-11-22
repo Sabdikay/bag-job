@@ -14,6 +14,8 @@ func _ready() -> void:
 	add_child(collision)
 	var model := GrenadeModel.create(kind)
 	model.scale = Vector3.ONE * 1.28
+	# Keep all three authored shells at the same shelf height.
+	model.position.y = -0.113 - GrenadeModel.BODY_BOTTOM[kind] * model.scale.y
 	add_child(model)
 	var label := Label3D.new()
 	label.text = "%s\nFREE" % GrenadeModel.LABELS[kind]

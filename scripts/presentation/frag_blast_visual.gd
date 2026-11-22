@@ -2,6 +2,10 @@ extends Node3D
 ## Short fire and embers over a slower plume and a low burst of surface dust.
 
 const PLUME_SHADER := preload("res://scripts/presentation/frag_plume.gdshader")
+const FIRE_TEXTURE := preload("res://assets/weapons/cartoon_grenades/fx/fire_puff.png")
+const SMOKE_TEXTURE := preload("res://assets/weapons/cartoon_grenades/fx/smoke_puff.png")
+const SCORCH_TEXTURE := preload("res://assets/weapons/cartoon_grenades/fx/scorch.png")
+const SPARK_TEXTURE := preload("res://assets/weapons/cartoon_grenades/fx/spark.png")
 
 
 func _ready() -> void:
@@ -18,6 +22,8 @@ func _ready() -> void:
 	var surface := _floor_below()
 	if surface.is_finite():
 		_ground_dust(to_local(surface))
+		if RenderingServer.get_current_rendering_method() != &"gl_compatibility":
+			_scorch(to_local(surface))
 
 
 func _plume(label: StringName, origin: Vector3, count: int, duration: float, size: float, speed: float, heat: float) -> void:
@@ -85,17 +91,34 @@ func _embers() -> void:
 	sparks.scale_amount_max = 1.35
 	sparks.scale_amount_curve = _curve(Vector3(1.0, 0.48, 0.02))
 	sparks.set_particle_flag(CPUParticles3D.PARTICLE_FLAG_ALIGN_Y_TO_VELOCITY, true)
-	var spark := BoxMesh.new()
-	spark.size = Vector3(0.012, 0.115, 0.012)
+	sparks.mesh = spark_mesh(Color(1.0, 0.58, 0.22), Vector2(0.038, 0.15))
+	_emit(sparks)
+
+
+static func spark_mesh(tint: Color, size: Vector2) -> QuadMesh:
+	var spark := QuadMesh.new()
+	spark.size = size
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color(1.0, 0.48, 0.16)
-	material.emission_enabled = true
-	material.emission = Color(1.0, 0.36, 0.1)
-	material.emission_energy_multiplier = 1.5
+	material.albedo_color = tint
+	material.albedo_texture = SPARK_TEXTURE
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	material.billboard_keep_scale = true
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	spark.material = material
-	sparks.mesh = spark
-	_emit(sparks)
+	return spark
+
+
+func _scorch(origin: Vector3) -> void:
+	var mark := Decal.new()
+	mark.name = "Scorch"
+	mark.position = origin + Vector3.UP * 0.015
+	mark.size = Vector3(1.55, 0.15, 1.55)
+	mark.texture_albedo = SCORCH_TEXTURE
+	mark.modulate.a = 0.85
+	add_child(mark)
+	create_tween().tween_property(mark, "modulate:a", 0.0, 0.9).set_delay(2.2)
 
 
 func _floor_below() -> Vector3:
@@ -132,6 +155,7 @@ func _billboard(size: float, heat: float, shadow: Color, highlight: Color) -> Qu
 	material.set_shader_parameter("soot", Vector3(shadow.r, shadow.g, shadow.b))
 	material.set_shader_parameter("lit_dust", Vector3(highlight.r, highlight.g, highlight.b))
 	material.set_shader_parameter("heat", heat)
+	material.set_shader_parameter("puff_profile", FIRE_TEXTURE if heat > 0.9 else SMOKE_TEXTURE)
 	mesh.material = material
 	return mesh
 

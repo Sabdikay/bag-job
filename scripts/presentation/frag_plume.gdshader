@@ -4,6 +4,9 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 uniform vec3 soot = vec3(0.035, 0.027, 0.022);
 uniform vec3 lit_dust = vec3(0.20, 0.16, 0.12);
 uniform float heat = 0.0;
+uniform float smoke_profile : hint_range(0.0, 1.0) = 0.0;
+uniform float opacity_scale : hint_range(0.0, 1.0) = 1.0;
+uniform sampler2D puff_profile : hint_default_white, repeat_disable;
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 
 varying float age;
@@ -52,5 +55,7 @@ void fragment() {
 	vec4 surface = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, clip_z, 1.0);
 	float contact_fade = smoothstep(0.0, 0.27, VERTEX.z - surface.z / surface.w);
 	float border = 1.0 - smoothstep(0.75, 0.98, max(abs(p.x), abs(p.y)));
-	ALPHA = max(density, flame) * COLOR.a * contact_fade * border * (1.0 - smoothstep(0.77, 0.99, age));
+	float texture_density = texture(puff_profile, UV).a;
+	float opacity = mix(max(density, flame), 1.0, smoke_profile);
+	ALPHA = opacity * opacity_scale * COLOR.a * contact_fade * border * texture_density * (1.0 - smoothstep(0.77, 0.99, age));
 }

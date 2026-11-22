@@ -7,7 +7,7 @@ const FRAG_RADIUS := 7.0
 const FLASH_RADIUS := 9.0
 const FLASH_GLASS_RADIUS := 4.2
 const COVER_MASK := 1 | CarryableLoot.PHYSICS_LAYER
-const CLEARANCE_RADIUS := 0.106
+const CLEARANCE_RADIUS := 0.078
 const THROWER_CLEARANCE_TIME := 0.18
 
 var kind: int
@@ -18,6 +18,8 @@ var _spent := false
 var _authoritative := false
 var _thrower: PhysicsBody3D
 var _had_contact := false
+var _model: GrenadeModel
+var _release_time: float = 0.0
 
 
 static func spawn(level: Node3D, serial: int, grenade_kind: int, release: Transform3D, launch_velocity: Vector3, thrower: PhysicsBody3D = null) -> GameGrenade:
@@ -58,20 +60,22 @@ func _ready() -> void:
 	material.rough = true
 	physics_material_override = material
 	var collision := CollisionShape3D.new()
+	var dimensions := GrenadeModel.BODY_SIZE[kind]
 	if frag:
 		var rounded_shell := CapsuleShape3D.new()
-		rounded_shell.radius = 0.058
-		rounded_shell.height = 0.154
+		rounded_shell.radius = dimensions.x * 0.5
+		rounded_shell.height = dimensions.y
 		collision.shape = rounded_shell
-		collision.position.y = 0.011
 	else:
 		var canister := CylinderShape3D.new()
-		canister.radius = 0.046
-		canister.height = 0.168
+		canister.radius = dimensions.x * 0.5
+		canister.height = dimensions.y
 		collision.shape = canister
-		collision.position.y = 0.008
+	collision.position.y = GrenadeModel.BODY_BOTTOM[kind] + dimensions.y * 0.5
 	add_child(collision)
-	add_child(GrenadeModel.create(kind))
+	_model = GrenadeModel.create(kind)
+	add_child(_model)
+	_model.sample(&"Release", 0.0)
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
@@ -87,6 +91,12 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 func _physics_process(delta: float) -> void:
 	if _spent:
 		return
+	if _release_time < _model.animator.current_animation_length:
+		var previous := _release_time
+		_release_time += delta
+		_model.sample(&"Release", _release_time)
+		if previous < GrenadeModel.LEVER_RELEASE_TIME and _release_time >= GrenadeModel.LEVER_RELEASE_TIME:
+			_release_lever()
 	_fuse -= delta
 	if is_instance_valid(_thrower) and _fuse <= FUSE - THROWER_CLEARANCE_TIME:
 		remove_collision_exception_with(_thrower)
@@ -95,6 +105,29 @@ func _physics_process(delta: float) -> void:
 		detonate()
 	elif _fuse < -3.0:
 		queue_free()
+
+
+func _release_lever() -> void:
+	var lever := RigidBody3D.new()
+	lever.name = "GrenadeLever_%d" % _serial
+	lever.collision_layer = 0
+	lever.collision_mask = 1
+	lever.mass = 0.025
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = _model.lever.mesh
+	lever.add_child(mesh)
+	var bounds := mesh.mesh.get_aabb()
+	var box := BoxShape3D.new()
+	box.size = bounds.size
+	var collider := CollisionShape3D.new()
+	collider.shape = box
+	collider.position = bounds.get_center()
+	lever.add_child(collider)
+	get_parent().add_child(lever)
+	lever.global_transform = _model.lever_transform().orthonormalized()
+	lever.linear_velocity = linear_velocity * 0.52 - global_basis.z * 1.2 + Vector3.UP * 0.85
+	lever.angular_velocity = global_basis.x * 19.0
+	get_tree().create_timer(1.25).timeout.connect(lever.queue_free)
 
 
 func detonate() -> void:
@@ -119,8 +152,15 @@ static func finish(level: Node3D, serial: int, grenade_kind: int, origin: Vector
 		parent = level
 	var grenade := parent.get_node_or_null("Grenade_%d" % serial) as GameGrenade
 	if grenade != null:
-		grenade.hide()
-		grenade.queue_free()
+		if grenade_kind == GrenadeModel.Kind.FRAG:
+			grenade.hide()
+			grenade.queue_free()
+		else:
+			grenade._spent = true
+			grenade._model.sample(&"Release", 0.4)
+			if not grenade._authoritative:
+				grenade.global_position = origin
+			GrenadeBurst.add_canister_vapor(grenade, grenade_kind == GrenadeModel.Kind.SMOKE)
 	var effect := preload("res://scripts/presentation/grenade_burst.gd").new() as Node3D
 	effect.kind = grenade_kind
 	effect.position = parent.to_local(origin)

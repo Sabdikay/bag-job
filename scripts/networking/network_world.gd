@@ -4,7 +4,7 @@ extends Node3D
 
 const MAX_PLAYERS: int = 4
 const DEVELOPMENT_APP_ID: int = 480
-const PROTOCOL: String = "bag-job-w2-v14"
+const PROTOCOL: String = "bag-job-w2-v15"
 const LOBBY_TYPE_FRIENDS_ONLY: int = 1
 const LOBBY_COMPARISON_EQUAL: int = 0
 const CHAT_ROOM_ENTER_SUCCESS: int = 1
@@ -192,11 +192,11 @@ func request_interaction(target: Node3D) -> void:
 		_request_interaction.rpc_id(1, target_path, round_generation)
 
 
-func request_throw() -> void:
+func request_throw(released: bool = false) -> void:
 	if multiplayer.is_server():
-		_execute_throw(multiplayer.get_unique_id())
+		_execute_throw(multiplayer.get_unique_id(), released)
 	else:
-		_request_throw.rpc_id(1, round_generation)
+		_request_throw.rpc_id(1, round_generation, released)
 
 
 func request_quick_slot(slot: int) -> void:
@@ -508,9 +508,9 @@ func _request_interaction(target_path: NodePath, generation: int) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_throw(generation: int) -> void:
+func _request_throw(generation: int, released: bool) -> void:
 	if multiplayer.is_server() and generation == round_generation and not _restart_pending:
-		_execute_throw(multiplayer.get_remote_sender_id())
+		_execute_throw(multiplayer.get_remote_sender_id(), released)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -560,10 +560,10 @@ func _execute_interaction(peer_id: int, target_path: NodePath) -> void:
 	player.call("server_interact", target)
 
 
-func _execute_throw(peer_id: int) -> void:
+func _execute_throw(peer_id: int, released: bool) -> void:
 	var player: CharacterBody3D = _peer_players.get(peer_id) as CharacterBody3D
 	if is_instance_valid(player):
-		player.call("server_throw")
+		player.call("server_throw", released)
 
 
 func _execute_taunt(peer_id: int, hand_mode: int = -1, smoke_state: int = 0) -> void:

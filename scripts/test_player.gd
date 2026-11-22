@@ -39,10 +39,9 @@ const CROUCH_HIP_DROP: float = 0.48
 const THROW_DURATION: float = 0.35
 const GRENADE_WINDUP := 0.46
 const GRENADE_FOLLOW_THROUGH := 0.45
-const GRENADE_GRIP := Transform3D(
-	Basis(Vector3(0.955336, -0.295520, 0), Vector3(0.295520, 0.955336, 0), Vector3.BACK),
-	Vector3(-0.057, 0.072, 0.006)
-)
+const GRENADE_READY := Vector3(0.20, -0.15, -0.43)
+const GRENADE_PIN_REACH := Vector3(0.095, -0.11, -0.37)
+const GRENADE_RELEASE := Vector3(0.16, -0.10, -0.43)
 const REACH_DURATION: float = 0.32
 const SAFE_GRIP_OUTWARD_OFFSET: float = 0.32
 const SAFE_GRIP_TOWARD_PLAYER_OFFSET: float = 0.18
@@ -230,18 +229,21 @@ var preferred_smoke_kind: int = 3
 var inventory_smoking: bool = false
 var grenade_stock := Vector3i.ZERO
 var grenade_kind: int = GrenadeModel.Kind.FRAG
-enum GrenadeThrow { IDLE, WINDUP, FOLLOW_THROUGH }
+enum GrenadeThrow { IDLE, PULLING_PIN, PRIMED, WINDUP, FOLLOW_THROUGH }
 var grenade_throw_phase: GrenadeThrow = GrenadeThrow.IDLE:
 	set(value):
 		if value != grenade_throw_phase:
 			_grenade_phase_time = 0.0
 			_grenade_pose_time = 0.0
+			if value == GrenadeThrow.IDLE:
+				_grenade_release_requested = false
 		grenade_throw_phase = value
 var _grenade_phase_time := 0.0
 var _grenade_pose_time := 0.0
+var _grenade_release_requested: bool = false
 var _grenade_serial: int = 0
 var _grenade_hand: BoneAttachment3D
-var _held_grenade: Node3D
+var _held_grenade: GrenadeModel
 var _held_grenade_kind: int = -1
 var _grenade_screen: CanvasLayer
 var _pistol_hands: PistolHands
@@ -449,9 +451,11 @@ func _process(delta: float) -> void:
 	if grenade_throw_phase != GrenadeThrow.IDLE:
 		_grenade_pose_time = _grenade_phase_time if multiplayer.is_server() else _grenade_pose_time + delta
 		_update_grenade_torso()
+	_update_grenade_hand()
+	if _is_local_player and _pistol_hands != null and _held_grenade != null and (_is_grenade_ready() or _is_grenade_recovering()):
+		_pistol_hands.follow_grenade(_grenade_model_pose(), _held_grenade, _grenade_pin_weight(), _grenade_grip_weight(), not _is_grenade_recovering())
 	_update_hand_ik(furniture, delta)
 	_update_arm_animation(delta)
-	_update_grenade_hand()
 
 
 func _held_furniture() -> PhysicalFurniture:
@@ -509,6 +513,7 @@ func _update_pistol_presentation(delta: float) -> void:
 			var model := _body_revolver.get_child(0) as CartoonRevolver
 			model.apply_presentation_snapshot(revolver_pose)
 	var show_hands := drawn and _is_local_player
+	var show_grenade_hands := _is_local_player and (_is_grenade_ready() or (_is_grenade_recovering() and _held_grenade != null))
 	if show_hands and not multiplayer.is_server() and (_pistol == null or _pistol.kind != equipped_weapon_kind):
 		# The server holds the actual weapon. This copy supplies the guest's view.
 		if _pistol != null:
@@ -544,9 +549,10 @@ func _update_pistol_presentation(delta: float) -> void:
 	else:
 		_weapon_sprint_weight = 0.0
 	var sprint_blend := smoothstep(0.0, 1.0, _weapon_sprint_weight)
-	if show_hands:
+	if show_hands or show_grenade_hands:
 		if _pistol_hands == null:
 			_setup_pistol_hands()
+	if show_hands:
 		var following_camera := ready_to_aim and not aiming and sprint_blend == 0.0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 		if following_camera:
 			var pitch_range := Vector2(-MAX_LOOK_PITCH, MAX_LOOK_PITCH) - Vector2.ONE * _look_pitch
@@ -557,8 +563,9 @@ func _update_pistol_presentation(delta: float) -> void:
 	if show_hands or was_showing_hands:
 		_apply_camera_pose(_look_pitch)
 	if _pistol_hands != null:
-		if _pistol_hands.visible != show_hands:
-			_pistol_hands.set_drawn(show_hands)
+		var show_view_hands := show_hands or show_grenade_hands
+		if _pistol_hands.visible != show_view_hands:
+			_pistol_hands.set_drawn(show_view_hands)
 		if show_hands:
 			_pistol_hands.follow(_pistol, pistol_mount.get_pullback())
 	if _body_pistol_aim != null:
@@ -657,13 +664,20 @@ func _update_hand_ik(furniture: PhysicalFurniture, delta: float) -> void:
 		_right_hand_ik.set_influence(_corpse_grip_weight)
 		_left_hand_ik.set_influence(_corpse_grip_weight)
 		return
-	if _is_grenade_ready() or _is_grenade_recovering():
-		_right_hand_target.global_transform = camera.global_transform * _grenade_wrist_pose()
+	if _held_grenade != null and (_is_grenade_ready() or _is_grenade_recovering()):
+		var model_pose := camera.global_transform * _grenade_body_pose()
+		_right_hand_target.global_transform = model_pose * _held_grenade.wrist_pose(false)
+		var elbows := global_position + Vector3.UP * (camera.position.y - 0.49)
+		_right_hand_ik.set_magnet_position(_skeleton.to_local(elbows + global_basis.x * 0.43))
+		_left_hand_ik.set_magnet_position(_skeleton.to_local(elbows - global_basis.x * 0.41))
 		var hand_weight := 1.0
 		if _is_grenade_recovering() and grenade_count() == 0:
 			hand_weight -= smoothstep(0.16, GRENADE_FOLLOW_THROUGH, _grenade_pose_time)
 		_right_hand_ik.set_influence(hand_weight)
-		_left_hand_ik.set_influence(0.0)
+		var pin_weight := _grenade_pin_weight()
+		if pin_weight > 0.0:
+			_left_hand_target.global_transform = model_pose * _held_grenade.wrist_pose(true)
+		_left_hand_ik.set_influence(pin_weight)
 		return
 	var loot := get_node_or_null(hand_loot_path) as CarryableLoot if not hand_loot_path.is_empty() else null
 	if loot != null and loot.ensure_hand_grips():
@@ -714,27 +728,51 @@ func _update_hand_ik(furniture: PhysicalFurniture, delta: float) -> void:
 	_left_hand_ik.set_influence(1.0 if solo_safe_pull or safe_left_hand else 0.0)
 
 
-func _grenade_wrist_pose() -> Transform3D:
-	var ready_pose := Transform3D(Basis(Vector3.RIGHT, -0.36), Vector3(0.18, -0.035, -0.42))
+func _grenade_model_pose() -> Transform3D:
+	var ready_pose := Transform3D(Basis.from_euler(Vector3(-0.14, -1.05, -0.13)), GRENADE_READY)
 	if grenade_throw_phase == GrenadeThrow.IDLE:
 		return ready_pose
-	var release := _grenade_release_wrist()
+	var primed := Transform3D(Basis.from_euler(Vector3(-0.10, -0.82, -0.07)), GRENADE_PIN_REACH)
+	if grenade_throw_phase == GrenadeThrow.PULLING_PIN:
+		return ready_pose.interpolate_with(primed, smoothstep(0.0, 0.17, _grenade_pose_time))
+	if grenade_throw_phase == GrenadeThrow.PRIMED:
+		return primed
+	var release := _grenade_release_pose()
 	if grenade_throw_phase == GrenadeThrow.WINDUP:
-		var draw := Transform3D(Basis.from_euler(Vector3(0.44, -0.58, 0.55)), Vector3(0.39, 0.13, -0.09))
+		var draw := Transform3D(Basis.from_euler(Vector3(0.40, -1.26, 0.35)), Vector3(0.37, 0.095, -0.11))
 		var windup_progress := _grenade_pose_time / GRENADE_WINDUP
 		if windup_progress < 0.65:
-			return ready_pose.interpolate_with(draw, smoothstep(0.0, 0.65, windup_progress))
+			return primed.interpolate_with(draw, smoothstep(0.0, 0.65, windup_progress))
 		var forward_swing := clampf(inverse_lerp(0.65, 1.0, windup_progress), 0.0, 1.0)
 		return draw.interpolate_with(release, forward_swing * forward_swing)
-	var finish := Transform3D(Basis.from_euler(Vector3(-1.40, 0.50, -0.20)), Vector3(-0.05, -0.24, -0.41))
+	var finish := Transform3D(Basis.from_euler(Vector3(-1.25, -0.54, -0.30)), Vector3(-0.035, -0.26, -0.40))
 	var follow_through_progress := _grenade_pose_time / GRENADE_FOLLOW_THROUGH
 	if follow_through_progress < 0.38:
 		return release.interpolate_with(finish, 1.0 - pow(1.0 - follow_through_progress / 0.38, 2.0))
 	return finish.interpolate_with(ready_pose, smoothstep(0.38, 1.0, follow_through_progress))
 
 
-func _grenade_release_wrist() -> Transform3D:
-	return Transform3D(Basis.from_euler(Vector3(-1.13, -0.08, 0.32)), Vector3(0.16, -0.04, -0.46))
+func _grenade_release_pose() -> Transform3D:
+	return Transform3D(Basis.from_euler(Vector3(-0.82, -1.03, -0.24)), GRENADE_RELEASE)
+
+
+func _grenade_body_pose() -> Transform3D:
+	var pose := _grenade_model_pose()
+	# The body skeleton's shoulders sit behind and below the first-person rig.
+	pose.origin += Vector3(0.0, -0.20, 0.23)
+	return pose
+
+
+func _grenade_pin_weight() -> float:
+	if grenade_throw_phase != GrenadeThrow.PULLING_PIN:
+		return 0.0
+	return smoothstep(0.0, 0.13, _grenade_pose_time) * (1.0 - smoothstep(0.47, GrenadeModel.PIN_PULL_TIME, _grenade_pose_time))
+
+
+func _grenade_grip_weight() -> float:
+	if _is_grenade_recovering():
+		return smoothstep(0.22, GRENADE_FOLLOW_THROUGH, _grenade_pose_time) if grenade_count() > 0 else 0.0
+	return 1.0 if _is_grenade_ready() else 0.0
 
 
 func _update_grenade_torso() -> void:
@@ -744,9 +782,11 @@ func _update_grenade_torso() -> void:
 	if grenade_throw_phase == GrenadeThrow.WINDUP:
 		var phase := _grenade_pose_time / GRENADE_WINDUP
 		twist = -0.33 * smoothstep(0.0, 0.65, phase) + 0.51 * smoothstep(0.65, 1.0, phase)
-	else:
+	elif grenade_throw_phase == GrenadeThrow.FOLLOW_THROUGH:
 		var phase := _grenade_pose_time / GRENADE_FOLLOW_THROUGH
 		twist = (0.18 + 0.13 * smoothstep(0.0, 0.22, phase)) * (1.0 - smoothstep(0.22, 1.0, phase))
+	else:
+		return
 	var chest := _skeleton.find_bone(&"Chest")
 	if chest < 0:
 		return
@@ -1003,11 +1043,8 @@ func _update_arm_animation(delta: float) -> void:
 	_set_bone_rotation(_bone_left_hand, final_l_hand_rot, eff_left_blend)
 
 	var grip_blend: float = clampf(carry_pose_weight - throw_impulse * 0.8, 0.0, 1.0)
-	var grenade_grip := 0.0
-	if holding_grenade:
-		grenade_grip = 1.0
-	elif following_through and grenade_count() > 0:
-		grenade_grip = smoothstep(0.22, GRENADE_FOLLOW_THROUGH, _grenade_pose_time)
+	var grenade_grip := _grenade_grip_weight()
+	var pin_weight := _grenade_pin_weight() if holding_grenade else 0.0
 	for index: int in range(_finger_bones.size()):
 		var bone_idx: int = _finger_bones[index]
 		if bone_idx < 0:
@@ -1015,8 +1052,13 @@ func _update_arm_animation(delta: float) -> void:
 		var is_right_finger: bool = index < 15
 		var finger_idx_in_hand: int = index % 15
 		if is_right_finger and (holding_grenade or following_through):
-			var angle := lerpf(4.0, -FINGER_CURLS[finger_idx_in_hand] * 70.0, grenade_grip)
-			_set_finger_bone_rotation(bone_idx, Vector3(deg_to_rad(angle), 0.0, 0.0), 0.85)
+			var curl := GrenadeModel.finger_pose(finger_idx_in_hand, false, grenade_grip)
+			_set_finger_bone_rotation(bone_idx, curl, 0.85)
+			continue
+		if not is_right_finger and pin_weight > 0.0:
+			# The thumb and index hook the ring while the other fingers curl back.
+			var curl := GrenadeModel.finger_pose(finger_idx_in_hand, true, 1.0)
+			_set_finger_bone_rotation(bone_idx, curl, pin_weight)
 			continue
 		if _loot_reach_weight > 0.0:
 			var joint := finger_idx_in_hand % 3
@@ -1121,6 +1163,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_handle_captured_fire_press()
 	elif event is InputEventMouseButton and not event.pressed and _is_fire_click(event):
 		_handle_fire_release()
+		if selected_weapon_slot == 3:
+			_request_throw(true)
 	elif event.is_action_pressed("reset_position"):
 		if weapon_switch_phase != WeaponSwitch.READY or selected_weapon_slot == 3:
 			return
@@ -1738,8 +1782,10 @@ func server_select_quick_slot(slot: int) -> void:
 			if candidate == 0 or is_instance_valid(_weapon_in_slot(candidate)) or (candidate == 3 and grenade_count() > 0):
 				slot = candidate
 				break
-	if grenade_throw_phase != GrenadeThrow.IDLE:
+	if grenade_throw_phase in [GrenadeThrow.WINDUP, GrenadeThrow.FOLLOW_THROUGH]:
 		return
+	if grenade_throw_phase != GrenadeThrow.IDLE:
+		grenade_throw_phase = GrenadeThrow.IDLE
 	if slot == 3:
 		if grenade_count() == 0:
 			show_interaction_message("Grenade slot empty")
@@ -1938,22 +1984,29 @@ func _is_valid_interaction_target(target: Node3D) -> bool:
 	return interaction_ray.get_collider() == target
 
 
-func server_throw() -> void:
+func server_throw(released: bool = false) -> void:
 	if not multiplayer.is_server() or _is_dead or _restart_input_blocked:
 		return
 	if selected_weapon_slot == 3:
-		if _is_grenade_ready() and grenade_throw_phase == GrenadeThrow.IDLE:
-			grenade_throw_phase = GrenadeThrow.WINDUP
-	elif loot_carrier != null:
+		if not _is_grenade_ready():
+			return
+		if released:
+			if grenade_throw_phase == GrenadeThrow.PULLING_PIN:
+				_grenade_release_requested = true
+			elif grenade_throw_phase == GrenadeThrow.PRIMED:
+				grenade_throw_phase = GrenadeThrow.WINDUP
+		elif grenade_throw_phase == GrenadeThrow.IDLE:
+			grenade_throw_phase = GrenadeThrow.PULLING_PIN
+	elif not released and loot_carrier != null:
 		loot_carrier.drop(true)
 
 
-func _request_throw() -> void:
+func _request_throw(released: bool = false) -> void:
 	var network_world: NetworkWorld = _network_world()
 	if network_world != null and _is_network_active():
-		network_world.request_throw()
+		network_world.request_throw(released)
 	else:
-		server_throw()
+		server_throw(released)
 
 
 func grenade_count() -> int:
@@ -2009,8 +2062,18 @@ func _update_grenade_hand() -> void:
 			_held_grenade.hide()
 		_held_grenade = GrenadeModel.create(grenade_kind)
 		_grenade_hand.add_child(_held_grenade)
-		_held_grenade.transform = GRENADE_GRIP
+		_held_grenade.transform = _held_grenade.wrist_pose(false).affine_inverse()
+		if _is_local_player:
+			for part: GeometryInstance3D in _held_grenade.find_children("*", "GeometryInstance3D", true, false):
+				part.layers = PlayerViewLayers.EXTERNAL_BODY
 		_held_grenade_kind = grenade_kind
+	match grenade_throw_phase:
+		GrenadeThrow.PULLING_PIN:
+			_held_grenade.sample(&"PullPin", minf(_grenade_pose_time, GrenadeModel.PIN_PULL_TIME))
+		GrenadeThrow.PRIMED, GrenadeThrow.WINDUP:
+			_held_grenade.sample(&"PullPin", GrenadeModel.PIN_PULL_TIME)
+		_:
+			_held_grenade.sample(&"Idle", 0.0)
 	_grenade_hand.show()
 
 
@@ -2025,17 +2088,24 @@ func _advance_grenade_throw(delta: float) -> void:
 	if not _is_grenade_ready():
 		grenade_throw_phase = GrenadeThrow.IDLE
 		return
+	if grenade_throw_phase == GrenadeThrow.PULLING_PIN:
+		if _grenade_phase_time >= GrenadeModel.PIN_PULL_TIME:
+			grenade_throw_phase = GrenadeThrow.WINDUP if _grenade_release_requested else GrenadeThrow.PRIMED
+		return
+	if grenade_throw_phase == GrenadeThrow.PRIMED:
+		return
 	if _grenade_phase_time < GRENADE_WINDUP:
 		return
 	var eye := camera.global_position
 	var aim := -camera.global_basis.z
-	var wrist := camera.global_transform * _grenade_release_wrist()
+	_update_grenade_hand()
+	var grip_pose := (camera.global_transform * _grenade_release_pose()).orthonormalized()
 	# Compute the same reachable endpoint for every render rate and remote throw.
-	if _skeleton != null and _bone_right_upper >= 0 and _bone_right_lower >= 0 and _bone_right_hand >= 0:
+	if _held_grenade != null and _skeleton != null and _bone_right_upper >= 0 and _bone_right_lower >= 0 and _bone_right_hand >= 0:
+		var wrist := (grip_pose * _held_grenade.wrist_pose(false)).origin
 		var shoulder := _skeleton.to_global(_skeleton.get_bone_global_pose(_bone_right_upper).origin)
 		var reach := _skeleton.get_bone_rest(_bone_right_lower).origin.length() + _skeleton.get_bone_rest(_bone_right_hand).origin.length()
-		wrist.origin = shoulder + (wrist.origin - shoulder).limit_length(reach)
-	var grip_pose := (wrist * GRENADE_GRIP).orthonormalized()
+		grip_pose.origin += shoulder + (wrist - shoulder).limit_length(reach) - wrist
 	var clearance := SphereShape3D.new()
 	clearance.radius = GameGrenade.CLEARANCE_RADIUS
 	var cast := PhysicsShapeQueryParameters3D.new()

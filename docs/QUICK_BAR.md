@@ -8,7 +8,7 @@ selected slot and any lit purchased smoke. Empty slots are dimmed.
 | --- | --- |
 | **1** | AR-15 |
 | **2** | Pistol |
-| **3** | Equip a grenade. Tap again to cycle stocked frag, smoke, and flash grenades. Left click to throw. |
+| **3** | Equip a grenade. Tap again to cycle stocked frag, smoke, and flash grenades. Hold left mouse to pull the pin, then release to throw. |
 | **4** | Revolver. The slot shows how many of its six chambers are loaded. |
 | **Q** | Light a purchased joint or cigar. Tap again to move it between hand and mouth, or double-tap to pin it. |
 | **0** | Holster the weapon and go unarmed. |
