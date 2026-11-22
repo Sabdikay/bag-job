@@ -327,8 +327,7 @@ func _on_fired(
 		_spawn_character_impact_mark(endpoint, normal, hitbox)
 		hitbox.register_hit(endpoint, normal)
 		if target != null:
-			var damage: float = REGION_DAMAGE.get(hitbox.body_part, 20.0 * hitbox.get_damage_multiplier())
-			target.call("apply_weapon_damage", damage, hitbox.body_part)
+			target.call("apply_weapon_damage", _damage_for_hitbox(hitbox), hitbox.body_part)
 			var ragdoll := target.get_node_or_null("Ragdoll") as HumanoidRagdoll
 			if ragdoll != null:
 				ragdoll.apply_shot_impulse.call_deferred(hitbox.bone_index, direction * 2.0)
@@ -346,6 +345,10 @@ func _on_fired(
 
 	if not burst_round and (endpoint - muzzle).dot(direction) > 0.0:
 		_spawn_bullet_tracer(visual_origin if visual_origin.is_finite() else muzzle, endpoint)
+
+
+func _damage_for_hitbox(hitbox: DamageHitbox) -> float:
+	return REGION_DAMAGE.get(hitbox.body_part, 20.0 * hitbox.get_damage_multiplier())
 
 
 func _trace_muzzle_cover(

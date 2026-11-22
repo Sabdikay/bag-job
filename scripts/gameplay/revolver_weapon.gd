@@ -1,15 +1,27 @@
 class_name RevolverWeapon
 extends PistolWeapon
 
+const TORSO_DAMAGE := 35.0
+const AIM_KICK := Vector2(-0.42, 3.2) * (PI / 180.0)
+const AIM_KICK_LIMIT := Vector2(-2.2, 12.0) * (PI / 180.0)
+const AIM_HOLD_TIME := 0.24
+const AIM_RECOVERY := deg_to_rad(4.8)
+
 @onready var revolver: CartoonRevolver = $Recoil/CartoonRevolver
+@onready var cylinder_audio: AudioStreamPlayer3D = $CylinderAudio
+@onready var dry_fire_audio: AudioStreamPlayer3D = $DryFireAudio
+
+var _aim_hold: float = 0.0
+
 
 func _ready() -> void:
 	super._ready()
 	revolver.fired.connect(_on_revolver_shot)
-	revolver.dry_fired.connect(_play_cocking)
+	revolver.dry_fired.connect(func() -> void: dry_fire_audio.play())
 	revolver.cocked.connect(_play_cocking)
 	revolver.ammo_changed.connect(ammo_changed.emit)
-	revolver.reload_sound.connect(_on_reload_sound)
+	revolver.reload_started.connect(func() -> void: loading_audio.play())
+	revolver.cylinder_spun.connect(func() -> void: cylinder_audio.play())
 
 
 func activate(actor: CharacterBody3D) -> void:
@@ -19,6 +31,9 @@ func activate(actor: CharacterBody3D) -> void:
 
 func deactivate() -> void:
 	super.deactivate()
+	_aim_hold = 0.0
+	cylinder_audio.stop()
+	dry_fire_audio.stop()
 	revolver.restore_load(CartoonRevolver.FULL_CYLINDER, 0)
 
 
@@ -48,6 +63,10 @@ func release_trigger() -> void:
 
 func cancel_trigger() -> void:
 	revolver.cancel_action()
+	loading_audio.stop()
+	cocking_audio.stop()
+	cylinder_audio.stop()
+	dry_fire_audio.stop()
 
 
 func reload() -> void:
@@ -71,13 +90,22 @@ func get_reload_hand_target() -> Transform3D:
 	return (revolver.global_transform * revolver.wrist_in_model(true)).orthonormalized()
 
 
+func _damage_for_hitbox(hitbox: DamageHitbox) -> float:
+	if hitbox.body_part in ["upper_torso", "lower_torso"]:
+		return TORSO_DAMAGE
+	return super._damage_for_hitbox(hitbox)
+
+
+func _physics_process(delta: float) -> void:
+	var recovery_time := maxf(0.0, delta - _aim_hold)
+	_aim_hold = maxf(0.0, _aim_hold - delta)
+	motion.aim_recoil = motion.aim_recoil.move_toward(Vector2.ZERO, AIM_RECOVERY * recovery_time)
+
+
 func _on_revolver_shot(muzzle: Transform3D) -> void:
 	if is_active() and multiplayer.is_server():
 		_fire_from_view(muzzle)
-
-
-func _on_reload_sound(seated: bool) -> void:
-	if seated:
-		loading_audio.play()
-	else:
-		_play_cocking()
+		# Apply the climb after this shot so the first round follows the settled sights.
+		motion.aim_recoil = (motion.aim_recoil + AIM_KICK).clamp(
+			Vector2(AIM_KICK_LIMIT.x, 0.0), Vector2(0.0, AIM_KICK_LIMIT.y))
+		_aim_hold = AIM_HOLD_TIME

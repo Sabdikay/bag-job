@@ -33,6 +33,7 @@ func _run() -> void:
 		quit(1)
 		return
 	_check(rig.global_basis.get_scale().is_equal_approx(Vector3.ONE * 1.25), "Held revolver is 25% larger")
+	_check_audio(weapon)
 	_check(InputMap.event_is_action(_key(KEY_4), &"quick_revolver"), "Physical key 4 maps to the revolver")
 	_check(player.revolver_ammo == 6 and rig.live_mask == CartoonRevolver.FULL_CYLINDER,
 		"Pickup starts with six visible cartridges and updates the HUD")
@@ -56,18 +57,37 @@ func _run() -> void:
 	player._pistol_hands.follow(weapon)
 	await _check_hand_fit(player, weapon, "aimed grip", true)
 	player.set_process(true)
+	player.global_position = Vector3(-6.2, 0.0, -3.0)
+	var wall := StaticBody3D.new()
+	var collision := CollisionShape3D.new()
+	var slab := BoxShape3D.new()
+	slab.size = Vector3(2.4, 2.4, 0.1)
+	collision.shape = slab
+	wall.add_child(collision)
+	room.add_child(wall)
+	wall.position = player.camera.global_position + Vector3(0, 0.2, -2.6)
+	await _frames(2)
+	var impact_start := weapon._impact_index
 	for shot: int in range(1, 7):
 		player._handle_captured_fire_press()
 		await _frames(35)
 		_check(_shots == shot and rig.ammo == 6 - shot and rig.chamber == shot % 6,
 			"Trigger pull %d fires once and advances exactly one chamber" % shot)
 		_check(weapon._active_casings.is_empty(), "No case leaves the revolver during firing")
+	var marks := weapon._impact_pool
+	var first_mark := marks[impact_start].global_position
+	var last_mark := marks[(impact_start + 5) % marks.size()].global_position
+	_check(weapon._impact_index == (impact_start + 6) % marks.size()
+		and last_mark.y - first_mark.y > 0.25 and absf(last_mark.x - first_mark.x) > 0.02,
+		"Fast follow-up shots climb and drift on the wall (%.2f m rise)" % (last_mark.y - first_mark.y))
 	player._handle_captured_fire_press()
 	await _frames(33)
 	_check(_shots == 6 and _dry_fires == 1 and player.revolver_ammo == 0,
 		"An empty cylinder plays DryFire without a hit or ammo underflow")
 	player._unhandled_input(_key(KEY_R))
 	_check(rig.action == &"Reload", "R begins the authored reload")
+	var spins := [0]
+	rig.cylinder_spun.connect(func() -> void: spins[0] += 1)
 	var wrist := weapon.get_reload_hand_target().origin
 	await _frames(31)
 	await _check_hand_fit(player, weapon, "ejector pose")
@@ -85,6 +105,8 @@ func _run() -> void:
 	await _frames(45)
 	_check(rig.action == &"Idle" and player.revolver_ammo == 6 and _shots == 6,
 		"Reload locks the cylinder and blocks firing until finished")
+	_check(spins[0] == 1, "The cylinder spin cue fires once during reload")
+	_check(weapon.motion.aim_recoil.is_zero_approx(), "Pausing between shots lets the sights settle")
 	player._unhandled_input(_key(KEY_F))
 	await _frames(27)
 	var cocked_chamber := rig.chamber
@@ -92,10 +114,27 @@ func _run() -> void:
 	player._handle_captured_fire_press()
 	_check(_shots == 7 and rig.chamber == cocked_chamber and rig.ammo == 5,
 		"A cocked shot fires immediately without indexing twice")
+	var settled_mark := marks[(impact_start + 6) % marks.size()].global_position
+	_check(settled_mark.distance_to(first_mark) < 0.025, "The settled shot returns to the opening aim point")
+	wall.queue_free()
 	await _frames(33)
 	await _check_inventory(player, weapon)
 	print("Revolver smoke: %d failures" % _failures)
 	quit(0 if _failures == 0 else 1)
+
+
+func _check_audio(weapon: RevolverWeapon) -> void:
+	var cues := {
+		"shot_muffled": weapon.shot_audio,
+		"cock": weapon.cocking_audio,
+		"dry_fire": weapon.dry_fire_audio,
+		"reload": weapon.loading_audio,
+		"cylinder_spin": weapon.cylinder_audio,
+	}
+	for cue: String in cues:
+		var player := cues[cue] as AudioStreamPlayer3D
+		_check(player.stream != null and player.stream.resource_path == "res://assets/audio/revolver/%s.wav" % cue
+			and player.bus == &"SFX", "Revolver %s uses the supplied audio on the SFX bus" % cue)
 
 
 func _check_hand_fit(player: CharacterBody3D, weapon: RevolverWeapon, pose: String, check_fingers: bool = false) -> void:

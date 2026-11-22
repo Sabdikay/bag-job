@@ -103,6 +103,8 @@ func _shoot(player: CharacterBody3D, actor: Node3D, controller: HumanoidHitboxCo
 	var hitbox := surface.hitbox as DamageHitbox
 	var label := "%s %s %s %s" % [actor.name, weapon.display_name, "ADS" if aiming else "hip", hitbox.body_part]
 	var damage := EXPECTED_DAMAGE[hitbox.body_part]
+	if weapon is RevolverWeapon and hitbox.body_part in ["upper_torso", "lower_torso"]:
+		damage = 35.0
 	var expected_marks := mini(mark_count + 1, HumanoidHitboxController.MAX_WOUNDS_PER_CHARACTER)
 	_check(is_equal_approx(health - float(actor.get_health()), damage) and controller._wound_pool.size() == expected_marks,
 		"%s deals %s HP and leaves a mark" % [label, damage])

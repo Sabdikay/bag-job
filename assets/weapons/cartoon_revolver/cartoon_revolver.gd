@@ -5,7 +5,8 @@ extends Node3D
 signal fired(muzzle: Transform3D)
 signal dry_fired
 signal ammo_changed(rounds: int, capacity: int)
-signal reload_sound(seated: bool)
+signal reload_started
+signal cylinder_spun
 signal cocked
 
 const CAPACITY := 6
@@ -163,6 +164,7 @@ func reload() -> void:
 	_swept_chamber = posmod(chamber + 1, CAPACITY)
 	_turn_cylinder = true
 	_play(&"Reload")
+	reload_started.emit()
 
 
 func is_reloading() -> bool:
@@ -220,12 +222,13 @@ func _physics_process(delta: float) -> void:
 			if previous < EJECT_TIME and elapsed >= EJECT_TIME:
 				live_mask = 0
 				ammo_changed.emit(ammo, CAPACITY)
-				reload_sound.emit(false)
 			elif previous < SEATED_TIME and elapsed >= SEATED_TIME:
 				live_mask = FULL_CYLINDER
 				_apply_chambers()
 				ammo_changed.emit(ammo, CAPACITY)
-				reload_sound.emit(true)
+			var spin_start: float = CYLINDER_TURNS[&"Reload"].x
+			if previous < spin_start and elapsed >= spin_start:
+				cylinder_spun.emit()
 	if elapsed >= length and action != &"Idle":
 		if action == &"Cock":
 			_single_action_ready = true
