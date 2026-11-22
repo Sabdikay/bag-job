@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scripts/ai/ambient_stop.gd" id="3_stop"]
 [ext_resource type="PackedScene" path="res://scenes/characters/mafia_boss.tscn" id="char_boss"]
 [ext_resource type="PackedScene" path="res://scenes/characters/bouncer.tscn" id="char_bouncer"]
+[ext_resource type="PackedScene" path="res://scenes/characters/bouncer_2.tscn" id="char_bouncer2"]
 [ext_resource type="PackedScene" path="res://scenes/characters/officer.tscn" id="char_officer"]
 [ext_resource type="PackedScene" path="res://scenes/characters/security_guard.tscn" id="char_security"]
 [ext_resource type="PackedScene" path="res://scenes/characters/jewelry_salesman.tscn" id="char_salesman"]
@@ -94,6 +95,40 @@ script = ExtResource("3_stop")
 action = &"GuardStance"
 travel_action = &"Walk"
 seconds = 20.0
+
+[node name="Bouncer2" type="Node3D" parent="Schedules"]
+script = ExtResource("2_profile")
+character = ExtResource("char_bouncer2")
+role = &"bouncer2"
+display_name = "Bouncer 2"
+walk_speed = 0.75
+body_height = 1.82
+body_radius = 0.34
+
+[node name="Entrance" type="Marker3D" parent="Schedules/Bouncer2"]
+position = Vector3(-6.6, 0.144, -4.0)
+script = ExtResource("3_stop")
+action = &"ArmsCrossed"
+seconds = 19.0
+
+[node name="PavementCheck" type="Marker3D" parent="Schedules/Bouncer2"]
+position = Vector3(-7.8, 0.144, -4.0)
+rotation_degrees = Vector3(0, -35, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+seconds = 4.0
+
+[node name="RadioCheck" type="Marker3D" parent="Schedules/Bouncer2"]
+position = Vector3(-6.6, 0.144, -4.0)
+script = ExtResource("3_stop")
+action = &"Earpiece"
+seconds = 0.0
+
+[node name="EntranceWatch" type="Marker3D" parent="Schedules/Bouncer2"]
+position = Vector3(-6.6, 0.144, -4.0)
+script = ExtResource("3_stop")
+action = &"GuardStance"
+seconds = 12.0
 
 [node name="Officer" type="Node3D" parent="Schedules"]
 script = ExtResource("2_profile")

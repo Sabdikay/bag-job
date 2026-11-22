@@ -4,7 +4,7 @@ extends Node3D
 
 const MAX_PLAYERS: int = 4
 const DEVELOPMENT_APP_ID: int = 480
-const PROTOCOL: String = "bag-job-w2-v13"
+const PROTOCOL: String = "bag-job-w2-v14"
 const LOBBY_TYPE_FRIENDS_ONLY: int = 1
 const LOBBY_COMPARISON_EQUAL: int = 0
 const CHAT_ROOM_ENTER_SUCCESS: int = 1
@@ -17,10 +17,7 @@ const DEFAULT_PORT: int = 7777
 
 @onready var _menu: CanvasLayer = $ConnectionMenu
 @onready var _host_player: CharacterBody3D = $TestPlayer
-@onready var _weapon_stands: Array[PistolPickup] = [
-	get_node_or_null("Props/PistolStand") as PistolPickup,
-	get_node_or_null("Props/MiddleDisplay/AR15Pickup") as PistolPickup,
-]
+var _weapon_stands: Array[PistolPickup] = []
 
 var _steam: Object
 var _steam_peer: MultiplayerPeer
@@ -61,6 +58,7 @@ func _bind_prop_replication() -> void:
 	_weapon_stands.assign([
 		get_node_or_null("Props/PistolStand") as PistolPickup,
 		get_node_or_null("Props/MiddleDisplay/AR15Pickup") as PistolPickup,
+		get_node_or_null("Props/RevolverStand") as PistolPickup,
 	])
 	_attach_world_synchronizer($Props/Safe, [&".:position", &".:rotation", &".:opening_time"])
 	_attach_world_synchronizer($Props/Brilliant, [&".:position", &".:rotation"])
@@ -697,7 +695,8 @@ func _attach_transform_synchronizer(player: CharacterBody3D, _peer_id: int = 1) 
 		NodePath(".:pistol_drawn"), NodePath(".:locomotion_animation"),
 		NodePath(".:equipped_weapon_kind"), NodePath(".:is_crouching"),
 		NodePath(".:pocket_cash"), NodePath(".:furniture_path"), NodePath(".:hand_loot_path"),
-		NodePath(".:weapon_inventory_mask"), NodePath(".:joint_stock"), NodePath(".:cigar_stock"),
+		NodePath(".:weapon_inventory_mask"), NodePath(".:revolver_ammo"), NodePath(".:joint_stock"), NodePath(".:cigar_stock"),
+		NodePath(".:revolver_pose"),
 		NodePath(".:preferred_smoke_kind"), NodePath(".:inventory_smoking"),
 		NodePath(".:selected_weapon_slot"), NodePath(".:weapon_switch_phase"),
 		NodePath(".:grenade_stock"), NodePath(".:grenade_kind"), NodePath(".:grenade_throw_phase")

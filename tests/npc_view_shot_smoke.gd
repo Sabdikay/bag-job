@@ -8,6 +8,7 @@ const ACTORS := [
 const PLAYER := preload("res://scenes/player/test_player.tscn")
 const PISTOL := preload("res://scenes/objects/pistol_weapon.tscn")
 const RIFLE := preload("res://scenes/objects/ar15_weapon.tscn")
+const REVOLVER := preload("res://scenes/objects/revolver_weapon.tscn")
 const EXPECTED_DAMAGE: Dictionary[String, float] = {
 	"upper_torso": 27.0, "lower_torso": 20.0, "left_arm": 15.0, "right_leg": 15.0, "neck": 70.0,
 }
@@ -28,6 +29,7 @@ func _run() -> void:
 	player.set_physics_process(false)
 	player.equip_pistol(PISTOL.instantiate())
 	player.equip_pistol(RIFLE.instantiate())
+	player.equip_pistol(REVOLVER.instantiate())
 	for actor_name: String in ACTORS:
 		var actor := (load("res://scenes/characters/%s.tscn" % actor_name) as PackedScene).instantiate() as Node3D
 		actor.patrol_enabled = false
@@ -42,7 +44,7 @@ func _run() -> void:
 
 		if actor_name in ["officer", "security_guard"]:
 			_check(not _find_surface(controller, "neck").is_empty(), "%s has a fitted neck surface" % actor_name)
-			for slot: int in [1, 2]:
+			for slot: int in [1, 2, player.REVOLVER_SLOT]:
 				player.server_select_quick_slot(slot)
 				# This test drives the view manually to hold the firing pose.
 				player._advance_weapon_switch(1.0)

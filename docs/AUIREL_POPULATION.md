@@ -12,6 +12,7 @@ walkthrough; Test Room retains its existing animation preview interactions.
 | Mafia Boss | Usually sits in the desk chair counting cash or smoking. After several minutes, briefly visits the showroom near the office, speaks with the salesman and returns to his chair. His lit cigar stays at his mouth. |
 | Security Guard | Watches the safe, walks around the office, and checks/reports on his radio. |
 | Bouncer | Stands close beside the entrance, checks the door area, and welcomes visitors in a relaxed Idle pose. StopGesture is reserved for gunshot alarms. |
+| Bouncer 2 | Guards the west approach to the entrance. Alternates between ArmsCrossed and GuardStance, walks a short pavement circuit, and checks his earpiece. E greets the player in Idle. StopGesture is reserved for gunshot alarms. |
 | Officer | Patrols the west/east streets, north/south branches and both shopping pavements. Returns past the shop but does not enter the rear or shady alleys. No cigar. |
 | Jewelry Salesman | Shows rings and necklaces, inspects pieces with his loupe, checks cases, and walks over to greet an entering player. |
 | Sales Assistant | Types behind the checkout, tidies her hair, visits the showroom and presents a ring box. Welcomes entering visitors and chats with the salesman. |
@@ -27,7 +28,7 @@ and short overhead text. These lines have no voice audio. Dealer offers and
 handoffs with other NPCs are ambient presentation. Player handoffs sell joints
 and cigars for pocket cash and add them to Q. See [Quick bar](QUICK_BAR.md).
 
-All nine NPCs now open and close their mouths while their dialogue is showing,
+All ten NPCs open and close their mouths while their dialogue is showing,
 including greetings, staff conversations, dealer offers and security lines.
 Movement follows the line's text/duration, with wider vowels, closed-lip
 consonants and pauses at spaces/punctuation. It settles to the original face
@@ -111,7 +112,7 @@ away and returning constructs a fresh population with the scene.
 
 ## Validation
 
-Godot 4.7.2 headless import and these checks pass:
+Run these checks after headless import with Godot 4.7.2:
 
 ```sh
 Godot --headless --fixed-fps 60 --path . --script res://tests/auirel_population_smoke.gd
@@ -130,7 +131,10 @@ visits/return, all four public street directions, alley exclusion, staff/boss
 conversations, entry greetings and their cooldown, dealer/citizen encounters,
 player offers, hiding out of police sight, real shot reactions, knockout
 recovery and death/corpse behavior.
-The speech test checks all nine faces, private morph geometry, unchanged
+The 2026-11-22 run passed Bouncer 2's schedule, clearance, interaction and
+alarm checks. The full run reproduced the same 15 navigation and staff
+behavior failures as the run before his addition.
+The speech test checks all ten faces, private morph geometry, unchanged
 non-mouth surfaces/materials/skin bindings, actual dialogue-driven movement,
 silence, replacement lines, punctuation, knockout/recovery and death. The
 existing eye-motion regression also passes. Silent/speaking close-ups were

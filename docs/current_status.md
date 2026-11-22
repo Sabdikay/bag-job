@@ -12,11 +12,13 @@ document assumes is present.
 ## Working now
 
 - Test Room and Auirel have a lower-left quick bar. Players can carry and
-  switch between both weapons, with separate magazines and fire modes.
+  switch between the pistol, AR-15, and revolver, each with separate ammo.
   Mouse wheel cycles owned weapons, grenades, and bare hands. 0 holsters the weapon.
   Quick slot changes lower and raise the weapon with the hand grips attached.
   Auirel’s street dealer sells joints and cigars for pocket cash, usable via Q.
   Slot 3 equips and cycles frag, smoke, and flash grenades. See [Quick bar](QUICK_BAR.md).
+  Slot 4 equips the revolver and shows its six-chamber ammo count. F cocks
+  the hammer and R plays the speedloader reload with animated hand targets.
 
 - Auirel starts with $1,000 in pocket cash and both dealers use E to open a
   purchase menu. The Arms Dealer shows and hands over $50 grenades and opens
@@ -38,17 +40,20 @@ document assumes is present.
 - The SWAT operator stands in Test Room's northeast aisle. E previews all
   nine imported animations, with the supplied carbine following his hand
   and playing its matching visual effects during Fire and Reload.
+- Bouncer 2 stands in Test Room's west aisle. E previews all six imported
+  animations. In Auirel he guards the west approach to the jewelry-store
+  entrance, checks his earpiece, and greets visitors. See `CHARACTER_CAST.md`.
 
-- Auirel now includes all nine cast members with physical daily routines:
-  a seated cash-counting boss and security in the safe office, bouncer close
-  to the door with a neutral welcome, two sales staff working and greeting
+- Auirel has ten cast members with physical daily routines. These include
+  a seated cash-counting boss and security in the safe office, two bouncers
+  by the entrance with a neutral welcome, two sales staff working and greeting
   in the shop, two citizens and an officer covering all public streets, and
   a dealer based in the back/shady alleys. Civilians and police avoid those
   alleys. The dealer visits the street for citizens/customers and runs into
   cover when police approach. The boss wears the mouth cigar and rarely
   visits the shop to talk with staff. Contextual gestures,
   conversations, offers and gunshot reactions use the imported animations.
-  All nine faces now animate their mouths during displayed speech and return
+  All ten faces animate their mouths during displayed speech and return
   to their original expression afterward. Text-timed private mouth/lip morphs
   preserve skin, eye motion and gestures; knockout, fleeing and death stop
   speech. Speech and eye-motion checks pass, with rendered face close-ups.

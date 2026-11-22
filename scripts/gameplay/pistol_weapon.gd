@@ -5,12 +5,14 @@ signal ammo_changed(ammo: int, magazine_size: int)
 signal hit_confirmed(body_part: String)
 signal shot_fired(origin: Vector3)
 
-enum Kind { PISTOL, AR15 }
+enum Kind { PISTOL, AR15, REVOLVER }
 
 class TravelState extends RefCounted:
 	var kind: Kind
 	var ammo: int
 	var alternate_fire: bool
+	var chamber_mask: int = 0
+	var cylinder_index: int = 0
 
 	func _init(weapon_kind: Kind, rounds: int, fire_mode: bool) -> void:
 		kind = weapon_kind

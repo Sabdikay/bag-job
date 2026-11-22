@@ -59,6 +59,13 @@ const VIEW_PISTOL := preload("res://scenes/objects/pistol_weapon.tscn")
 const RIFLE_LOCOMOTION := preload("res://assets/characters/cool_guy/ar15_locomotion.tres")
 const BODY_AR15 := preload("res://scenes/objects/ar15_body.tscn")
 const VIEW_AR15 := preload("res://scenes/objects/ar15_weapon.tscn")
+const BODY_REVOLVER := preload("res://scenes/objects/revolver_body.tscn")
+const VIEW_REVOLVER := preload("res://scenes/objects/revolver_weapon.tscn")
+const WEAPON_VIEWS: Dictionary[PistolWeapon.Kind, PackedScene] = {
+	PistolWeapon.Kind.PISTOL: VIEW_PISTOL,
+	PistolWeapon.Kind.AR15: VIEW_AR15,
+	PistolWeapon.Kind.REVOLVER: VIEW_REVOLVER,
+}
 
 enum TauntHand { RIGHT, LEFT, BOTH }
 enum TauntTriggerMode { TIMED, HOLD }
@@ -203,7 +210,11 @@ const SPRINT_CARRY_IN_TIME := 0.18
 const SPRINT_CARRY_OUT_TIME := 0.12
 const SCROLL_NEXT := -1
 const SCROLL_PREVIOUS := -2
+const REVOLVER_SLOT := 5 # Slot 4 is reserved for the Q smoking action.
+const SCROLL_SLOTS: Array[int] = [0, 1, 2, 3, REVOLVER_SLOT]
 var selected_weapon_slot: int = 0
+var revolver_ammo: int = 0
+var revolver_pose := Vector4i.ZERO
 var weapon_switch_phase: WeaponSwitch = WeaponSwitch.READY:
 	set(value):
 		if weapon_switch_phase == value:
@@ -238,6 +249,8 @@ var _body_pistol: BoneAttachment3D
 var _body_pistol_aim: PistolBodyAim
 var _body_ar15: BoneAttachment3D
 var _body_ar15_aim: PistolBodyAim
+var _body_revolver: BoneAttachment3D
+var _body_revolver_aim: PistolBodyAim
 var pistol_drawn: bool = false
 var pistol_aim_offset := Vector2.ZERO
 var weapon_pullback := 0.0
@@ -337,8 +350,14 @@ func _ready() -> void:
 			_body_pistol.find_child("AnimationPlayer", true, false).name = "PistolAnimationPlayer"
 			_body_ar15 = BODY_AR15.instantiate() as BoneAttachment3D
 			_skeleton.add_child(_body_ar15)
+			_body_revolver = BODY_REVOLVER.instantiate() as BoneAttachment3D
+			_skeleton.add_child(_body_revolver)
+			var revolver_model := _body_revolver.get_child(0) as CartoonRevolver
+			revolver_model.anim.name = "RevolverAnimationPlayer"
 			_body_pistol_aim = _setup_body_weapon_aim(_body_pistol, &"BodyPistolAim")
 			_body_ar15_aim = _setup_body_weapon_aim(_body_ar15, &"BodyAR15Aim")
+			_body_revolver_aim = _setup_body_weapon_aim(_body_revolver, &"BodyRevolverAim")
+			_body_revolver_aim.setup_revolver(revolver_model)
 			_body_ar15_aim.rifle = true
 			_update_body_pistol_shadows()
 
@@ -474,14 +493,21 @@ func _update_pistol_presentation(delta: float) -> void:
 			pistol_aim_offset = Vector2.ZERO
 			weapon_pullback = 0.0
 	var rifle := equipped_weapon_kind == PistolWeapon.Kind.AR15
+	var sidearm_revolver := equipped_weapon_kind == PistolWeapon.Kind.REVOLVER
 	if drawn and rifle and _smoke_state == SmokingVisual.HAND:
 		if multiplayer.is_server():
 			server_taunt(_smoke_kind, SmokingVisual.MOUTH)
 		else:
 			_start_taunt(_smoke_kind, SmokingVisual.MOUTH)
 	if _body_pistol != null:
-		_body_pistol.visible = drawn and not rifle
+		_body_pistol.visible = drawn and not rifle and not sidearm_revolver
 		_body_ar15.visible = drawn and rifle
+		_body_revolver.visible = drawn and sidearm_revolver
+		if _body_revolver.visible:
+			if multiplayer.is_server() and _pistol is RevolverWeapon:
+				revolver_pose = _pistol.revolver.presentation_snapshot()
+			var model := _body_revolver.get_child(0) as CartoonRevolver
+			model.apply_presentation_snapshot(revolver_pose)
 	var show_hands := drawn and _is_local_player
 	if show_hands and not multiplayer.is_server() and (_pistol == null or _pistol.kind != equipped_weapon_kind):
 		# The server holds the actual weapon. This copy supplies the guest's view.
@@ -489,10 +515,12 @@ func _update_pistol_presentation(delta: float) -> void:
 			pistol_mount.restore_weapon_shadows()
 			_pistol.hide()
 			_pistol.queue_free()
-		var view_scene := VIEW_AR15 if rifle else VIEW_PISTOL
+		var view_scene: PackedScene = WEAPON_VIEWS[equipped_weapon_kind]
 		_pistol = view_scene.instantiate() as PistolWeapon
 		pistol_mount.mount_weapon(_pistol, _weapon_raise)
 		_pistol.visible = true
+	if show_hands and not multiplayer.is_server() and _pistol is RevolverWeapon:
+		_pistol.revolver.apply_presentation_snapshot(revolver_pose)
 	var was_showing_hands := pistol_mount.visible
 	if not show_hands and was_showing_hands:
 		if _pistol != null:
@@ -534,11 +562,14 @@ func _update_pistol_presentation(delta: float) -> void:
 		if show_hands:
 			_pistol_hands.follow(_pistol, pistol_mount.get_pullback())
 	if _body_pistol_aim != null:
-		_body_pistol_aim.active = drawn and not rifle
+		_body_pistol_aim.active = _body_pistol.visible
 		_body_ar15_aim.active = drawn and rifle
+		_body_revolver_aim.active = drawn and sidearm_revolver
 		if drawn:
 			var offset := pistol_mount.get_aim_offset() if show_hands else pistol_aim_offset
 			var body_aim := _body_ar15_aim if rifle else _body_pistol_aim
+			if sidearm_revolver:
+				body_aim = _body_revolver_aim
 			var lowered := (-global_basis.z + Vector3.DOWN + global_basis.x * 0.23).normalized()
 			body_aim.aim_direction = lowered.slerp(pistol_mount.get_aim_direction(offset), smoothstep(0.0, 1.0, _weapon_raise))
 			body_aim.pullback = pistol_mount.get_pullback() if show_hands else weapon_pullback
@@ -558,7 +589,7 @@ func _update_body_pistol_shadows() -> void:
 	if _body_pistol == null:
 		return
 	var body_layer := PlayerViewLayers.EXTERNAL_BODY if _is_local_player else 1
-	for attachment: BoneAttachment3D in [_body_pistol, _body_ar15]:
+	for attachment: BoneAttachment3D in [_body_pistol, _body_ar15, _body_revolver]:
 		for part: GeometryInstance3D in attachment.find_children("*", "GeometryInstance3D", true, false):
 			part.layers = body_layer
 
@@ -1069,6 +1100,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_request_quick_slot(1)
 	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_pistol"):
 		_request_quick_slot(2)
+	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_revolver"):
+		_request_quick_slot(REVOLVER_SLOT)
 	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_unarmed"):
 		_request_quick_slot(0)
 	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_grenade"):
@@ -1107,18 +1140,20 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("reload"):
 		if has_drawn_pistol:
 			_pistol.reload()
+	elif has_drawn_pistol and _pistol is RevolverWeapon and event.is_action_pressed("toggle_fire_mode") and not event.is_echo():
+		_change_weapon_action()
 	elif event.is_action_pressed("taunt") and not event.is_echo():
 		var game_settings := get_node_or_null("/root/GameSettings")
 		if game_settings != null and game_settings.taunt_hands >= 3:
 			_request_taunt()
 		elif has_drawn_pistol:
 			if _pistol.is_active():
-				show_interaction_message(_pistol.toggle_fire_mode())
+				_change_weapon_action()
 		else:
 			_request_taunt()
 	elif event.is_action_pressed("toggle_fire_mode") and not event.is_echo():
 		if has_drawn_pistol and _pistol.is_active():
-			show_interaction_message(_pistol.toggle_fire_mode())
+			_change_weapon_action()
 	elif event.is_action_released("taunt") or event.is_action_released("toggle_fire_mode"):
 		if taunt_mode == TauntTriggerMode.HOLD:
 			_request_cancel_taunt()
@@ -1185,6 +1220,12 @@ func _fire_equipped_weapon() -> void:
 func _handle_fire_release() -> void:
 	if _pistol != null:
 		_pistol.release_trigger()
+
+
+func _change_weapon_action() -> void:
+	var message := _pistol.toggle_fire_mode()
+	if not message.is_empty():
+		show_interaction_message(message)
 
 
 func _physics_process(delta: float) -> void:
@@ -1612,7 +1653,7 @@ func owns_weapon(kind: PistolWeapon.Kind) -> bool:
 func buy_weapon(kind: PistolWeapon.Kind, price: int) -> bool:
 	if not multiplayer.is_server() or _is_dead or owns_weapon(kind) or price <= 0 or pocket_cash < price or pistol_mount == null:
 		return false
-	var scene := VIEW_AR15 if kind == PistolWeapon.Kind.AR15 else VIEW_PISTOL
+	var scene: PackedScene = WEAPON_VIEWS[kind]
 	equip_pistol(scene.instantiate() as PistolWeapon, true)
 	pocket_cash -= price
 	return true
@@ -1626,6 +1667,8 @@ func equip_pistol(weapon: PistolWeapon, draw_animation: bool = false) -> void:
 	_owned_weapons[weapon.kind] = weapon
 	weapon_inventory_mask |= 1 << weapon.kind
 	weapon.hit_confirmed.connect(_on_pistol_hit)
+	if weapon.kind == PistolWeapon.Kind.REVOLVER:
+		weapon.ammo_changed.connect(_on_revolver_ammo_changed)
 	if draw_animation:
 		_weapon_raise = 0.0
 	_draw_weapon(weapon, null, draw_animation)
@@ -1663,7 +1706,13 @@ func _draw_weapon(weapon: PistolWeapon, saved: PistolWeapon.TravelState = null, 
 		weapon.restore_travel_state(saved)
 	_pistol = weapon
 	equipped_weapon_kind = weapon.kind
-	selected_weapon_slot = 1 if weapon.kind == PistolWeapon.Kind.AR15 else 2
+	match weapon.kind:
+		PistolWeapon.Kind.AR15:
+			selected_weapon_slot = 1
+		PistolWeapon.Kind.REVOLVER:
+			selected_weapon_slot = REVOLVER_SLOT
+		_:
+			selected_weapon_slot = 2
 	_update_pistol_presentation(0.0)
 
 
@@ -1683,8 +1732,9 @@ func server_select_quick_slot(slot: int) -> void:
 		return
 	if slot == SCROLL_NEXT or slot == SCROLL_PREVIOUS:
 		var step := 1 if slot == SCROLL_NEXT else -1
-		for distance: int in range(1, 5):
-			var candidate := posmod(selected_weapon_slot + step * distance, 4)
+		var current := SCROLL_SLOTS.find(selected_weapon_slot)
+		for distance: int in range(1, SCROLL_SLOTS.size() + 1):
+			var candidate := SCROLL_SLOTS[posmod(current + step * distance, SCROLL_SLOTS.size())]
 			if candidate == 0 or is_instance_valid(_weapon_in_slot(candidate)) or (candidate == 3 and grenade_count() > 0):
 				slot = candidate
 				break
@@ -1698,11 +1748,11 @@ func server_select_quick_slot(slot: int) -> void:
 			_select_next_grenade()
 		if selected_weapon_slot == 3:
 			return
-	if slot < 0 or slot > 3 or slot == selected_weapon_slot:
+	if slot not in SCROLL_SLOTS or slot == selected_weapon_slot:
 		return
-	if slot in [1, 2] and not is_instance_valid(_weapon_in_slot(slot)):
+	if slot in [1, 2, REVOLVER_SLOT] and not is_instance_valid(_weapon_in_slot(slot)):
 		if _is_local_player:
-			show_interaction_message("Rifle slot empty" if slot == 1 else "Pistol slot empty")
+			show_interaction_message("Weapon slot empty")
 		return
 	selected_weapon_slot = slot
 	if weapon_switch_phase == WeaponSwitch.LOWERING:
@@ -1721,6 +1771,8 @@ func _weapon_in_slot(slot: int) -> PistolWeapon:
 		return _owned_weapons.get(PistolWeapon.Kind.AR15)
 	if slot == 2:
 		return _owned_weapons.get(PistolWeapon.Kind.PISTOL)
+	if slot == REVOLVER_SLOT:
+		return _owned_weapons.get(PistolWeapon.Kind.REVOLVER)
 	return null
 
 
@@ -1758,7 +1810,7 @@ func restore_travel_weapon(state: PistolWeapon.TravelState, level: Node) -> void
 		if pickup != null and pickup.weapon.kind == state.kind and pickup.interact(self):
 			break
 	if not _owned_weapons.has(state.kind):
-		var weapon_scene := VIEW_AR15 if state.kind == PistolWeapon.Kind.AR15 else VIEW_PISTOL
+		var weapon_scene: PackedScene = WEAPON_VIEWS[state.kind]
 		equip_pistol(weapon_scene.instantiate() as PistolWeapon)
 	_pistol.restore_travel_state(state)
 
@@ -1794,11 +1846,18 @@ func unequip_pistol(weapon: PistolWeapon) -> void:
 	_owned_weapons.erase(weapon.kind)
 	weapon_inventory_mask &= ~(1 << weapon.kind)
 	weapon.hit_confirmed.disconnect(_on_pistol_hit)
-	if selected_weapon_slot in [1, 2] and _weapon_in_slot(selected_weapon_slot) == null:
+	if weapon.kind == PistolWeapon.Kind.REVOLVER:
+		weapon.ammo_changed.disconnect(_on_revolver_ammo_changed)
+		revolver_ammo = 0
+	if selected_weapon_slot in [1, 2, REVOLVER_SLOT] and _weapon_in_slot(selected_weapon_slot) == null:
 		selected_weapon_slot = 0
 	if _pistol == weapon:
 		_holster_weapon()
 		_draw_selected_weapon(false)
+
+
+func _on_revolver_ammo_changed(rounds: int, _capacity: int) -> void:
+	revolver_ammo = rounds
 
 
 func _on_pistol_hit(body_part: String) -> void:
@@ -2255,6 +2314,8 @@ func restart_for_round(spawn: Transform3D) -> void:
 		weapon.queue_free()
 	_owned_weapons.clear()
 	weapon_inventory_mask = 0
+	revolver_ammo = 0
+	revolver_pose = Vector4i.ZERO
 	selected_weapon_slot = 0
 	weapon_switch_phase = WeaponSwitch.READY
 	_weapon_raise = 1.0

@@ -1,0 +1,251 @@
+class_name CartoonRevolver
+extends Node3D
+## Plays the supplied revolver clips and owns the six visual chamber states.
+
+signal fired(muzzle: Transform3D)
+signal dry_fired
+signal ammo_changed(rounds: int, capacity: int)
+signal reload_sound(seated: bool)
+signal cocked
+
+const CAPACITY := 6
+const FULL_CYLINDER := (1 << CAPACITY) - 1
+const SHOT_TIME := 7.0 / 60.0
+const EJECT_TIME := 40.0 / 60.0
+const SEATED_TIME := 90.0 / 60.0
+const CLIPS: Array[StringName] = [&"Idle", &"Shoot", &"DryFire", &"Cock", &"Reload"]
+const CYLINDER_TURNS := {
+	&"Shoot": Vector2(0.0, 6.0 / 60.0),
+	&"DryFire": Vector2(0.0, 6.0 / 60.0),
+	&"Cock": Vector2(0.0, 14.0 / 60.0),
+	&"Reload": Vector2(118.0 / 60.0, 130.0 / 60.0),
+}
+
+@export var display_only: bool = false
+@export var use_authored_kick: bool = false
+
+@onready var anim: AnimationPlayer = find_child("AnimationPlayer", true, false)
+@onready var rig: Skeleton3D = find_child("Skeleton3D", true, false)
+
+var live_mask: int = FULL_CYLINDER
+var chamber: int = 0
+var action: StringName = &"Idle"
+var elapsed: float = 0.0
+var ammo: int:
+	get:
+		var count := 0
+		for index: int in CAPACITY:
+			count += (live_mask >> index) & 1
+		return count
+
+var _travel_mask: int = FULL_CYLINDER
+var _swept_chamber: int = 0
+var _turn_cylinder: bool = false
+var _single_action_ready: bool = false
+var _cylinder_axis: Vector3
+var _cylinder_bone: int
+var _cylinder_rest: Quaternion
+var _muzzle_rest: Transform3D
+var _live_meshes: Array[Node3D] = []
+var _case_meshes: Array[Node3D] = []
+var _last_snapshot := Vector4i(-1, 0, 0, 0)
+
+
+func _ready() -> void:
+	var source := anim.get_animation_library(&"")
+	var library := AnimationLibrary.new()
+	_cylinder_bone = rig.find_bone(&"Cylinder")
+	_cylinder_rest = rig.get_bone_rest(_cylinder_bone).basis.get_rotation_quaternion()
+	for clip: StringName in source.get_animation_list():
+		var animation := source.get_animation(clip).duplicate() as Animation
+		for track: int in animation.get_track_count():
+			var bone_name := animation.track_get_path(track).get_concatenated_subnames()
+			if bone_name == "Cylinder" and animation.track_get_type(track) == Animation.TYPE_ROTATION_3D:
+				if clip == &"Shoot":
+					var last: Quaternion = animation.track_get_key_value(track, animation.track_get_key_count(track) - 1)
+					_cylinder_axis = (_cylinder_rest.inverse() * last).normalized().get_axis()
+				animation.track_set_enabled(track, false)
+			elif bone_name == "Recoil" and clip == &"Shoot" and not use_authored_kick:
+				animation.track_set_enabled(track, false)
+		library.add_animation(clip, animation)
+	anim.remove_animation_library(&"")
+	anim.add_animation_library(&"", library)
+	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	for index: int in CAPACITY:
+		_live_meshes.append(find_child("LiveRound%d" % index, true, false) as Node3D)
+		_case_meshes.append(find_child("SpentCase%d" % index, true, false) as Node3D)
+	# Preserve the authored flash textures and keep them out of the shadow pass.
+	for flash: MeshInstance3D in find_children("MuzzleFlashFX*", "MeshInstance3D", true, false):
+		flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for surface: int in flash.mesh.get_surface_count():
+			var material := flash.mesh.surface_get_material(surface).duplicate() as BaseMaterial3D
+			material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			material.cull_mode = BaseMaterial3D.CULL_DISABLED
+			flash.set_surface_override_material(surface, material)
+	_play(&"Idle")
+	_muzzle_rest = global_transform.affine_inverse() * _bone_pose(&"Muzzle")
+	set_physics_process(not display_only and multiplayer.is_server())
+
+
+func get_aim_transform() -> Transform3D:
+	return global_transform * _muzzle_rest
+
+
+func hand_pose(left: bool) -> Transform3D:
+	return _bone_pose(&"HandIK_L" if left else &"HandIK_R").orthonormalized()
+
+
+func _bone_pose(bone_name: StringName) -> Transform3D:
+	var index := rig.find_bone(bone_name)
+	if index >= 0:
+		return rig.global_transform * rig.get_bone_global_pose(index)
+	return (find_child(String(bone_name), true, false) as Node3D).global_transform
+
+
+func restore_load(mask: int, current_chamber: int) -> void:
+	live_mask = mask & FULL_CYLINDER
+	chamber = posmod(current_chamber, CAPACITY)
+	_single_action_ready = false
+	_play(&"Idle")
+	ammo_changed.emit(ammo, CAPACITY)
+
+
+func fire() -> void:
+	if action != &"Idle" and not _single_action_ready:
+		return
+	var single := _single_action_ready
+	_single_action_ready = false
+	_swept_chamber = chamber if single else posmod(chamber + 1, CAPACITY)
+	_turn_cylinder = not single
+	var clip := &"Shoot" if live_mask & (1 << _swept_chamber) else &"DryFire"
+	_play(clip, 6.0 / 60.0 if single else 0.0)
+	if single:
+		# Drop the cocked hammer directly into the authored shot pose.
+		_physics_process(SHOT_TIME - elapsed + 0.0001)
+
+
+func cock() -> bool:
+	if action != &"Idle":
+		return false
+	_swept_chamber = posmod(chamber + 1, CAPACITY)
+	_turn_cylinder = true
+	_play(&"Cock")
+	return true
+
+
+func reload() -> void:
+	if (action != &"Idle" and not _single_action_ready) or live_mask == FULL_CYLINDER:
+		return
+	_single_action_ready = false
+	_travel_mask = live_mask
+	_swept_chamber = posmod(chamber + 1, CAPACITY)
+	_turn_cylinder = true
+	_play(&"Reload")
+
+
+func is_reloading() -> bool:
+	return action == &"Reload"
+
+
+func is_busy() -> bool:
+	return action != &"Idle" and not _single_action_ready
+
+
+func reload_hand_weight() -> float:
+	if not is_reloading():
+		return 0.0
+	return smoothstep(0.0, 0.18, elapsed) * (1.0 - smoothstep(2.39, 2.8, elapsed))
+
+
+func cancel_action() -> void:
+	_last_snapshot.x = -1
+	_single_action_ready = false
+	_play(&"Idle")
+
+
+func _play(clip: StringName, start: float = 0.0) -> void:
+	action = clip
+	elapsed = start
+	anim.play(clip)
+	anim.seek(start, true)
+	_apply_chambers()
+
+
+func _physics_process(delta: float) -> void:
+	if action == &"Idle" or _single_action_ready:
+		return
+	var previous := elapsed
+	var length := anim.get_animation(action).length
+	elapsed = minf(elapsed + delta, length)
+	anim.seek(elapsed, true)
+	if _turn_cylinder:
+		var timing: Vector2 = CYLINDER_TURNS[action]
+		if previous < timing.y and elapsed >= timing.y:
+			chamber = _swept_chamber
+	_apply_chambers()
+
+	match action:
+		&"Shoot", &"DryFire":
+			if previous < SHOT_TIME and elapsed >= SHOT_TIME:
+				if action == &"Shoot":
+					live_mask &= ~(1 << chamber)
+					_apply_chambers()
+					ammo_changed.emit(ammo, CAPACITY)
+					fired.emit(get_aim_transform())
+				else:
+					dry_fired.emit()
+		&"Reload":
+			if previous < EJECT_TIME and elapsed >= EJECT_TIME:
+				live_mask = 0
+				ammo_changed.emit(ammo, CAPACITY)
+				reload_sound.emit(false)
+			elif previous < SEATED_TIME and elapsed >= SEATED_TIME:
+				live_mask = FULL_CYLINDER
+				_apply_chambers()
+				ammo_changed.emit(ammo, CAPACITY)
+				reload_sound.emit(true)
+	if elapsed >= length and action != &"Idle":
+		if action == &"Cock":
+			_single_action_ready = true
+			cocked.emit()
+		else:
+			_play(&"Idle")
+
+
+func _apply_chambers() -> void:
+	var active_chamber := float(chamber)
+	if action != &"Idle" and _turn_cylinder:
+		var timing: Vector2 = CYLINDER_TURNS[action]
+		if elapsed < timing.y:
+			active_chamber += smoothstep(timing.x, timing.y, elapsed)
+	rig.set_bone_pose_rotation(_cylinder_bone, _cylinder_rest * Quaternion(_cylinder_axis, TAU * active_chamber / CAPACITY))
+	var unloading := action == &"Reload" and elapsed < SEATED_TIME
+	for index: int in CAPACITY:
+		var bit := 1 << index
+		_live_meshes[index].visible = (bit & (_travel_mask if unloading else live_mask)) != 0
+		_case_meshes[index].visible = unloading and (bit & _travel_mask) == 0
+
+
+func presentation_snapshot() -> Vector4i:
+	var flags := live_mask | (_travel_mask << CAPACITY) | (int(_turn_cylinder) << (2 * CAPACITY))
+	return Vector4i(CLIPS.find(action), roundi(elapsed * 1000.0), chamber, flags)
+
+
+func apply_presentation_snapshot(snapshot: Vector4i) -> void:
+	if snapshot == _last_snapshot:
+		return
+	_last_snapshot = snapshot
+	var clip := CLIPS[snapshot.x]
+	var time := float(snapshot.y) / 1000.0
+	if action != clip:
+		anim.play(clip)
+	action = clip
+	elapsed = time
+	chamber = snapshot.z
+	live_mask = snapshot.w & FULL_CYLINDER
+	_travel_mask = (snapshot.w >> CAPACITY) & FULL_CYLINDER
+	_turn_cylinder = (snapshot.w >> (2 * CAPACITY)) != 0
+	anim.seek(elapsed, true)
+	_apply_chambers()

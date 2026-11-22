@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://scenes/objects/jewelry_stand.tscn" id="5_jewelry"]
 [ext_resource type="PackedScene" path="res://scenes/objects/necklace_display.tscn" id="6_necklace"]
 [ext_resource type="PackedScene" path="res://scenes/objects/pistol_stand.tscn" id="11_pistol"]
+[ext_resource type="PackedScene" path="res://scenes/objects/revolver_stand.tscn" id="revolver_stand"]
 [ext_resource type="PackedScene" path="res://scenes/objects/openable_safe.tscn" id="7_safe"]
 [ext_resource type="PackedScene" path="res://scenes/objects/money_bag.tscn" id="12_money_bag"]
 [ext_resource type="PackedScene" path="res://scenes/objects/money_display.tscn" id="13_money_display"]
@@ -22,6 +23,7 @@
 [ext_resource type="Script" path="res://scripts/presentation/npc_smoking.gd" id="18_smoking"]
 
 [ext_resource type="PackedScene" path="res://scenes/characters/bouncer.tscn" id="19_bouncer"]
+[ext_resource type="PackedScene" path="res://scenes/characters/bouncer_2.tscn" id="cast_bouncer2"]
 
 [ext_resource type="PackedScene" path="res://scenes/characters/sales_assistant.tscn" id="20_assistant"]
 
@@ -736,6 +738,9 @@ position = Vector3(2.2, 1, -1.6)
 [node name="PistolStand" parent="Props" instance=ExtResource("11_pistol")]
 position = Vector3(4.2, 0.4, -1.6)
 
+[node name="RevolverStand" parent="Props" instance=ExtResource("revolver_stand")]
+position = Vector3(5.55, 0.4, -1.6)
+
 [node name="MoneyDisplay" parent="Props" instance=ExtResource("13_money_display")]
 position = Vector3(5.5, 1, -6.5)
 
@@ -895,6 +900,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.4, 0, -5.3)
 
 [node name="Bouncer" parent="." instance=ExtResource("19_bouncer")]
 position = Vector3(5.5, 0, 8.9)
+
+[node name="Bouncer2" parent="." instance=ExtResource("cast_bouncer2")]
+position = Vector3(-4.7, 0, 3.8)
+rotation_degrees = Vector3(0, 45, 0)
 
 [node name="SalesAssistant" parent="." instance=ExtResource("20_assistant")]
 position = Vector3(8.5, 0, 4.5)

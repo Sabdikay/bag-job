@@ -122,15 +122,20 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 	var reload_weight := weapon.get_reload_hand_weight()
 	_left_ik.target = weapon.left_hand_grip.global_transform.orthonormalized().interpolate_with(
 		weapon.get_reload_hand_target(), reload_weight)
-	if _weapon_kind == PistolWeapon.Kind.PISTOL:
+	if _weapon_kind != PistolWeapon.Kind.AR15:
 		# Start from the authored finger pose every frame so repeated reloads
 		# cannot accumulate curl, and cancellation restores the support grip.
 		_pose_fingers("Left", LEFT_FINGERS)
+		var finger_curl := -0.18 * reload_weight
+		if weapon is RevolverWeapon and weapon.revolver.is_reloading():
+			var time: float = weapon.revolver.elapsed
+			var loader_grip := smoothstep(0.84, 1.12, time) * (1.0 - smoothstep(1.60, 1.85, time))
+			finger_curl = lerpf(0.28, -0.42, loader_grip) * reload_weight
 		for finger: String in ["Index", "Middle", "Ring", "Little"]:
 			for joint: String in ["Proximal", "Intermediate"]:
 				var bone := _skeleton.find_bone("Left" + finger + joint)
 				var pose := _skeleton.get_bone_pose_rotation(bone)
-				_skeleton.set_bone_pose_rotation(bone, pose * Quaternion(Vector3.RIGHT, -0.18 * reload_weight))
+				_skeleton.set_bone_pose_rotation(bone, pose * Quaternion(Vector3.RIGHT, finger_curl))
 	else:
 		for joint: int in FINGER_JOINTS.size():
 			var bone := _skeleton.find_bone("Left" + FINGER_JOINTS[joint])
@@ -140,7 +145,7 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 
 func _set_grip(kind: PistolWeapon.Kind) -> void:
 	_weapon_kind = kind
-	var is_pistol := kind == PistolWeapon.Kind.PISTOL
+	var is_pistol := kind != PistolWeapon.Kind.AR15
 	_sleeve_bend.use_pistol_sleeves = is_pistol
 	_sleeves.mesh = _sleeve_bend.pistol_sleeves if is_pistol else _sleeve_bend.rifle_sleeves
 	if is_pistol:

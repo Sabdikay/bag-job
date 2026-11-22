@@ -1,0 +1,140 @@
+extends SceneTree
+## Tests the authored revolver through the real player, room and travel paths.
+
+const TEST_ROOM := "res://scenes/greybox_test_room.tscn"
+const AUIREL := "res://scenes/levels/auirel.tscn"
+var _failures: int = 0
+var _shots: int = 0
+var _dry_fires: int = 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	change_scene_to_file(TEST_ROOM)
+	await scene_changed
+	var room := current_scene as NetworkWorld
+	room.play_offline()
+	var player := room.get_node("TestPlayer") as CharacterBody3D
+	var stand := room.get_node("Props/RevolverStand") as PistolPickup
+	var weapon := stand.weapon as RevolverWeapon
+	var rig := weapon.revolver
+	player.set_physics_process(false)
+	player.global_position = stand.global_position + Vector3(0, -0.4, 1.75)
+	await physics_frame
+	player.camera.look_at(stand.global_position + Vector3.UP * 0.4)
+	player._request_interaction()
+	_check(stand.taken and player._pistol == weapon and player.selected_weapon_slot == player.REVOLVER_SLOT,
+		"E equips the revolver in slot 4")
+	if player._pistol != weapon:
+		quit(1)
+		return
+	_check(InputMap.event_is_action(_key(KEY_4), &"quick_revolver"), "Physical key 4 maps to the revolver")
+	_check(player.revolver_ammo == 6 and rig.live_mask == CartoonRevolver.FULL_CYLINDER,
+		"Pickup starts with six visible cartridges and updates the HUD")
+	for clip: StringName in CartoonRevolver.CLIPS:
+		_check(rig.anim.has_animation(clip) and rig.anim.get_animation(clip).get_track_count() > 1,
+			"Imported " + String(clip) + " has authored tracks")
+	_check((rig.get_aim_transform().origin - rig.global_position).dot(-rig.global_basis.z) > 0.2,
+		"Ballistic muzzle is near the front of the barrel")
+	weapon.shot_fired.connect(func(_origin: Vector3) -> void: _shots += 1)
+	rig.dry_fired.connect(func() -> void: _dry_fires += 1)
+	# Keep aim clear of the empty stand so there is room to see the action.
+	player.camera.look_at(player.camera.global_position + Vector3.FORWARD)
+	var mount := player.pistol_mount as PistolAim
+	mount.reset_aim()
+	mount.update_pose(1.0, true)
+	_check(absf(mount._ads_weight - 1.0) < 0.01, "Revolver mounts on the ordinary iron-sight aim path")
+	for shot: int in range(1, 7):
+		player._handle_captured_fire_press()
+		await _frames(35)
+		_check(_shots == shot and rig.ammo == 6 - shot and rig.chamber == shot % 6,
+			"Trigger pull %d fires once and advances exactly one chamber" % shot)
+		_check(weapon._active_casings.is_empty(), "No case leaves the revolver during firing")
+	player._handle_captured_fire_press()
+	await _frames(33)
+	_check(_shots == 6 and _dry_fires == 1 and player.revolver_ammo == 0,
+		"An empty cylinder plays DryFire without a hit or ammo underflow")
+	player._unhandled_input(_key(KEY_R))
+	_check(rig.action == &"Reload", "R begins the authored reload")
+	var wrist := weapon.get_reload_hand_target().origin
+	await _frames(69)
+	_check(rig.is_reloading() and weapon.get_reload_hand_weight() > 0.9
+		and weapon.get_reload_hand_target().origin.distance_to(wrist) > 0.04,
+		"The support hand follows a moving cylinder and speedloader target")
+	var loader := rig.find_child("SpeedLoader", true, false) as Node3D
+	_check(loader != null and loader.global_basis.get_scale().length() > 0.5,
+		"Authored speedloader is visible while the support hand reaches for it")
+	player._handle_captured_fire_press()
+	await _frames(105)
+	_check(rig.action == &"Idle" and player.revolver_ammo == 6 and _shots == 6,
+		"Reload locks the cylinder and blocks firing until finished")
+	player._unhandled_input(_key(KEY_F))
+	await _frames(27)
+	var cocked_chamber := rig.chamber
+	_check(rig.action == &"Cock" and not rig.is_busy(), "F holds the hammer in the authored cocked pose")
+	player._handle_captured_fire_press()
+	_check(_shots == 7 and rig.chamber == cocked_chamber and rig.ammo == 5,
+		"A cocked shot fires immediately without indexing twice")
+	await _frames(33)
+	await _check_inventory(player, weapon)
+	print("Revolver smoke: %d failures" % _failures)
+	quit(0 if _failures == 0 else 1)
+
+
+func _check_inventory(player: CharacterBody3D, weapon: RevolverWeapon) -> void:
+	var saved := weapon.capture_travel_state()
+	weapon.reload()
+	player.server_select_quick_slot(0)
+	await _frames(36)
+	player.server_select_quick_slot(-2)
+	await _frames(36)
+	_check(player._pistol == weapon and weapon.revolver.action == &"Idle"
+		and weapon.revolver.live_mask == saved.chamber_mask and weapon.revolver.chamber == saved.cylinder_index,
+		"Scrolling redraws the revolver and preserves the chamber load when holstering cancels reload")
+	var inventory: Dictionary = player.capture_travel_inventory()
+	change_scene_to_file(AUIREL)
+	await scene_changed
+	player = current_scene.get_node("TestPlayer") as CharacterBody3D
+	player.restore_travel_inventory(inventory, current_scene)
+	weapon = player._pistol as RevolverWeapon
+	var stand := current_scene.get_node("RevolverStand") as PistolPickup
+	_check(weapon != null and stand.taken and stand.weapon == weapon
+		and weapon.revolver.live_mask == saved.chamber_mask and weapon.revolver.chamber == saved.cylinder_index,
+		"Travel to Auirel preserves the loaded chambers and uses the matching stand")
+	var population := current_scene.get_node("Population")
+	if not population.ready_to_live:
+		await population.population_ready
+	change_scene_to_file(TEST_ROOM)
+	await scene_changed
+	var room := current_scene as NetworkWorld
+	room.play_offline()
+	player = room.get_node("TestPlayer") as CharacterBody3D
+	player.restore_travel_inventory(inventory, room)
+	_check(room.restart_round(), "The room can restart with the revolver equipped")
+	await _frames(4)
+	stand = room.get_node("Props/RevolverStand") as PistolPickup
+	_check(not stand.taken and player.revolver_ammo == 0 and player.weapon_inventory_mask == 0,
+		"Restart clears the revolver slot and returns the pickup")
+
+
+func _key(code: Key) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.pressed = true
+	return event
+
+
+func _frames(count: int) -> void:
+	for frame: int in count:
+		await physics_frame
+
+
+func _check(condition: bool, label: String) -> void:
+	if condition:
+		print("PASS: " + label)
+	else:
+		_failures += 1
+		push_error("FAIL: " + label)

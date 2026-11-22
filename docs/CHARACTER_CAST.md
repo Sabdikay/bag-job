@@ -168,3 +168,25 @@ textures. [Godot glTF texture import modes](https://docs.godotengine.org/en/4.7/
 
 Run `tests/swat_operator_smoke.gd` and `tests/cast_clearance_smoke.gd`
 with Godot 4.7.2 in headless mode at a fixed 60 FPS.
+
+## Bouncer 2
+
+`scenes/characters/bouncer_2.tscn` places the second bouncer near the west
+aisle in Test Room at `(-4.7, 0, 3.8)`. Aim at him and press **E** to preview
+Idle, ArmsCrossed, Earpiece, GuardStance, StopGesture, and Walk. Walk previews
+in place. Earpiece and StopGesture play once and return to Idle. A room restart
+restores his spawn and GuardStance. He uses the shared collision, fitted hit
+surfaces, injuries, and ragdoll.
+
+At Auirel he guards the west side of the entrance. His routine uses both guard
+poses, short walks, and the earpiece check. He greets the player in Idle and
+uses StopGesture during a gunshot alarm.
+
+The [GLB and asset reference](../assets/characters/bouncer_2/) came from the
+user-supplied `Bouncer2_Godot_Character.zip`. The GLB retains its embedded PBR
+textures, 55-bone rig, and authored loops. Godot imports the animations at
+60 FPS. The export scripts and Blender file are outside the game project.
+
+Run `tests/existing_cast_animations_smoke.gd`, `tests/cast_clearance_smoke.gd`,
+and `tests/auirel_population_smoke.gd` with Godot 4.7.2 in headless mode at a
+fixed 60 FPS.

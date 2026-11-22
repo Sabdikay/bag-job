@@ -58,6 +58,7 @@ var _grip_pivot := Vector3.ZERO
 var _support_grip_point := Vector3.ZERO
 var _muzzle_point := Vector3.ZERO
 var _is_rifle: bool = false
+var _is_revolver: bool = false
 var _motion: WeaponMotionController
 var _obstruction_query := PhysicsShapeQueryParameters3D.new()
 var _ready_pose := Transform3D.IDENTITY
@@ -101,6 +102,7 @@ func mount_weapon(weapon: PistolWeapon, raised: float = 1.0) -> void:
 			_view_materials.bind(part)
 	var rifle := weapon.kind == PistolWeapon.Kind.AR15
 	_is_rifle = rifle
+	_is_revolver = weapon.kind == PistolWeapon.Kind.REVOLVER
 	var sight_position := RIFLE_ADS_SIGHT_POSITION if rifle else ADS_SIGHT_POSITION
 	_ads_position = sight_position - weapon.to_local(weapon.iron_sight.global_position)
 	_grip_pivot = weapon.to_local(weapon.right_hand_grip.global_position)
@@ -240,6 +242,10 @@ func update_pose(
 		if _is_rifle:
 			# Bring the magazine well into view while the support hand works.
 			_motion.position += basis.inverse() * Vector3(0, 0.14 * reload_weight, 0)
+		elif _is_revolver:
+			# Turn the open cylinder and speedloader toward the camera.
+			_motion.position += basis.inverse() * Vector3(-0.05, 0.115, -0.02) * reload_weight
+			_motion.rotate_object_local(Vector3.UP, deg_to_rad(32.0) * reload_weight)
 		_frame_weapon(yaw_limit)
 		transform = _draw_pose(transform, raised)
 		_ready_pose = transform * _motion.transform

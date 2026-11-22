@@ -26,7 +26,7 @@ func _run() -> void:
 	if not _population.ready_to_live:
 		quit(1)
 		return
-	_check(_population.actors.size() == 9, "All nine cast members spawn in Auirel")
+	_check(_population.actors.size() == 10, "All ten cast members spawn in Auirel")
 	_check_authored_routines()
 	await _check_seating()
 	await _check_daily_life()
@@ -61,6 +61,8 @@ func _check_authored_routines() -> void:
 		"Boss and security guard start in the safe office")
 	_check(_actor(&"bouncer").global_position.distance_to(Vector3(1.8, 0.144, -3.6)) < 0.5,
 		"Bouncer starts beside the main entrance")
+	_check(_actor(&"bouncer2").global_position.distance_to(Vector3(-6.6, 0.144, -4.0)) < 0.5,
+		"Bouncer 2 starts on the west approach to the entrance")
 	_check(_actor(&"assistant").current_action == &"CheckoutTyping", "Assistant starts working the checkout")
 	_check(boss.persona.has_node("MouthCigar") and officer.persona.find_child("CigarMouth", true, false) == null,
 		"Only the boss smokes a cigar; the patrolling officer has none")
@@ -139,6 +141,11 @@ func _check_daily_life() -> void:
 	_check(boss_visited and boss_returned, "Boss walks from the safe office into the showroom and back")
 	_check(office_guard and distances[&"security"] > 4.0, "Security walks around the office and stays with the safe")
 	_check(entrance_bouncer, "Bouncer remains on entrance duty")
+	_check(distances[&"bouncer2"] > 0.75 and distances[&"bouncer2"] < 2.0,
+		"Bouncer 2 walks a short circuit and stays by the entrance")
+	_check([&"ArmsCrossed", &"Earpiece", &"GuardStance", &"Idle", &"Walk"].all(
+		func(clip: StringName) -> bool: return seen[&"bouncer2"].has(clip)),
+		"Bouncer 2 plays every routine clip during entrance duty")
 	_check(distances[&"officer"] > 18, "Officer completes the street patrol")
 	for role: StringName in [&"officer", &"citizen", &"citizen2"]:
 		var bounds: AABB = extents[role]
@@ -182,6 +189,15 @@ func _check_greeting() -> void:
 	_player.position = Vector3(0, 0.17, -5.8)
 	await _frames(2)
 	_check(salesman.greeted_count == before + 1, "Repeated threshold crossings do not spam greetings")
+	var bouncer2 := _actor(&"bouncer2")
+	_player.global_position = bouncer2.global_position + Vector3(0, 0.04, 1.8)
+	await _frames(2)
+	_player.camera.look_at(bouncer2.global_position + Vector3.UP * 1.1)
+	_player.interaction_ray.force_raycast_update()
+	_check(_player.interaction_ray.get_collider() == bouncer2, "Player can aim at Bouncer 2 to interact")
+	_player._request_interaction()
+	_check(bouncer2.mode == &"greet" and bouncer2.current_action == &"Idle",
+		"E gets a neutral welcome from Bouncer 2")
 
 
 func _check_dealer() -> void:
@@ -267,6 +283,8 @@ func _check_shots_and_death() -> void:
 		var origin := _player.global_position + Vector3.UP * 1.6
 		weapon._on_fired(Transform3D(Basis.looking_at(Vector3.UP, Vector3.RIGHT), origin))
 		_check(civilian.mode == &"fear" and civilian.current_action == &"Shocked", "A real shot triggers the citizen's fear animation")
+		_check(_actor(&"bouncer2").current_action == &"StopGesture",
+			"Bouncer 2 reserves the stop gesture for the alarm")
 		await _frames(200)
 		_check(civilian.current_action == &"HandsUp", "Nearby frightened citizen raises her hands")
 		await _frames(200)

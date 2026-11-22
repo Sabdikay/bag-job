@@ -56,7 +56,7 @@ The full Auirel walkthrough is a separate offline scene at
 `scenes/levels/auirel.tscn`. Choose **Auirel · Прогулка** in the startup menu
 or **Esc → Игра и Звук → Перейти в Auirel** while playing Test Room.
 The settings overlay loads the destination asynchronously and
-offers a return trip. Both quick-bar weapons, their magazine ammo and fire
+offers a return trip. Quick-bar weapons, magazine or cylinder ammo, fire
 modes, and unused smoke stock carry over in both directions. Both entrances
 start closed. Aim at a leaf and press E
 to open or close it. A shot can shatter the glass in either front leaf. The
@@ -93,7 +93,7 @@ ring cases along the front and rear and necklace cases joining the outer ends.
 The occupied chair is fixed at the workstation. Intact storefront and display
 glass blocks player movement until it breaks.
 
-Auirel composes `scenes/levels/auirel_population.tscn` for nine offline ambient
+Auirel composes `scenes/levels/auirel_population.tscn` for ten offline ambient
 roles. Scene-authored profiles and ordered stops select imported animations;
 physical character wrappers follow collision-sampled AStar grids spanning the
 district. Public-only routes keep citizens and police out of private alleys;

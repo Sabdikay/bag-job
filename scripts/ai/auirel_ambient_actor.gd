@@ -413,7 +413,7 @@ func react_to_shot(origin: Vector3) -> void:
 	_focus = director.player
 	_moving = false
 	_remaining = 5.0
-	_play(&"RadioTalk" if role == &"security" else (&"StopGesture" if role == &"bouncer" else &"Idle"))
+	_play(&"RadioTalk" if role == &"security" else (&"StopGesture" if role in [&"bouncer", &"bouncer2"] else &"Idle"))
 	if role == &"security":
 		say("Security, shots outside. Stay back.")
 
@@ -444,7 +444,7 @@ func interact(actor: CharacterBody3D) -> bool:
 		&"boss":
 			_play(&"FingerWag")
 			say("My staff will look after you.")
-		&"bouncer":
+		&"bouncer", &"bouncer2":
 			_play(&"Idle")
 			say("Welcome. Take your time inside.")
 		&"security":

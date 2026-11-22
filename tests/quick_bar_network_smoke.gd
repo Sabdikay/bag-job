@@ -35,15 +35,16 @@ func _run() -> void:
 			if host and stage == 0:
 				var pistol := world.get_node("Props/PistolStand") as PistolPickup
 				var rifle := world.get_node("Props/MiddleDisplay/AR15Pickup") as PistolPickup
-				if not pistol.interact(guest) or not rifle.interact(guest):
-					_finish(false, "Host could not grant both pickups to guest")
+				var revolver := world.get_node("Props/RevolverStand") as PistolPickup
+				if not revolver.interact(guest) or not pistol.interact(guest) or not rifle.interact(guest):
+					_finish(false, "Host could not grant the three pickups to guest")
 					return
 				guest.pocket_cash = 20
 				guest.buy_smoke(3, 20)
 				# The test grants cash directly, without a cash pickup gesture.
 				guest._cash_reach_time = 0.0
 				stage = 1
-			elif not host and stage == 0 and guest.weapon_inventory_mask == 3 and guest.joint_stock == 1 and guest._can_fire_weapon() and guest._pistol is AR15Weapon:
+			elif not host and stage == 0 and guest.weapon_inventory_mask == 7 and guest.joint_stock == 1 and guest._can_fire_weapon() and guest._pistol is AR15Weapon:
 				guest._request_quick_slot(2)
 				stage = 1
 			elif not host and stage == 1 and guest._can_fire_weapon() and guest._pistol.kind == PistolWeapon.Kind.PISTOL:
@@ -62,22 +63,33 @@ func _run() -> void:
 				stage = 3
 			elif host and stage == 2 and guest.selected_weapon_slot == 0:
 				stage = 3
-			elif not host and stage == 3 and guest._pistol == null and guest.selected_weapon_slot == 0 and guest.weapon_inventory_mask == 3:
+			elif not host and stage == 3 and guest._pistol == null and guest.selected_weapon_slot == 0 and guest.weapon_inventory_mask == 7:
 				guest._request_quick_slot(-1)
 				stage = 4
-			elif host and stage == 3 and guest._can_fire_weapon() and guest.equipped_weapon_kind == PistolWeapon.Kind.AR15:
+			elif not host and stage == 4 and guest._can_fire_weapon() and guest._pistol is AR15Weapon:
+				guest._request_quick_slot(guest.REVOLVER_SLOT)
+				stage = 5
+			elif host and stage == 3 and guest._can_fire_weapon() and guest._pistol is RevolverWeapon:
+				guest._pistol.pull_trigger()
+				stage = 4
+			elif not host and stage == 5 and guest._pistol is RevolverWeapon and guest.revolver_ammo == 5 \
+					and guest._pistol.revolver.ammo == 5 and guest._body_revolver.visible:
+				guest._request_quick_slot(0)
+				stage = 6
+			elif host and stage == 4 and guest.selected_weapon_slot == 0 and guest.revolver_ammo == 5:
 				if not world.restart_round():
 					_finish(false, "Host could not restart")
 					return
-				stage = 4
-			elif stage == 4 and world.round_generation == 1:
-				var cleared: bool = guest.weapon_inventory_mask == 0 and guest.joint_stock == 0 and guest._pistol == null
-				if host:
-					await create_timer(1.0).timeout
+				stage = 5
+			elif stage == (5 if host else 6) and world.round_generation == 1:
+				var cleared: bool = guest.weapon_inventory_mask == 0 and guest.joint_stock == 0 and guest._pistol == null \
+					and guest.revolver_ammo == 0 and not world.get_node("Props/RevolverStand").taken
+				# Keep the guest registered long enough for the host to check its reset.
+				await create_timer(1.0 if host else 0.35).timeout
 				world.leave_session(false)
 				world.queue_free()
 				await process_frame
-				_finish(cleared, "Guest quick slots, switching, smoking and restart")
+				_finish(cleared, "Guest quick slots, switching, revolver chambers, smoking and restart")
 				return
 		await create_timer(0.016).timeout
 	_finish(false, "Quick bar network scenario timed out at stage %d" % stage)

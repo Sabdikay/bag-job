@@ -25,6 +25,8 @@ var _right_hand: int
 var _left_hand: int
 var _chest: int
 var _weapon_in_hand: Transform3D
+var _revolver: CartoonRevolver
+var _support_rest_inverse: Transform3D
 
 
 func setup(attachment: BoneAttachment3D) -> void:
@@ -35,6 +37,11 @@ func setup(attachment: BoneAttachment3D) -> void:
 	_left_hand = skeleton.find_bone(&"LeftHand")
 	_chest = skeleton.find_bone(&"Chest")
 	_weapon_in_hand = (attachment.get_child(0) as Node3D).transform
+
+
+func setup_revolver(model: CartoonRevolver) -> void:
+	_revolver = model
+	_support_rest_inverse = (model.global_transform.affine_inverse() * model.hand_pose(true)).affine_inverse()
 
 
 func _process_modification_with_delta(_delta: float) -> void:
@@ -51,6 +58,14 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var shoulder_turn := Transform3D(turn, pivot - turn * pivot)
 	skeleton.set_bone_global_pose(_left_shoulder, shoulder_turn * left)
 	skeleton.set_bone_global_pose(_right_shoulder, shoulder_turn * right)
+	if _revolver != null and _revolver.is_reloading():
+		var grip := skeleton.get_bone_global_pose(_right_hand) * _weapon_in_hand
+		var support := skeleton.get_bone_global_pose(_left_hand)
+		var travel := _revolver.global_transform.affine_inverse() * _revolver.hand_pose(true) * _support_rest_inverse
+		var reload_weight := _revolver.reload_hand_weight()
+		var goal := support.interpolate_with(grip * travel * grip.affine_inverse() * support, reload_weight)
+		_fold_arm(skeleton, _left_hand, goal, 1.0, reload_weight)
+		return
 	if tuck <= 0.0001:
 		return
 

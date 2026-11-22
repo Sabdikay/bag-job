@@ -8,12 +8,13 @@ const ICONS: Array[Texture2D] = [
 	preload("res://assets/ui/quick_bar/joint.svg"),
 	preload("res://assets/ui/quick_bar/cigar.svg"),
 	preload("res://assets/ui/quick_bar/hand.svg"),
+	preload("res://assets/ui/quick_bar/revolver.svg"),
 ]
-const KEYS := ["1", "2", "3", "Q", "0"]
-const LABELS := ["AR-15", "PISTOL", "GRENADES", "JOINT", "CIGAR", "HANDS"]
+const KEYS := ["1", "2", "3", "4", "Q", "0"]
+const LABELS := ["AR-15", "PISTOL", "GRENADES", "JOINT", "CIGAR", "HANDS", "REVOLVER"]
 const CARD_SIZE := Vector2(96, 60)
 const GAP := 6.0
-const BAR_WIDTH := 504.0
+const BAR_WIDTH := 606.0
 const AMBER := Color("#f4ab55")
 const INK := Color("#eef2f0")
 
@@ -52,7 +53,7 @@ func _process(_delta: float) -> void:
 	var state := PackedInt32Array([
 		_actor.weapon_inventory_mask, _actor.selected_weapon_slot, _actor.inventory_smoke_kind(),
 		_actor.joint_stock, _actor.cigar_stock, int(_actor.inventory_smoking),
-		_actor.grenade_kind, _actor.grenade_stock[_actor.grenade_kind], _actor.grenade_count()
+		_actor.grenade_kind, _actor.grenade_stock[_actor.grenade_kind], _actor.grenade_count(), _actor.revolver_ammo
 	])
 	if state != _last_state:
 		_last_state = state
@@ -70,12 +71,14 @@ func _draw_bar() -> void:
 	_draw_slot(1, 1, (mask & (1 << pistol)) != 0, selected == 2)
 	var grenade_label: String = GrenadeModel.LABELS[_last_state[6]].to_upper() if _last_state[8] > 0 else "GRENADES"
 	_draw_slot(2, 2, _last_state[8] > 0, selected == 3, _last_state[7], grenade_label)
+	var owns_revolver := (mask & (1 << PistolWeapon.Kind.REVOLVER)) != 0
+	_draw_slot(3, 6, owns_revolver, selected == _actor.REVOLVER_SLOT, _last_state[9] if owns_revolver else -1)
 	var kind: int = _last_state[2]
 	var count: int = _last_state[3] if kind == 3 else _last_state[4]
 	var smoking := _last_state[5] == 1
 	var icon := kind if count > 0 or smoking else 3
-	_draw_slot(3, icon, count > 0 or smoking, smoking, count)
-	_draw_slot(4, 5, true, selected == 0)
+	_draw_slot(4, icon, count > 0 or smoking, smoking, count)
+	_draw_slot(5, 5, true, selected == 0)
 
 
 func _draw_slot(index: int, icon: int, occupied: bool, active: bool, count: int = 0, name_override: String = "") -> void:
@@ -99,11 +102,11 @@ func _draw_slot(index: int, icon: int, occupied: bool, active: bool, count: int 
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#14171a") if active else Color(INK, 0.82))
 	var icon_color := Color(INK, 1.0 if active else (0.78 if occupied else 0.24))
 	_bar.draw_texture_rect(ICONS[icon], Rect2(origin + Vector2(25, 11), Vector2(62, 21)), false, icon_color)
-	var label: String = "SMOKING" if index == 3 and not occupied else LABELS[icon]
+	var label: String = "SMOKING" if index == 4 and not occupied else LABELS[icon]
 	if not name_override.is_empty():
 		label = name_override
 	_bar.draw_string(ThemeDB.fallback_font, origin + Vector2(8, 49), label,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(INK, 0.92 if occupied else 0.56))
-	if count > 0:
+	if count > 0 or (index == 3 and occupied):
 		_bar.draw_string(ThemeDB.fallback_font, origin + Vector2(70, 49), str(count),
 			HORIZONTAL_ALIGNMENT_RIGHT, 17, 11, Color(INK, 0.86))
