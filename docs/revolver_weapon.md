@@ -25,14 +25,17 @@ pause. The host owns inventory and chamber changes. Guests receive the
 equipped view, loaded chambers, and presentation poses. Guest fire input
 remains outside the current co-op weapon prototype.
 
+Each live shot releases a small gray puff at the muzzle. The smoke drifts up
+and fades in about half a second.
+
 The GLB and asset reference came from `Cartoon_Revolver_Godot.zip`. The GLB was
 copied unchanged. Godot imports it at 60 FPS with embedded textures. The
 package's demo scene and rebuild scripts are asset references.
 
-The cues under `assets/audio/revolver/` were edited from the user-supplied
-MP3s and routed through the SFX bus. The shot is low-pass filtered and its
-transient and tail are softened. The reload recording is timed to the latch,
-ejection, seating, and close, with a separate cylinder cue at the lock turn.
+The cues under `assets/audio/revolver/` come from user-supplied MP3s and play
+through the SFX bus. The shot uses the original MP3 and starts at its report
+to sync with firing. The reload recording is timed to the latch, ejection,
+seating, and close, with a separate cylinder cue at the lock turn.
 The cocking recording also supplies the shorter dry-fire click.
 
 | Recording | In-game cues |

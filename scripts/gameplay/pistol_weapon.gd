@@ -34,6 +34,7 @@ class TravelState extends RefCounted:
 @export var kind: Kind = Kind.PISTOL
 @export var display_name: String = "Pistol"
 @export var grip_root: NodePath = NodePath(".")
+@export var shot_audio_start: float = 0.0
 
 var _owner: CharacterBody3D
 var _active: bool = false
@@ -265,7 +266,7 @@ func _on_fired(
 	if not is_active():
 		return
 	var sound := _burst_shot_audio if burst_round and _burst_shot_audio != null else shot_audio
-	sound.play()
+	sound.play(shot_audio_start)
 	motion.add_recoil(BURST_KICK_MULTIPLIER if burst_round else 1.0)
 	var world := get_world_3d()
 	if world == null:

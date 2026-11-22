@@ -10,6 +10,7 @@ const AIM_RECOVERY := deg_to_rad(4.8)
 @onready var revolver: CartoonRevolver = $Recoil/CartoonRevolver
 @onready var cylinder_audio: AudioStreamPlayer3D = $CylinderAudio
 @onready var dry_fire_audio: AudioStreamPlayer3D = $DryFireAudio
+@onready var muzzle_smoke: CPUParticles3D = $MuzzleSmoke
 
 var _aim_hold: float = 0.0
 
@@ -22,6 +23,7 @@ func _ready() -> void:
 	revolver.ammo_changed.connect(ammo_changed.emit)
 	revolver.reload_started.connect(func() -> void: loading_audio.play())
 	revolver.cylinder_spun.connect(func() -> void: cylinder_audio.play())
+	muzzle_smoke.finished.connect(muzzle_smoke.hide)
 
 
 func activate(actor: CharacterBody3D) -> void:
@@ -35,6 +37,12 @@ func deactivate() -> void:
 	cylinder_audio.stop()
 	dry_fire_audio.stop()
 	revolver.restore_load(CartoonRevolver.FULL_CYLINDER, 0)
+
+
+func clear_round_effects() -> void:
+	super.clear_round_effects()
+	muzzle_smoke.emitting = false
+	muzzle_smoke.hide()
 
 
 func capture_travel_state() -> TravelState:
@@ -104,6 +112,10 @@ func _physics_process(delta: float) -> void:
 
 func _on_revolver_shot(muzzle: Transform3D) -> void:
 	if is_active() and multiplayer.is_server():
+		muzzle_smoke.global_transform = muzzle.orthonormalized()
+		muzzle_smoke.show()
+		muzzle_smoke.restart()
+		muzzle_smoke.emitting = true
 		_fire_from_view(muzzle)
 		# Apply the climb after this shot so the first round follows the settled sights.
 		motion.aim_recoil = (motion.aim_recoil + AIM_KICK).clamp(

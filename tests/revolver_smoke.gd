@@ -42,6 +42,11 @@ func _run() -> void:
 			"Imported " + String(clip) + " has authored tracks")
 	_check((rig.get_aim_transform().origin - rig.global_position).dot(-rig.global_basis.z) > 0.2,
 		"Ballistic muzzle is near the front of the barrel")
+	var smoke := weapon.muzzle_smoke
+	var smoke_origins: Array[Vector3] = []
+	rig.fired.connect(func(muzzle: Transform3D) -> void:
+		if smoke.emitting and smoke.global_position.distance_to(muzzle.origin) < 0.001:
+			smoke_origins.append(smoke.global_position))
 	weapon.shot_fired.connect(func(_origin: Vector3) -> void: _shots += 1)
 	rig.dry_fired.connect(func() -> void: _dry_fires += 1)
 	# Keep aim clear of the empty stand so there is room to see the action.
@@ -84,6 +89,9 @@ func _run() -> void:
 	await _frames(33)
 	_check(_shots == 6 and _dry_fires == 1 and player.revolver_ammo == 0,
 		"An empty cylinder plays DryFire without a hit or ammo underflow")
+	_check(smoke_origins.size() == 6 and smoke.global_position.is_equal_approx(smoke_origins.back())
+		and not smoke.emitting and not smoke.local_coords,
+		"Every live shot emits world-space smoke from the muzzle and dry fire leaves it alone")
 	player._unhandled_input(_key(KEY_R))
 	_check(rig.action == &"Reload", "R begins the authored reload")
 	var spins := [0]
@@ -116,6 +124,9 @@ func _run() -> void:
 		"A cocked shot fires immediately without indexing twice")
 	var settled_mark := marks[(impact_start + 6) % marks.size()].global_position
 	_check(settled_mark.distance_to(first_mark) < 0.025, "The settled shot returns to the opening aim point")
+	await _frames(5)
+	weapon.clear_round_effects()
+	_check(not smoke.emitting and not smoke.visible, "Reset cleanup stops active muzzle smoke")
 	wall.queue_free()
 	await _frames(33)
 	await _check_inventory(player, weapon)
@@ -125,15 +136,15 @@ func _run() -> void:
 
 func _check_audio(weapon: RevolverWeapon) -> void:
 	var cues := {
-		"shot_muffled": weapon.shot_audio,
-		"cock": weapon.cocking_audio,
-		"dry_fire": weapon.dry_fire_audio,
-		"reload": weapon.loading_audio,
-		"cylinder_spin": weapon.cylinder_audio,
+		"shot.mp3": weapon.shot_audio,
+		"cock.wav": weapon.cocking_audio,
+		"dry_fire.wav": weapon.dry_fire_audio,
+		"reload.wav": weapon.loading_audio,
+		"cylinder_spin.wav": weapon.cylinder_audio,
 	}
 	for cue: String in cues:
 		var player := cues[cue] as AudioStreamPlayer3D
-		_check(player.stream != null and player.stream.resource_path == "res://assets/audio/revolver/%s.wav" % cue
+		_check(player.stream != null and player.stream.resource_path == "res://assets/audio/revolver/" + cue
 			and player.bus == &"SFX", "Revolver %s uses the supplied audio on the SFX bus" % cue)
 
 

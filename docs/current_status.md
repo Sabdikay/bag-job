@@ -19,8 +19,8 @@ document assumes is present.
   Slot 3 equips and cycles frag, smoke, and flash grenades. See [Quick bar](QUICK_BAR.md).
   Slot 4 equips the revolver and shows its six-chamber ammo count. F cocks
   the hammer and R plays the speedloader reload with animated hand targets.
-  The revolver deals 35 HP to either torso region. It uses its own muffled shot
-  and handling sounds, and rapid shots build upward recoil.
+  The revolver deals 35 HP to either torso region. It uses the original shot
+  recording and dedicated handling sounds, and rapid shots build upward recoil.
 
 - Auirel starts with $1,000 in pocket cash and both dealers use E to open a
   purchase menu. The Arms Dealer shows and hands over $50 grenades and opens

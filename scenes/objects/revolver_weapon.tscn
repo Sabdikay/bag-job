@@ -3,17 +3,36 @@
 [ext_resource type="Script" path="res://scripts/gameplay/revolver_weapon.gd" id="1_weapon"]
 [ext_resource type="PackedScene" path="res://assets/weapons/cartoon_revolver/cartoon_revolver.tscn" id="2_model"]
 [ext_resource type="Script" path="res://scripts/presentation/weapon_motion_controller.gd" id="3_motion"]
-[ext_resource type="AudioStream" path="res://assets/audio/revolver/shot_muffled.wav" id="4_shot"]
+[ext_resource type="AudioStream" path="res://assets/audio/revolver/shot.mp3" id="4_shot"]
 [ext_resource type="AudioStream" path="res://assets/audio/revolver/cock.wav" id="5_cocking"]
 [ext_resource type="AudioStream" path="res://assets/audio/revolver/reload.wav" id="6_loading"]
 [ext_resource type="AudioStream" path="res://assets/audio/revolver/cylinder_spin.wav" id="7_spin"]
 [ext_resource type="AudioStream" path="res://assets/audio/revolver/dry_fire.wav" id="8_dry_fire"]
+[ext_resource type="Shader" path="res://scripts/presentation/frag_plume.gdshader" id="9_smoke"]
+
+[sub_resource type="ShaderMaterial" id="MuzzleSmokeMaterial"]
+shader = ExtResource("9_smoke")
+shader_parameter/soot = Vector3(0.23, 0.24, 0.25)
+shader_parameter/lit_dust = Vector3(0.69, 0.71, 0.73)
+
+[sub_resource type="QuadMesh" id="MuzzleSmokeQuad"]
+material = SubResource("MuzzleSmokeMaterial")
+size = Vector2(0.15, 0.13)
+
+[sub_resource type="Gradient" id="MuzzleSmokeFade"]
+offsets = PackedFloat32Array(0, 0.12, 0.45, 1)
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0.3, 1, 1, 1, 0.19, 1, 1, 1, 0)
+
+[sub_resource type="Curve" id="MuzzleSmokeExpansion"]
+_data = [Vector2(0, 0.22), 0.0, 0.0, 0, 0, Vector2(0.45, 0.67), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 3
 
 [node name="RevolverWeapon" type="Node3D"]
 script = ExtResource("1_weapon")
 kind = 2
 display_name = "Revolver"
 grip_root = NodePath("Recoil/CartoonRevolver")
+shot_audio_start = 0.6
 
 [node name="Recoil" type="Node3D" parent="."]
 script = ExtResource("3_motion")
@@ -31,8 +50,36 @@ camera_recoil_damping = 28.0
 
 [node name="CartoonRevolver" parent="Recoil" instance=ExtResource("2_model")]
 
+[node name="MuzzleSmoke" type="CPUParticles3D" parent="."]
+top_level = true
+visible = false
+cast_shadow = 0
+emitting = false
+amount = 7
+lifetime = 0.56
+one_shot = true
+explosiveness = 0.9
+local_coords = false
+mesh = SubResource("MuzzleSmokeQuad")
+direction = Vector3(0, 0.08, -1)
+spread = 17.0
+gravity = Vector3(0, 0.65, 0)
+initial_velocity_min = 0.3
+initial_velocity_max = 0.9
+damping_min = 1.1
+damping_max = 1.55
+angle_min = -180.0
+angle_max = 180.0
+angular_velocity_min = -28.0
+angular_velocity_max = 28.0
+scale_amount_min = 0.65
+scale_amount_max = 1.25
+scale_amount_curve = SubResource("MuzzleSmokeExpansion")
+color_ramp = SubResource("MuzzleSmokeFade")
+
 [node name="ShotAudio" type="AudioStreamPlayer3D" parent="."]
 stream = ExtResource("4_shot")
+volume_db = -7.0
 max_distance = 35.0
 unit_size = 1.5
 max_polyphony = 2
