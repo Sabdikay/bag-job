@@ -696,7 +696,7 @@ func _attach_transform_synchronizer(player: CharacterBody3D, _peer_id: int = 1) 
 	for path: NodePath in [
 		NodePath(".:pistol_drawn"), NodePath(".:locomotion_animation"),
 		NodePath(".:equipped_weapon_kind"), NodePath(".:is_crouching"),
-		NodePath(".:pocket_cash"), NodePath(".:furniture_path"),
+		NodePath(".:pocket_cash"), NodePath(".:furniture_path"), NodePath(".:hand_loot_path"),
 		NodePath(".:weapon_inventory_mask"), NodePath(".:joint_stock"), NodePath(".:cigar_stock"),
 		NodePath(".:preferred_smoke_kind"), NodePath(".:inventory_smoking"),
 		NodePath(".:selected_weapon_slot"), NodePath(".:weapon_switch_phase"),

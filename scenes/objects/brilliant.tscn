@@ -18,9 +18,17 @@ continuous_cd = true
 linear_damp = 0.25
 angular_damp = 0.7
 script = ExtResource("2_loot")
+carry_forward = 0.46
+carry_down = 0.46
 
 [node name="Model" parent="." instance=ExtResource("1_model")]
 scale = Vector3(0.35, 0.35, 0.35)
 
 [node name="Collision" type="CollisionShape3D" parent="."]
 shape = SubResource("Shape_brilliant")
+
+[node name="RightHandGrip" type="Marker3D" parent="."]
+position = Vector3(0.282, 0.022, 0.120)
+
+[node name="LeftHandGrip" type="Marker3D" parent="."]
+position = Vector3(-0.282, 0.022, 0.120)

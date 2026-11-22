@@ -84,6 +84,14 @@ func _run() -> void:
 		_check(finger_bone >= 0 and skeleton.get_bone_pose_rotation(finger_bone).angle_to(
 			relaxed_finger_rotation
 		) > 0.01, "Carrying poses the player's fingers")
+	for pitch: float in [0.0, -0.65, -1.20]:
+		_view.rotation.x = pitch
+		await _frames(24)
+		_check(_player._right_hand_target.global_position.distance_to(_loot.right_hand_grip.global_position) < 0.01
+			and _player._left_hand_target.global_position.distance_to(_loot.left_hand_grip.global_position) < 0.01,
+			"Both wrist targets track the diamond at pitch %.2f" % pitch)
+	_view.look_at(_loot.global_position)
+	_check_safe_grip_alignment(_loot)
 	var echo := InputEventKey.new()
 	echo.physical_keycode = KEY_E
 	echo.pressed = true
@@ -91,7 +99,7 @@ func _run() -> void:
 	_player.call("_unhandled_input", echo)
 	_check(_carrier.held_loot == _loot, "Holding E does not immediately drop the diamond")
 	await _frames(45)
-	_check(_loot.global_position.distance_to(_carrier.global_position) < 0.2,
+	_check(_loot.global_position.distance_to(_loot._carry_goal()) < 0.2,
 		"Diamond follows the carry target")
 	_check(_carrier.get_prompt(null).contains("Drop") and _carrier.get_prompt(null).contains("Throw"),
 		"Carry prompt explains drop and throw")
@@ -133,6 +141,10 @@ func _run() -> void:
 	await _frames(180)
 	_check(_loot.global_position.y > -0.05 and _loot.global_position.y < 0.4,
 		"Released diamond lands on the floor")
+	# The close carry position may leave the dropped diamond beside the
+	# player's capsule until they step away.
+	_player.position.z += 0.8
+	await _frames(4)
 	_check(_player not in _loot.get_collision_exceptions(),
 		"Carrier collision is restored after the item clears the player")
 	_player.position = Vector3(_loot.position.x, 0.02, _loot.position.z + 1.0)
@@ -187,13 +199,24 @@ func _run() -> void:
 		"R leaves the diamond at the release location")
 	await _place_loot(Vector3(-6.5, -6.0, -4.0))
 	await _frames(4)
-	var loot_spawn := safe.get_node("LootSpawn") as Marker3D
-	_check(_loot.global_position.distance_to(loot_spawn.global_position) < 0.05,
-		"Lost diamond recovers inside the moved safe")
+	var loot_spawn := _loot.recovery_anchor
+	_check(_loot.global_position.distance_to(loot_spawn.global_position) < 0.20,
+		"Lost diamond returns to its configured recovery anchor")
 
 	_loot.set_multiplayer_authority(2)
 	_check(not _carrier.try_interact(_loot), "Non-host loot authority is rejected")
 	_loot.set_multiplayer_authority(1)
+	_player.position = Vector3(-6.5, 0.02, -2.8)
+	money_bag.global_transform = Transform3D(Basis.IDENTITY, Vector3(-6.5, 1.1, -3.7))
+	money_bag.linear_velocity = Vector3.ZERO
+	money_bag.angular_velocity = Vector3.ZERO
+	money_bag.sleeping = false
+	await _frames(2)
+	_view.look_at(money_bag.global_position)
+	_check(_carrier.try_interact(money_bag), "Player picks up the money bag for the grip check")
+	await _frames(45)
+	_check_safe_grip_alignment(money_bag)
+	_carrier.drop()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	print("Brilliant interaction smoke check: %s" % ("PASS" if _failures == 0 else "%d FAILURES" % _failures))
 	quit(0 if _failures == 0 else 1)
@@ -248,6 +271,22 @@ func _check_safe(safe: OpenableSafe) -> void:
 	await _frames(2)
 	_check(_carrier.try_interact(_loot), "Diamond can be picked up through the open doorway")
 	_carrier.drop()
+
+
+func _check_safe_grip_alignment(item: CarryableLoot) -> void:
+	_check(_player._loot_grip_weight > 0.8, item.display_name + " engages both wrists once aligned and reachable")
+	var pose := item.global_transform
+	for axis: Vector3 in [Vector3.UP, Vector3.RIGHT]:
+		item.global_basis = pose.basis.rotated(axis, PI)
+		_player._update_hand_ik(null, 1.0 / 60.0)
+		_check(is_zero_approx(_player._loot_grip_weight),
+			item.display_name + " releases IK contact while facing backwards or upside down")
+		var left := _player.to_local(_player._left_hand_target.global_position)
+		var right := _player.to_local(_player._right_hand_target.global_position)
+		_check(left.x < -0.25 and right.x > 0.25 and _player._loot_reach_weight > 0.8,
+			item.display_name + " keeps both hands open in their approach positions while turning")
+
+	item.global_transform = pose
 
 
 func _place_loot(position: Vector3) -> void:

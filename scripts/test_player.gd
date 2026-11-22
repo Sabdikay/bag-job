@@ -158,6 +158,9 @@ var pocket_cash: int = 0:
 			_cash_reach_time = 0.35
 			if _is_local_player:
 				show_interaction_message("+$%d pocketed — not secured" % gained)
+var hand_loot_path: NodePath
+var _loot_grip_weight := 0.0
+var _loot_reach_weight := 0.0
 var _carry_weight: float = 0.0
 var _throw_time: float = 0.0
 var _reach_time: float = 0.0
@@ -382,6 +385,9 @@ func _on_carry_state_changed(is_carrying: bool) -> void:
 	_hands_occupied = is_carrying
 	var furniture := loot_carrier.held_loot as PhysicalFurniture
 	furniture_path = get_path_to(furniture) if furniture != null else NodePath()
+	var loot := loot_carrier.held_loot
+	hand_loot_path = get_path_to(loot) if loot != null and furniture == null and loot.ensure_hand_grips() else NodePath()
+
 
 
 func _on_loot_thrown() -> void:
@@ -581,6 +587,7 @@ func _setup_hand_ik() -> void:
 	_right_hand_ik.name = "RightHandIK"
 	_right_hand_ik.root_bone = &"RightUpperArm"
 	_right_hand_ik.tip_bone = &"RightHand"
+	_right_hand_ik.use_magnet = true
 	_skeleton.add_child(_right_hand_ik)
 	_right_hand_ik.target_node = NodePath("../RightHandTarget")
 
@@ -588,6 +595,7 @@ func _setup_hand_ik() -> void:
 	_left_hand_ik.name = "LeftHandIK"
 	_left_hand_ik.root_bone = &"LeftUpperArm"
 	_left_hand_ik.tip_bone = &"LeftHand"
+	_left_hand_ik.use_magnet = true
 	_skeleton.add_child(_left_hand_ik)
 	_left_hand_ik.target_node = NodePath("../LeftHandTarget")
 	_right_hand_ik.start()
@@ -626,6 +634,23 @@ func _update_hand_ik(furniture: PhysicalFurniture, delta: float) -> void:
 		_right_hand_ik.set_influence(hand_weight)
 		_left_hand_ik.set_influence(0.0)
 		return
+	var loot := get_node_or_null(hand_loot_path) as CarryableLoot if not hand_loot_path.is_empty() else null
+	if loot != null and loot.ensure_hand_grips():
+		var contact := _loot_contact_weight(loot)
+		# Do not keep the previous frame's grip if the item rotates out of
+		# reach. Re-engaging contact is eased once both sides line up.
+		_loot_grip_weight = minf(contact, move_toward(_loot_grip_weight, contact, delta * 7.0))
+		_loot_reach_weight = move_toward(_loot_reach_weight, 1.0, delta * 8.0)
+		_right_hand_target.global_transform = _loot_hand_target(loot.right_hand_grip, true)
+		_left_hand_target.global_transform = _loot_hand_target(loot.left_hand_grip, false)
+		var elbow_center := global_position + Vector3.UP * (camera.position.y - 0.53)
+		_right_hand_ik.set_magnet_position(_skeleton.to_local(elbow_center + global_basis.x * 0.38))
+		_left_hand_ik.set_magnet_position(_skeleton.to_local(elbow_center - global_basis.x * 0.38))
+		_right_hand_ik.set_influence(_loot_reach_weight)
+		_left_hand_ik.set_influence(_loot_reach_weight)
+		return
+	_loot_grip_weight = 0.0
+	_loot_reach_weight = 0.0
 	var right_grip := furniture.hand_grip(true) if furniture != null else null
 	var left_grip := furniture.hand_grip(false) if furniture != null else null
 	var gripping := right_grip != null and left_grip != null
@@ -698,6 +723,49 @@ func _update_grenade_torso() -> void:
 	var up := (_skeleton.global_basis.inverse() * Vector3.UP).normalized()
 	chest_pose.basis = Basis(up, twist) * chest_pose.basis
 	_skeleton.set_bone_global_pose(chest, chest_pose)
+
+
+func _loot_contact_weight(loot: CarryableLoot) -> float:
+	var right := loot.right_hand_grip.global_position
+	var left := loot.left_hand_grip.global_position
+	var local_right := to_local(right)
+	var local_left := to_local(left)
+	# Require each wrist to be on its own side and the object upright.
+	var sides := minf(local_right.x, -local_left.x)
+	var upright := loot.global_basis.y.normalized().dot(Vector3.UP)
+	var facing := loot.global_basis.z.normalized().dot(global_basis.z.normalized())
+	var alignment := smoothstep(0.025, 0.12, sides) * smoothstep(0.77, 0.96, upright) * smoothstep(0.45, 0.87, facing)
+	if is_zero_approx(alignment):
+		return 0.0
+	return alignment * minf(
+		_loot_arm_reach(right, _bone_right_upper, _bone_right_lower, _bone_right_hand),
+		_loot_arm_reach(left, _bone_left_upper, _bone_left_lower, _bone_left_hand)
+	)
+
+
+func _loot_arm_reach(target: Vector3, upper: int, lower: int, hand: int) -> float:
+	if mini(upper, mini(lower, hand)) < 0:
+		return 0.0
+	var arm_length := _skeleton.get_bone_rest(lower).origin.length() + _skeleton.get_bone_rest(hand).origin.length()
+	var reach := _skeleton.get_bone_global_pose(upper).origin.distance_to(_skeleton.to_local(target))
+	return 1.0 - smoothstep(arm_length + 0.025, arm_length + 0.11, reach)
+
+
+func _loot_hand_target(grip: Marker3D, right_hand: bool) -> Transform3D:
+	# Open the hands outside the item while it rises and turns. This approach
+	# pose stays on the correct side even when the prop's markers are reversed.
+	var side := 1.0 if right_hand else -1.0
+	var player_axes := global_basis.orthonormalized()
+	var approach_position := global_position + player_axes * Vector3(side * 0.31, camera.position.y - 0.60, -0.22)
+	var approach := _loot_wrist_pose(player_axes, approach_position, side)
+	var contact := _loot_wrist_pose(grip.global_basis.orthonormalized(), grip.global_position, side)
+	return approach.interpolate_with(contact, smoothstep(0.0, 1.0, _loot_grip_weight))
+
+
+func _loot_wrist_pose(axes: Basis, point: Vector3, side: float) -> Transform3D:
+	var fingers := (axes.y - axes.x * side * 0.15 - axes.z * 0.39).normalized()
+	var wrist_x := axes.x.slide(fingers).normalized()
+	return Transform3D(Basis(wrist_x, fingers, wrist_x.cross(fingers)), point)
 
 
 func _furniture_wrist_pose(grip: Node3D, right_hand: bool) -> Transform3D:
@@ -843,7 +911,7 @@ func _update_arm_animation(delta: float) -> void:
 	var final_r_upper_rot: Vector3
 	var final_r_lower_rot: Vector3
 	var final_r_hand_rot: Vector3
-	var eff_right_blend: float = right_blend
+	var eff_right_blend: float = right_blend * (1.0 - _loot_reach_weight)
 
 	if do_right_taunt:
 		eff_right_blend = maxf(right_blend, _taunt_weight)
@@ -875,7 +943,7 @@ func _update_arm_animation(delta: float) -> void:
 	var final_l_upper_rot: Vector3
 	var final_l_lower_rot: Vector3
 	var final_l_hand_rot: Vector3
-	var eff_left_blend: float = left_blend
+	var eff_left_blend: float = left_blend * (1.0 - _loot_reach_weight)
 
 	if do_left_taunt:
 		eff_left_blend = maxf(left_blend, _taunt_weight)
@@ -918,6 +986,12 @@ func _update_arm_animation(delta: float) -> void:
 		if is_right_finger and (holding_grenade or following_through):
 			var angle := lerpf(4.0, -FINGER_CURLS[finger_idx_in_hand] * 70.0, grenade_grip)
 			_set_finger_bone_rotation(bone_idx, Vector3(deg_to_rad(angle), 0.0, 0.0), 0.85)
+			continue
+		if _loot_reach_weight > 0.0:
+			var joint := finger_idx_in_hand % 3
+			var support_curl := Vector3(9.0, 14.0, 10.0)[joint]
+			var curl := lerpf(3.0, support_curl, _loot_grip_weight)
+			_set_finger_bone_rotation(bone_idx, Vector3(deg_to_rad(-curl), 0, 0), _loot_reach_weight)
 			continue
 		if _furniture_ik_weight > 0.0 and not _safe_carrying:
 			var joint := finger_idx_in_hand % 3

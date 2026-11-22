@@ -36,9 +36,17 @@ script = ExtResource("3_bag")
 stabilize_contacts = true
 display_name = "Packed cash duffel"
 pickup_distance = 2.5
+carry_forward = 0.51
+carry_down = 0.47
 
 [node name="Collision" type="CollisionShape3D" parent="Duffel"]
 shape = SubResource("BagShape")
+
+[node name="RightHandGrip" type="Marker3D" parent="Duffel"]
+position = Vector3(0.285, -0.067, 0.163)
+
+[node name="LeftHandGrip" type="Marker3D" parent="Duffel"]
+position = Vector3(-0.285, -0.067, 0.163)
 
 [node name="Presentation" type="Node3D" parent="."]
 script = ExtResource("2_visual")
