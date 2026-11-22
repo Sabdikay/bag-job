@@ -23,6 +23,16 @@ weapon firing and general combat replication remain separate work.
 
 ## Bullet injuries
 
+The player's pistol and AR-15 share these values for each registered hit.
+
+| Region | Damage |
+| --- | ---: |
+| Head | 100 HP |
+| Neck | 70 HP immediately with delayed bleeding |
+| Chest | 27 HP |
+| Lower torso | 20 HP |
+| Arms, hands, legs and feet | 15 HP |
+
 Player and NPC damage now share `BulletInjuries`. A damaging neck hit starts a
 host-owned random 10–15 second bleed clock, keeps health at least 1 for that
 hit, and causes death at expiry. Repeat neck hits do not extend the clock.

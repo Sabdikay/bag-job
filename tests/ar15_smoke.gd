@@ -110,7 +110,7 @@ func _run() -> void:
 	var casing := room.get_node_or_null("AR15ShellCasing") as RigidBody3D
 	_check(casing != null and casing.linear_velocity.dot(camera.global_basis.x) > 1.0,
 		"The rifle casing clears the sights to the right")
-	_check(hits == [torso.body_part] and is_equal_approx(float(officer.call("get_health")), health_before - 20.0 * torso.damage_multiplier),
+	_check(hits == [torso.body_part] and is_equal_approx(float(officer.call("get_health")), health_before - 27.0),
 		"The rifle damages the NPC torso under the camera aim point")
 	_check(torso.get_child_count() > 1, "The rifle attaches the new injury effect to the NPC")
 	if "--capture" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":

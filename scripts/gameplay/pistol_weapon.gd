@@ -52,6 +52,12 @@ var _casing_shape: CylinderShape3D
 var _burst_recoil_hold := 0.0
 
 const EFFECT_COLLISION_MASK := 3 | CarryableLoot.PHYSICS_LAYER
+const REGION_DAMAGE: Dictionary[String, float] = {
+	"head": 100.0,
+	"neck": 70.0,
+	"upper_torso": 27.0,
+	"lower_torso": 20.0,
+}
 const MAX_ACTIVE_CASINGS := 8
 const TRACER_POOL_SIZE := 8
 const IMPACT_MARK_POOL_SIZE := 24
@@ -315,7 +321,7 @@ func _on_fired(
 		_spawn_character_impact_mark(endpoint, normal, hitbox)
 		hitbox.register_hit(endpoint, normal)
 		if target != null:
-			var damage := 100.0 if hitbox.body_part == "head" else 20.0 * hitbox.get_damage_multiplier()
+			var damage: float = REGION_DAMAGE.get(hitbox.body_part, 20.0 * hitbox.get_damage_multiplier())
 			target.call("apply_weapon_damage", damage, hitbox.body_part)
 			var ragdoll := target.get_node_or_null("Ragdoll") as HumanoidRagdoll
 			if ragdoll != null:

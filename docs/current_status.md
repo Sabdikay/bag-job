@@ -178,6 +178,8 @@ document assumes is present.
   payout when they settle. See [Lucky Sevens](SLOT_MACHINE.md).
 - Pistol and AR-15 shots exclude their owner from fitted skin queries as well
   as physics rays, preventing self-damage when firing down at nearby corpses.
+  Both weapons deal 27 HP to the chest, 20 HP to the lower torso and 70 HP
+  immediately on a neck hit.
 - Player and all NPC personas have bounded bullet wound/bleeding effects. Neck
   hits cause fatal bleeding after 10–15 seconds instead of immediate death;
   reset clears the clock and wounds. Player hit regions now follow the skeleton,

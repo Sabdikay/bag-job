@@ -8,6 +8,9 @@ const ACTORS := [
 const PLAYER := preload("res://scenes/player/test_player.tscn")
 const PISTOL := preload("res://scenes/objects/pistol_weapon.tscn")
 const RIFLE := preload("res://scenes/objects/ar15_weapon.tscn")
+const EXPECTED_DAMAGE: Dictionary[String, float] = {
+	"upper_torso": 27.0, "lower_torso": 20.0, "left_arm": 15.0, "right_leg": 15.0, "neck": 70.0,
+}
 var _failures: int = 0
 
 
@@ -38,13 +41,14 @@ func _run() -> void:
 			_check(not _find_surface(controller, part).is_empty(), "%s has a fitted %s surface" % [actor_name, part])
 
 		if actor_name in ["officer", "security_guard"]:
+			_check(not _find_surface(controller, "neck").is_empty(), "%s has a fitted neck surface" % actor_name)
 			for slot: int in [1, 2]:
 				player.server_select_quick_slot(slot)
 				# This test drives the view manually to hold the firing pose.
 				player._advance_weapon_switch(1.0)
 				player._advance_weapon_switch(1.0)
 				for aiming: bool in [false, true]:
-					for part: String in ["upper_torso", "lower_torso", "left_arm", "right_leg"]:
+					for part: String in EXPECTED_DAMAGE:
 						var surface := _find_surface(controller, part)
 						if surface.is_empty():
 							continue
@@ -96,9 +100,15 @@ func _shoot(player: CharacterBody3D, actor: Node3D, controller: HumanoidHitboxCo
 	await process_frame
 	var hitbox := surface.hitbox as DamageHitbox
 	var label := "%s %s %s %s" % [actor.name, weapon.display_name, "ADS" if aiming else "hip", hitbox.body_part]
-	_check(actor.get_health() < health and controller._wound_pool.size() == mark_count + 1,
-		"%s deals damage and leaves one mark" % label)
-	if controller._wound_pool.size() > mark_count:
+	var damage := EXPECTED_DAMAGE[hitbox.body_part]
+	var expected_marks := mini(mark_count + 1, HumanoidHitboxController.MAX_WOUNDS_PER_CHARACTER)
+	_check(is_equal_approx(health - float(actor.get_health()), damage) and controller._wound_pool.size() == expected_marks,
+		"%s deals %s HP and leaves a mark" % [label, damage])
+	if hitbox.body_part == "neck":
+		_check(not actor.is_dead() and actor._injuries.remaining > 0.0,
+			"%s leaves the NPC alive with an active bleed timer" % label)
+		actor._injuries.stop_bleeding()
+	if not controller._wound_pool.is_empty():
 		var mark := controller._wound_pool[-1]
 		var normal: Vector3 = surface.normal
 		var impact: Vector3 = surface.point
