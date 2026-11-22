@@ -21,6 +21,7 @@ func _run() -> void:
 	var stand := room.get_node("Props/RevolverStand") as PistolPickup
 	var weapon := stand.weapon as RevolverWeapon
 	var rig := weapon.revolver
+	_check(rig.global_basis.get_scale().is_equal_approx(Vector3.ONE), "Stand displays the original size")
 	player.set_physics_process(false)
 	player.global_position = stand.global_position + Vector3(0, -0.4, 1.75)
 	await physics_frame
@@ -31,6 +32,7 @@ func _run() -> void:
 	if player._pistol != weapon:
 		quit(1)
 		return
+	_check(rig.global_basis.get_scale().is_equal_approx(Vector3.ONE * 1.25), "Held revolver is 25% larger")
 	_check(InputMap.event_is_action(_key(KEY_4), &"quick_revolver"), "Physical key 4 maps to the revolver")
 	_check(player.revolver_ammo == 6 and rig.live_mask == CartoonRevolver.FULL_CYLINDER,
 		"Pickup starts with six visible cartridges and updates the HUD")
@@ -45,8 +47,15 @@ func _run() -> void:
 	player.camera.look_at(player.camera.global_position + Vector3.FORWARD)
 	var mount := player.pistol_mount as PistolAim
 	mount.reset_aim()
+	await _check_hand_fit(player, weapon, "hip grip", true)
+	player.set_process(false)
 	mount.update_pose(1.0, true)
 	_check(absf(mount._ads_weight - 1.0) < 0.01, "Revolver mounts on the ordinary iron-sight aim path")
+	var sight: Vector3 = player.camera.to_local(weapon.iron_sight.global_position)
+	_check(Vector2(sight.x, sight.y).length() < 0.001, "Scaled sights stay centered while aiming")
+	player._pistol_hands.follow(weapon)
+	await _check_hand_fit(player, weapon, "aimed grip", true)
+	player.set_process(true)
 	for shot: int in range(1, 7):
 		player._handle_captured_fire_press()
 		await _frames(35)
@@ -60,15 +69,20 @@ func _run() -> void:
 	player._unhandled_input(_key(KEY_R))
 	_check(rig.action == &"Reload", "R begins the authored reload")
 	var wrist := weapon.get_reload_hand_target().origin
-	await _frames(69)
+	await _frames(31)
+	await _check_hand_fit(player, weapon, "ejector pose")
+	await _frames(35)
 	_check(rig.is_reloading() and weapon.get_reload_hand_weight() > 0.9
 		and weapon.get_reload_hand_target().origin.distance_to(wrist) > 0.04,
 		"The support hand follows a moving cylinder and speedloader target")
 	var loader := rig.find_child("SpeedLoader", true, false) as Node3D
 	_check(loader != null and loader.global_basis.get_scale().length() > 0.5,
 		"Authored speedloader is visible while the support hand reaches for it")
+	await _check_hand_fit(player, weapon, "speedloader pose")
 	player._handle_captured_fire_press()
-	await _frames(105)
+	await _frames(59)
+	await _check_hand_fit(player, weapon, "cylinder closing pose")
+	await _frames(45)
 	_check(rig.action == &"Idle" and player.revolver_ammo == 6 and _shots == 6,
 		"Reload locks the cylinder and blocks firing until finished")
 	player._unhandled_input(_key(KEY_F))
@@ -82,6 +96,41 @@ func _run() -> void:
 	await _check_inventory(player, weapon)
 	print("Revolver smoke: %d failures" % _failures)
 	quit(0 if _failures == 0 else 1)
+
+
+func _check_hand_fit(player: CharacterBody3D, weapon: RevolverWeapon, pose: String, check_fingers: bool = false) -> void:
+	var hands: PistolHands = player._pistol_hands
+	var view: Skeleton3D = hands._skeleton
+	var view_errors: Array[float] = []
+	var index_offsets: Array[float] = []
+	view.skeleton_updated.connect(func() -> void:
+		var right := view.get_bone_global_pose(view.find_bone(&"RightHand"))
+		var left := view.get_bone_global_pose(view.find_bone(&"LeftHand"))
+		view_errors.append(view.to_global(right.origin).distance_to(hands._right_ik.target.origin))
+		view_errors.append(view.to_global(left.origin).distance_to(hands._left_ik.target.origin))
+		var index := view.get_bone_global_pose(view.find_bone(&"RightIndexProximal"))
+		var toward_barrel := -weapon.revolver.global_basis.z.normalized()
+		index_offsets.append((view.global_basis * (index.origin - right.origin)).dot(toward_barrel))
+	, CONNECT_ONE_SHOT)
+	var body_model := player._body_revolver.get_child(0) as CartoonRevolver
+	var body := player._body_revolver.get_parent() as Skeleton3D
+	var body_errors: Array[float] = []
+	body.skeleton_updated.connect(func() -> void:
+		var right := body.get_bone_global_pose(body.find_bone(&"RightHand"))
+		var left := body.get_bone_global_pose(body.find_bone(&"LeftHand"))
+		var held := right * body_model.transform
+		var support := body_model.left_grip.transform.interpolate_with(
+			body_model.wrist_in_model(true), body_model.reload_hand_weight())
+		body_errors.append(right.origin.distance_to((held * body_model.wrist_in_model(false)).origin))
+		body_errors.append(left.origin.distance_to((held * support).origin))
+	, CONNECT_ONE_SHOT)
+	await process_frame
+	await process_frame
+	_check(view_errors.size() == 2 and view_errors.max() < 0.015, "First-person wrists reach the " + pose)
+	if pose != "aimed grip":
+		_check(body_errors.size() == 2 and body_errors.max() < 0.015, "Full-body wrists reach the " + pose)
+	if check_fingers:
+		_check(not index_offsets.is_empty() and index_offsets[0] > 0.055, "Right fingers face the frame in the " + pose)
 
 
 func _check_inventory(player: CharacterBody3D, weapon: RevolverWeapon) -> void:

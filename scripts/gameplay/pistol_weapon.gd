@@ -163,6 +163,10 @@ func sync_hand_grips() -> void:
 		_grip_attachment.on_skeleton_update()
 
 
+func get_right_hand_target() -> Transform3D:
+	return right_hand_grip.global_transform.orthonormalized()
+
+
 func get_reload_hand_weight() -> float:
 	if kind != Kind.PISTOL or pistol == null or not pistol.is_reloading() or _magazine_bone < 0:
 		return 0.0

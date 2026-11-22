@@ -108,20 +108,22 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 	var camera := get_parent() as Camera3D
 	var center := camera.to_local(weapon.motion.global_position)
 	weapon.sync_hand_grips()
+	var right_target := weapon.get_right_hand_target()
+	var reload_weight := weapon.get_reload_hand_weight()
+	var left_target := weapon.left_hand_grip.global_transform.orthonormalized().interpolate_with(
+		weapon.get_reload_hand_target(), reload_weight)
 	# Keep the sleeves below the view and the two wrists within arm's reach.
 	if _weapon_kind == PistolWeapon.Kind.AR15:
 		position = Vector3(center.x * 0.76, center.y - 1.12, center.z + 0.10)
 	else:
 		position = Vector3(center.x * 0.68, center.y - 1.18, center.z + 0.30)
 		position.z += _sleeve_bend.limit_pistol_shoulder_shift(PISTOL_SHOULDER_SHIFT,
-			camera.global_basis.z, weapon.left_hand_grip.global_position, weapon.right_hand_grip.global_position)
+			camera.global_basis.z, left_target.origin, right_target.origin)
 	# Let the wrists come back toward the shoulders instead of carrying the
 	# whole arm rig backward with them. The existing elbow poles guide the bend.
 	position.z -= 0.065 * pullback
-	_right_ik.target = weapon.right_hand_grip.global_transform.orthonormalized()
-	var reload_weight := weapon.get_reload_hand_weight()
-	_left_ik.target = weapon.left_hand_grip.global_transform.orthonormalized().interpolate_with(
-		weapon.get_reload_hand_target(), reload_weight)
+	_right_ik.target = right_target
+	_left_ik.target = left_target
 	if _weapon_kind != PistolWeapon.Kind.AR15:
 		# Start from the authored finger pose every frame so repeated reloads
 		# cannot accumulate curl, and cancellation restores the support grip.
@@ -191,9 +193,8 @@ func _pose_fingers(side: String, offsets: Array[Quaternion]) -> void:
 		var bone := _skeleton.find_bone(bone_name)
 		var rest := _skeleton.get_bone_rest(bone)
 		_skeleton.set_bone_pose_rotation(bone, rest.basis.get_rotation_quaternion() * offsets[joint])
-		if FINGER_POSITION_OFFSETS.has(bone_name):
-			var offset: Vector3 = FINGER_POSITION_OFFSETS[bone_name]
-			_skeleton.set_bone_pose_position(bone, rest * offset)
+		var offset: Vector3 = FINGER_POSITION_OFFSETS.get(bone_name, Vector3.ZERO)
+		_skeleton.set_bone_pose_position(bone, rest * offset)
 
 
 func _add_ik(side: String, elbow_pole: Vector3) -> SkeletonIK3D:

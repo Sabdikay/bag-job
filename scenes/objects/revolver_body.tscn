@@ -7,6 +7,5 @@ visible = false
 bone_name = &"RightHand"
 
 [node name="CartoonRevolver" parent="." instance=ExtResource("1_model")]
-transform = Transform3D(0.999261, 0.037951, -0.006077, 0.009361, -0.08695, 0.996168, 0.037277, -0.995489, -0.087241, -0.03339, 0.03329, -0.01586)
 display_only = true
 use_authored_kick = true

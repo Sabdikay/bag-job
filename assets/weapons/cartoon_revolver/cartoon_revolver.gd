@@ -26,6 +26,8 @@ const CYLINDER_TURNS := {
 
 @onready var anim: AnimationPlayer = find_child("AnimationPlayer", true, false)
 @onready var rig: Skeleton3D = find_child("Skeleton3D", true, false)
+@onready var right_grip: Marker3D = $RightHandGrip
+@onready var left_grip: Marker3D = $LeftHandGrip
 
 var live_mask: int = FULL_CYLINDER
 var chamber: int = 0
@@ -46,6 +48,9 @@ var _cylinder_axis: Vector3
 var _cylinder_bone: int
 var _cylinder_rest: Quaternion
 var _muzzle_rest: Transform3D
+var _right_wrist_offset: Transform3D
+var _left_wrist_offset: Transform3D
+var _held_scale: Basis
 var _live_meshes: Array[Node3D] = []
 var _case_meshes: Array[Node3D] = []
 var _last_snapshot := Vector4i(-1, 0, 0, 0)
@@ -86,6 +91,9 @@ func _ready() -> void:
 			flash.set_surface_override_material(surface, material)
 	_play(&"Idle")
 	_muzzle_rest = global_transform.affine_inverse() * _bone_pose(&"Muzzle")
+	_held_scale = Basis.from_scale(scale)
+	_right_wrist_offset = _hand_in_model(&"HandIK_R").affine_inverse() * right_grip.transform
+	_left_wrist_offset = _hand_in_model(&"HandIK_L").affine_inverse() * left_grip.transform
 	set_physics_process(not display_only and multiplayer.is_server())
 
 
@@ -93,8 +101,20 @@ func get_aim_transform() -> Transform3D:
 	return global_transform * _muzzle_rest
 
 
-func hand_pose(left: bool) -> Transform3D:
-	return _bone_pose(&"HandIK_L" if left else &"HandIK_R").orthonormalized()
+func wrist_in_model(left: bool) -> Transform3D:
+	if left:
+		return _hand_in_model(&"HandIK_L") * _left_wrist_offset
+	return _hand_in_model(&"HandIK_R") * _right_wrist_offset
+
+
+func held_transform(wrist: Transform3D) -> Transform3D:
+	var scaled := Transform3D(_held_scale, Vector3.ZERO)
+	return (scaled * wrist).orthonormalized().affine_inverse() * scaled
+
+
+func _hand_in_model(bone: StringName) -> Transform3D:
+	# Fit the wrist in asset coordinates so pedestal and equipped scales can differ.
+	return (global_transform.affine_inverse() * _bone_pose(bone)).orthonormalized()
 
 
 func _bone_pose(bone_name: StringName) -> Transform3D:

@@ -26,7 +26,6 @@ var _left_hand: int
 var _chest: int
 var _weapon_in_hand: Transform3D
 var _revolver: CartoonRevolver
-var _support_rest_inverse: Transform3D
 
 
 func setup(attachment: BoneAttachment3D) -> void:
@@ -41,7 +40,8 @@ func setup(attachment: BoneAttachment3D) -> void:
 
 func setup_revolver(model: CartoonRevolver) -> void:
 	_revolver = model
-	_support_rest_inverse = (model.global_transform.affine_inverse() * model.hand_pose(true)).affine_inverse()
+	_weapon_in_hand = model.held_transform(model.right_grip.transform)
+	model.transform = _weapon_in_hand
 
 
 func _process_modification_with_delta(_delta: float) -> void:
@@ -58,29 +58,42 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var shoulder_turn := Transform3D(turn, pivot - turn * pivot)
 	skeleton.set_bone_global_pose(_left_shoulder, shoulder_turn * left)
 	skeleton.set_bone_global_pose(_right_shoulder, shoulder_turn * right)
-	if _revolver != null and _revolver.is_reloading():
-		var grip := skeleton.get_bone_global_pose(_right_hand) * _weapon_in_hand
+	if tuck > 0.0001:
+		var trigger := skeleton.get_bone_global_pose(_right_hand)
 		var support := skeleton.get_bone_global_pose(_left_hand)
-		var travel := _revolver.global_transform.affine_inverse() * _revolver.hand_pose(true) * _support_rest_inverse
-		var reload_weight := _revolver.reload_hand_weight()
-		var goal := support.interpolate_with(grip * travel * grip.affine_inverse() * support, reload_weight)
-		_fold_arm(skeleton, _left_hand, goal, 1.0, reload_weight)
-		return
-	if tuck <= 0.0001:
-		return
+		var bore := -(trigger.basis * _weapon_in_hand.basis).z.normalized()
+		var carry_bore := RIFLE_SPRINT_BORE if rifle else PISTOL_SPRINT_BORE
+		var carry_grip := RIFLE_SPRINT_GRIP if rifle else PISTOL_SPRINT_GRIP
+		var fold_bore := CHEST_BORE.normalized().slerp(carry_bore.normalized(), sprint_weight)
+		var fold := Basis(Quaternion.IDENTITY.slerp(Quaternion(bore, fold_bore), tuck))
+		var chest_target := skeleton.get_bone_global_pose(_chest).origin + CHEST_GRIP.lerp(carry_grip, sprint_weight)
+		var grip := trigger.origin.lerp(chest_target, tuck)
+		var grip_motion := Transform3D(fold, grip - fold * trigger.origin)
+		_fold_arm(skeleton, _right_hand, grip_motion * trigger, -1.0, tuck)
+		_fold_arm(skeleton, _left_hand, grip_motion * support, 1.0, tuck)
+	if _revolver != null:
+		_fit_revolver(skeleton, tuck)
 
-	var trigger := skeleton.get_bone_global_pose(_right_hand)
-	var support := skeleton.get_bone_global_pose(_left_hand)
-	var bore := -(trigger.basis * _weapon_in_hand.basis).z.normalized()
-	var carry_bore := RIFLE_SPRINT_BORE if rifle else PISTOL_SPRINT_BORE
-	var carry_grip := RIFLE_SPRINT_GRIP if rifle else PISTOL_SPRINT_GRIP
-	var fold_bore := CHEST_BORE.normalized().slerp(carry_bore.normalized(), sprint_weight)
-	var fold := Basis(Quaternion.IDENTITY.slerp(Quaternion(bore, fold_bore), tuck))
-	var chest_target := skeleton.get_bone_global_pose(_chest).origin + CHEST_GRIP.lerp(carry_grip, sprint_weight)
-	var grip := trigger.origin.lerp(chest_target, tuck)
-	var grip_motion := Transform3D(fold, grip - fold * trigger.origin)
-	_fold_arm(skeleton, _right_hand, grip_motion * trigger, -1.0, tuck)
-	_fold_arm(skeleton, _left_hand, grip_motion * support, 1.0, tuck)
+
+func _fit_revolver(skeleton: Skeleton3D, tuck: float) -> void:
+	var right := skeleton.get_bone_global_pose(_right_hand)
+	var right_grip := _revolver.wrist_in_model(false)
+	var weapon := right * _weapon_in_hand
+	var target := (weapon * right_grip).orthonormalized()
+	var support := _revolver.left_grip.transform.interpolate_with(
+		_revolver.wrist_in_model(true), _revolver.reload_hand_weight())
+	# Bring the gun toward the body when the reload takes the support wrist past its reach.
+	var forearm := skeleton.get_bone_parent(_left_hand)
+	var shoulder := skeleton.get_bone_global_pose(skeleton.get_bone_parent(forearm)).origin
+	var reach := skeleton.get_bone_pose_position(forearm).length() + skeleton.get_bone_pose_position(_left_hand).length() - 0.01
+	var to_support := (weapon * support).origin - shoulder
+	target.origin += to_support.limit_length(reach) - to_support
+	if not right.is_equal_approx(target):
+		_fold_arm(skeleton, _right_hand, target, -1.0, tuck)
+	# Mount to the solved wrist so recoil and reload keep contact with the palm.
+	_revolver.transform = _revolver.held_transform(right_grip)
+	weapon = skeleton.get_bone_global_pose(_right_hand) * _revolver.transform
+	_fold_arm(skeleton, _left_hand, (weapon * support).orthonormalized(), 1.0, tuck)
 
 
 func _fold_arm(skeleton: Skeleton3D, hand_idx: int, goal: Transform3D, side: float, tuck: float) -> void:

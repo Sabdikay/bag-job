@@ -10,6 +10,9 @@ The supplied `Idle`, `Shoot`, `DryFire`, `Cock`, and `Reload` clips play on the
 original rig. A trigger pull advances one chamber. A cocked shot uses the
 already selected chamber. Spent cases remain for the authored ejection during
 reload. The left hand follows the cylinder, ejector, and speedloader targets.
+The held model is 25% larger than the display model. The two views share the
+same fitted wrist points so the trigger hand stays on the grip as it rotates
+and the support hand stays within reach during reload.
 Reload completes when the cylinder closes. Holstering interrupts the active
 clip and keeps the current load. Travel also preserves each loaded chamber
 and the cylinder's position. Test Room restart returns the revolver to its stand.

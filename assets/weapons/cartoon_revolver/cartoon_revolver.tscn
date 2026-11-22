@@ -4,6 +4,16 @@
 [ext_resource type="PackedScene" path="res://assets/weapons/cartoon_revolver/cartoon_revolver.glb" id="2_model"]
 
 [node name="CartoonRevolver" type="Node3D"]
+scale = Vector3(1.25, 1.25, 1.25)
 script = ExtResource("1_script")
 
 [node name="Model" parent="." instance=ExtResource("2_model")]
+
+[node name="IronSight" type="Marker3D" parent="."]
+position = Vector3(0, 0.105, 0.068)
+
+[node name="RightHandGrip" type="Marker3D" parent="."]
+transform = Transform3D(0.9073383, -0.2925446, 0.3019185, -0.3170158, -0.0044371, 0.9484099, -0.2761126, -0.9562416, -0.0967672, 0.036, 0.0024, 0.0288)
+
+[node name="LeftHandGrip" type="Marker3D" parent="."]
+transform = Transform3D(0.9868067, 0.0951608, -0.1309845, 0.1360673, -0.0490192, 0.9894861, 0.0877395, -0.9942543, -0.0613208, -0.032, -0.0232, 0.0336)

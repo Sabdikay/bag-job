@@ -3,14 +3,8 @@ extends PistolWeapon
 
 @onready var revolver: CartoonRevolver = $Recoil/CartoonRevolver
 
-var _right_wrist_offset: Transform3D
-var _left_wrist_offset: Transform3D
-
-
 func _ready() -> void:
 	super._ready()
-	_right_wrist_offset = revolver.hand_pose(false).affine_inverse() * right_hand_grip.global_transform
-	_left_wrist_offset = revolver.hand_pose(true).affine_inverse() * left_hand_grip.global_transform
 	revolver.fired.connect(_on_revolver_shot)
 	revolver.dry_fired.connect(_play_cocking)
 	revolver.cocked.connect(_play_cocking)
@@ -65,8 +59,8 @@ func toggle_fire_mode() -> String:
 	return "Hammer cocking" if multiplayer.is_server() and is_active() and revolver.cock() else ""
 
 
-func sync_hand_grips() -> void:
-	right_hand_grip.global_transform = revolver.hand_pose(false) * _right_wrist_offset
+func get_right_hand_target() -> Transform3D:
+	return (revolver.global_transform * revolver.wrist_in_model(false)).orthonormalized()
 
 
 func get_reload_hand_weight() -> float:
@@ -74,7 +68,7 @@ func get_reload_hand_weight() -> float:
 
 
 func get_reload_hand_target() -> Transform3D:
-	return revolver.hand_pose(true) * _left_wrist_offset
+	return (revolver.global_transform * revolver.wrist_in_model(true)).orthonormalized()
 
 
 func _on_revolver_shot(muzzle: Transform3D) -> void:
