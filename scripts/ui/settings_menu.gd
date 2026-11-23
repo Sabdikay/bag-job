@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const PlayerSettings := preload("res://scripts/game_settings.gd")
 const AUIREL := "res://scenes/levels/auirel.tscn"
 const TEST_ROOMS := [
 	"res://scenes/greybox_test_room.tscn",
@@ -14,6 +15,8 @@ const TEST_ROOMS := [
 @onready var _sfx_val_label: Label = %SfxValLabel
 @onready var _key_button: Button = %KeyBindButton
 @onready var _hands_option: OptionButton = %HandsOption
+@onready var _avatar_option: OptionButton = %PlayerAvatarOption
+@onready var _balaclava_hint: Label = %BalaclavaHint
 @onready var _reset_button: Button = %ResetButton
 @onready var _close_button: Button = %CloseButton
 @onready var _status_label: Label = %StatusLabel
@@ -55,6 +58,8 @@ func _ready() -> void:
 	visible = false
 	_setup_tab_titles()
 	_setup_hands_options()
+	_avatar_option.add_item("CoolGuy", PlayerSettings.Avatar.COOL_GUY)
+	_avatar_option.add_item("Heist Robber", PlayerSettings.Avatar.HEIST_ROBBER)
 	_setup_graphics_options()
 	_connect_signals()
 	_session_button = Button.new()
@@ -75,6 +80,7 @@ func _setup_tab_titles() -> void:
 	if _tab_container != null:
 		_tab_container.set_tab_title(0, "🎮 Игра и Звук")
 		_tab_container.set_tab_title(1, "🖥 Графика")
+		_tab_container.set_tab_title(2, "Персонаж")
 
 
 func _setup_hands_options() -> void:
@@ -134,6 +140,8 @@ func _connect_signals() -> void:
 	_sfx_slider.value_changed.connect(_on_sfx_slider_changed)
 	_key_button.pressed.connect(_start_listening_key)
 	_hands_option.item_selected.connect(_on_hands_selected)
+	_avatar_option.item_selected.connect(func(index: int) -> void:
+		_settings.select_player_avatar(_avatar_option.get_item_id(index)))
 	_reset_button.pressed.connect(_on_reset_pressed)
 	_close_button.pressed.connect(close_settings)
 	_restart_button.pressed.connect(_on_restart_pressed)
@@ -173,6 +181,8 @@ func _refresh_ui() -> void:
 	var hand_idx := _hands_option.get_item_index(_settings.taunt_hands)
 	if hand_idx >= 0:
 		_hands_option.selected = hand_idx
+	_avatar_option.select(_avatar_option.get_item_index(_settings.player_avatar))
+	_balaclava_hint.visible = _settings.player_avatar == PlayerSettings.Avatar.HEIST_ROBBER
 
 	# Graphics UI
 	var preset_idx := _preset_option.get_item_index(_settings.graphics_preset)

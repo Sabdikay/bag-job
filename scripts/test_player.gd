@@ -19,6 +19,7 @@ signal player_died()
 @export var starting_pocket_cash: int = 0
 @export_range(1.0, 100.0, 0.5) var furniture_grip_strength: float = 36.0
 
+const PlayerSettings := preload("res://scripts/game_settings.gd")
 const STANDING_HEIGHT: float = 1.8
 const CROUCH_HEIGHT: float = 1.2
 const STANDING_CAMERA_Y: float = 1.42
@@ -31,8 +32,7 @@ const CROUCH_HIP_DROP: float = 0.48
 @onready var interaction_prompt: Label = $InteractionUI/InteractionPrompt
 @onready var loot_carrier: LootCarrier = get_node_or_null("Camera3D/LootCarrier") as LootCarrier
 @onready var pistol_mount: PistolAim = get_node_or_null("Camera3D/PistolMount") as PistolAim
-@onready var _body_model: Node3D = get_node_or_null("CoolGuy")
-@onready var _damage_hitboxes: Node3D = get_node_or_null("DamageHitboxes")
+@onready var _damage_hitboxes: HumanoidHitboxController = get_node_or_null("DamageHitboxes") as HumanoidHitboxController
 @onready var _duffel_mount: Marker3D = get_node_or_null("DuffelBackMount")
 @onready var _duffel_standing_y: float = _duffel_mount.position.y if _duffel_mount != null else 0.0
 
@@ -52,6 +52,8 @@ const MAX_LOOK_PITCH := deg_to_rad(85.0)
 var _corpse_push_query := PhysicsShapeQueryParameters3D.new()
 
 const SPRINT_LOCOMOTION := preload("res://assets/characters/cool_guy/sprint_locomotion.tres")
+const COOL_GUY_MODEL := preload("res://assets/characters/cool_guy/character.glb")
+const HEIST_ROBBER_MODEL := preload("res://scenes/characters/heist_robber.tscn")
 const PISTOL_LOCOMOTION := preload("res://assets/characters/cool_guy/pistol_locomotion.tres")
 const BODY_PISTOL := preload("res://scenes/objects/pistol_body.tscn")
 const VIEW_PISTOL := preload("res://scenes/objects/pistol_weapon.tscn")
@@ -126,7 +128,34 @@ const FURNITURE_FINGER_CURL := Vector3(23.0, 47.0, 24.0)
 var _spawn_transform: Transform3D
 var _spawn_camera_rotation: Vector3
 var _is_local_player: bool
+var _body_model: Node3D
+var _robber: HeistRobberVisual
 var _character_animation_player: AnimationPlayer
+var avatar_kind: int = PlayerSettings.Avatar.COOL_GUY:
+	set(value):
+		value = PlayerSettings.normalize_avatar(value)
+		if value == avatar_kind:
+			return
+		avatar_kind = value
+		if is_node_ready():
+			_apply_avatar.call_deferred()
+var robber_mask_on: bool = false:
+	set(value):
+		if robber_mask_on == value:
+			return
+		robber_mask_on = value
+		if is_instance_valid(_robber):
+			_robber.set_mask(value, not _is_pistol_drawn() and _can_use_grenade_hand()
+				and selected_weapon_slot != 3 and _smoke_state == SmokingVisual.OFF)
+			if _is_local_player:
+				show_interaction_message("Balaclava down" if value else "Balaclava up")
+var robber_fire_serial: int = 0:
+	set(value):
+		if value != robber_fire_serial and value > 0:
+			_robber_fire_time = HeistRobberVisual.FIRE_FRAME
+		robber_fire_serial = value
+var robber_aiming: bool = false
+var _robber_fire_time := -1.0
 
 var _skeleton: Skeleton3D
 var _bone_right_upper: int = -1
@@ -278,10 +307,59 @@ var _standing_hitbox_position: Vector3
 
 
 func _enter_tree() -> void:
-	_character_animation_player = find_child("AnimationPlayer", true, false) as AnimationPlayer
+	_body_model = get_node_or_null("CoolGuy") as Node3D
+	var settings := get_node_or_null("/root/GameSettings") as PlayerSettings
+	if settings != null and owner_peer_id == 1 and multiplayer.is_server():
+		avatar_kind = settings.player_avatar
+	if avatar_kind == PlayerSettings.Avatar.HEIST_ROBBER:
+		_replace_body()
+	else:
+		_bind_body_animator()
+
+
+func _bind_body_animator() -> void:
+	if _body_model == null:
+		return
+	_character_animation_player = _body_model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	# Footsteps installs its contact tracks in the child _ready() callback.
 	if _character_animation_player != null and _resolve_animation_name(&"Run_loop").is_empty():
 		_character_animation_player.add_animation_library(&"sprint", SPRINT_LOCOMOTION)
+
+
+func _replace_body() -> void:
+	if is_instance_valid(_body_model):
+		remove_child(_body_model)
+		_body_model.queue_free()
+	var robber_selected := avatar_kind == PlayerSettings.Avatar.HEIST_ROBBER
+	var model_scene := HEIST_ROBBER_MODEL if robber_selected else COOL_GUY_MODEL
+	_body_model = model_scene.instantiate() as Node3D
+	_body_model.name = "HeistRobber" if robber_selected else "CoolGuy"
+	_body_model.rotation.y = PI
+	add_child(_body_model)
+	_robber = _body_model as HeistRobberVisual
+	_bind_body_animator()
+
+
+func _apply_avatar() -> void:
+	if not is_inside_tree() or (_robber != null) == (avatar_kind == PlayerSettings.Avatar.HEIST_ROBBER):
+		return
+	if is_instance_valid(_pistol_hands):
+		camera.remove_child(_pistol_hands)
+		_pistol_hands.queue_free()
+		_pistol_hands = null
+	_grenade_hand = null
+	_held_grenade = null
+	_held_grenade_kind = -1
+	_robber_fire_time = -1.0
+	_replace_body()
+	_initial_body_transform = _body_model.transform
+	if _is_dead:
+		_body_model.rotation_degrees.x = -78.0
+	var footsteps := get_node_or_null("Footsteps") as FootstepController
+	if footsteps != null:
+		footsteps.bind_animation_player(_character_animation_player)
+	_setup_body()
+	_update_head_visibility()
 
 
 func _ready() -> void:
@@ -300,7 +378,6 @@ func _ready() -> void:
 	_health = maximum_health
 	if _body_model != null:
 		_initial_body_transform = _body_model.transform
-	_enable_player_shadows()
 	configure_network_owner(owner_peer_id)
 	interaction_ray.add_exception(self)
 	interaction_prompt.visible = false
@@ -313,59 +390,7 @@ func _ready() -> void:
 	_collision_shape().shape = _collision_shape().shape.duplicate()
 	_look_yaw = rotation.y
 	_look_pitch = camera.rotation.x
-	if _character_animation_player != null:
-		_character_animation_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	_play_character_animation(&"Idle_loop")
-
-	var skeletons: Array[Node] = find_children("*", "Skeleton3D", true, false)
-	if not skeletons.is_empty():
-		_skeleton = skeletons[0] as Skeleton3D
-		_smoking_visual = SmokingVisual.new()
-		_smoking_visual.name = "SmokingVisual"
-		add_child(_smoking_visual)
-		_smoking_visual.setup(_skeleton, camera)
-		_smoking_session = preload("res://scripts/gameplay/smoking_session.gd").new()
-		_smoking_session.name = "SmokingSession"
-		add_child(_smoking_session)
-		_joint_effect = preload("res://scripts/presentation/joint_intoxication.gd").new()
-		_joint_effect.name = "JointEffect"
-		add_child(_joint_effect)
-		_bone_right_upper = _skeleton.find_bone("RightUpperArm")
-		_bone_right_lower = _skeleton.find_bone("RightLowerArm")
-		_bone_right_hand = _skeleton.find_bone("RightHand")
-		_bone_left_upper = _skeleton.find_bone("LeftUpperArm")
-		_bone_left_lower = _skeleton.find_bone("LeftLowerArm")
-		_bone_left_hand = _skeleton.find_bone("LeftHand")
-		_bone_hips = _skeleton.find_bone("Hips")
-		_bone_right_upper_leg = _skeleton.find_bone("RightUpperLeg")
-		_bone_right_lower_leg = _skeleton.find_bone("RightLowerLeg")
-		_bone_right_foot = _skeleton.find_bone("RightFoot")
-		_bone_left_upper_leg = _skeleton.find_bone("LeftUpperLeg")
-		_bone_left_lower_leg = _skeleton.find_bone("LeftLowerLeg")
-		_bone_left_foot = _skeleton.find_bone("LeftFoot")
-		_finger_bones.clear()
-		for bone_name: StringName in FINGER_BONE_NAMES:
-			_finger_bones.append(_skeleton.find_bone(String(bone_name)))
-		_setup_hand_ik()
-		_setup_crouch_leg_ik()
-		if pistol_mount != null and _character_animation_player != null:
-			_character_animation_player.add_animation_library(&"pistol", PISTOL_LOCOMOTION)
-			_character_animation_player.add_animation_library(&"ar15", RIFLE_LOCOMOTION)
-			_body_pistol = BODY_PISTOL.instantiate() as BoneAttachment3D
-			_skeleton.add_child(_body_pistol)
-			_body_pistol.find_child("AnimationPlayer", true, false).name = "PistolAnimationPlayer"
-			_body_ar15 = BODY_AR15.instantiate() as BoneAttachment3D
-			_skeleton.add_child(_body_ar15)
-			_body_revolver = BODY_REVOLVER.instantiate() as BoneAttachment3D
-			_skeleton.add_child(_body_revolver)
-			var revolver_model := _body_revolver.get_child(0) as CartoonRevolver
-			revolver_model.anim.name = "RevolverAnimationPlayer"
-			_body_pistol_aim = _setup_body_weapon_aim(_body_pistol, &"BodyPistolAim")
-			_body_ar15_aim = _setup_body_weapon_aim(_body_ar15, &"BodyAR15Aim")
-			_body_revolver_aim = _setup_body_weapon_aim(_body_revolver, &"BodyRevolverAim")
-			_body_revolver_aim.setup_revolver(revolver_model)
-			_body_ar15_aim.rifle = true
-			_update_body_pistol_shadows()
+	_setup_body()
 
 	if loot_carrier != null:
 		loot_carrier.carry_state_changed.connect(_on_carry_state_changed)
@@ -377,6 +402,75 @@ func _ready() -> void:
 		if DisplayServer.get_name() != "headless":
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
+
+
+func _setup_body() -> void:
+	if _body_model == null:
+		return
+	_enable_player_shadows()
+	if _character_animation_player != null:
+		_character_animation_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_play_character_animation(&"Idle_loop")
+
+	_skeleton = _body_model.find_child("Skeleton3D", true, false) as Skeleton3D
+	if _skeleton == null:
+		return
+	if _damage_hitboxes != null and _damage_hitboxes.get_skeleton() != _skeleton:
+		_damage_hitboxes.bind_skeleton(_skeleton)
+	if _smoking_visual == null:
+		_smoking_visual = SmokingVisual.new()
+		_smoking_visual.name = "SmokingVisual"
+		add_child(_smoking_visual)
+		_smoking_visual.setup(_skeleton, camera)
+		_smoking_session = preload("res://scripts/gameplay/smoking_session.gd").new()
+		_smoking_session.name = "SmokingSession"
+		add_child(_smoking_session)
+		_joint_effect = preload("res://scripts/presentation/joint_intoxication.gd").new()
+		_joint_effect.name = "JointEffect"
+		add_child(_joint_effect)
+	else:
+		_smoking_visual.bind_skeleton(_skeleton)
+	if _robber != null:
+		_robber.set_mask(robber_mask_on)
+	_bone_right_upper = _skeleton.find_bone("RightUpperArm")
+	_bone_right_lower = _skeleton.find_bone("RightLowerArm")
+	_bone_right_hand = _skeleton.find_bone("RightHand")
+	_bone_left_upper = _skeleton.find_bone("LeftUpperArm")
+	_bone_left_lower = _skeleton.find_bone("LeftLowerArm")
+	_bone_left_hand = _skeleton.find_bone("LeftHand")
+	_bone_hips = _skeleton.find_bone("Hips")
+	_bone_right_upper_leg = _skeleton.find_bone("RightUpperLeg")
+	_bone_right_lower_leg = _skeleton.find_bone("RightLowerLeg")
+	_bone_right_foot = _skeleton.find_bone("RightFoot")
+	_bone_left_upper_leg = _skeleton.find_bone("LeftUpperLeg")
+	_bone_left_lower_leg = _skeleton.find_bone("LeftLowerLeg")
+	_bone_left_foot = _skeleton.find_bone("LeftFoot")
+	_finger_bones.clear()
+	for bone_name: StringName in FINGER_BONE_NAMES:
+		_finger_bones.append(_skeleton.find_bone(String(bone_name)))
+	_setup_hand_ik()
+	_setup_crouch_leg_ik()
+	if pistol_mount != null and _character_animation_player != null:
+		if _robber == null:
+			_character_animation_player.add_animation_library(&"pistol", PISTOL_LOCOMOTION)
+			_character_animation_player.add_animation_library(&"ar15", RIFLE_LOCOMOTION)
+		_body_pistol = BODY_PISTOL.instantiate() as BoneAttachment3D
+		_skeleton.add_child(_body_pistol)
+		_body_pistol.find_child("AnimationPlayer", true, false).name = "PistolAnimationPlayer"
+		_body_ar15 = BODY_AR15.instantiate() as BoneAttachment3D
+		_skeleton.add_child(_body_ar15)
+		_body_revolver = BODY_REVOLVER.instantiate() as BoneAttachment3D
+		_skeleton.add_child(_body_revolver)
+		var revolver_model := _body_revolver.get_child(0) as CartoonRevolver
+		revolver_model.anim.name = "RevolverAnimationPlayer"
+		_body_pistol_aim = _setup_body_weapon_aim(_body_pistol, &"BodyPistolAim")
+		_body_ar15_aim = _setup_body_weapon_aim(_body_ar15, &"BodyAR15Aim")
+		_body_revolver_aim = _setup_body_weapon_aim(_body_revolver, &"BodyRevolverAim")
+		_body_revolver_aim.setup_revolver(revolver_model)
+		_body_ar15_aim.rifle = true
+		if _robber != null:
+			_body_ar15_aim.setup_rifle_support(_body_ar15.get_child(0) as Node3D)
+		_update_body_pistol_shadows()
 
 
 func _on_game_settings_changed() -> void:
@@ -398,12 +492,40 @@ func configure_network_owner(peer_id: int) -> void:
 			taunt_hand = game_settings.get_taunt_hand_enum() as TauntHand
 			if not game_settings.settings_changed.is_connected(_on_game_settings_changed):
 				game_settings.settings_changed.connect(_on_game_settings_changed)
+			if not game_settings.player_avatar_changed.is_connected(_request_avatar):
+				game_settings.player_avatar_changed.connect(_request_avatar)
+			if multiplayer.is_server() and owner_peer_id == 1:
+				avatar_kind = game_settings.player_avatar
 	interaction_ray.enabled = _is_local_player or (multiplayer_api != null and multiplayer_api.is_server())
 	_update_head_visibility()
 	_update_body_pistol_shadows()
 	interaction_prompt.visible = false
 	if interaction_crosshair != null:
 		interaction_crosshair.visible = not _is_local_player or not _is_pistol_drawn()
+
+
+func _request_avatar(avatar: int) -> void:
+	if not _is_local_player:
+		return
+	var world := _network_world()
+	if world != null and _is_network_active():
+		world.request_player_avatar(avatar)
+	elif multiplayer.is_server():
+		avatar_kind = avatar
+		robber_mask_on = false
+
+
+func server_toggle_robber_mask() -> void:
+	if multiplayer.is_server() and not _is_dead and not _restart_input_blocked and avatar_kind == PlayerSettings.Avatar.HEIST_ROBBER:
+		robber_mask_on = not robber_mask_on
+
+
+func _request_robber_mask() -> void:
+	var world := _network_world()
+	if world != null and _is_network_active():
+		world.request_robber_mask()
+	else:
+		server_toggle_robber_mask()
 
 
 func _on_carry_state_changed(is_carrying: bool) -> void:
@@ -435,6 +557,10 @@ func _process(delta: float) -> void:
 	_interaction_message_time = maxf(0.0, _interaction_message_time - delta)
 	if _interaction_message_time <= 0.0:
 		_interaction_message = ""
+	if grenade_throw_phase != GrenadeThrow.IDLE:
+		_grenade_pose_time = _grenade_phase_time if multiplayer.is_server() else _grenade_pose_time + delta
+	if _robber != null:
+		_robber.advance_mask(delta)
 	_update_locomotion_animation()
 	var furniture := _held_furniture()
 	_update_furniture_body(furniture, delta)
@@ -444,7 +570,7 @@ func _process(delta: float) -> void:
 		_skeleton.clear_bones_global_pose_override()
 		_skeleton.reset_bone_poses()
 	if _character_animation_player != null:
-		_character_animation_player.advance(delta)
+		_sample_body_animation(delta)
 	_update_crouch_presentation(delta)
 	# Camera height must be final before the viewmodel caches world-space
 	# hand IK targets. Updating it afterwards left wrists one frame behind.
@@ -452,8 +578,7 @@ func _process(delta: float) -> void:
 	if _interaction_menu_open:
 		_look_pitch = lerpf(_look_pitch, _interaction_menu_target_pitch, 1.0 - exp(-8.0 * delta))
 		_apply_camera_pose(_look_pitch)
-	if grenade_throw_phase != GrenadeThrow.IDLE:
-		_grenade_pose_time = _grenade_phase_time if multiplayer.is_server() else _grenade_pose_time + delta
+	if grenade_throw_phase != GrenadeThrow.IDLE and _robber == null:
 		_update_grenade_torso()
 	_update_grenade_hand()
 	if _is_local_player and _pistol_hands != null and _held_grenade != null and (_is_grenade_ready() or _is_grenade_recovering()):
@@ -606,14 +731,17 @@ func _update_body_pistol_shadows() -> void:
 
 
 func _setup_pistol_hands() -> void:
-	var body_hands := find_child("CH_Hands", true, false) as MeshInstance3D
-	var body_sweater := find_child("CH_Sweater", true, false) as MeshInstance3D
-	if _skeleton == null or body_hands == null or body_sweater == null:
+	if _skeleton == null:
+		return
+	var body_hands := _body_model.find_child("CH_Hands", true, false) as MeshInstance3D
+	var top_name := "CH_TrackTop" if _robber != null else "CH_Sweater"
+	var body_top := _body_model.find_child(top_name, true, false) as MeshInstance3D
+	if body_hands == null or body_top == null:
 		return
 	_pistol_hands = PistolHands.new()
 	_pistol_hands.name = "PistolHands"
 	camera.add_child(_pistol_hands)
-	_pistol_hands.setup(_skeleton, body_hands, body_sweater)
+	_pistol_hands.setup(_skeleton, body_hands, body_top)
 	_pistol_hands.set_drawn(false)
 
 
@@ -677,6 +805,10 @@ func _update_hand_ik(furniture: PhysicalFurniture, delta: float) -> void:
 		var hand_weight := 1.0
 		if _is_grenade_recovering() and grenade_count() == 0:
 			hand_weight -= smoothstep(0.16, GRENADE_FOLLOW_THROUGH, _grenade_pose_time)
+		if _robber != null and grenade_throw_phase == GrenadeThrow.WINDUP:
+			var phase := _grenade_pose_time / GRENADE_WINDUP
+			# Show the authored wind-up while keeping both pin and release contacts.
+			hand_weight *= 1.0 - smoothstep(0.0, 0.25, phase) * (1.0 - smoothstep(0.65, 1.0, phase))
 		_right_hand_ik.set_influence(hand_weight)
 		var pin_weight := _grenade_pin_weight()
 		if pin_weight > 0.0:
@@ -717,6 +849,12 @@ func _update_hand_ik(furniture: PhysicalFurniture, delta: float) -> void:
 	if not _safe_carrying or not is_instance_valid(_safe_handle):
 		_right_hand_ik.set_influence(0.0)
 		_left_hand_ik.set_influence(0.0)
+		if _robber != null and _robber.mask_hand_weight() > 0.0 and not _is_pistol_drawn() and not _is_dead:
+			var head := _skeleton.get_bone_global_pose(_skeleton.find_bone(&"Head"))
+			var grab := _skeleton.global_transform * (head * _robber.mask_grab_in_head())
+			_left_hand_target.global_transform = _loot_wrist_pose(global_basis, grab, -1.0)
+			_left_hand_ik.set_magnet_position(_skeleton.to_local(grab - global_basis.x * 0.26 + Vector3.DOWN * 0.28))
+			_left_hand_ik.set_influence(_robber.mask_hand_weight())
 		return
 
 	var right_target_handle: Node3D = _safe_handle
@@ -1129,13 +1267,16 @@ func _set_bone_rotation(bone_idx: int, target_euler: Vector3, weight: float) -> 
 
 
 func _update_head_visibility() -> void:
-	const HEAD_MESH_NAMES: Array[StringName] = [&"CH_Head", &"CH_Eyes", &"CH_Hair", &"CH_Cap"]
+	if _body_model == null:
+		return
+	const HEAD_MESH_NAMES: Array[StringName] = [
+		&"CH_Head", &"CH_Eyes", &"CH_Hair", &"CH_Cap", &"CH_Face", &"CH_BalaclavaUp", &"CH_BalaclavaDown"
+	]
 	var body_layer := PlayerViewLayers.EXTERNAL_BODY if _is_local_player else 1
 	for mesh_name: StringName in HEAD_MESH_NAMES:
-		var node: Node = find_child(String(mesh_name), true, false)
+		var node: Node = _body_model.find_child(String(mesh_name), true, false)
 		if node is GeometryInstance3D:
 			(node as GeometryInstance3D).layers = body_layer
-			(node as GeometryInstance3D).visible = true
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1153,6 +1294,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif _is_dead or _restart_input_blocked:
 		return
+	elif avatar_kind == PlayerSettings.Avatar.HEIST_ROBBER and event.is_action_pressed(&"toggle_balaclava") and not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_request_robber_mask()
 	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_rifle"):
 		_request_quick_slot(1)
 	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_pistol"):
@@ -1323,21 +1466,23 @@ func _collect_and_submit_input() -> void:
 	var pullback := pistol_mount.get_pullback() if pistol_mount != null and _is_pistol_drawn() else 0.0
 	var crouching: bool = Input.is_action_pressed("crouch")
 	var interacting: bool = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed("interact")
+	var aiming := _robber != null and _is_aiming_pistol()
 	if network_world != null and _is_network_active():
 		network_world.submit_player_input(
 			movement, Input.is_action_pressed("sprint"), Input.is_action_pressed("jump"),
-			_look_yaw, _look_pitch, aim_offset, crouching, interacting, pullback
+			_look_yaw, _look_pitch, aim_offset, crouching, interacting, pullback, aiming
 		)
 	else:
 		set_server_input(
 			movement, Input.is_action_pressed("sprint"), Input.is_action_pressed("jump"),
-			_look_yaw, _look_pitch, aim_offset, crouching, interacting, pullback
+			_look_yaw, _look_pitch, aim_offset, crouching, interacting, pullback, aiming
 		)
 
 
 func set_server_input(
 	movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float,
-	aim_offset: Vector2 = Vector2.ZERO, crouching: bool = false, interacting: bool = false, pullback: float = 0.0
+	aim_offset: Vector2 = Vector2.ZERO, crouching: bool = false, interacting: bool = false, pullback: float = 0.0,
+	aiming: bool = false
 ) -> void:
 	if not multiplayer.is_server():
 		return
@@ -1351,6 +1496,7 @@ func set_server_input(
 	_apply_camera_pose(pitch)
 	pistol_aim_offset = pistol_mount.clamp_aim_offset(aim_offset) if pistol_mount != null and _is_pistol_drawn() else Vector2.ZERO
 	weapon_pullback = clampf(pullback, 0.0, 1.0) if _is_pistol_drawn() and is_finite(pullback) else 0.0
+	robber_aiming = aiming and _robber != null and _is_pistol_drawn()
 
 
 func _simulate_server_movement(delta: float) -> void:
@@ -1503,6 +1649,10 @@ func _update_crouch_presentation(delta: float) -> void:
 		return
 	if _crouch_weight <= 0.0:
 		return
+	if _robber != null and not is_instance_valid(_dragged_corpse):
+		var clip := _character_animation_player.current_animation
+		if not clip in [&"Aim", &"Fire", &"ThrowGrenade"]:
+			return
 	_update_crouch_foot_target(_right_foot_target, _bone_right_foot)
 	_update_crouch_foot_target(_left_foot_target, _bone_left_foot)
 	_apply_crouch_bone_position(_bone_hips, Vector3.DOWN * CROUCH_HIP_DROP, _crouch_weight)
@@ -1573,6 +1723,9 @@ func _update_interaction_prompt() -> void:
 func _update_locomotion_animation() -> void:
 	if _is_dead:
 		return
+	if _robber != null:
+		_update_robber_animation()
+		return
 	var animation_name := locomotion_animation
 	var playback_speed := sprint_animation_speed if animation_name == &"Run_loop" else 1.0
 	# Some approved CoolGuy exports only contain Idle/Walk. Retiming Walk is
@@ -1597,7 +1750,55 @@ func _update_locomotion_animation() -> void:
 	_play_character_animation(animation_name, playback_speed)
 
 
-func _play_character_animation(animation_name: StringName, playback_speed: float = 1.0) -> void:
+func _update_robber_animation() -> void:
+	var moving := locomotion_animation != &"Idle_loop"
+	var armed := _is_pistol_drawn()
+	var aiming := _is_aiming_pistol() if _is_local_player else robber_aiming
+	var clip := locomotion_animation
+	var speed := sprint_animation_speed if clip == &"Run_loop" else 1.0
+	if grenade_throw_phase != GrenadeThrow.IDLE:
+		clip = &"ThrowGrenade"
+	elif armed and _robber_fire_time >= 0.0:
+		clip = &"Fire"
+	elif clip == &"DragBack":
+		clip = &"Walk_loop"
+		speed = -1.2 / walk_speed
+	elif armed and aiming:
+		clip = &"Aim"
+	elif is_crouching:
+		clip = &"CrouchWalk" if moving else &"CrouchIdle"
+	elif armed:
+		if clip == &"Run_loop":
+			speed *= sprint_speed / maxf(walk_speed, 0.01)
+		clip = &"ArmedWalk" if moving else &"ArmedIdle"
+	_play_character_animation(clip, speed, 0.14 if clip not in [&"Fire", &"ThrowGrenade"] else 0.0)
+
+
+func _sample_body_animation(delta: float) -> void:
+	var clip := _character_animation_player.current_animation
+	if _robber != null and clip == &"Fire" and _robber_fire_time >= 0.0:
+		_character_animation_player.seek(_robber_fire_time, true)
+		_robber_fire_time += delta
+		if _robber_fire_time >= _character_animation_player.current_animation_length:
+			_robber_fire_time = -1.0
+	elif _robber != null and clip == &"ThrowGrenade":
+		var pin := HeistRobberVisual.GRENADE_PIN_FRAME
+		var release := HeistRobberVisual.GRENADE_RELEASE_FRAME
+		var sample_time := pin
+		match grenade_throw_phase:
+			GrenadeThrow.PULLING_PIN:
+				sample_time = pin * clampf(_grenade_pose_time / GrenadeModel.PIN_PULL_TIME, 0.0, 1.0)
+			GrenadeThrow.WINDUP:
+				sample_time = lerpf(pin, release, clampf(_grenade_pose_time / GRENADE_WINDUP, 0.0, 1.0))
+			GrenadeThrow.FOLLOW_THROUGH:
+				sample_time = lerpf(release, _character_animation_player.current_animation_length,
+					clampf(_grenade_pose_time / GRENADE_FOLLOW_THROUGH, 0.0, 1.0))
+		_character_animation_player.seek(sample_time, true)
+	else:
+		_character_animation_player.advance(delta)
+
+
+func _play_character_animation(animation_name: StringName, playback_speed: float = 1.0, blend: float = -1.0) -> void:
 	if _character_animation_player == null:
 		return
 	var resolved_name: StringName = _resolve_animation_name(animation_name)
@@ -1608,7 +1809,7 @@ func _play_character_animation(animation_name: StringName, playback_speed: float
 		return
 	_character_animation_player.speed_scale = playback_speed
 	if _character_animation_player.current_animation != resolved_name:
-		_character_animation_player.play(resolved_name, -1.0, 1.0, playback_speed < 0.0)
+		_character_animation_player.play(resolved_name, blend, 1.0, playback_speed < 0.0)
 
 
 func _resolve_animation_name(requested_name: StringName) -> StringName:
@@ -1626,6 +1827,8 @@ func _resolve_animation_name(requested_name: StringName) -> StringName:
 		aliases = [&"Walk", &"walk_loop", &"walk"]
 	elif requested_name == &"Run_loop":
 		aliases = [&"Run", &"run_loop", &"run"]
+	else:
+		aliases = [StringName(String(requested_name) + "_loop")]
 	for alias: StringName in aliases:
 		if _character_animation_player.has_animation(alias):
 			return alias
@@ -1638,7 +1841,7 @@ func _resolve_animation_name(requested_name: StringName) -> StringName:
 
 
 func _enable_player_shadows() -> void:
-	for node: Node in find_children("*", "GeometryInstance3D", true, false):
+	for node: Node in _body_model.find_children("*", "GeometryInstance3D", true, false):
 		var geometry: GeometryInstance3D = node as GeometryInstance3D
 		if geometry != null:
 			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -1726,6 +1929,7 @@ func equip_pistol(weapon: PistolWeapon, draw_animation: bool = false) -> void:
 	_owned_weapons[weapon.kind] = weapon
 	weapon_inventory_mask |= 1 << weapon.kind
 	weapon.hit_confirmed.connect(_on_pistol_hit)
+	weapon.shot_fired.connect(_on_avatar_weapon_fired)
 	if weapon.kind == PistolWeapon.Kind.REVOLVER:
 		weapon.ammo_changed.connect(_on_revolver_ammo_changed)
 	if draw_animation:
@@ -1743,6 +1947,7 @@ func _holster_weapon() -> void:
 	_stop_weapon(_pistol)
 	_pistol.hide()
 	_pistol = null
+	_robber_fire_time = -1.0
 
 
 func _stop_weapon(weapon: PistolWeapon) -> void:
@@ -1883,10 +2088,14 @@ func capture_travel_inventory() -> Dictionary:
 			weapons.append(weapon.capture_travel_state())
 	return {"weapons": weapons, "slot": selected_weapon_slot, "joints": joint_stock, "cigars": cigar_stock,
 		"preferred": preferred_smoke_kind, "grenades": grenade_stock, "grenade_kind": grenade_kind,
+		"robber_mask": robber_mask_on and not _is_dead,
 		"auirel_wallet": pocket_cash if starting_pocket_cash > 0 else _auirel_wallet}
 
 
 func restore_travel_inventory(inventory: Dictionary, level: Node) -> void:
+	robber_mask_on = avatar_kind == PlayerSettings.Avatar.HEIST_ROBBER and inventory.get("robber_mask", false)
+	if _robber != null:
+		_robber.set_mask(robber_mask_on)
 	_auirel_wallet = inventory.get("auirel_wallet", -1)
 	if starting_pocket_cash > 0 and _auirel_wallet >= 0:
 		pocket_cash = _auirel_wallet
@@ -1907,6 +2116,7 @@ func unequip_pistol(weapon: PistolWeapon) -> void:
 	_owned_weapons.erase(weapon.kind)
 	weapon_inventory_mask &= ~(1 << weapon.kind)
 	weapon.hit_confirmed.disconnect(_on_pistol_hit)
+	weapon.shot_fired.disconnect(_on_avatar_weapon_fired)
 	if weapon.kind == PistolWeapon.Kind.REVOLVER:
 		weapon.ammo_changed.disconnect(_on_revolver_ammo_changed)
 		revolver_ammo = 0
@@ -1919,6 +2129,11 @@ func unequip_pistol(weapon: PistolWeapon) -> void:
 
 func _on_revolver_ammo_changed(rounds: int, _capacity: int) -> void:
 	revolver_ammo = rounds
+
+
+func _on_avatar_weapon_fired(_origin: Vector3) -> void:
+	if _robber != null:
+		robber_fire_serial += 1
 
 
 func _on_pistol_hit(body_part: String) -> void:
@@ -1980,11 +2195,10 @@ func _die() -> void:
 	_collision_shape().set_deferred("disabled", true)
 	for hitbox: Node in get_node("DamageHitboxes").get_children():
 		(hitbox as CollisionObject3D).set_deferred("collision_layer", 0)
-	var body_visual := get_node_or_null("CoolGuy") as Node3D
-	if body_visual != null:
+	if _body_model != null:
 		_death_tween = create_tween()
 		_death_tween.set_parallel()
-		_death_tween.tween_property(body_visual, "rotation_degrees:x", -78.0, 0.45)
+		_death_tween.tween_property(_body_model, "rotation_degrees:x", -78.0, 0.45)
 	player_died.emit()
 
 
@@ -2370,6 +2584,11 @@ func restart_for_round(spawn: Transform3D) -> void:
 	if _death_tween != null:
 		_death_tween.kill()
 	_is_dead = false
+	robber_mask_on = false
+	robber_fire_serial = 0
+	_robber_fire_time = -1.0
+	if _robber != null:
+		_robber.set_mask(false)
 	pocket_cash = 0
 	grenade_stock = Vector3i.ZERO
 	grenade_kind = GrenadeModel.Kind.FRAG

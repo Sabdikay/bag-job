@@ -11,6 +11,11 @@ document assumes is present.
 
 ## Working now
 
+- Esc → Персонаж (Character) lets the player choose CoolGuy or Heist Robber.
+  Heist Robber uses the ten supplied clips, his own first-person sleeves and
+  gloves, and a balaclava that toggles with M. The choice saves locally and
+  works in Test Room and Auirel. See [Heist Robber](HEIST_ROBBER.md).
+
 - Test Room and Auirel have a lower-left quick bar. Players can carry and
   switch between the pistol, AR-15, and revolver, each with separate ammo.
   Mouse wheel cycles owned weapons, grenades, and bare hands. 0 holsters the weapon.

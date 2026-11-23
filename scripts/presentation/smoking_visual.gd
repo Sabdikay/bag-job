@@ -72,6 +72,15 @@ func setup(skeleton: Skeleton3D, camera: Camera3D) -> void:
 	_view_exhale.position = Vector3(0, -0.055, -0.12)
 
 
+func bind_skeleton(skeleton: Skeleton3D) -> void:
+	_hand_ik.stop()
+	for attachment: Node3D in [_head_attachment, _hand_attachment, _hand_ik, _grip]:
+		attachment.reparent(skeleton, false)
+	_skeleton = skeleton
+	_hand_ik.target_node = _hand_ik.get_path_to(_hand_target)
+	_hand_ik.start()
+
+
 func show_state(kind: int, state: int, puffs: int = -1, puff_serial: int = -1, exhale_serial: int = -1) -> void:
 	if kind != _kind:
 		_clear_props()

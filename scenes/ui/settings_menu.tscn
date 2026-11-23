@@ -325,6 +325,38 @@ theme_override_font_sizes/font_size = 12
 text = "Настройки сохраняются автоматически."
 autowrap_mode = 2
 
+[node name="TabCharacter" type="MarginContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer"]
+visible = false
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="CharacterVBox" type="VBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabCharacter"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="CharacterRow" type="HBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabCharacter/CharacterVBox"]
+layout_mode = 2
+
+[node name="CharacterLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabCharacter/CharacterVBox/CharacterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Главный персонаж"
+
+[node name="PlayerAvatarOption" type="OptionButton" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabCharacter/CharacterVBox/CharacterRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(210, 36)
+layout_mode = 2
+
+[node name="BalaclavaHint" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabCharacter/CharacterVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.79, 0.84, 1)
+text = "[M]  Надеть / поднять балаклаву"
+
 [node name="HSeparatorBottom" type="HSeparator" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
 layout_mode = 2
 

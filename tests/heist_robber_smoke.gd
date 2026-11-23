@@ -1,0 +1,232 @@
+extends SceneTree
+## Run offline with --fixed-fps 60. Run the ENet pair with -- --avatar-host and -- --avatar-client.
+
+const Settings := preload("res://scripts/game_settings.gd")
+const ROOM := "res://scenes/greybox_test_room.tscn"
+const AUIREL := "res://scenes/levels/auirel.tscn"
+const PORT := 18426
+
+var _failures := 0
+var _settings: Settings
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	_settings = root.get_node("GameSettings") as Settings
+	var args := OS.get_cmdline_user_args()
+	var host := "--avatar-host" in args
+	var online := host or "--avatar-client" in args
+	_settings.player_avatar = Settings.Avatar.HEIST_ROBBER if host else Settings.Avatar.COOL_GUY
+	change_scene_to_file(ROOM)
+	await scene_changed
+	var room := current_scene as NetworkWorld
+	if online:
+		await _check_network(room, host)
+	else:
+		await _check_offline(room)
+	if is_instance_valid(room):
+		room.leave_session(false)
+	if is_instance_valid(current_scene):
+		current_scene.queue_free()
+	await process_frame
+	print("Heist Robber smoke: %d failures" % _failures)
+	quit(0 if _failures == 0 else 1)
+
+
+func _check_offline(room: NetworkWorld) -> void:
+	room.play_offline()
+	var player := room.get_node("TestPlayer") as CharacterBody3D
+	player.set_physics_process(false)
+	var menu := root.get_node("SettingsMenu")
+	menu._refresh_ui()
+	var options := menu.get_node("%PlayerAvatarOption") as OptionButton
+	_check(options.item_count == 2 and options.get_selected_id() == Settings.Avatar.COOL_GUY, "Character menu offers both players")
+	var start := player.global_transform
+	player.pocket_cash = 125
+	_select_avatar(Settings.Avatar.HEIST_ROBBER)
+	await _frames(3)
+	var body := player.get_node_or_null("HeistRobber") as HeistRobberVisual
+	_check(body != null and not player.has_node("CoolGuy"), "Changing character replaces the visual on the existing player")
+	if body == null:
+		return
+	_check(player.global_transform == start and player.pocket_cash == 125
+		and player._damage_hitboxes.get_skeleton() == player._skeleton,
+		"Character change keeps player state and binds fitted hitboxes to the new skeleton")
+	var animator: AnimationPlayer = player._character_animation_player
+	for clip: StringName in [&"Idle", &"Walk", &"Run", &"CrouchIdle", &"CrouchWalk", &"ArmedIdle", &"ArmedWalk", &"Aim", &"Fire", &"ThrowGrenade"]:
+		var animation: Animation = animator.get_animation(player._resolve_animation_name(clip))
+		_check(animation != null and animation.get_track_count() > 10, "Imported authored " + String(clip))
+
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	var mask_event := InputEventKey.new()
+	mask_event.physical_keycode = KEY_M
+	mask_event.pressed = true
+	_check(InputMap.event_is_action(mask_event, &"toggle_balaclava"), "M is bound to the mask action")
+	var captures_mouse := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	_toggle_mask(player, mask_event, captures_mouse)
+	await _frames(16)
+	_check(player.robber_mask_on and body.mask_hand_weight() > 0.9 and body._mask_up.visible,
+		"The hand reaches the mask before the meshes swap")
+	await _frames(26)
+	_check(body._mask_down.visible and not body._mask_up.visible and body.mask_hand_weight() == 0.0
+		and body._mask_down.layers == PlayerViewLayers.EXTERNAL_BODY, "Balaclava covers the face and stays out of the owner's camera")
+	_toggle_mask(player, mask_event, captures_mouse)
+	await _frames(42)
+	_check(body._mask_up.visible and not body._mask_down.visible, "M rolls the balaclava up again")
+
+	await _expect_clip(player, &"Idle_loop", &"Idle")
+	await _expect_clip(player, &"Walk_loop", &"Walk")
+	await _expect_clip(player, &"Run_loop", &"Run")
+	player._set_crouching(true)
+	await _expect_clip(player, &"Idle_loop", &"CrouchIdle")
+	await _expect_clip(player, &"Walk_loop", &"CrouchWalk")
+	player._set_crouching(false)
+	var stand := room.get_node("Props/PistolStand") as PistolPickup
+	stand.interact(player)
+	await _expect_clip(player, &"Idle_loop", &"ArmedIdle")
+	await _expect_clip(player, &"Walk_loop", &"ArmedWalk")
+	_check(is_instance_valid(player._pistol_hands) and player._pistol_hands._body_sweater.name == &"CH_TrackTop",
+		"First-person grips use the robber's gloves and tracksuit sleeves")
+	Input.action_press(&"aim")
+	if not captures_mouse:
+		# The headless display backend cannot capture the pointer. Sample the
+		# same authored pose through the replicated aim flag.
+		player._is_local_player = false
+		player.robber_aiming = true
+	await _expect_clip(player, &"Idle_loop", &"Aim")
+	player._is_local_player = true
+	player.robber_aiming = false
+	player._handle_captured_fire_press()
+	await _frames(18)
+	_check(animator.current_animation == &"Fire" and player.robber_fire_serial == 1,
+		"A live pistol shot plays the authored Fire clip")
+	player._handle_fire_release()
+	Input.action_release(&"aim")
+	await _frames(50)
+	var rifle_stand := room.get_node("Props/MiddleDisplay/AR15Pickup") as PistolPickup
+	rifle_stand.interact(player)
+	await _frames(5)
+	var skeleton: Skeleton3D = player._skeleton
+	await skeleton.skeleton_updated
+	var rifle_model := player._body_ar15.get_child(0) as Node3D
+	var right_wrist := skeleton.get_bone_global_pose(skeleton.find_bone(&"RightHand"))
+	var left_wrist := skeleton.get_bone_global_pose(skeleton.find_bone(&"LeftHand"))
+	var fore_end := rifle_model.get_node("LeftHandGrip") as Marker3D
+	_check(left_wrist.origin.distance_to((right_wrist * rifle_model.transform * fore_end.transform).origin) < 0.04,
+		"The external rifle pose keeps the support hand on the fore-end")
+	player.server_select_quick_slot(0)
+	await _frames(30)
+
+	player.grenade_stock = Vector3i(1, 0, 0)
+	player.server_select_quick_slot(3)
+	player.position = Vector3(0.0, 0.05, 7.5)
+	player._handle_captured_fire_press()
+	player._advance_grenade_throw(GrenadeModel.PIN_PULL_TIME)
+	await _frames(2)
+	_check(animator.current_animation == &"ThrowGrenade" and player._held_grenade != null
+		and not player._held_grenade.pin.visible, "Priming uses the authored throw pose and the gameplay pin")
+	player.server_throw(true)
+	player._advance_grenade_throw(player.GRENADE_WINDUP + 0.01)
+	await _frames(2)
+	_check(animator.current_animation == &"ThrowGrenade" and player.grenade_stock == Vector3i.ZERO
+		and room.has_node("Props/Grenade_1"), "Throwing samples the follow-through and releases a gameplay grenade")
+	player._advance_grenade_throw(player.GRENADE_FOLLOW_THROUGH)
+	await _frames(2)
+
+	var inventory: Dictionary = player.capture_travel_inventory()
+	_select_avatar(Settings.Avatar.COOL_GUY)
+	await _frames(3)
+	_check(player.has_node("CoolGuy") and player._damage_hitboxes.get_skeleton() == player._skeleton
+		and player._smoking_visual._skeleton == player._skeleton
+		and inventory.weapons.size() == 2 and player.owns_weapon(PistolWeapon.Kind.PISTOL) and player.owns_weapon(PistolWeapon.Kind.AR15),
+		"Switching back rebinds appearance and keeps both owned weapons")
+	_select_avatar(Settings.Avatar.HEIST_ROBBER)
+	await _frames(3)
+	player.server_toggle_robber_mask()
+	await menu.travel_between_levels()
+	var arriving := current_scene.get_node("TestPlayer") as CharacterBody3D
+	_check(current_scene.scene_file_path == AUIREL and arriving.has_node("HeistRobber")
+		and arriving.robber_mask_on and arriving.owns_weapon(PistolWeapon.Kind.PISTOL),
+		"Travel to Auirel keeps the selected body, mask, and loadout")
+	await menu.travel_between_levels()
+	var returned := current_scene.get_node("TestPlayer") as CharacterBody3D
+	_check(current_scene.scene_file_path == ROOM and returned.has_node("HeistRobber") and returned.robber_mask_on,
+		"Returning to Test Room restores the masked robber")
+	_check((current_scene as NetworkWorld).restart_round(), "The room restarts with Heist Robber equipped")
+	await _frames(3)
+	_check(returned.has_node("HeistRobber") and not returned.robber_mask_on, "Restart keeps the avatar and rolls up the mask")
+
+
+func _check_network(room: NetworkWorld, host: bool) -> void:
+	var error := room.host_enet(PORT) if host else room.join_enet("127.0.0.1", PORT)
+	_check(error == OK, "Starts local ENet session")
+	if error != OK:
+		return
+	var host_player := room.get_node("TestPlayer") as CharacterBody3D
+	var guest: CharacterBody3D
+	for frame: int in 480:
+		await create_timer(0.016).timeout
+		for peer: int in room._peer_players:
+			if peer != 1:
+				guest = room._peer_players[peer] as CharacterBody3D
+		if is_instance_valid(guest):
+			break
+	_check(guest != null, "Guest registers")
+	if guest == null:
+		return
+	if host:
+		room.request_robber_mask()
+	for frame: int in 480:
+		if host_player.robber_mask_on and host_player.has_node("HeistRobber"):
+			break
+		await create_timer(0.016).timeout
+	_check(host_player.robber_mask_on and host_player.has_node("HeistRobber") and guest.has_node("CoolGuy"),
+		"Host's spawn choice and mask reach the guest without changing the guest's own choice")
+	if not host:
+		_select_avatar(Settings.Avatar.HEIST_ROBBER)
+		for frame: int in 480:
+			if guest.has_node("HeistRobber"):
+				break
+			await create_timer(0.016).timeout
+		room.request_robber_mask()
+	for frame: int in 480:
+		if guest.has_node("HeistRobber") and guest.robber_mask_on:
+			break
+		await create_timer(0.016).timeout
+	_check(guest.has_node("HeistRobber") and guest.robber_mask_on, "Guest changes character and mask through the host")
+	await create_timer(0.7).timeout
+
+
+func _select_avatar(avatar: int) -> void:
+	# Exercise the same listener as the menu without saving over the user's profile.
+	_settings.player_avatar = avatar
+	_settings.player_avatar_changed.emit(avatar)
+	_settings.settings_changed.emit()
+
+
+func _toggle_mask(player: CharacterBody3D, event: InputEventKey, captures_mouse: bool) -> void:
+	if captures_mouse:
+		player._unhandled_input(event)
+	else:
+		player._request_robber_mask()
+
+
+func _expect_clip(player: CharacterBody3D, locomotion: StringName, expected: StringName) -> void:
+	player.locomotion_animation = locomotion
+	await _frames(2)
+	var animator: AnimationPlayer = player._character_animation_player
+	_check(animator.current_animation == player._resolve_animation_name(expected), "Gameplay selects " + String(expected))
+
+
+func _frames(count: int) -> void:
+	for frame: int in count:
+		await process_frame
+
+
+func _check(passed: bool, message: String) -> void:
+	print(("PASS: " if passed else "FAIL: ") + message)
+	if not passed:
+		_failures += 1

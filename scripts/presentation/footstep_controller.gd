@@ -48,7 +48,14 @@ func _ready() -> void:
 	max_polyphony = 1
 	_previous_position = _body.global_position
 	_rng.randomize()
-	_animation_player = _body.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	bind_animation_player(_body.find_child("AnimationPlayer", true, false) as AnimationPlayer)
+
+
+func bind_animation_player(animator: AnimationPlayer) -> void:
+	if _animation_player == animator:
+		return
+	_animation_player = animator
+	_contact_animations.clear()
 	if use_animation_contacts and _animation_player != null:
 		_install_contact_tracks()
 
@@ -60,7 +67,7 @@ func _install_contact_tracks() -> void:
 		var library := original.duplicate() as AnimationLibrary
 		for animation_name: StringName in original.get_animation_list():
 			var short_name: String = String(animation_name).get_slice("/", String(animation_name).get_slice_count("/") - 1).to_lower()
-			if short_name not in ["walk_loop", "run_loop", "walk", "run"]:
+			if short_name.trim_suffix("_loop") not in ["walk", "run", "crouchwalk", "armedwalk"]:
 				continue
 			var animation := original.get_animation(animation_name).duplicate(true) as Animation
 			var track: int = animation.add_track(Animation.TYPE_METHOD)

@@ -36,7 +36,13 @@ const STANDARD_BONE_MAPPINGS: Dictionary = {
 func _ready() -> void:
 	add_to_group("humanoid_hit_surfaces")
 	_init_resources()
-	_find_skeleton()
+	bind_skeleton(_find_skeleton())
+
+
+func bind_skeleton(skeleton: Skeleton3D) -> void:
+	if is_instance_valid(_skeleton) and _skeleton.skeleton_updated.is_connected(sync_hitboxes):
+		_skeleton.skeleton_updated.disconnect(sync_hitboxes)
+	_skeleton = skeleton
 	_refresh_hitboxes()
 	var profile: Dictionary = HumanoidMeshProfile.build(_skeleton, _hitboxes) if _skeleton != null else {}
 	for hitbox: DamageHitbox in _hitboxes:
@@ -69,19 +75,19 @@ func _init_resources() -> void:
 	_wound_mesh.material = material
 
 
-func _find_skeleton() -> void:
+func _find_skeleton() -> Skeleton3D:
 	if not skeleton_path.is_empty():
-		_skeleton = get_node_or_null(skeleton_path) as Skeleton3D
-		if _skeleton != null:
-			return
+		var assigned := get_node_or_null(skeleton_path) as Skeleton3D
+		if assigned != null:
+			return assigned
 
 	var current: Node = get_parent()
 	while current != null:
 		var found := current.find_child("Skeleton3D", true, false) as Skeleton3D
 		if found != null:
-			_skeleton = found
-			return
+			return found
 		current = current.get_parent()
+	return null
 
 
 func _refresh_hitboxes() -> void:

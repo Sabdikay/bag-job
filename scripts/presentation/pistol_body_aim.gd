@@ -27,6 +27,7 @@ var _left_hand: int
 var _chest: int
 var _weapon_in_hand: Transform3D
 var _revolver: CartoonRevolver
+var _rifle_support: Marker3D
 
 
 func setup(attachment: BoneAttachment3D) -> void:
@@ -43,6 +44,10 @@ func setup_revolver(model: CartoonRevolver) -> void:
 	_revolver = model
 	_weapon_in_hand = model.held_transform(model.right_grip.transform)
 	model.transform = _weapon_in_hand
+
+
+func setup_rifle_support(model: Node3D) -> void:
+	_rifle_support = model.get_node("LeftHandGrip") as Marker3D
 
 
 func _process_modification_with_delta(_delta: float) -> void:
@@ -74,6 +79,19 @@ func _process_modification_with_delta(_delta: float) -> void:
 		_fold_arm(skeleton, _left_hand, grip_motion * support, 1.0, tuck)
 	if _revolver != null:
 		_fit_revolver(skeleton, tuck)
+	elif _rifle_support != null:
+		_fit_rifle_support(skeleton, tuck)
+
+
+func _fit_rifle_support(skeleton: Skeleton3D, tuck: float) -> void:
+	var right := skeleton.get_bone_global_pose(_right_hand)
+	var support := _weapon_in_hand * _rifle_support.transform
+	var correction := _support_reach_correction(skeleton, (right * support).origin)
+	if not correction.is_zero_approx():
+		right.origin += correction
+		_fold_arm(skeleton, _right_hand, right, -1.0, tuck)
+		right = skeleton.get_bone_global_pose(_right_hand)
+	_fold_arm(skeleton, _left_hand, (right * support).orthonormalized(), 1.0, tuck)
 
 
 func _fit_revolver(skeleton: Skeleton3D, tuck: float) -> void:
@@ -84,11 +102,7 @@ func _fit_revolver(skeleton: Skeleton3D, tuck: float) -> void:
 	var support := _revolver.left_grip.transform.interpolate_with(
 		_revolver.wrist_in_model(true), _revolver.reload_hand_weight())
 	# Bring the gun toward the body when the reload takes the support wrist past its reach.
-	var forearm := skeleton.get_bone_parent(_left_hand)
-	var shoulder := skeleton.get_bone_global_pose(skeleton.get_bone_parent(forearm)).origin
-	var reach := skeleton.get_bone_pose_position(forearm).length() + skeleton.get_bone_pose_position(_left_hand).length() - 0.01
-	var to_support := (weapon * support).origin - shoulder
-	target.origin += to_support.limit_length(reach) - to_support
+	target.origin += _support_reach_correction(skeleton, (weapon * support).origin)
 	if not right.is_equal_approx(target):
 		_fold_arm(skeleton, _right_hand, target, -1.0, tuck)
 	# Mount to the solved wrist so recoil and reload keep contact with the palm.
@@ -96,6 +110,14 @@ func _fit_revolver(skeleton: Skeleton3D, tuck: float) -> void:
 	weapon = skeleton.get_bone_global_pose(_right_hand) * _revolver.transform
 	_fold_arm(skeleton, _left_hand, (weapon * support).orthonormalized(), 1.0, tuck)
 	RevolverGrip.apply(skeleton, _revolver.elapsed, _revolver.reload_hand_weight())
+
+
+func _support_reach_correction(skeleton: Skeleton3D, grip: Vector3) -> Vector3:
+	var forearm := skeleton.get_bone_parent(_left_hand)
+	var shoulder := skeleton.get_bone_global_pose(skeleton.get_bone_parent(forearm)).origin
+	var reach := skeleton.get_bone_pose_position(forearm).length() + skeleton.get_bone_pose_position(_left_hand).length() - 0.01
+	var span := grip - shoulder
+	return span.limit_length(reach) - span
 
 
 func _fold_arm(skeleton: Skeleton3D, hand_idx: int, goal: Transform3D, side: float, tuck: float) -> void:
