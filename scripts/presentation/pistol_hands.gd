@@ -127,11 +127,10 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 	weapon.sync_hand_grips()
 	var right_target := weapon.get_right_hand_target()
 	var reload_weight := weapon.get_reload_hand_weight()
-	var left_target := weapon.left_hand_grip.global_transform.orthonormalized().interpolate_with(
-		weapon.get_reload_hand_target(), reload_weight)
+	var left_target := weapon.get_left_hand_target()
 	var revolver_aim := 0.0
 	var mount := weapon.get_parent() as PistolAim
-	var ads := mount.get_ads_weight() if mount != null else 0.0
+	var ads := mount.get_visible_ads_weight() if mount != null else 0.0
 	if weapon is RevolverWeapon and mount != null:
 		revolver_aim = ads * (1.0 - reload_weight)
 	# Keep the sleeves below the view and the two wrists within arm's reach.
@@ -151,15 +150,15 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 	# Let the wrists come back toward the shoulders instead of carrying the
 	# whole arm rig backward with them. The existing elbow poles guide the bend.
 	position.z -= 0.065 * pullback
-	if _tracksuit:
-		# Keep the thick cuffs below the sightline as the weapon comes up.
-		var sight_clearance := 0.095 * ads * (1.0 - maxf(reload_weight, pullback))
+	if ads > 0.0:
+		# Let both avatars lower their elbows while retaining contact with the grips.
+		var sight_clearance := (0.095 if _tracksuit else 0.045) * ads * (1.0 - reload_weight)
 		position.y -= _sleeve_bend.limit_shoulder_shift(sight_clearance, -camera.global_basis.y,
 			left_target.origin, right_target.origin)
-		global_position += _sleeve_bend.grip_reach_correction(left_target.origin, right_target.origin)
+	global_position += _sleeve_bend.grip_reach_correction(left_target.origin, right_target.origin)
 	_right_ik.target = right_target
 	_left_ik.target = left_target
-	if _tracksuit and not weapon is RevolverWeapon:
+	if not weapon is RevolverWeapon:
 		var rifle := _weapon_kind == PistolWeapon.Kind.AR15
 		_right_ik.magnet = _wrist_aligned_elbow(right_target, &"RightHand",
 			RIFLE_RIGHT_ELBOW if rifle else PISTOL_RIGHT_ELBOW, 0.24)

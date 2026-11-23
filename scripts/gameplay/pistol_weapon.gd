@@ -169,6 +169,14 @@ func get_right_hand_target() -> Transform3D:
 	return right_hand_grip.global_transform.orthonormalized()
 
 
+func get_left_hand_target() -> Transform3D:
+	var grip := left_hand_grip.global_transform.orthonormalized()
+	var reload_weight := get_reload_hand_weight()
+	if reload_weight > 0.0:
+		return grip.interpolate_with(get_reload_hand_target(), reload_weight)
+	return grip
+
+
 func get_reload_hand_weight() -> float:
 	if kind != Kind.PISTOL or pistol == null or not pistol.is_reloading() or _magazine_bone < 0:
 		return 0.0

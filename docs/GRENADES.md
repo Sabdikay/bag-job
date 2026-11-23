@@ -8,11 +8,11 @@ shows the selected grenade before handing it over. Stay close until the item
 reaches your inventory and the sale charges you. A new Auirel visit starts
 with $1,000, and returning from Test Room restores the balance from that visit.
 
-Press **4** to equip, then press **4** again or scroll to cycle through the types you have. Hold
-hold **left mouse** to pull the pin. Release the button to throw. A quick
+Press **4** to equip, then press **4** again or scroll to cycle through the
+types you have. Hold **left mouse** to pull the pin. Release the button to throw. A quick
 click finishes the pin pull before throwing. Press **3** before releasing to
-holster without using one. The grenade slot shows the selected type and
-its remaining count. The off hand follows the pin ring, then the throwing arm
+holster without using one. The grenade group shows the remaining count for
+each type you have. The off hand follows the pin ring, then the throwing arm
 winds up and follows through across the body. The larger grenade keeps its
 in-hand size in flight. It leaves the visible release point, sheds its lever,
 and follows a longer arc in the aimed direction. Standing throws travel farther

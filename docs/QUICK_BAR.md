@@ -30,6 +30,17 @@ While sprinting, the pistol rides close to the body and the AR-15 angles
 across the chest. The weapon comes back up when you stop sprinting or aim,
 fire, or reload.
 
+When holding right mouse near cover, the weapon can move straight back to keep
+the sights centered and the wrists on their grips. If the wall leaves too little
+room for the sights, the weapon lowers and the camera eases out of zoom. Move
+away while still holding right mouse to bring the sights back up.
+
+When adding a firearm, fit its `RightHandGrip` and `LeftHandGrip` wrist markers
+to the mesh and place `IronSight` and `Muzzle` on the sightline and barrel.
+The shared arm rig follows those grip targets on both avatars during aim,
+recoil and obstruction. Check the contact in hip and iron-sight poses on both
+avatars, and provide a support-hand target for any authored reload.
+
 Auirel starts with $1,000 in pocket cash. Aim at the Street Dealer and press E
 to open his menu for a $20 joint or $35 cigar. A successful purchase adds one
 item to the HUD and plays the handoff.

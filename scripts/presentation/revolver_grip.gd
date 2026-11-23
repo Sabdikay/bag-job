@@ -9,15 +9,15 @@ const JOINTS: Array[String] = [
 	"LittleProximal", "LittleIntermediate", "LittleDistal",
 ]
 const RIGHT: Array[Vector3] = [
-	Vector3(-20, 8, -1), Vector3(26, -9, -52), Vector3(18, -6, -18),
+	Vector3(-20, 8, -1), Vector3(29, -9, -56), Vector3(23, -6, -18),
 	Vector3(23, 0, -18), Vector3(-19, 2, -5), Vector3(-1, -1, 3),
 	Vector3(-42, 34, -37), Vector3(-58, -33, 2), Vector3(-1, 0, -5),
 	Vector3(-53, 35, -34), Vector3(-46, -19, -13), Vector3(-6, 0, -5),
 	Vector3(-77, 18, -20), Vector3(-13, -6, -18), Vector3(-8, 0, -2),
 ]
 const LEFT: Array[Vector3] = [
-	Vector3(0, 11, 14), Vector3(12, 2, 1), Vector3(2, -2, -11),
-	Vector3(-33, 5, 16), Vector3(-33, -11, 8), Vector3(5, 0, -1),
+	Vector3(0, 11, 14), Vector3(18, 2, 1), Vector3(5, -2, -11),
+	Vector3(-37, 5, 16), Vector3(-37, -11, 8), Vector3(2, 0, -1),
 	Vector3(-32, 16, 0), Vector3(-36, -2, 2), Vector3(3, 0, -1),
 	Vector3(-41, 19, -4), Vector3(-38, -6, 4), Vector3(2, 0, 0),
 	Vector3(-70, 1, 15), Vector3(-11, 1, -2), Vector3(-2, 0, -1),

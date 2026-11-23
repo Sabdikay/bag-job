@@ -39,6 +39,10 @@ const RIFLE_BARREL_RESPONSE := 27.0
 const RIFLE_GRIP_RESPONSE := 5.5
 const TUCKED_MUZZLE := Vector3(0.0, -0.18, 0.02)
 const OBSTRUCTION_RADIUS := 0.085
+const ADS_OBSTRUCTION_RADIUS := 0.038
+const ADS_SIGHT_CLEARANCE := 0.135
+const ADS_GRIP_CLEARANCE := 0.095
+const ADS_BLOCK_BLEND_DISTANCE := 0.17
 const EXTEND_RESPONSE := 12.0
 const TUCKED_GRIP := Vector3(0.12, -0.13, -0.28)
 const TUCKED_ANGLES := Vector3(12.0, 48.0, -5.0) * (PI / 180.0)
@@ -60,10 +64,12 @@ var _grip_aim := Vector2.ZERO
 var _grip_pivot := Vector3.ZERO
 var _support_grip_point := Vector3.ZERO
 var _muzzle_point := Vector3.ZERO
+var _sight_point := Vector3.ZERO
 var _is_rifle: bool = false
 var _is_revolver: bool = false
 var _motion: WeaponMotionController
 var _obstruction_query := PhysicsShapeQueryParameters3D.new()
+var _obstruction_probe := SphereShape3D.new()
 var _ready_pose := Transform3D.IDENTITY
 var _extended_pose := Transform3D.IDENTITY
 var _required_pullback := 0.0
@@ -71,6 +77,7 @@ var _pullback := 0.0
 var _barrel_response := PISTOL_BARREL_RESPONSE
 var _grip_response := PISTOL_GRIP_RESPONSE
 var _ads_weight: float = 0.0
+var _visible_ads_weight: float = 0.0
 var _ads_position := Vector3.ZERO
 var _hip_position := HIP_POSITION
 var _hip_roll := HIP_ROLL
@@ -80,9 +87,8 @@ var _view_materials := WeaponViewMaterials.new()
 
 
 func _ready() -> void:
-	var probe := SphereShape3D.new()
-	probe.radius = OBSTRUCTION_RADIUS
-	_obstruction_query.shape = probe
+	_obstruction_probe.radius = OBSTRUCTION_RADIUS
+	_obstruction_query.shape = _obstruction_probe
 	_obstruction_query.collision_mask = 1 | CarryableLoot.PHYSICS_LAYER
 	var player := _camera.get_parent() as CollisionObject3D
 	if player != null:
@@ -109,7 +115,8 @@ func mount_weapon(weapon: PistolWeapon, raised: float = 1.0) -> void:
 	var sight_position := RIFLE_ADS_SIGHT_POSITION if rifle else ADS_SIGHT_POSITION
 	if _is_revolver:
 		sight_position = REVOLVER_ADS_SIGHT_POSITION
-	_ads_position = sight_position - weapon.to_local(weapon.iron_sight.global_position)
+	_sight_point = weapon.to_local(weapon.iron_sight.global_position)
+	_ads_position = sight_position - _sight_point
 	_grip_pivot = weapon.to_local(weapon.right_hand_grip.global_position)
 	_motion.grip_pivot = _grip_pivot
 	_support_grip_point = weapon.to_local(weapon.left_hand_grip.global_position)
@@ -164,6 +171,10 @@ func get_ads_weight() -> float:
 	return _ads_weight
 
 
+func get_visible_ads_weight() -> float:
+	return _visible_ads_weight
+
+
 func record_camera_turn(applied_turn: Vector2) -> void:
 	_camera_turn += applied_turn
 
@@ -216,7 +227,6 @@ func update_pose(
 		return
 	var blend := 1.0 - exp(-ADS_BLEND_SPEED * delta)
 	_ads_weight = lerpf(_ads_weight, 1.0 if aiming else 0.0, blend)
-	_camera.fov = _base_fov - ADS_FOV_REDUCTION * _ads_weight
 	# Use the total mouse travel this frame to estimate turn speed.
 	var sway_limit := ADS_SWAY_LIMIT if aiming else HIP_SWAY_LIMIT
 	var sway_target := (_sway_motion / delta).limit_length(sway_limit)
@@ -270,6 +280,7 @@ func update_pose(
 		# Follow contact immediately, then ease the hands back to full reach.
 		_pullback = maxf(_required_pullback, lerpf(_pullback, _required_pullback, 1.0 - exp(-EXTEND_RESPONSE * delta)))
 		_apply_pullback(raised)
+	_camera.fov = _base_fov - ADS_FOV_REDUCTION * _visible_ads_weight
 	_camera_turn = Vector2.ZERO
 
 
@@ -284,6 +295,7 @@ func raise_for_shot() -> void:
 
 func _apply_pullback(raised: float) -> void:
 	_view_materials.set_pullback(_pullback)
+	_visible_ads_weight = _ads_weight
 	if _pullback <= 0.00001:
 		_motion.transform = transform.affine_inverse() * _extended_pose
 		return
@@ -295,6 +307,19 @@ func _apply_pullback(raised: float) -> void:
 	tucked_pose = _draw_pose(tucked_pose, raised)
 	var grip := (_extended_pose * _grip_pivot).lerp(tucked_pose * _grip_pivot, _pullback)
 	var turn := _extended_pose.basis.slerp(tucked_pose.basis, _pullback)
+	if _ads_weight > 0.00001:
+		# Make room along the bore before rotating away from the sightline.
+		var extended_grip := _extended_pose * _grip_pivot
+		var support := _extended_pose * _support_grip_point
+		var sight := _extended_pose * _sight_point
+		var room := maxf(0.0, minf(-sight.z - ADS_SIGHT_CLEARANCE,
+			minf(-extended_grip.z, -support.z) - ADS_GRIP_CLEARANCE))
+		var needed := _pullback * maxf(0.0, TUCKED_MUZZLE.z - (_extended_pose * _muzzle_point).z)
+		var retracted_grip := extended_grip + Vector3.BACK * minf(needed, room)
+		var blocked := smoothstep(room, room + ADS_BLOCK_BLEND_DISTANCE, needed)
+		_visible_ads_weight *= 1.0 - blocked
+		grip = grip.lerp(retracted_grip, _visible_ads_weight)
+		turn = turn.slerp(_extended_pose.basis, _visible_ads_weight)
 	_motion.transform = transform.affine_inverse() * Transform3D(turn, grip - turn * _grip_pivot)
 
 
@@ -307,6 +332,7 @@ func sample_obstruction() -> void:
 		_required_pullback = 0.0
 		return
 	var space := _camera.get_world_3d().direct_space_state
+	_obstruction_probe.radius = lerpf(OBSTRUCTION_RADIUS, ADS_OBSTRUCTION_RADIUS, _ads_weight)
 	_required_pullback = 0.0
 	for point: Vector3 in [muzzle, muzzle.lerp(grip, 0.5), grip]:
 		# Start each parallel sweep at eye depth, even for the shorter grip path.
@@ -407,6 +433,7 @@ func reset_aim() -> void:
 	_barrel_aim = Vector2.ZERO
 	_grip_aim = Vector2.ZERO
 	_ads_weight = 0.0
+	_visible_ads_weight = 0.0
 	_pullback = 0.0
 	_view_materials.set_pullback(0.0)
 	_required_pullback = 0.0
