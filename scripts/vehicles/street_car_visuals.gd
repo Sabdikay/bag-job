@@ -1,0 +1,118 @@
+class_name StreetCarVisuals
+extends Node3D
+## Keeps imported mesh pivots and per-instance material overrides together.
+
+signal door_closed
+
+const DOORS := ["FL", "FR", "RL", "RR"]
+const COLORS := [
+	Color(0.58, 0.81, 0.90), Color(0.62, 0.11, 0.11), Color(0.86, 0.79, 0.64),
+	Color(0.17, 0.35, 0.24), Color(0.91, 0.68, 0.13), Color(0.93, 0.93, 0.90),
+	Color(0.22, 0.24, 0.28), Color(0.88, 0.60, 0.66), Color(0.88, 0.45, 0.18),
+	Color(0.66, 0.68, 0.70),
+]
+const COLOR_NAMES := ["Sky blue", "Burgundy", "Cream", "Forest green", "Gold", "Ivory", "Charcoal", "Rose", "Orange", "Silver"]
+const MATERIALS := {
+	"M_Paint": &"paint", "M_LightBrake": &"brake", "M_LightReverse": &"reverse",
+	"M_LightHead": &"head", "M_LightTail": &"tail", "M_LightIndicator": &"signal",
+}
+const STEERING_RADIUS := 0.175
+
+@onready var model: Node3D = $StreetCar/StreetCar
+@onready var steering_wheel: Node3D = model.get_node("SteeringWheel")
+@onready var seat: Node3D = model.get_node("Seat_Driver")
+
+var headlights_on := false
+var indicator := 0
+var hazards := false
+var _doors: Dictionary[String, Node3D] = {}
+var _door_angles: Dictionary[String, float] = {}
+var _door_open: Dictionary[String, bool] = {}
+var _mats: Dictionary[StringName, StandardMaterial3D] = {}
+var _steering_basis: Basis
+var _steering_angle := 0.0
+var _blink := 0.0
+
+
+func _ready() -> void:
+	_steering_basis = steering_wheel.basis
+	for key: String in DOORS:
+		_doors[key] = model.get_node("Door_" + key) as Node3D
+		_door_angles[key] = 0.0
+		_door_open[key] = false
+	for child: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh_node := child as MeshInstance3D
+		for index: int in mesh_node.mesh.get_surface_count():
+			var material := mesh_node.mesh.surface_get_material(index) as StandardMaterial3D
+			if material == null or not MATERIALS.has(material.resource_name):
+				continue
+			var key: StringName = MATERIALS[material.resource_name]
+			if key == &"signal":
+				key = &"left" if "IndL" in mesh_node.name else &"right"
+			if not _mats.has(key):
+				_mats[key] = material.duplicate()
+			mesh_node.set_surface_override_material(index, _mats[key])
+	update_motion(0.0, false, false, false, 0.0)
+
+
+func set_paint(index: int) -> void:
+	_mats[&"paint"].albedo_color = COLORS[posmod(index, COLORS.size())]
+
+
+func move_door(door: String, open: bool) -> void:
+	_door_open[door] = open
+
+
+func is_door_open(door: String) -> bool:
+	return _door_open[door]
+
+
+func doors_in_motion_or_open() -> bool:
+	for door: String in DOORS:
+		if _door_open[door] or absf(_door_angles[door]) > 0.005:
+			return true
+	return false
+
+
+func update_motion(steering: float, braking: bool, reversing: bool, running: bool, delta: float) -> void:
+	_steering_angle = clampf(-steering * 2.25, -1.12, 1.12)
+	steering_wheel.basis = _steering_basis * Basis(Vector3.UP, _steering_angle)
+	for door: String in DOORS:
+		var angle := _door_angles[door]
+		var target := deg_to_rad(66.0 * (-1.0 if door.ends_with("L") else 1.0)) if _door_open[door] else 0.0
+		if angle == target:
+			continue
+		var next := move_toward(angle, target, delta * (2.18 if _door_open[door] else 2.8))
+		_door_angles[door] = next
+		_doors[door].rotation.y = next
+		if is_zero_approx(next):
+			door_closed.emit()
+	_blink = fposmod(_blink + delta, 0.76) if hazards or indicator != 0 else 0.0
+	var lit := _blink < 0.38
+	_glow(&"brake", 4.8 if braking else 0.11)
+	_glow(&"reverse", 3.9 if reversing else 0.0)
+	_glow(&"head", 4.0 if headlights_on else 0.0)
+	_glow(&"tail", 1.4 if headlights_on else (0.38 if running else 0.0))
+	_glow(&"left", 4.2 if lit and (hazards or indicator > 0) else 0.05)
+	_glow(&"right", 4.2 if lit and (hazards or indicator < 0) else 0.05)
+	if $Headlights.visible != headlights_on:
+		$Headlights.visible = headlights_on
+
+
+func _glow(key: StringName, energy: float) -> void:
+	var material := _mats[key]
+	if not material.emission_enabled:
+		material.emission_enabled = true
+	if not is_equal_approx(material.emission_energy_multiplier, energy):
+		material.emission_energy_multiplier = energy
+
+
+func wheel_grip(side: float) -> Transform3D:
+	var angle := deg_to_rad(-12.0)
+	var direction := Vector3(side * cos(angle), 0, sin(angle))
+	var tangent := Vector3(-side * sin(angle), 0, cos(angle))
+	var local_grip := Transform3D(
+		Basis(tangent, Vector3.UP, direction),
+		direction * (STEERING_RADIUS + 0.024) + Vector3.UP * 0.050
+	)
+	return steering_wheel.global_transform * local_grip

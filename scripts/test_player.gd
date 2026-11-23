@@ -50,6 +50,7 @@ const TAUNT_BLEND_SPEED_IN: float = 8.5
 const TAUNT_BLEND_SPEED_OUT: float = 5.5
 const MAX_LOOK_PITCH := deg_to_rad(85.0)
 var _corpse_push_query := PhysicsShapeQueryParameters3D.new()
+var _vehicle_session: StreetCarSession
 
 const SPRINT_LOCOMOTION := preload("res://assets/characters/cool_guy/sprint_locomotion.tres")
 const COOL_GUY_MODEL := preload("res://assets/characters/cool_guy/character.glb")
@@ -355,6 +356,8 @@ func _apply_avatar() -> void:
 	_initial_body_transform = _body_model.transform
 	if _is_dead:
 		_body_model.rotation_degrees.x = -78.0
+	if is_instance_valid(_vehicle_session):
+		_body_model.hide()
 	var footsteps := get_node_or_null("Footsteps") as FootstepController
 	if footsteps != null:
 		footsteps.bind_animation_player(_character_animation_player)
@@ -553,6 +556,8 @@ func show_interaction_message(message: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if is_instance_valid(_vehicle_session):
+		return
 	_advance_weapon_switch(delta)
 	_interaction_message_time = maxf(0.0, _interaction_message_time - delta)
 	if _interaction_message_time <= 0.0:
@@ -1267,16 +1272,8 @@ func _set_bone_rotation(bone_idx: int, target_euler: Vector3, weight: float) -> 
 
 
 func _update_head_visibility() -> void:
-	if _body_model == null:
-		return
-	const HEAD_MESH_NAMES: Array[StringName] = [
-		&"CH_Head", &"CH_Eyes", &"CH_Hair", &"CH_Cap", &"CH_Face", &"CH_BalaclavaUp", &"CH_BalaclavaDown"
-	]
-	var body_layer := PlayerViewLayers.EXTERNAL_BODY if _is_local_player else 1
-	for mesh_name: StringName in HEAD_MESH_NAMES:
-		var node: Node = _body_model.find_child(String(mesh_name), true, false)
-		if node is GeometryInstance3D:
-			(node as GeometryInstance3D).layers = body_layer
+	if _body_model != null:
+		PlayerViewLayers.set_head_layer(_body_model, PlayerViewLayers.EXTERNAL_BODY if _is_local_player else 1)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1294,6 +1291,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif _is_dead or _restart_input_blocked:
 		return
+	elif is_instance_valid(_vehicle_session):
+		_vehicle_session.handle_input(event)
 	elif avatar_kind == PlayerSettings.Avatar.HEIST_ROBBER and event.is_action_pressed(&"toggle_balaclava") and not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_request_robber_mask()
 	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_rifle"):
@@ -1429,7 +1428,7 @@ func _change_weapon_action() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _is_dead:
+	if _is_dead or is_instance_valid(_vehicle_session):
 		return
 	if _is_local_player:
 		_collect_and_submit_input()
@@ -1845,6 +1844,66 @@ func _enable_player_shadows() -> void:
 			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
+func begin_vehicle_drive(session: StreetCarSession) -> bool:
+	if not _is_local_player or not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		return false
+	if _is_dead or _restart_input_blocked or _interaction_menu_open or is_instance_valid(_vehicle_session):
+		return false
+	if _hands_occupied or _safe_carrying or is_instance_valid(_packing_station) or is_instance_valid(_dragged_corpse):
+		return false
+	if grenade_throw_phase != GrenadeThrow.IDLE or inventory_smoking:
+		show_interaction_message("Free both hands before driving")
+		return false
+	_vehicle_session = session
+	velocity = Vector3.ZERO
+	_collision_shape().set_deferred(&"disabled", true)
+	_damage_hitboxes.set_hitboxes_active(false)
+	interaction_ray.enabled = false
+	if is_instance_valid(_pistol):
+		_pistol.cancel_trigger()
+	if loot_carrier != null:
+		loot_carrier.cancel_duffel_throw()
+		if loot_carrier.worn_duffel != null:
+			loot_carrier.worn_duffel.hide()
+	_body_model.hide()
+	interaction_prompt.hide()
+	pistol_mount.hide()
+	if _pistol_hands != null:
+		_pistol_hands.hide()
+	if interaction_crosshair != null:
+		interaction_crosshair.hide()
+	$QuickBar.hide()
+	return true
+
+
+func make_vehicle_avatar() -> Node3D:
+	var model_scene := HEIST_ROBBER_MODEL if avatar_kind == PlayerSettings.Avatar.HEIST_ROBBER else COOL_GUY_MODEL
+	return model_scene.instantiate() as Node3D
+
+
+func end_vehicle_drive(feet: Vector3, yaw: float) -> void:
+	_vehicle_session = null
+	global_position = feet
+	rotation = Vector3(0, yaw, 0)
+	_look_yaw = yaw
+	_look_pitch = _spawn_camera_rotation.x
+	_set_crouching(false)
+	camera.position = _standing_camera_position
+	_apply_camera_pose(_look_pitch)
+	camera.make_current()
+	_collision_shape().set_deferred(&"disabled", false)
+	_damage_hitboxes.set_hitboxes_active(true)
+	interaction_ray.enabled = true
+	_body_model.show()
+	$QuickBar.show()
+	if loot_carrier != null and loot_carrier.worn_duffel != null:
+		loot_carrier.worn_duffel.show()
+	interaction_prompt.hide()
+	if interaction_crosshair != null:
+		interaction_crosshair.visible = not _is_pistol_drawn()
+	reset_physics_interpolation()
+
+
 func _request_interaction() -> void:
 	interaction_ray.force_raycast_update()
 	var target: Node3D = interaction_ray.get_collider() as Node3D
@@ -2209,6 +2268,8 @@ func _update_health_after_damage(health: float) -> void:
 
 
 func _die() -> void:
+	if is_instance_valid(_vehicle_session):
+		_vehicle_session.force_exit()
 	_handle_fire_release()
 	_clear_smoking()
 	if is_instance_valid(_dragged_corpse):
@@ -2615,6 +2676,8 @@ func reset_to_spawn() -> void:
 
 
 func restart_for_round(spawn: Transform3D) -> void:
+	if is_instance_valid(_vehicle_session):
+		_vehicle_session.force_exit()
 	set_interaction_menu_open(false)
 	_injuries.clear()
 	_damage_feedback.clear()

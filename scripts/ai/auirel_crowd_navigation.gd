@@ -13,10 +13,13 @@ var ignored: Array[RID] = []
 var _query := PhysicsShapeQueryParameters3D.new()
 var _ground := PhysicsRayQueryParameters3D.new()
 var _heights: Dictionary = {}
+var _moving_vehicles: Array[RID] = []
 
 
 func build(player: CharacterBody3D) -> void:
 	ignored = [player.get_rid()]
+	for car: StreetCar in get_tree().get_nodes_in_group(StreetCar.VEHICLE_GROUP):
+		_moving_vehicles.append(car.get_rid())
 	for walking_grid: AStarGrid2D in [grid, public_grid]:
 		walking_grid.region = Rect2i(Vector2i.ZERO, SIZE)
 		walking_grid.cell_size = Vector2.ONE * CELL
@@ -49,11 +52,13 @@ func _sample(cell: Vector2i) -> void:
 	var space := (get_parent() as Node3D).get_world_3d().direct_space_state
 	_ground.from = Vector3(point.x, 0.65, point.y)
 	_ground.to = Vector3(point.x, -0.4, point.y)
-	_ground.exclude = ignored
+	# Route surfaces stay stable as cars pass. Live shortcut sweeps still see cars.
+	var exclusions := ignored + _moving_vehicles
+	_ground.exclude = exclusions
 	var ground := space.intersect_ray(_ground)
 	var height := (ground.position as Vector3).y if not ground.is_empty() else -10.0
 	_query.transform = Transform3D(Basis.IDENTITY, Vector3(point.x, height + 1.03, point.y))
-	_query.exclude = ignored
+	_query.exclude = exclusions
 	var blocked := height < -0.1 or height > 0.3 or not space.intersect_shape(_query, 1).is_empty()
 	grid.set_point_solid(cell, blocked)
 	_heights[cell] = height

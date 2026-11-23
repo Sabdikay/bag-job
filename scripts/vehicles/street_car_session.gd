@@ -1,0 +1,229 @@
+class_name StreetCarSession
+extends Node
+## Offline player entry and exit. Keeps on-foot state on the existing player.
+
+@onready var car: StreetCar = get_parent()
+@onready var driving_camera: StreetCarCamera = $DrivingCamera
+@onready var _hud: CanvasLayer = $DrivingHUD
+@onready var _readout: Label = $DrivingHUD/Readout
+
+var occupant: CharacterBody3D
+var _avatar: Node3D
+var _avatar_pose: StreetCarDriverPose
+var _transition: Tween
+var _transitioning := false
+var _entry_position := Vector3.ZERO
+var _notice := ""
+var _notice_time := 0.0
+
+
+func _ready() -> void:
+	set_physics_process(false)
+
+
+func enter(actor: CharacterBody3D) -> bool:
+	if occupant != null or is_instance_valid(car.driver) or not car.player_accessible or not car.is_stopped():
+		return false
+	if not actor.has_method("begin_vehicle_drive") or not car.door_has_clearance("FL"):
+		return false
+	if not actor.begin_vehicle_drive(self):
+		return false
+	occupant = actor
+	car.driver = actor
+	car.set_transition(true)
+	_transitioning = true
+	for door: String in ["FR", "RL", "RR"]:
+		car.toggle_door(door, false)
+	car.toggle_door("FL", true)
+	_avatar = actor.make_vehicle_avatar()
+	_avatar_pose = StreetCarDriverPose.attach(car, _avatar)
+	PlayerViewLayers.set_head_layer(_avatar, PlayerViewLayers.EXTERNAL_BODY)
+	if _avatar is HeistRobberVisual:
+		_avatar.set_mask(actor.robber_mask_on)
+	var entry := car.visuals.seat.to_local(actor.global_position)
+	entry.x = clampf(entry.x, 0.54, 1.04)
+	entry.z = clampf(entry.z, -0.42, 0.30)
+	_entry_position = Vector3(entry.x, -0.25, entry.z)
+	_avatar.position = _entry_position
+	_avatar.rotation.y = PI * 0.5
+	_avatar_pose.seated_weight = 0.0
+	driving_camera.mode = StreetCarCamera.View.CHASE
+	driving_camera.follow(car, 0.0)
+	driving_camera.make_current()
+	_hud.show()
+	_notice_time = 0.0
+	set_physics_process(true)
+	_transition = create_tween().set_trans(Tween.TRANS_SINE)
+	_transition.tween_interval(0.22)
+	_transition.tween_method(_sit, 0.0, 1.0, 0.46)
+	_transition.tween_callback(_finish_entry)
+	return true
+
+
+func _sit(weight: float) -> void:
+	_avatar_pose.seated_weight = weight
+	_avatar.position = _entry_position * (1.0 - weight)
+	_avatar.rotation.y = (1.0 - weight) * PI * 0.5
+
+
+func _finish_entry() -> void:
+	car.toggle_door("FL", false)
+	car.start_engine()
+	car.set_transition(false)
+	_transitioning = false
+
+
+func leave() -> void:
+	if _transitioning:
+		return
+	if not car.is_stopped():
+		_show_notice("Stop the car before getting out")
+		return
+	var exit_point := _find_exit()
+	if not exit_point.is_finite():
+		_show_notice("No room to get out here")
+		return
+	_transitioning = true
+	car.set_transition(true)
+	var driver_side := car.to_local(exit_point).x >= 0.0
+	var door := "FL" if driver_side else "FR"
+	car.toggle_door(door, true)
+	_transition = create_tween().set_trans(Tween.TRANS_SINE)
+	_transition.tween_interval(0.20)
+	if driver_side:
+		_entry_position = Vector3(0.90, -0.25, 0.05)
+		_transition.tween_method(_sit, 1.0, 0.0, 0.37)
+	else:
+		_transition.tween_interval(0.35)
+	_transition.tween_callback(_finish_exit.bind(door, exit_point))
+
+
+func _finish_exit(door: String, exit_point: Vector3) -> void:
+	var verified := _find_exit()
+	if not verified.is_finite():
+		_sit(1.0)
+		car.toggle_door(door, false)
+		car.set_transition(false)
+		_transitioning = false
+		_show_notice("No room to get out here")
+		return
+	var exit := exit_point if exit_point.distance_to(verified) < 0.15 else verified
+	_release(exit)
+	car.toggle_door(door, false)
+
+
+func force_exit() -> void:
+	if occupant == null:
+		return
+	var exit := _find_exit()
+	if not exit.is_finite():
+		exit = car.global_position + Vector3.UP * 2.1
+	_release(exit)
+	for door: String in StreetCarVisuals.DOORS:
+		car.toggle_door(door, false)
+
+
+func _release(exit: Vector3) -> void:
+	if _transition != null and _transition.is_running():
+		_transition.kill()
+	var player := occupant
+	occupant = null
+	_avatar.hide()
+	_avatar.queue_free()
+	_avatar = null
+	car.driver = null
+	car.stop_engine()
+	car.set_transition(false)
+	_transitioning = false
+	set_physics_process(false)
+	_hud.hide()
+	player.end_vehicle_drive(exit, atan2(-car.global_basis.z.x, -car.global_basis.z.z))
+
+
+func handle_input(event: InputEvent) -> void:
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		return
+	if _transitioning:
+		return
+	if event is InputEventMouseMotion:
+		driving_camera.orbit(event.relative)
+		return
+	if event.is_action_pressed("interact") and not event.is_echo():
+		leave()
+		return
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	match event.physical_keycode:
+		KEY_C:
+			driving_camera.switch_view()
+		KEY_H:
+			car.audio.honk()
+		KEY_L:
+			car.visuals.headlights_on = not car.visuals.headlights_on
+		KEY_Q:
+			car.visuals.indicator = 0 if car.visuals.indicator == 1 else 1
+		KEY_R:
+			car.visuals.indicator = 0 if car.visuals.indicator == -1 else -1
+		KEY_X:
+			car.visuals.hazards = not car.visuals.hazards
+		KEY_F:
+			if car.is_stopped():
+				car.toggle_door("FL", not car.visuals.is_door_open("FL"))
+		KEY_P:
+			if car.is_stopped():
+				car.paint_index = (car.paint_index + 1) % StreetCarVisuals.COLORS.size()
+				car.visuals.set_paint(car.paint_index)
+				_show_notice(StreetCarVisuals.COLOR_NAMES[car.paint_index])
+
+
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(occupant):
+		return
+	occupant.global_position = car.visuals.seat.global_position
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if captured and not _transitioning:
+		var drive := Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
+		var steer := Input.get_action_strength("move_left") - Input.get_action_strength("move_right")
+		car.set_drive(drive, steer, Input.is_action_pressed("jump"))
+	else:
+		car.set_drive(0.0, 0.0, true)
+	driving_camera.follow(car, delta)
+	_notice_time = maxf(0.0, _notice_time - delta)
+	var status := "%d km/h   •   WASD Drive   •   Space Brake   •   C View   •   E Exit" % roundi(absf(car.forward_speed()) * 3.6)
+	var secondary := "H Horn   ·   L Lights   ·   Q/R Signals   ·   X Hazards   ·   F Door   ·   P Paint"
+	if _notice_time > 0.0:
+		secondary = _notice
+	_readout.text = status + "\n" + secondary
+	_hud.visible = captured
+
+
+func _find_exit() -> Vector3:
+	var space := car.get_world_3d().direct_space_state
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.32
+	capsule.height = 1.8
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = capsule
+	query.collision_mask = car.collision_mask
+	query.exclude = [occupant.get_rid()]
+	for door: String in ["FL", "FR"]:
+		if not car.door_has_clearance(door):
+			continue
+		var point := (car.visuals.model.get_node("Exit_" + door) as Node3D).global_position
+		point += car.global_basis.x * (0.35 if door == "FL" else -0.35)
+		var cast := PhysicsRayQueryParameters3D.create(point + Vector3.UP * 1.0, point - Vector3.UP * 0.65, 1, [car.get_rid(), occupant.get_rid()])
+		var ground := space.intersect_ray(cast)
+		if ground.is_empty() or ground.normal.dot(Vector3.UP) < 0.65:
+			continue
+		var feet: Vector3 = ground.position + Vector3.UP * 0.04
+		query.transform = Transform3D(Basis.IDENTITY, feet + Vector3.UP * 0.91)
+		if space.intersect_shape(query, 1).is_empty():
+			return feet
+	return Vector3.INF
+
+
+func _show_notice(message: String) -> void:
+	_notice = message
+	_notice_time = 2.4

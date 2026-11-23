@@ -219,6 +219,10 @@ document assumes is present.
   and movable shop and office furniture. Two security guards stand on the
   sidewalk beside the main entrance. The supplied First Heist track loops
   through the Music bus while visiting Auirel.
+- Auirel has an office worker driving a sedan around the district, plus a
+  parked sedan the player can drive. Both avatars have seated steering poses.
+  Ten paint colors, four hinged doors, three driving views, lights, and
+  spatial car audio are available. See [Auirel driving](AUIREL_DRIVING.md).
 - Smoke checks exist for the greybox, diamond, safe, displays and asset lab.
 - A four-peer Steam friends-lobby/listen-server shell is present. Player input,
   interactions and throws route through the host; Steam two-machine behavior

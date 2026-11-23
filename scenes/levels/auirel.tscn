@@ -22,6 +22,8 @@
 [ext_resource type="PackedScene" path="res://scenes/characters/arms_dealer.tscn" id="15_arms_dealer"]
 [ext_resource type="Script" path="res://scripts/gameplay/arms_dealer_sales.gd" id="16_dealer_sales"]
 
+[ext_resource type="PackedScene" path="res://scenes/levels/auirel_vehicles.tscn" id="17_vehicles"]
+
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial"]
 sky_top_color = Color(0.36, 0.51, 0.7, 1)
 sky_horizon_color = Color(0.75, 0.82, 0.88, 1)
@@ -199,6 +201,8 @@ starting_pocket_cash = 1000
 script = ExtResource("10_shop")
 
 [node name="Population" parent="." instance=ExtResource("9_population")]
+
+[node name="Vehicles" parent="." instance=ExtResource("17_vehicles")]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment")

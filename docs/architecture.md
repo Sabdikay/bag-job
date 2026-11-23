@@ -81,6 +81,15 @@ floor-level hold point. The greybox remains the default scene, starts offline wi
 and exposes session selection through the Lobby button in the HUD and settings. The current
 Steam lobby stays in Test Room.
 
+Auirel instances `scenes/levels/auirel_vehicles.tscn`, which places the parked
+sedan and a traffic sedan on a closed lane across the public district. Both
+use the same `VehicleBody3D` scene with four suspended wheels. Traffic uses
+chassis sweeps to yield to pedestrians and other solid obstacles. The offline
+seat session takes over the camera and the input while preserving the player's
+inventory. It checks ground and body clearance before handing control back.
+Paint and lamp materials are local to each car, and spatial audio uses the
+existing SFX bus. See [Auirel driving](AUIREL_DRIVING.md) for controls and tests.
+
 Auirel's district is 149.4 × 90 m, with a 32.4 × 21.6 m shop. The front
 entrance opens into the showroom. Aim at a door and press E to open or close
 the staff corridor, office, manager's office, security room, restrooms, or
