@@ -4,10 +4,15 @@ extends RigidBody3D
 
 const FUSE := 1.8
 const FRAG_RADIUS := 8.0
-const FLASH_RADIUS := 9.0
-const FLASH_GLASS_RADIUS := 4.2
+const FLASH_RADIUS := 14.0
+const FRAG_GLASS_RADIUS := 2.6
+const FLASH_GLASS_RADIUS := 1.35
+const FLASH_TARGETS := &"grenade_flash_targets"
+const THROW_SPEED := 15.5
+const CROUCHED_THROW_SPEED := 13.3
+const THROW_LIFT := 0.21
 const COVER_MASK := 1 | CarryableLoot.PHYSICS_LAYER
-const CLEARANCE_RADIUS := 0.078
+const CLEARANCE_RADIUS := 0.078 * GrenadeModel.GAMEPLAY_SCALE
 const THROWER_CLEARANCE_TIME := 0.18
 
 var kind: int
@@ -60,7 +65,7 @@ func _ready() -> void:
 	material.rough = true
 	physics_material_override = material
 	var collision := CollisionShape3D.new()
-	var dimensions := GrenadeModel.BODY_SIZE[kind]
+	var dimensions := GrenadeModel.BODY_SIZE[kind] * GrenadeModel.GAMEPLAY_SCALE
 	if frag:
 		var rounded_shell := CapsuleShape3D.new()
 		rounded_shell.radius = dimensions.x * 0.5
@@ -71,9 +76,10 @@ func _ready() -> void:
 		canister.radius = dimensions.x * 0.5
 		canister.height = dimensions.y
 		collision.shape = canister
-	collision.position.y = GrenadeModel.BODY_BOTTOM[kind] + dimensions.y * 0.5
+	collision.position.y = GrenadeModel.BODY_BOTTOM[kind] * GrenadeModel.GAMEPLAY_SCALE + dimensions.y * 0.5
 	add_child(collision)
 	_model = GrenadeModel.create(kind)
+	_model.scale = Vector3.ONE * GrenadeModel.GAMEPLAY_SCALE
 	add_child(_model)
 	_model.sample(&"Release", 0.0)
 
@@ -115,13 +121,14 @@ func _release_lever() -> void:
 	lever.mass = 0.025
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = _model.lever.mesh
+	mesh.scale = Vector3.ONE * GrenadeModel.GAMEPLAY_SCALE
 	lever.add_child(mesh)
 	var bounds := mesh.mesh.get_aabb()
 	var box := BoxShape3D.new()
-	box.size = bounds.size
+	box.size = bounds.size * GrenadeModel.GAMEPLAY_SCALE
 	var collider := CollisionShape3D.new()
 	collider.shape = box
-	collider.position = bounds.get_center()
+	collider.position = bounds.get_center() * GrenadeModel.GAMEPLAY_SCALE
 	lever.add_child(collider)
 	get_parent().add_child(lever)
 	lever.global_transform = _model.lever_transform().orthonormalized()
@@ -136,11 +143,13 @@ func detonate() -> void:
 		return
 	_spent = true
 	var center := global_position
-	if kind != GrenadeModel.Kind.SMOKE:
-		_affect_actors(center)
-		_break_glass(center)
 	if kind == GrenadeModel.Kind.FRAG:
+		_damage_actors(center)
+		_break_glass(center, FRAG_GLASS_RADIUS)
 		_push_loose_props(center)
+	elif kind == GrenadeModel.Kind.FLASH:
+		_flash_actors(center)
+		_break_glass(center, FLASH_GLASS_RADIUS)
 	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer or not _level.has_method("finish_grenade"):
 		finish(_level, _serial, kind, center)
 	else:
@@ -173,34 +182,28 @@ static func frag_damage(distance: float) -> float:
 	return 100.0 * (1.0 - smoothstep(0.35, FRAG_RADIUS, distance))
 
 
-func _affect_actors(center: Vector3) -> void:
+func _damage_actors(center: Vector3) -> void:
 	for controller: HumanoidHitboxController in get_tree().get_nodes_in_group("humanoid_hit_surfaces"):
 		if controller.get_world_3d() != get_world_3d():
 			continue
 		var actor := controller.get_parent() as Node3D
 		if not actor.has_method("apply_weapon_damage"):
 			continue
-		if kind == GrenadeModel.Kind.FRAG:
-			var feet := actor.global_position
-			var nearest := Geometry3D.get_closest_point_to_segment(center, feet, feet + Vector3.UP * 1.3)
-			var damage := frag_damage(nearest.distance_to(center))
-			if damage > 0.0 and _cover_ray(center, nearest + Vector3.UP * 0.10).is_empty():
-				actor.apply_weapon_damage(damage, "blast")
-		elif actor.has_method("apply_grenade_flash"):
-			var eye := actor.global_position + Vector3.UP * 1.55
-			var camera := actor.get_node_or_null("Camera3D") as Camera3D
-			if camera != null:
-				eye = camera.global_position
-			else:
-				var head := controller.get_hitbox_by_part("head")
-				if head != null:
-					eye = head.global_position + Vector3.UP * 0.12
-			if eye.distance_squared_to(center) <= FLASH_RADIUS * FLASH_RADIUS:
-				actor.apply_grenade_flash(1.0)
+		var feet := actor.global_position
+		var nearest := Geometry3D.get_closest_point_to_segment(center, feet, feet + Vector3.UP * 1.3)
+		var damage := frag_damage(nearest.distance_to(center))
+		if damage > 0.0 and _cover_ray(center, nearest + Vector3.UP * 0.10).is_empty():
+			actor.apply_weapon_damage(damage, "blast")
 
 
-func _break_glass(center: Vector3) -> void:
-	var radius := FRAG_RADIUS if kind == GrenadeModel.Kind.FRAG else FLASH_GLASS_RADIUS
+func _flash_actors(center: Vector3) -> void:
+	for actor: Node3D in get_tree().get_nodes_in_group(FLASH_TARGETS):
+		var chest := actor.global_position + Vector3.UP * 0.9
+		if actor.get_world_3d() == get_world_3d() and chest.distance_squared_to(center) <= FLASH_RADIUS * FLASH_RADIUS:
+			actor.apply_grenade_flash(1.0)
+
+
+func _break_glass(center: Vector3, radius: float) -> void:
 	for pane: Node3D in get_tree().get_nodes_in_group("blast_glass"):
 		if pane.get_world_3d() != get_world_3d():
 			continue

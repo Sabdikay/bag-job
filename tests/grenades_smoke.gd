@@ -61,12 +61,14 @@ func _practice() -> void:
 		"Left click starts the imported pin pull with the off hand on the ring")
 	var view := player._pistol_hands._grenade as GrenadeModel
 	_check(view.visible and view.animator.current_animation == &"PullPin"
+		and is_equal_approx(view.scale.x, GrenadeModel.GAMEPLAY_SCALE)
+		and is_equal_approx(player._held_grenade.scale.x, view.scale.x)
 		and (view.find_child("GrenadeBody", true, false) as MeshInstance3D).layers == PlayerViewLayers.FIRST_PERSON
 		and (player._held_grenade.find_child("GrenadeBody", true, false) as MeshInstance3D).layers == PlayerViewLayers.EXTERNAL_BODY,
-		"First-person and external grips sample the same clip without drawing a second grenade")
+		"First-person and external grips match the larger model and pin animation")
 	var view_rig := player._pistol_hands._skeleton as Skeleton3D
 	await view_rig.skeleton_updated
-	_check(_wrist_bend(view_rig, "Right") < 45.0 and _wrist_bend(view_rig, "Left") < 45.0,
+	_check(_wrist_bend(view_rig, "Right") < 30.0 and _wrist_bend(view_rig, "Left") < 45.0,
 		"Both first-person wrists follow their forearms while the off hand grips the ring")
 	_check(not player._grenade_hand.has_node("pin_pull"), "The pin stays quiet while the hand reaches for it")
 	player._advance_grenade_throw(GrenadeModel.PIN_CLEARS_TIME - 0.24 + 0.01)
@@ -98,7 +100,13 @@ func _practice() -> void:
 		_check(projectile._model.kind == GrenadeModel.Kind.FLASH and projectile._model.animator.current_animation == &"Release"
 			and not projectile._model.pin.visible, "The imported flashbang leaves the palm and plays its release clip")
 		var origin := projectile.global_position
-		_check(origin.distance_to(player.camera.global_position) < 0.52 and projectile.linear_velocity.x > 2.0, "Grenade releases near the hand and inherits sideways player motion")
+		var hand_release: Vector3 = player.camera.to_global(player._grenade_release_pose().origin)
+		_check(origin.distance_to(hand_release) < 0.015 and projectile.linear_velocity.x > 2.0,
+			"Grenade launches at the visible release point and inherits sideways player motion")
+		_check(projectile.linear_velocity.dot(-player.camera.global_basis.z) > 14.5 and projectile.linear_velocity.y > 2.7,
+			"The longer throw has forward speed and enough lift to arc")
+		_check(is_equal_approx(projectile._model.scale.x, GrenadeModel.GAMEPLAY_SCALE),
+			"The airborne grenade keeps its in-hand scale")
 		_check(player in projectile.get_collision_exceptions(), "The released grenade initially clears the thrower")
 		await _frames(8)
 		_check(not projectile._model.lever.visible and room.has_node("Props/GrenadeLever_1"), "The released lever separates into a loose physics body")
@@ -106,7 +114,8 @@ func _practice() -> void:
 		_check(lever_sound != null and lever_sound.stream == GrenadeModel.LEVER_RELEASE_SOUND,
 			"The detached lever plays its own positional snap")
 		await _frames(4)
-		_check(projectile.global_position.distance_to(origin) > 0.5, "The released grenade follows a physical arc")
+		_check((projectile.global_position - origin).dot(-player.camera.global_basis.z) > 2.7,
+			"The released grenade travels farther along its physical arc")
 		_check(player not in projectile.get_collision_exceptions(), "Thrower collision returns after release clearance")
 	player._advance_grenade_throw(player.GRENADE_FOLLOW_THROUGH + 0.01)
 	_check(player.grenade_throw_phase == player.GrenadeThrow.IDLE, "The follow-through returns to ready")
@@ -203,18 +212,26 @@ func _effects() -> void:
 	await _frames(105)
 	_check(overlay.color.a < 0.01, "The direct flash clears after recovery")
 	player._grenade_screen.clear()
-	player.position = Vector3(2.5, 0, 0.6)
+	player.position = Vector3(5.0, 0, 0.6)
 	player.camera.look_at(player.camera.global_position + Vector3.RIGHT)
 	await _frames(2)
-	var flash_origin := Vector3(0, 1.3, 0)
+	var flash_origin := Vector3(0, 0.12, 0)
 	var cover_ray := PhysicsRayQueryParameters3D.create(flash_origin, player.camera.global_position, 1)
 	_check(not world.get_world_3d().direct_space_state.intersect_ray(cover_ray).is_empty(), "A wall stands between the viewer and the flash")
 	_burst(world, GrenadeModel.Kind.FLASH, flash_origin)
-	_check(overlay.color == Color.WHITE, "The screen whites out through the wall while the player looks away")
+	_check(overlay.color == Color.WHITE, "The screen whites out five meters from a floor-level flash through the wall while looking away")
 	_check(officer.is_flash_blind() and protected_actor.is_flash_blind(), "NPCs in range are blinded on both sides of the wall")
 	await _frames(235)
 	_check(not officer.is_flash_blind() and player._grenade_screen._flash.color.a < 0.01, "Player and NPC vision recover")
-	player.position = Vector3(9.2, 0, 0)
+	var hitboxes := player.get_node("DamageHitboxes")
+	hitboxes.remove_from_group("humanoid_hit_surfaces")
+	player.position = Vector3(11, 0, 0)
+	await _frames(2)
+	_burst(world, GrenadeModel.Kind.FLASH, flash_origin)
+	_check(overlay.color == Color.WHITE, "Flash reaches eleven meters even when the player hitboxes are not registered")
+	hitboxes.add_to_group("humanoid_hit_surfaces")
+	player._grenade_screen.clear()
+	player.position = Vector3(14.2, 0, 0)
 	await _frames(2)
 	_burst(world, GrenadeModel.Kind.FLASH, flash_origin)
 	_check(overlay.color.a == 0.0, "A player beyond the flash radius keeps clear vision")
@@ -240,7 +257,9 @@ func _effects() -> void:
 	_burst(world, GrenadeModel.Kind.FLASH, blast_point)
 	_check(not pane.broken, "Flash leaves glass intact at 5 m")
 	_burst(world, GrenadeModel.Kind.FRAG, blast_point)
-	_check(pane.broken, "The larger frag blast shatters exposed glass at 5 m")
+	_check(not pane.broken, "Frag leaves the pane intact five meters from the blast")
+	_burst(world, GrenadeModel.Kind.FRAG, pane.global_position + Vector3.BACK * 2.0)
+	_check(pane.broken, "Frag still shatters nearby glass")
 	var doors := (load("res://scenes/objects/auirel_front_doors.tscn") as PackedScene).instantiate() as Node3D
 	doors.position = Vector3(12, 0, 0)
 	world.add_child(doors)
@@ -355,11 +374,12 @@ func _shop_and_glass() -> void:
 		if not is_instance_valid(thrown):
 			break
 		await physics_frame
-	_check(not is_instance_valid(thrown) and left.glass_broken and right.glass_broken,
-		"The thrown frag detonates and shatters both door leaves")
-	_check(near_panes.all(func(pane: Node) -> bool: return pane.broken),
-		"The same blast shatters the storefront windows and sidelights across the facade")
-	_check(level.get_node("StorefrontWindows/WestOuter").broken, "The larger blast reaches the western outer storefront pane")
+	_check(not is_instance_valid(thrown), "The thrown frag detonates on the normal fuse")
+	_burst(level, GrenadeModel.Kind.FRAG, doorway + Vector3(0.0, 0.8, 0.55))
+	_check(left.glass_broken and right.glass_broken, "A frag at the entrance shatters both nearby door leaves")
+	_check(not near_panes[0].broken and not near_panes[3].broken and not level.get_node("StorefrontWindows/WestOuter").broken,
+		"A doorway blast leaves the windows farther down the storefront intact")
+	await _frames(2)
 	if left.glass_broken:
 		_check(left.get_glass_collision().disabled and right.get_glass_collision().disabled
 			and not left.get_node("LatchStileCollision").disabled and not right.get_node("LatchStileCollision").disabled,

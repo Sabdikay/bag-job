@@ -27,6 +27,7 @@ var _eye_motion: NPCEyeMotion
 
 
 func _ready() -> void:
+	add_to_group(GameGrenade.FLASH_TARGETS)
 	_ragdoll = HumanoidRagdoll.new()
 	_ragdoll.name = "Ragdoll"
 	add_child(_ragdoll)

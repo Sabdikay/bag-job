@@ -129,7 +129,7 @@ func _cloud(tint: Color, lasting: bool) -> void:
 static func add_canister_vapor(canister: Node3D, smoke: bool) -> void:
 	var vapor := CPUParticles3D.new()
 	vapor.name = "CanisterVapor"
-	vapor.position.y = 0.069
+	vapor.position.y = 0.069 * GrenadeModel.GAMEPLAY_SCALE
 	vapor.amount = 20 if smoke else 12
 	vapor.lifetime = 0.85
 	vapor.direction = Vector3.UP

@@ -12,6 +12,7 @@ const MODELS: Array[PackedScene] = [
 # Bounds are the authored body and cap, with the traveling pin and lever excluded.
 const BODY_SIZE: Array[Vector2] = [Vector2(0.064, 0.086), Vector2(0.063, 0.138), Vector2(0.046, 0.136)]
 const BODY_BOTTOM: Array[float] = [-0.0315, -0.0604, -0.06]
+const GAMEPLAY_SCALE := 1.27
 const PIN_PULL_TIME := 0.6
 const PIN_CLEARS_TIME := 0.4
 const LEVER_RELEASE_TIME := 0.1
@@ -104,9 +105,11 @@ func wrist_pose(left: bool) -> Transform3D:
 		# Approach the ring across the body with the back of the hand up.
 		wrist_basis = Basis(Vector3.UP, deg_to_rad(67.0)) * wrist_basis * Basis(Vector3.UP, deg_to_rad(-110.0))
 		var animated_ring := model_from_rig * _rig.get_bone_global_pose(_ring_bone) * ring.transform
-		var ring_center := animated_ring * ring.get_aabb().get_center()
+		var ring_center := (animated_ring * ring.get_aabb().get_center()) * GAMEPLAY_SCALE
 		return Transform3D(wrist_basis, ring_center - wrist_basis * PINCH_CONTACT)
-	var wrist := palm.origin - fingers * 0.049 + inward * (0.012 if kind == Kind.FLASH else 0.006)
+	var palm_depth := BODY_SIZE[kind].x * GAMEPLAY_SCALE * 0.5 + 0.009
+	var contact := palm.origin.slide(inward) * GAMEPLAY_SCALE - inward * palm_depth
+	var wrist := contact - fingers * 0.057
 	return Transform3D(wrist_basis, wrist)
 
 

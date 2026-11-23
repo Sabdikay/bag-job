@@ -29,9 +29,9 @@ document assumes is present.
   firearm from the case and hands it to the player. Test Room offers repeatable
   free grenade stock. The pin and lever each have a metal sound. Frags deal damage
   out to 8 m based on distance and cover, smoke obscures player and NPC sight,
-  and flashes fully blind players and NPCs within 9 m through cover. Frags and flashes shatter
-  all breakable glass in range, including both Auirel door leaves and nearby
-  windows. Frags also jolt loose props and produce a fireball, smoke and
+  and flashes fully blind players and NPCs within 14 m through cover. Frags and
+  flashes shatter glass close to the detonation within their separate glass
+  damage ranges. Frags also jolt loose props and produce a fireball, smoke and
   surface dust. See [Grenades](GRENADES.md).
 
 - Arms Dealer is in Test Room's southwest aisle at `(-7, 0, 8)` with all

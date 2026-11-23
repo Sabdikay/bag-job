@@ -52,7 +52,8 @@ func _run() -> void:
 				stage = 3
 			elif host and stage == 1 and guest.grenade_count() == 0 and not get_nodes_in_group("grenade_smoke").is_empty():
 				var center: Vector3 = guest.camera.global_position - guest.camera.global_basis.z * 1.5
-				world.launch_grenade(GrenadeModel.Kind.FLASH, Transform3D(Basis.IDENTITY, center), Vector3.ZERO)
+				var distant_flash: Vector3 = guest.global_position + Vector3.RIGHT * 10.0
+				world.launch_grenade(GrenadeModel.Kind.FLASH, Transform3D(Basis.IDENTITY, distant_flash), Vector3.ZERO)
 				(world.get_node("Props/Grenade_2") as GameGrenade).detonate()
 				world.launch_grenade(GrenadeModel.Kind.FRAG, Transform3D(Basis.IDENTITY, center), Vector3.ZERO)
 				(world.get_node("Props/Grenade_3") as GameGrenade).detonate()

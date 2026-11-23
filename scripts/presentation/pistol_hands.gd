@@ -171,11 +171,12 @@ func follow_grenade(place: Transform3D, source: GrenadeModel, pin_weight: float,
 		for part: GeometryInstance3D in _grenade.find_children("*", "GeometryInstance3D", true, false):
 			part.layers = PlayerViewLayers.FIRST_PERSON
 			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_grenade.global_transform = camera.global_transform * place
+	var model_pose := camera.global_transform * place
+	_grenade.global_transform = model_pose.scaled_local(Vector3.ONE * GrenadeModel.GAMEPLAY_SCALE)
 	_grenade.visible = held
 	if held:
 		_grenade.sample(source.animator.current_animation, source.animator.current_animation_position)
-	_right_ik.target = _grenade.global_transform * source.wrist_pose(false)
+	_right_ik.target = model_pose * source.wrist_pose(false)
 	var pin := place * source.wrist_pose(true)
 	var lowered := Transform3D(Basis.from_euler(Vector3(-1.90, -0.22, 0.25)), Vector3(-0.29, -0.52, -0.31))
 	_left_ik.target = camera.global_transform * lowered.interpolate_with(pin, pin_weight)
