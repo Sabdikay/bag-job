@@ -27,14 +27,16 @@ func _run() -> void:
 	await physics_frame
 	player.camera.look_at(stand.global_position + Vector3.UP * 0.4)
 	player._request_interaction()
-	_check(stand.taken and player._pistol == weapon and player.selected_weapon_slot == player.REVOLVER_SLOT,
-		"E equips the revolver in slot 4")
+	_check(stand.taken and player._pistol == weapon and player.selected_weapon_slot == player.QuickSlot.SIDEARM,
+		"E equips the revolver in the shared sidearm slot")
 	if player._pistol != weapon:
 		quit(1)
 		return
 	_check(rig.global_basis.get_scale().is_equal_approx(Vector3.ONE * 1.25), "Held revolver is 25% larger")
 	_check_audio(weapon)
-	_check(InputMap.event_is_action(_key(KEY_4), &"quick_revolver"), "Physical key 4 maps to the revolver")
+	_check(InputMap.event_is_action(_key(KEY_2), &"quick_pistol")
+		and InputMap.event_is_action(_key(KEY_3), &"quick_unarmed")
+		and InputMap.event_is_action(_key(KEY_4), &"quick_grenade"), "Keys 2, 3, and 4 map to sidearms, hands, and grenades")
 	_check(player.revolver_ammo == 6 and rig.live_mask == CartoonRevolver.FULL_CYLINDER,
 		"Pickup starts with six visible cartridges and updates the HUD")
 	for clip: StringName in CartoonRevolver.CLIPS:

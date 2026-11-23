@@ -232,15 +232,15 @@ var _pistol: PistolWeapon
 var _owned_weapons: Dictionary[PistolWeapon.Kind, PistolWeapon] = {}
 var weapon_inventory_mask: int = 0
 enum WeaponSwitch { READY, LOWERING, RAISING }
+enum QuickSlot { HANDS, RIFLE, SIDEARM, GRENADES, SMOKE_ACTION }
 const WEAPON_LOWER_TIME := 0.20
 const WEAPON_DRAW_TIME := 0.28
 const SPRINT_CARRY_IN_TIME := 0.18
 const SPRINT_CARRY_OUT_TIME := 0.12
 const SCROLL_NEXT := -1
 const SCROLL_PREVIOUS := -2
-const REVOLVER_SLOT := 5 # Slot 4 is reserved for the Q smoking action.
-const SCROLL_SLOTS: Array[int] = [0, 1, 2, 3, REVOLVER_SLOT]
-var selected_weapon_slot: int = 0
+var selected_weapon_slot: int = QuickSlot.HANDS
+var preferred_sidearm_kind: PistolWeapon.Kind = PistolWeapon.Kind.PISTOL
 var revolver_ammo: int = 0
 var revolver_pose := Vector4i.ZERO
 var weapon_switch_phase: WeaponSwitch = WeaponSwitch.READY:
@@ -1297,17 +1297,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif avatar_kind == PlayerSettings.Avatar.HEIST_ROBBER and event.is_action_pressed(&"toggle_balaclava") and not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_request_robber_mask()
 	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_rifle"):
-		_request_quick_slot(1)
+		_request_quick_slot(QuickSlot.RIFLE)
 	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_pistol"):
-		_request_quick_slot(2)
-	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_revolver"):
-		_request_quick_slot(REVOLVER_SLOT)
+		_request_quick_slot(QuickSlot.SIDEARM)
 	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_unarmed"):
-		_request_quick_slot(0)
+		_request_quick_slot(QuickSlot.HANDS)
 	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_grenade"):
-		_request_quick_slot(3)
+		_request_quick_slot(QuickSlot.GRENADES)
 	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_smoke"):
-		_request_quick_slot(4)
+		_request_quick_slot(QuickSlot.SMOKE_ACTION)
 	elif event is InputEventMouseButton and event.pressed:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			_request_quick_slot(SCROLL_NEXT if event.button_index == MOUSE_BUTTON_WHEEL_UP else SCROLL_PREVIOUS)
@@ -1970,13 +1968,11 @@ func _draw_weapon(weapon: PistolWeapon, saved: PistolWeapon.TravelState = null, 
 		weapon.restore_travel_state(saved)
 	_pistol = weapon
 	equipped_weapon_kind = weapon.kind
-	match weapon.kind:
-		PistolWeapon.Kind.AR15:
-			selected_weapon_slot = 1
-		PistolWeapon.Kind.REVOLVER:
-			selected_weapon_slot = REVOLVER_SLOT
-		_:
-			selected_weapon_slot = 2
+	if weapon.kind == PistolWeapon.Kind.AR15:
+		selected_weapon_slot = QuickSlot.RIFLE
+	else:
+		preferred_sidearm_kind = weapon.kind
+		selected_weapon_slot = QuickSlot.SIDEARM
 	_update_pistol_presentation(0.0)
 
 
@@ -1988,39 +1984,27 @@ func _request_quick_slot(slot: int) -> void:
 		server_select_quick_slot(slot)
 
 
-func server_select_quick_slot(slot: int) -> void:
+func server_select_quick_slot(request: int) -> void:
 	if not multiplayer.is_server() or _is_dead or _restart_input_blocked:
 		return
-	if slot == 4:
+	if request == QuickSlot.SMOKE_ACTION:
 		_use_inventory_smoke()
 		return
-	if slot == SCROLL_NEXT or slot == SCROLL_PREVIOUS:
-		var step := 1 if slot == SCROLL_NEXT else -1
-		var current := SCROLL_SLOTS.find(selected_weapon_slot)
-		for distance: int in range(1, SCROLL_SLOTS.size() + 1):
-			var candidate := SCROLL_SLOTS[posmod(current + step * distance, SCROLL_SLOTS.size())]
-			if candidate == 0 or is_instance_valid(_weapon_in_slot(candidate)) or (candidate == 3 and grenade_count() > 0):
-				slot = candidate
-				break
 	if grenade_throw_phase in [GrenadeThrow.WINDUP, GrenadeThrow.FOLLOW_THROUGH]:
+		return
+	var current := _equipment_selection()
+	var selection := _requested_equipment(request, current)
+	if selection == current or selection.x < 0:
 		return
 	if grenade_throw_phase != GrenadeThrow.IDLE:
 		grenade_throw_phase = GrenadeThrow.IDLE
-	if slot == 3:
-		if grenade_count() == 0:
-			show_interaction_message("Grenade slot empty")
+	if selection.x == QuickSlot.SIDEARM:
+		preferred_sidearm_kind = selection.y as PistolWeapon.Kind
+	elif selection.x == QuickSlot.GRENADES:
+		grenade_kind = selection.y
+		if current.x == QuickSlot.GRENADES:
 			return
-		if selected_weapon_slot == 3 or grenade_stock[grenade_kind] == 0:
-			_select_next_grenade()
-		if selected_weapon_slot == 3:
-			return
-	if slot not in SCROLL_SLOTS or slot == selected_weapon_slot:
-		return
-	if slot in [1, 2, REVOLVER_SLOT] and not is_instance_valid(_weapon_in_slot(slot)):
-		if _is_local_player:
-			show_interaction_message("Weapon slot empty")
-		return
-	selected_weapon_slot = slot
+	selected_weapon_slot = selection.x
 	if weapon_switch_phase == WeaponSwitch.LOWERING:
 		return # The newest selection is used when the current weapon leaves view.
 	if is_instance_valid(_pistol):
@@ -2032,13 +2016,60 @@ func server_select_quick_slot(slot: int) -> void:
 		_draw_selected_weapon(true)
 
 
+func _equipment_selection() -> Vector2i:
+	match selected_weapon_slot:
+		QuickSlot.SIDEARM:
+			return Vector2i(QuickSlot.SIDEARM, preferred_sidearm_kind)
+		QuickSlot.GRENADES:
+			return Vector2i(QuickSlot.GRENADES, grenade_kind)
+		_:
+			return Vector2i(selected_weapon_slot, -1)
+
+
+func _requested_equipment(request: int, current: Vector2i) -> Vector2i:
+	match request:
+		SCROLL_NEXT, SCROLL_PREVIOUS:
+			return _scroll_equipment(current, 1 if request == SCROLL_NEXT else -1)
+		QuickSlot.HANDS:
+			return Vector2i(QuickSlot.HANDS, -1)
+		QuickSlot.RIFLE:
+			if owns_weapon(PistolWeapon.Kind.AR15):
+				return Vector2i(QuickSlot.RIFLE, -1)
+		QuickSlot.SIDEARM:
+			var other := PistolWeapon.Kind.REVOLVER if preferred_sidearm_kind == PistolWeapon.Kind.PISTOL else PistolWeapon.Kind.PISTOL
+			if owns_weapon(other) and (current.x == QuickSlot.SIDEARM or not owns_weapon(preferred_sidearm_kind)):
+				return Vector2i(QuickSlot.SIDEARM, other)
+			if owns_weapon(preferred_sidearm_kind):
+				return Vector2i(QuickSlot.SIDEARM, preferred_sidearm_kind)
+		QuickSlot.GRENADES:
+			if grenade_count() > 0:
+				var kind := grenade_kind
+				if current.x == QuickSlot.GRENADES or grenade_stock[kind] == 0:
+					kind = _next_stocked_grenade()
+				return Vector2i(QuickSlot.GRENADES, kind)
+	return Vector2i(-1, -1)
+
+
+func _scroll_equipment(current: Vector2i, step: int) -> Vector2i:
+	var available: Array[Vector2i] = []
+	if owns_weapon(PistolWeapon.Kind.AR15):
+		available.append(Vector2i(QuickSlot.RIFLE, -1))
+	for kind: PistolWeapon.Kind in [PistolWeapon.Kind.PISTOL, PistolWeapon.Kind.REVOLVER]:
+		if owns_weapon(kind):
+			available.append(Vector2i(QuickSlot.SIDEARM, kind))
+	available.append(Vector2i(QuickSlot.HANDS, -1))
+	for kind: int in 3:
+		if grenade_stock[kind] > 0:
+			available.append(Vector2i(QuickSlot.GRENADES, kind))
+	var index := available.find(current)
+	return available[posmod(index + step, available.size())]
+
+
 func _weapon_in_slot(slot: int) -> PistolWeapon:
-	if slot == 1:
+	if slot == QuickSlot.RIFLE:
 		return _owned_weapons.get(PistolWeapon.Kind.AR15)
-	if slot == 2:
-		return _owned_weapons.get(PistolWeapon.Kind.PISTOL)
-	if slot == REVOLVER_SLOT:
-		return _owned_weapons.get(PistolWeapon.Kind.REVOLVER)
+	if slot == QuickSlot.SIDEARM:
+		return _owned_weapons.get(preferred_sidearm_kind)
 	return null
 
 
@@ -2086,7 +2117,8 @@ func capture_travel_inventory() -> Dictionary:
 	if not _is_dead:
 		for weapon: PistolWeapon in _owned_weapons.values():
 			weapons.append(weapon.capture_travel_state())
-	return {"weapons": weapons, "slot": selected_weapon_slot, "joints": joint_stock, "cigars": cigar_stock,
+	return {"weapons": weapons, "slot": selected_weapon_slot, "sidearm": preferred_sidearm_kind,
+		"joints": joint_stock, "cigars": cigar_stock,
 		"preferred": preferred_smoke_kind, "grenades": grenade_stock, "grenade_kind": grenade_kind,
 		"robber_mask": robber_mask_on and not _is_dead,
 		"auirel_wallet": pocket_cash if starting_pocket_cash > 0 else _auirel_wallet}
@@ -2104,6 +2136,14 @@ func restore_travel_inventory(inventory: Dictionary, level: Node) -> void:
 	grenade_stock = inventory.get("grenades", Vector3i.ZERO)
 	grenade_kind = inventory.get("grenade_kind", GrenadeModel.Kind.FRAG)
 	selected_weapon_slot = inventory.get("slot", selected_weapon_slot)
+	if selected_weapon_slot == 5:
+		selected_weapon_slot = QuickSlot.SIDEARM # Older travel snapshots used a separate revolver slot.
+		preferred_sidearm_kind = PistolWeapon.Kind.REVOLVER
+	else:
+		var sidearm: int = inventory.get("sidearm", PistolWeapon.Kind.PISTOL)
+		preferred_sidearm_kind = PistolWeapon.Kind.REVOLVER if sidearm == PistolWeapon.Kind.REVOLVER else PistolWeapon.Kind.PISTOL
+	if not owns_weapon(preferred_sidearm_kind) and owns_weapon(PistolWeapon.Kind.REVOLVER):
+		preferred_sidearm_kind = PistolWeapon.Kind.REVOLVER
 	_draw_selected_weapon(false)
 	joint_stock = inventory.get("joints", 0)
 	cigar_stock = inventory.get("cigars", 0)
@@ -2120,8 +2160,10 @@ func unequip_pistol(weapon: PistolWeapon) -> void:
 	if weapon.kind == PistolWeapon.Kind.REVOLVER:
 		weapon.ammo_changed.disconnect(_on_revolver_ammo_changed)
 		revolver_ammo = 0
-	if selected_weapon_slot in [1, 2, REVOLVER_SLOT] and _weapon_in_slot(selected_weapon_slot) == null:
-		selected_weapon_slot = 0
+	if weapon.kind == preferred_sidearm_kind:
+		preferred_sidearm_kind = PistolWeapon.Kind.PISTOL if owns_weapon(PistolWeapon.Kind.PISTOL) else PistolWeapon.Kind.REVOLVER
+	if selected_weapon_slot in [QuickSlot.RIFLE, QuickSlot.SIDEARM] and _weapon_in_slot(selected_weapon_slot) == null:
+		selected_weapon_slot = QuickSlot.HANDS
 	if _pistol == weapon:
 		_holster_weapon()
 		_draw_selected_weapon(false)
@@ -2252,16 +2294,16 @@ func add_grenade(kind: int, price: int) -> bool:
 	grenade_stock[kind] += 1
 	if grenade_count() == 1:
 		grenade_kind = kind
-	show_interaction_message("%s grenade added to 3" % GrenadeModel.LABELS[kind])
+	show_interaction_message("%s grenade added to 4" % GrenadeModel.LABELS[kind])
 	return true
 
 
-func _select_next_grenade() -> void:
+func _next_stocked_grenade() -> int:
 	for step: int in range(1, 4):
 		var next := (grenade_kind + step) % 3
 		if grenade_stock[next] > 0:
-			grenade_kind = next
-			return
+			return next
+	return grenade_kind
 
 
 func _is_grenade_ready() -> bool:
@@ -2356,7 +2398,7 @@ func _advance_grenade_throw(delta: float) -> void:
 	grenade_throw_phase = GrenadeThrow.FOLLOW_THROUGH
 	grenade_stock[kind] -= 1
 	if grenade_stock[kind] == 0:
-		_select_next_grenade()
+		grenade_kind = _next_stocked_grenade()
 	if grenade_count() == 0:
 		selected_weapon_slot = 0
 	var world := _network_world()
@@ -2620,6 +2662,7 @@ func restart_for_round(spawn: Transform3D) -> void:
 	weapon_inventory_mask = 0
 	revolver_ammo = 0
 	revolver_pose = Vector4i.ZERO
+	preferred_sidearm_kind = PistolWeapon.Kind.PISTOL
 	selected_weapon_slot = 0
 	weapon_switch_phase = WeaponSwitch.READY
 	_weapon_raise = 1.0

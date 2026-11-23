@@ -41,6 +41,8 @@ func _run() -> void:
 					return
 				guest.pocket_cash = 20
 				guest.buy_smoke(3, 20)
+				guest.add_grenade(GrenadeModel.Kind.FRAG, 0)
+				guest.add_grenade(GrenadeModel.Kind.FLASH, 0)
 				# The test grants cash directly, without a cash pickup gesture.
 				guest._cash_reach_time = 0.0
 				stage = 1
@@ -66,26 +68,38 @@ func _run() -> void:
 			elif not host and stage == 3 and guest._pistol == null and guest.selected_weapon_slot == 0 and guest.weapon_inventory_mask == 7:
 				guest._request_quick_slot(-1)
 				stage = 4
-			elif not host and stage == 4 and guest._can_fire_weapon() and guest._pistol is AR15Weapon:
-				guest._request_quick_slot(guest.REVOLVER_SLOT)
+			elif not host and stage == 4 and guest._is_grenade_ready() and guest.grenade_kind == GrenadeModel.Kind.FRAG:
+				guest._request_quick_slot(guest.SCROLL_NEXT)
 				stage = 5
+			elif not host and stage == 5 and guest._is_grenade_ready() and guest.grenade_kind == GrenadeModel.Kind.FLASH:
+				guest._request_quick_slot(guest.SCROLL_NEXT)
+				stage = 6
+			elif not host and stage == 6 and guest._can_fire_weapon() and guest._pistol is AR15Weapon:
+				guest._request_quick_slot(guest.QuickSlot.SIDEARM)
+				stage = 7
+			elif not host and stage == 7 and guest._can_fire_weapon() and guest._pistol.kind == PistolWeapon.Kind.PISTOL:
+				guest._request_quick_slot(guest.QuickSlot.SIDEARM)
+				stage = 8
 			elif host and stage == 3 and guest._can_fire_weapon() and guest._pistol is RevolverWeapon:
 				guest._pistol.pull_trigger()
 				stage = 4
-			elif not host and stage == 5 and guest._pistol is RevolverWeapon and guest.revolver_ammo == 5 \
+			elif not host and stage == 8 and guest._pistol is RevolverWeapon and guest.revolver_ammo == 5 \
 					and guest._pistol.revolver.ammo == 5 and guest._pistol.revolver.spent_mask != 0 and guest._body_revolver.visible:
-				stage = 6
+				if guest.selected_weapon_slot != guest.QuickSlot.SIDEARM or guest.preferred_sidearm_kind != PistolWeapon.Kind.REVOLVER:
+					_finish(false, "Guest did not keep the revolver in the shared sidearm slot")
+					return
+				stage = 9
 			elif host and stage == 4 and guest.revolver_ammo == 5 and not guest._pistol.revolver.is_busy():
 				guest._pistol.reload()
 				stage = 5
-			elif not host and stage == 6 and world.has_node("Props/RevolverSpentCase") and guest.revolver_ammo == 0:
+			elif not host and stage == 9 and world.has_node("Props/RevolverSpentCase") and guest.revolver_ammo == 0:
 				var props := world.get_node("Props")
 				if props.find_children("RevolverSpentCase*", "RigidBody3D", false, false).size() != 1 \
 						or not props.find_children("RevolverCartridge*", "RigidBody3D", false, false).is_empty():
 					_finish(false, "Guest ejection should show the single spent case")
 					return
 				guest._request_quick_slot(0)
-				stage = 7
+				stage = 10
 			elif host and stage == 5 and guest.selected_weapon_slot == 0 and guest.revolver_ammo == 0:
 				if not world.has_node("Props/RevolverSpentCase"):
 					_finish(false, "Host casing disappeared before round restart")
@@ -94,10 +108,10 @@ func _run() -> void:
 					_finish(false, "Host could not restart")
 					return
 				stage = 6
-			elif stage == (6 if host else 7) and world.round_generation == 1:
+			elif stage == (6 if host else 10) and world.round_generation == 1:
 				var cleared: bool = guest.weapon_inventory_mask == 0 and guest.joint_stock == 0 and guest._pistol == null \
 					and guest.revolver_ammo == 0 and not world.get_node("Props/RevolverStand").taken \
-					and not world.has_node("Props/RevolverSpentCase")
+					and not world.has_node("Props/RevolverSpentCase") and guest.grenade_count() == 0
 				# Keep the guest registered long enough for the host to check its reset.
 				await create_timer(1.0 if host else 0.35).timeout
 				world.leave_session(false)

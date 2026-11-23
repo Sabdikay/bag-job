@@ -44,7 +44,7 @@ func _run() -> void:
 
 		if actor_name in ["officer", "security_guard"]:
 			_check(not _find_surface(controller, "neck").is_empty(), "%s has a fitted neck surface" % actor_name)
-			for slot: int in [1, 2, player.REVOLVER_SLOT]:
+			for slot: int in [player.QuickSlot.RIFLE, player.QuickSlot.SIDEARM, player.QuickSlot.SIDEARM]:
 				player.server_select_quick_slot(slot)
 				# This test drives the view manually to hold the firing pose.
 				player._advance_weapon_switch(1.0)

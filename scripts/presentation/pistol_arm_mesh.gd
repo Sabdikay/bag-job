@@ -119,17 +119,29 @@ func _add_bend(skeleton: Skeleton3D, skin: Skin, bone_name: String, joint_name: 
 	return bend
 
 
-func limit_pistol_shoulder_shift(shift: float, back: Vector3, left_grip: Vector3, right_grip: Vector3) -> float:
+func limit_shoulder_shift(shift: float, direction: Vector3, left_grip: Vector3, right_grip: Vector3) -> float:
 	var skeleton := get_skeleton()
-	var local_back := (skeleton.global_basis.inverse() * back).normalized()
+	var local_direction := (skeleton.global_basis.inverse() * direction).normalized()
 	for arm in _arms:
 		var grip := left_grip if arm.is_left else right_grip
 		var offset := skeleton.to_local(grip) - arm.shoulder
 		# Intersect the shoulder's path with the sphere it can reach from the grip.
-		var sideways := offset.slide(local_back)
+		var sideways := offset.slide(local_direction)
 		var depth := sqrt(maxf(0.0, arm.reach * arm.reach - sideways.length_squared()))
-		shift = minf(shift, offset.dot(local_back) + depth)
+		shift = minf(shift, offset.dot(local_direction) + depth)
 	return maxf(0.0, shift)
+
+
+func grip_reach_correction(left_grip: Vector3, right_grip: Vector3) -> Vector3:
+	var skeleton := get_skeleton()
+	var correction := Vector3.ZERO
+	# Moving the shoulder base into both reach spheres keeps the gloves on their grips.
+	for pass_index: int in 3:
+		for arm: Arm in _arms:
+			var grip := left_grip if arm.is_left else right_grip
+			var reach := skeleton.to_local(grip) - arm.shoulder - correction
+			correction += reach - reach.limit_length(arm.reach)
+	return skeleton.global_basis * correction.limit_length(0.075)
 
 
 func _process_modification_with_delta(_delta: float) -> void:

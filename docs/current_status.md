@@ -16,14 +16,13 @@ document assumes is present.
   gloves, and a balaclava that toggles with M. The choice saves locally and
   works in Test Room and Auirel. See [Heist Robber](HEIST_ROBBER.md).
 
-- Test Room and Auirel have a lower-left quick bar. Players can carry and
-  switch between the pistol, AR-15, and revolver, each with separate ammo.
-  Mouse wheel cycles owned weapons, grenades, and bare hands. 0 holsters the weapon.
-  Quick slot changes lower and raise the weapon with the hand grips attached.
-  Auirel’s street dealer sells joints and cigars for pocket cash, usable via Q.
-  Slot 3 equips and cycles frag, smoke, and flash grenades. Hold left mouse to pull
-  the pin with the off hand, then release to throw. See [Quick bar](QUICK_BAR.md).
-  Slot 4 equips the revolver and shows its six-chamber ammo count. F cocks
+- Test Room and Auirel display borderless equipment icons at the lower left.
+  Keys 1–4 equip the rifle, sidearms, bare hands, and grenades. The pistol and
+  revolver share slot 2 and keep separate ammo. The wheel cycles each owned
+  weapon and grenade type. Stocked grenades, joints, and cigars show their counts.
+  Press Q to use purchased smoking items. Hold left click to pull a grenade pin,
+  then release to throw. See [Quick bar](QUICK_BAR.md).
+  The revolver icon shows its six-chamber ammo count. F cocks
   the hammer and R plays the speedloader reload with animated hand targets.
   The revolver deals 35 HP to either torso region. It uses the original shot
   recording and dedicated handling sounds. Rapid shots build upward recoil

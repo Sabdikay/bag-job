@@ -1,7 +1,7 @@
 # Cartoon revolver
 
 Find the revolver on the stand beside the pistol in Test Room or west of the
-front entrance in Auirel. Press **E** to collect it, **4** to draw it, and **0**
+front entrance in Auirel. Press **E** to collect it, **2** to draw or swap to it, and **3**
 to holster it. The mouse wheel includes it when owned. Hold the right mouse
 button to aim, click the left one to fire, press **F** to cock the hammer, and
 press **R** to reload. The quick bar shows the loaded round count.

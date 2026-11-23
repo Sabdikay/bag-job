@@ -131,13 +131,14 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 		weapon.get_reload_hand_target(), reload_weight)
 	var revolver_aim := 0.0
 	var mount := weapon.get_parent() as PistolAim
+	var ads := mount.get_ads_weight() if mount != null else 0.0
 	if weapon is RevolverWeapon and mount != null:
-		revolver_aim = mount.get_ads_weight() * (1.0 - reload_weight)
+		revolver_aim = ads * (1.0 - reload_weight)
 	# Keep the sleeves below the view and the two wrists within arm's reach.
 	if _weapon_kind == PistolWeapon.Kind.AR15:
 		position = Vector3(center.x * 0.76, center.y - 1.12, center.z + 0.10)
 		if _tracksuit:
-			position.z += _sleeve_bend.limit_pistol_shoulder_shift(0.045, camera.global_basis.z,
+			position.z += _sleeve_bend.limit_shoulder_shift(0.045, camera.global_basis.z,
 				left_target.origin, right_target.origin)
 	else:
 		position = Vector3(center.x * 0.68, center.y - 1.18, center.z + 0.30)
@@ -145,11 +146,17 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 			# Keep the rear ends of the sleeves below the camera as the gun opens.
 			position = Vector3(center.x * 0.53, center.y - lerpf(1.005, 1.185, reload_weight) - 0.10 * revolver_aim,
 				center.z + 0.285 + 0.030 * revolver_aim + 0.025 * reload_weight)
-		position.z += _sleeve_bend.limit_pistol_shoulder_shift(PISTOL_SHOULDER_SHIFT,
+		position.z += _sleeve_bend.limit_shoulder_shift(PISTOL_SHOULDER_SHIFT,
 			camera.global_basis.z, left_target.origin, right_target.origin)
 	# Let the wrists come back toward the shoulders instead of carrying the
 	# whole arm rig backward with them. The existing elbow poles guide the bend.
 	position.z -= 0.065 * pullback
+	if _tracksuit:
+		# Keep the thick cuffs below the sightline as the weapon comes up.
+		var sight_clearance := 0.095 * ads * (1.0 - maxf(reload_weight, pullback))
+		position.y -= _sleeve_bend.limit_shoulder_shift(sight_clearance, -camera.global_basis.y,
+			left_target.origin, right_target.origin)
+		global_position += _sleeve_bend.grip_reach_correction(left_target.origin, right_target.origin)
 	_right_ik.target = right_target
 	_left_ik.target = left_target
 	if _tracksuit and not weapon is RevolverWeapon:
