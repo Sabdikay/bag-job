@@ -12,7 +12,10 @@ already selected chamber. Each shot replaces the live cartridge with a dark,
 empty case. During a partial reload, unused rounds clear as the ejector moves,
 and only spent cases fall and bounce on the floor. They stay for up to eight
 seconds, and Test Room restart clears them. The left hand
-follows the cylinder, ejector, and speedloader through the reload.
+follows the cylinder, ejector, and speedloader through the reload. The support
+wrist takes an outward path as the cylinder opens and closes, and follows the
+back of the speedloader as it seats and withdraws. First-person and full-body
+poses use the same fitted path.
 The held model is 25% larger than the display model. Both views use the same
 seated firing grip and fitted support fingers. The first-person aiming pose
 aligns the front blade with the rear notch.

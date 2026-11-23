@@ -150,10 +150,11 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 	# Let the wrists come back toward the shoulders instead of carrying the
 	# whole arm rig backward with them. The existing elbow poles guide the bend.
 	position.z -= 0.065 * pullback
-	if ads > 0.0:
-		# Let both avatars lower their elbows while retaining contact with the grips.
-		var sight_clearance := (0.095 if _tracksuit else 0.045) * ads * (1.0 - reload_weight)
-		position.y -= _sleeve_bend.limit_shoulder_shift(sight_clearance, -camera.global_basis.y,
+	var sleeve_clearance := (0.095 if _tracksuit else 0.045) * ads * (1.0 - reload_weight)
+	if _weapon_kind == PistolWeapon.Kind.AR15:
+		sleeve_clearance += 0.072 * reload_weight
+	if sleeve_clearance > 0.0:
+		position.y -= _sleeve_bend.limit_shoulder_shift(sleeve_clearance, -camera.global_basis.y,
 			left_target.origin, right_target.origin)
 	global_position += _sleeve_bend.grip_reach_correction(left_target.origin, right_target.origin)
 	_right_ik.target = right_target
@@ -169,21 +170,22 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 		_right_ik.magnet = _revolver_right_elbow(right_target, revolver_aim, reload_weight)
 		_left_ik.magnet = _wrist_aligned_elbow(left_target, &"LeftHand", REVOLVER_LEFT_ELBOW, elbow_weight)
 		RevolverGrip.apply(_skeleton, weapon.revolver.elapsed, reload_weight)
-	elif _weapon_kind != PistolWeapon.Kind.AR15:
-		# Start from the authored finger pose every frame so repeated reloads
-		# cannot accumulate curl, and cancellation restores the support grip.
-		_pose_fingers("Left", LEFT_FINGERS)
-		var finger_curl := -0.18 * reload_weight
-		for finger: String in ["Index", "Middle", "Ring", "Little"]:
-			for joint: String in ["Proximal", "Intermediate"]:
-				var bone := _skeleton.find_bone("Left" + finger + joint)
-				var pose := _skeleton.get_bone_pose_rotation(bone)
-				_skeleton.set_bone_pose_rotation(bone, pose * Quaternion(Vector3.RIGHT, finger_curl))
 	else:
-		for joint: int in FINGER_JOINTS.size():
-			var bone := _skeleton.find_bone("Left" + FINGER_JOINTS[joint])
-			var curl := -0.25 if joint >= 3 else 0.08
-			_skeleton.set_bone_pose_rotation(bone, _rifle_left_fingers[joint] * Quaternion(Vector3.RIGHT, curl * reload_weight))
+		_pose_magazine_fingers(reload_weight)
+
+
+func _pose_magazine_fingers(weight: float) -> void:
+	var rifle := _weapon_kind == PistolWeapon.Kind.AR15
+	for joint: int in FINGER_JOINTS.size():
+		var bone := _skeleton.find_bone("Left" + FINGER_JOINTS[joint])
+		var support := _skeleton.get_bone_rest(bone).basis.get_rotation_quaternion() * LEFT_FINGERS[joint]
+		var magazine := support
+		if joint == 0:
+			magazine *= Quaternion(Vector3.BACK, deg_to_rad(20.0))
+		elif joint == 1:
+			magazine *= Quaternion(Vector3.RIGHT, deg_to_rad(8.0))
+		var ready := _rifle_left_fingers[joint] if rifle else support
+		_skeleton.set_bone_pose_rotation(bone, ready.slerp(magazine, weight))
 
 
 func _wrist_aligned_elbow(wrist: Transform3D, hand_bone: StringName, elbow_pole: Vector3, pole_weight: float) -> Vector3:

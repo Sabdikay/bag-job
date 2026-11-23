@@ -99,8 +99,7 @@ func _fit_revolver(skeleton: Skeleton3D, tuck: float) -> void:
 	var right_grip := _revolver.wrist_in_model(false)
 	var weapon := right * _weapon_in_hand
 	var target := (weapon * right_grip).orthonormalized()
-	var support := _revolver.left_grip.transform.interpolate_with(
-		_revolver.wrist_in_model(true), _revolver.reload_hand_weight())
+	var support := _revolver.support_wrist_in_model()
 	# Bring the gun toward the body when the reload takes the support wrist past its reach.
 	target.origin += _support_reach_correction(skeleton, (weapon * support).origin)
 	if not right.is_equal_approx(target):

@@ -26,6 +26,10 @@ the cylinder and speedloader reload. Left click fires one round and right
 click holds iron-sight aim. The revolver stand is beside the pistol in Test
 Room and on the pavement west of Auirel's front entrance.
 
+During a reload, the weapon moves out of the sightline to show the cylinder
+or magazine. The support hand reaches around the weapon and returns to its
+grip. Keep holding right mouse to return to the sights after the reload.
+
 While sprinting, the pistol rides close to the body and the AR-15 angles
 across the chest. The weapon comes back up when you stop sprinting or aim,
 fire, or reload.

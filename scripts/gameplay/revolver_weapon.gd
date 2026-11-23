@@ -94,6 +94,10 @@ func get_right_hand_target() -> Transform3D:
 	return (revolver.global_transform * revolver.wrist_in_model(false)).orthonormalized()
 
 
+func get_left_hand_target() -> Transform3D:
+	return (revolver.global_transform * revolver.support_wrist_in_model()).orthonormalized()
+
+
 func get_reload_hand_weight() -> float:
 	return revolver.reload_hand_weight()
 

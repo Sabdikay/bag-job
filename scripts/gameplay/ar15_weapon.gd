@@ -115,8 +115,9 @@ func get_reload_hand_weight() -> float:
 
 
 func get_reload_hand_target() -> Transform3D:
-	return Transform3D((_grips.global_basis * RELOAD_GRIP_BASIS).orthonormalized(),
-		_magazine.global_transform * Vector3(-0.045, -0.045, 0.025))
+	var grip_basis := Basis(Vector3.RIGHT, MAGAZINE_GRIP_PITCH) * RELOAD_GRIP_BASIS
+	return Transform3D((_grips.global_basis * grip_basis).orthonormalized(),
+		_magazine.global_transform * Vector3(-0.049, -0.070, 0.025))
 
 
 func toggle_fire_mode() -> String:

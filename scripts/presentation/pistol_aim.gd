@@ -226,7 +226,7 @@ func update_pose(
 	if delta <= 0.0:
 		return
 	var blend := 1.0 - exp(-ADS_BLEND_SPEED * delta)
-	_ads_weight = lerpf(_ads_weight, 1.0 if aiming else 0.0, blend)
+	_ads_weight = lerpf(_ads_weight, 1.0 - reload_weight if aiming else 0.0, blend)
 	# Use the total mouse travel this frame to estimate turn speed.
 	var sway_limit := ADS_SWAY_LIMIT if aiming else HIP_SWAY_LIMIT
 	var sway_target := (_sway_motion / delta).limit_length(sway_limit)
@@ -268,6 +268,9 @@ func update_pose(
 			# Turn the open cylinder and speedloader toward the camera.
 			_motion.position += basis.inverse() * Vector3(-0.105, 0.065, -0.065) * reload_weight
 			_motion.rotate_object_local(Vector3.UP, deg_to_rad(39.0) * reload_weight)
+		else:
+			# Lift the magazine swap into view.
+			_motion.position += basis.inverse() * Vector3(-0.05, 0.055, -0.015) * reload_weight
 		_frame_weapon(yaw_limit)
 		transform = _draw_pose(transform, raised)
 		_ready_pose = transform * _motion.transform

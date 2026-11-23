@@ -130,6 +130,15 @@ func _run() -> void:
 	var spins := [0]
 	rig.cylinder_spun.connect(func() -> void: spins[0] += 1)
 	var wrist := weapon.get_reload_hand_target().origin
+	var view: Skeleton3D = player._pistol_hands._skeleton
+	var cylinder := rig.find_child("RevolverCylinder", true, false) as MeshInstance3D
+	var loader := rig.find_child("SpeedLoader", true, false) as MeshInstance3D
+	var clearance := [INF]
+	var sample_clearance := func() -> void:
+		if rig.is_reloading():
+			var surface_clearance := minf(_reload_finger_clearance(view, cylinder), _reload_finger_clearance(view, loader))
+			clearance[0] = minf(clearance[0], surface_clearance)
+	view.skeleton_updated.connect(sample_clearance)
 	await _frames(31)
 	await _check_hand_fit(player, weapon, "ejector pose")
 	_check(weapon._active_casings.is_empty(), "Cases stay attached until the authored ejection clears the cylinder")
@@ -144,7 +153,6 @@ func _run() -> void:
 	_check(rig.is_reloading() and weapon.get_reload_hand_weight() > 0.9
 		and weapon.get_reload_hand_target().origin.distance_to(wrist) > 0.04,
 		"The support hand follows a moving cylinder and speedloader target")
-	var loader := rig.find_child("SpeedLoader", true, false) as Node3D
 	_check(loader != null and loader.global_basis.get_scale().length() > 0.5,
 		"Authored speedloader is visible while the support hand reaches for it")
 	await _check_hand_fit(player, weapon, "speedloader pose")
@@ -152,6 +160,9 @@ func _run() -> void:
 	await _frames(59)
 	await _check_hand_fit(player, weapon, "cylinder closing pose")
 	await _frames(45)
+	view.skeleton_updated.disconnect(sample_clearance)
+	_check(clearance[0] >= 0.0 and clearance[0] < INF,
+		"Support fingers stay outside the animated cylinder and speedloader (%.1f mm minimum)" % (clearance[0] * 1000.0))
 	_check(rig.action == &"Idle" and player.revolver_ammo == 6 and _shots == 6,
 		"Reload locks the cylinder and blocks firing until finished")
 	_check(cases.size() == CartoonRevolver.CAPACITY and cases.all(func(node: Node) -> bool:
@@ -241,8 +252,7 @@ func _check_hand_fit(player: CharacterBody3D, weapon: RevolverWeapon, pose: Stri
 		var right := body.get_bone_global_pose(body.find_bone(&"RightHand"))
 		var left := body.get_bone_global_pose(body.find_bone(&"LeftHand"))
 		var held := right * body_model.transform
-		var support := body_model.left_grip.transform.interpolate_with(
-			body_model.wrist_in_model(true), body_model.reload_hand_weight())
+		var support := body_model.support_wrist_in_model()
 		body_errors.append(right.origin.distance_to((held * body_model.wrist_in_model(false)).origin))
 		body_errors.append(left.origin.distance_to((held * support).origin))
 	, CONNECT_ONE_SHOT)
@@ -256,6 +266,27 @@ func _check_hand_fit(player: CharacterBody3D, weapon: RevolverWeapon, pose: Stri
 		_check(not index_offsets.is_empty() and index_offsets[0] > 0.055, "Right fingers face the frame in the " + pose)
 		var wrist_bend := wrist_bends[0] if not wrist_bends.is_empty() else INF
 		_check(wrist_bend < 45.0, "The firing wrist stays aligned with the forearm in the %s (%.0f°)" % [pose, wrist_bend])
+
+
+func _reload_finger_clearance(view: Skeleton3D, part: MeshInstance3D) -> float:
+	(part.get_parent() as BoneAttachment3D).on_skeleton_update()
+	if part.global_basis.x.length() < 0.1:
+		return INF # The authored clip hides the loader by scaling it down.
+	var bounds := part.get_aabb()
+	var center := bounds.get_center()
+	var extent := bounds.size * 0.5
+	var clearance := INF
+	for joint: String in PistolHands.FINGER_JOINTS:
+		var finger := view.find_bone("Left" + joint)
+		var pose := view.get_bone_global_pose(finger)
+		var links := view.get_bone_children(finger)
+		var tip := view.get_bone_global_pose(links[0]).origin if not links.is_empty() else pose.origin + pose.basis.y * 0.009
+		for sample: Vector3 in [pose.origin, pose.origin.lerp(tip, 0.5), tip]:
+			var point := part.to_local(view.to_global(sample)) - center
+			# Distance from the centerline sample to the capped cylinder envelope.
+			var outside := Vector2(Vector2(point.x, point.y).length() - extent.x, absf(point.z) - extent.z)
+			clearance = minf(clearance, outside.max(Vector2.ZERO).length() + minf(maxf(outside.x, outside.y), 0.0))
+	return clearance
 
 
 func _check_inventory(player: CharacterBody3D, weapon: RevolverWeapon) -> void:

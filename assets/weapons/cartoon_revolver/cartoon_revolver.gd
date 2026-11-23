@@ -125,9 +125,35 @@ func _finish_spent_case_materials() -> void:
 
 
 func wrist_in_model(left: bool) -> Transform3D:
-	if left:
-		return _hand_in_model(&"HandIK_L") * _left_wrist_offset
-	return _hand_in_model(&"HandIK_R") * _right_wrist_offset
+	if not left:
+		return _hand_in_model(&"HandIK_R") * _right_wrist_offset
+	var wrist := _hand_in_model(&"HandIK_L") * _left_wrist_offset
+	if is_reloading():
+		# The supplied IK is a point target. Give the skinned palm room beside
+		# the cylinder and keep it behind the loader as the rounds seat.
+		var opening := _reload_phase(0.02, 0.12, 0.45, 0.565)
+		var passing_cylinder := _reload_phase(0.43, 0.48, 0.505, 0.55)
+		var ejecting := _reload_phase(0.44, 0.60, 0.85, 0.98)
+		var loading := _reload_phase(0.99, 1.09, 1.73, 1.87)
+		var lifting_loader := _reload_phase(1.48, 1.54, 1.63, 1.72)
+		var closing := _reload_phase(1.75, 1.91, 2.25, 2.46)
+		wrist.origin.x -= 0.042 * opening + 0.017 * ejecting + 0.012 * loading + 0.035 * closing
+		wrist.origin.y += 0.009 * passing_cylinder + 0.014 * loading + 0.010 * lifting_loader
+		wrist.origin.z += 0.012 * loading
+	return wrist
+
+
+func support_wrist_in_model() -> Transform3D:
+	var support := left_grip.transform.interpolate_with(wrist_in_model(true), reload_hand_weight())
+	if is_reloading():
+		# Lead outward and down before the fingers turn up beside the cylinder.
+		support.origin.x -= 0.030 * _reload_phase(0.05, 0.105, 0.147, 0.190)
+		support.origin.y -= 0.022 * _reload_phase(0.04, 0.082, 0.128, 0.180)
+	return support
+
+
+func _reload_phase(start: float, reach: float, release: float, finish: float) -> float:
+	return smoothstep(start, reach, elapsed) * (1.0 - smoothstep(release, finish, elapsed))
 
 
 func held_transform(wrist: Transform3D) -> Transform3D:

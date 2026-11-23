@@ -68,6 +68,7 @@ const IMPACT_MARK_POOL_SIZE := 24
 const BULLET_TRAVEL_TIME := 0.045
 const CASING_LIFETIME := 12.0
 const RIFLE_MUZZLE_TO_CHAMBER := 0.57
+const MAGAZINE_GRIP_PITCH := deg_to_rad(10.0)
 const BURST_KICK_MULTIPLIER := 1.75
 const BURST_RECOIL_STEP := Vector2(-0.0035, 0.028)
 const BURST_RECOIL_LIMIT := BURST_RECOIL_STEP * CartoonPistol.BURST_ROUNDS
@@ -173,7 +174,10 @@ func get_left_hand_target() -> Transform3D:
 	var grip := left_hand_grip.global_transform.orthonormalized()
 	var reload_weight := get_reload_hand_weight()
 	if reload_weight > 0.0:
-		return grip.interpolate_with(get_reload_hand_target(), reload_weight)
+		# Reach around the frame on the way to the magazine and back to the grip.
+		grip = grip.interpolate_with(get_reload_hand_target(), reload_weight)
+		var clearance := 0.046 if kind == Kind.AR15 else 0.032
+		grip.origin -= _grips.global_basis.x.normalized() * (4.0 * clearance * reload_weight * (1.0 - reload_weight))
 	return grip
 
 
@@ -192,7 +196,8 @@ func get_reload_hand_target() -> Transform3D:
 	# Ignore the magazine's hide/show scale during the swap.
 	var magazine := _reload_skeleton.global_transform * _reload_skeleton.get_bone_global_pose(_magazine_bone)
 	var frame_basis := right_hand_grip.get_parent_node_3d().global_basis.orthonormalized()
-	support.origin = magazine.origin + frame_basis * Vector3(-0.028, -0.028, 0.015)
+	support.basis = Basis(frame_basis.x, MAGAZINE_GRIP_PITCH) * support.basis
+	support.origin = magazine.origin + frame_basis * Vector3(-0.036, -0.037, 0.015)
 	return support
 
 
