@@ -10,10 +10,13 @@ script = ExtResource("1_script")
 [node name="Model" parent="." instance=ExtResource("2_model")]
 
 [node name="IronSight" type="Marker3D" parent="."]
-position = Vector3(0, 0.105, 0.068)
+position = Vector3(0, 0.104, -0.046)
+
+[node name="FrontSight" type="Marker3D" parent="."]
+position = Vector3(0, 0.104, -0.2455)
 
 [node name="RightHandGrip" type="Marker3D" parent="."]
-transform = Transform3D(0.9073383, -0.2925446, 0.3019185, -0.3170158, -0.0044371, 0.9484099, -0.2761126, -0.9562416, -0.0967672, 0.036, 0.0024, 0.0288)
+transform = Transform3D(0.9747988, -0.1851017, 0.1245176, -0.1053464, 0.1100605, 0.9883263, -0.1966454, -0.9765368, 0.087787, 0.03, 0.0115, 0.0305)
 
 [node name="LeftHandGrip" type="Marker3D" parent="."]
-transform = Transform3D(0.9868067, 0.0951608, -0.1309845, 0.1360673, -0.0490192, 0.9894861, 0.0877395, -0.9942543, -0.0613208, -0.032, -0.0232, 0.0336)
+transform = Transform3D(0.9690142, 0.2050179, -0.1377652, 0.1125458, 0.1300114, 0.9851044, 0.2198751, -0.9700849, 0.1029089, -0.035, -0.018, 0.034)

@@ -12,6 +12,7 @@ class TravelState extends RefCounted:
 	var ammo: int
 	var alternate_fire: bool
 	var chamber_mask: int = 0
+	var spent_chamber_mask: int = 0
 	var cylinder_index: int = 0
 
 	func _init(weapon_kind: Kind, rounds: int, fire_mode: bool) -> void:

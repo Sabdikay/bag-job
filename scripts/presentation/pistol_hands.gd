@@ -3,9 +3,13 @@ extends Node3D
 ## Camera-relative arms built from the player's existing skin and meshes.
 
 const ArmMesh := preload("res://scripts/presentation/pistol_arm_mesh.gd")
+const RevolverGrip := preload("res://scripts/presentation/revolver_grip.gd")
 const RIFLE_LOCOMOTION := preload("res://assets/characters/cool_guy/ar15_locomotion.tres")
 const PISTOL_RIGHT_ELBOW := Vector3(-0.37, 0.74, 0.15)
 const PISTOL_LEFT_ELBOW := Vector3(0.37, 0.74, 0.15)
+const REVOLVER_RIGHT_ELBOW := Vector3(-0.31, 0.92, -0.17)
+const REVOLVER_LEFT_ELBOW := Vector3(0.11, 0.82, -0.22)
+const REVOLVER_AIMED_ELBOW := Vector3(-0.34, 0.75, 0.055)
 const GRENADE_RIGHT_ELBOW := Vector3(-0.41, 1.07, -0.08)
 const GRENADE_LEFT_ELBOW := Vector3(0.44, 1.01, -0.03)
 const PISTOL_SHOULDER_SHIFT := 0.07
@@ -119,11 +123,17 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 	var reload_weight := weapon.get_reload_hand_weight()
 	var left_target := weapon.left_hand_grip.global_transform.orthonormalized().interpolate_with(
 		weapon.get_reload_hand_target(), reload_weight)
+	var revolver_aim := 0.0
+	var mount := weapon.get_parent() as PistolAim
+	if weapon is RevolverWeapon and mount != null:
+		revolver_aim = mount.get_ads_weight() * (1.0 - reload_weight)
 	# Keep the sleeves below the view and the two wrists within arm's reach.
 	if _weapon_kind == PistolWeapon.Kind.AR15:
 		position = Vector3(center.x * 0.76, center.y - 1.12, center.z + 0.10)
 	else:
 		position = Vector3(center.x * 0.68, center.y - 1.18, center.z + 0.30)
+		if weapon is RevolverWeapon:
+			position = Vector3(center.x * 0.53, center.y - 1.145 - 0.10 * revolver_aim, center.z + 0.25)
 		position.z += _sleeve_bend.limit_pistol_shoulder_shift(PISTOL_SHOULDER_SHIFT,
 			camera.global_basis.z, left_target.origin, right_target.origin)
 	# Let the wrists come back toward the shoulders instead of carrying the
@@ -131,15 +141,17 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 	position.z -= 0.065 * pullback
 	_right_ik.target = right_target
 	_left_ik.target = left_target
-	if _weapon_kind != PistolWeapon.Kind.AR15:
+	if weapon is RevolverWeapon:
+		var elbow_weight := lerpf(0.12, 0.22, reload_weight)
+		var firing_elbow := REVOLVER_RIGHT_ELBOW.lerp(REVOLVER_AIMED_ELBOW, revolver_aim)
+		_right_ik.magnet = _revolver_elbow(right_target, &"RightHand", firing_elbow, lerpf(elbow_weight, 0.28, revolver_aim))
+		_left_ik.magnet = _revolver_elbow(left_target, &"LeftHand", REVOLVER_LEFT_ELBOW, elbow_weight)
+		RevolverGrip.apply(_skeleton, weapon.revolver.elapsed, reload_weight)
+	elif _weapon_kind != PistolWeapon.Kind.AR15:
 		# Start from the authored finger pose every frame so repeated reloads
 		# cannot accumulate curl, and cancellation restores the support grip.
 		_pose_fingers("Left", LEFT_FINGERS)
 		var finger_curl := -0.18 * reload_weight
-		if weapon is RevolverWeapon and weapon.revolver.is_reloading():
-			var time: float = weapon.revolver.elapsed
-			var loader_grip := smoothstep(0.84, 1.12, time) * (1.0 - smoothstep(1.60, 1.85, time))
-			finger_curl = lerpf(0.28, -0.42, loader_grip) * reload_weight
 		for finger: String in ["Index", "Middle", "Ring", "Little"]:
 			for joint: String in ["Proximal", "Intermediate"]:
 				var bone := _skeleton.find_bone("Left" + finger + joint)
@@ -150,6 +162,13 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 			var bone := _skeleton.find_bone("Left" + FINGER_JOINTS[joint])
 			var curl := -0.25 if joint >= 3 else 0.08
 			_skeleton.set_bone_pose_rotation(bone, _rifle_left_fingers[joint] * Quaternion(Vector3.RIGHT, curl * reload_weight))
+
+
+func _revolver_elbow(wrist: Transform3D, hand_bone: StringName, elbow_pole: Vector3, pole_weight: float) -> Vector3:
+	var forearm_length := _skeleton.get_bone_rest(_skeleton.find_bone(hand_bone)).origin.length()
+	var aligned_elbow := _skeleton.to_local(wrist.origin - wrist.basis.y * forearm_length)
+	# Favor the longest axis of the wrist while keeping a stable elbow bend during reload.
+	return aligned_elbow.lerp(elbow_pole, pole_weight)
 
 
 func follow_grenade(place: Transform3D, source: GrenadeModel, pin_weight: float, grip_weight: float, held: bool) -> void:

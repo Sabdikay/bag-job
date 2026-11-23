@@ -5,12 +5,15 @@ const HIP_POSITION := Vector3(0.28, -0.28, -0.62)
 const HIP_ROLL := deg_to_rad(7.0)
 const RIFLE_HIP_POSITION := Vector3(0.23, -0.265, -0.36)
 const RIFLE_HIP_ROLL := deg_to_rad(4.0)
+const REVOLVER_HIP_POSITION := Vector3(0.238, -0.257, -0.55)
+const REVOLVER_HIP_ROLL := deg_to_rad(4.0)
 const PISTOL_SPRINT_GRIP := Vector3(0.205, -0.225, -0.36)
 const RIFLE_SPRINT_GRIP := Vector3(0.22, -0.24, -0.26)
 const PISTOL_SPRINT_ANGLES := Vector3(-24.0, 26.0, 13.0) * (PI / 180.0)
 const RIFLE_SPRINT_ANGLES := Vector3(-19.0, 38.0, -11.0) * (PI / 180.0)
 const ADS_SIGHT_POSITION := Vector3(0.0, 0.0, -0.39)
 const RIFLE_ADS_SIGHT_POSITION := Vector3(0.0, 0.0, -0.32)
+const REVOLVER_ADS_SIGHT_POSITION := Vector3(0.0, 0.0, -0.445)
 const ADS_FOV_REDUCTION := 8.0
 const ADS_SENSITIVITY := 0.75
 const ADS_BLEND_SPEED := 16.0
@@ -104,6 +107,8 @@ func mount_weapon(weapon: PistolWeapon, raised: float = 1.0) -> void:
 	_is_rifle = rifle
 	_is_revolver = weapon.kind == PistolWeapon.Kind.REVOLVER
 	var sight_position := RIFLE_ADS_SIGHT_POSITION if rifle else ADS_SIGHT_POSITION
+	if _is_revolver:
+		sight_position = REVOLVER_ADS_SIGHT_POSITION
 	_ads_position = sight_position - weapon.to_local(weapon.iron_sight.global_position)
 	_grip_pivot = weapon.to_local(weapon.right_hand_grip.global_position)
 	_motion.grip_pivot = _grip_pivot
@@ -114,6 +119,9 @@ func mount_weapon(weapon: PistolWeapon, raised: float = 1.0) -> void:
 	_grip_response = RIFLE_GRIP_RESPONSE if rifle else PISTOL_GRIP_RESPONSE
 	_hip_position = RIFLE_HIP_POSITION if rifle else HIP_POSITION
 	_hip_roll = RIFLE_HIP_ROLL if rifle else HIP_ROLL
+	if _is_revolver:
+		_hip_position = REVOLVER_HIP_POSITION
+		_hip_roll = REVOLVER_HIP_ROLL
 	reset_aim()
 	transform = _draw_pose(transform, raised)
 	_extended_pose = transform * _motion.transform
@@ -150,6 +158,10 @@ func apply_look(look_delta: Vector2, aiming: bool) -> Vector2:
 
 func get_aim_offset() -> Vector2:
 	return _barrel_aim
+
+
+func get_ads_weight() -> float:
+	return _ads_weight
 
 
 func record_camera_turn(applied_turn: Vector2) -> void:
@@ -244,8 +256,8 @@ func update_pose(
 			_motion.position += basis.inverse() * Vector3(0, 0.14 * reload_weight, 0)
 		elif _is_revolver:
 			# Turn the open cylinder and speedloader toward the camera.
-			_motion.position += basis.inverse() * Vector3(-0.05, 0.115, -0.02) * reload_weight
-			_motion.rotate_object_local(Vector3.UP, deg_to_rad(32.0) * reload_weight)
+			_motion.position += basis.inverse() * Vector3(-0.105, 0.105, -0.065) * reload_weight
+			_motion.rotate_object_local(Vector3.UP, deg_to_rad(39.0) * reload_weight)
 		_frame_weapon(yaw_limit)
 		transform = _draw_pose(transform, raised)
 		_ready_pose = transform * _motion.transform

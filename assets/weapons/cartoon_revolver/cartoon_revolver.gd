@@ -6,13 +6,14 @@ signal fired(muzzle: Transform3D)
 signal dry_fired
 signal ammo_changed(rounds: int, capacity: int)
 signal reload_started
+signal cases_released(live: int, spent: int)
 signal cylinder_spun
 signal cocked
 
 const CAPACITY := 6
 const FULL_CYLINDER := (1 << CAPACITY) - 1
 const SHOT_TIME := 7.0 / 60.0
-const EJECT_TIME := 40.0 / 60.0
+const CASE_RELEASE_TIME := 51.0 / 60.0
 const SEATED_TIME := 90.0 / 60.0
 const CLIPS: Array[StringName] = [&"Idle", &"Shoot", &"DryFire", &"Cock", &"Reload"]
 const CYLINDER_TURNS := {
@@ -31,6 +32,7 @@ const CYLINDER_TURNS := {
 @onready var left_grip: Marker3D = $LeftHandGrip
 
 var live_mask: int = FULL_CYLINDER
+var spent_mask: int = 0
 var chamber: int = 0
 var action: StringName = &"Idle"
 var elapsed: float = 0.0
@@ -41,7 +43,6 @@ var ammo: int:
 			count += (live_mask >> index) & 1
 		return count
 
-var _travel_mask: int = FULL_CYLINDER
 var _swept_chamber: int = 0
 var _turn_cylinder: bool = false
 var _single_action_ready: bool = false
@@ -52,8 +53,8 @@ var _muzzle_rest: Transform3D
 var _right_wrist_offset: Transform3D
 var _left_wrist_offset: Transform3D
 var _held_scale: Basis
-var _live_meshes: Array[Node3D] = []
-var _case_meshes: Array[Node3D] = []
+var _live_meshes: Array[MeshInstance3D] = []
+var _case_meshes: Array[MeshInstance3D] = []
 var _last_snapshot := Vector4i(-1, 0, 0, 0)
 
 
@@ -78,8 +79,8 @@ func _ready() -> void:
 	anim.add_animation_library(&"", library)
 	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	for index: int in CAPACITY:
-		_live_meshes.append(find_child("LiveRound%d" % index, true, false) as Node3D)
-		_case_meshes.append(find_child("SpentCase%d" % index, true, false) as Node3D)
+		_live_meshes.append(find_child("LiveRound%d" % index, true, false) as MeshInstance3D)
+		_case_meshes.append(find_child("SpentCase%d" % index, true, false) as MeshInstance3D)
 	# Preserve the authored flash textures and keep them out of the shadow pass.
 	for flash: MeshInstance3D in find_children("MuzzleFlashFX*", "MeshInstance3D", true, false):
 		flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -125,8 +126,9 @@ func _bone_pose(bone_name: StringName) -> Transform3D:
 	return (find_child(String(bone_name), true, false) as Node3D).global_transform
 
 
-func restore_load(mask: int, current_chamber: int) -> void:
+func restore_load(mask: int, current_chamber: int, spent: int = 0) -> void:
 	live_mask = mask & FULL_CYLINDER
+	spent_mask = spent & FULL_CYLINDER & ~live_mask
 	chamber = posmod(current_chamber, CAPACITY)
 	_single_action_ready = false
 	_play(&"Idle")
@@ -160,7 +162,6 @@ func reload() -> void:
 	if (action != &"Idle" and not _single_action_ready) or live_mask == FULL_CYLINDER:
 		return
 	_single_action_ready = false
-	_travel_mask = live_mask
 	_swept_chamber = posmod(chamber + 1, CAPACITY)
 	_turn_cylinder = true
 	_play(&"Reload")
@@ -212,17 +213,26 @@ func _physics_process(delta: float) -> void:
 		&"Shoot", &"DryFire":
 			if previous < SHOT_TIME and elapsed >= SHOT_TIME:
 				if action == &"Shoot":
-					live_mask &= ~(1 << chamber)
+					var fired_chamber := 1 << chamber
+					live_mask &= ~fired_chamber
+					spent_mask |= fired_chamber
 					_apply_chambers()
 					ammo_changed.emit(ammo, CAPACITY)
 					fired.emit(get_aim_transform())
 				else:
 					dry_fired.emit()
 		&"Reload":
-			if previous < EJECT_TIME and elapsed >= EJECT_TIME:
+			if previous < CASE_RELEASE_TIME and elapsed >= CASE_RELEASE_TIME:
+				if live_mask | spent_mask:
+					# Capture the pose before the source clip shrinks the case bones.
+					anim.seek(CASE_RELEASE_TIME, true)
+					cases_released.emit(live_mask, spent_mask)
+					anim.seek(elapsed, true)
 				live_mask = 0
+				spent_mask = 0
+				_apply_chambers()
 				ammo_changed.emit(ammo, CAPACITY)
-			elif previous < SEATED_TIME and elapsed >= SEATED_TIME:
+			if previous < SEATED_TIME and elapsed >= SEATED_TIME:
 				live_mask = FULL_CYLINDER
 				_apply_chambers()
 				ammo_changed.emit(ammo, CAPACITY)
@@ -244,15 +254,18 @@ func _apply_chambers() -> void:
 		if elapsed < timing.y:
 			active_chamber += smoothstep(timing.x, timing.y, elapsed)
 	rig.set_bone_pose_rotation(_cylinder_bone, _cylinder_rest * Quaternion(_cylinder_axis, TAU * active_chamber / CAPACITY))
-	var unloading := action == &"Reload" and elapsed < SEATED_TIME
 	for index: int in CAPACITY:
 		var bit := 1 << index
-		_live_meshes[index].visible = (bit & (_travel_mask if unloading else live_mask)) != 0
-		_case_meshes[index].visible = unloading and (bit & _travel_mask) == 0
+		_live_meshes[index].visible = (bit & live_mask) != 0
+		_case_meshes[index].visible = (bit & spent_mask) != 0
+
+
+func cartridge(index: int, live: bool) -> MeshInstance3D:
+	return _live_meshes[index] if live else _case_meshes[index]
 
 
 func presentation_snapshot() -> Vector4i:
-	var flags := live_mask | (_travel_mask << CAPACITY) | (int(_turn_cylinder) << (2 * CAPACITY))
+	var flags := live_mask | (spent_mask << CAPACITY) | (int(_turn_cylinder) << (2 * CAPACITY))
 	return Vector4i(CLIPS.find(action), roundi(elapsed * 1000.0), chamber, flags)
 
 
@@ -268,7 +281,7 @@ func apply_presentation_snapshot(snapshot: Vector4i) -> void:
 	elapsed = time
 	chamber = snapshot.z
 	live_mask = snapshot.w & FULL_CYLINDER
-	_travel_mask = (snapshot.w >> CAPACITY) & FULL_CYLINDER
+	spent_mask = (snapshot.w >> CAPACITY) & FULL_CYLINDER
 	_turn_cylinder = (snapshot.w >> (2 * CAPACITY)) != 0
 	anim.seek(elapsed, true)
 	_apply_chambers()

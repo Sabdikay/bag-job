@@ -2,6 +2,7 @@ class_name PistolBodyAim
 extends SkeletonModifier3D
 ## Steers the full-body grip after the authored locomotion pose is evaluated.
 
+const RevolverGrip := preload("res://scripts/presentation/revolver_grip.gd")
 const MIN_PITCH := deg_to_rad(-52.0)
 const MAX_PITCH := deg_to_rad(65.0)
 const MAX_YAW := deg_to_rad(24.0)
@@ -94,6 +95,7 @@ func _fit_revolver(skeleton: Skeleton3D, tuck: float) -> void:
 	_revolver.transform = _revolver.held_transform(right_grip)
 	weapon = skeleton.get_bone_global_pose(_right_hand) * _revolver.transform
 	_fold_arm(skeleton, _left_hand, (weapon * support).orthonormalized(), 1.0, tuck)
+	RevolverGrip.apply(skeleton, _revolver.elapsed, _revolver.reload_hand_weight())
 
 
 func _fold_arm(skeleton: Skeleton3D, hand_idx: int, goal: Transform3D, side: float, tuck: float) -> void:

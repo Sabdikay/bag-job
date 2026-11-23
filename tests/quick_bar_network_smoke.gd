@@ -73,23 +73,37 @@ func _run() -> void:
 				guest._pistol.pull_trigger()
 				stage = 4
 			elif not host and stage == 5 and guest._pistol is RevolverWeapon and guest.revolver_ammo == 5 \
-					and guest._pistol.revolver.ammo == 5 and guest._body_revolver.visible:
-				guest._request_quick_slot(0)
+					and guest._pistol.revolver.ammo == 5 and guest._pistol.revolver.spent_mask != 0 and guest._body_revolver.visible:
 				stage = 6
-			elif host and stage == 4 and guest.selected_weapon_slot == 0 and guest.revolver_ammo == 5:
+			elif host and stage == 4 and guest.revolver_ammo == 5 and not guest._pistol.revolver.is_busy():
+				guest._pistol.reload()
+				stage = 5
+			elif not host and stage == 6 and world.has_node("Props/RevolverSpentCase") and guest.revolver_ammo == 0:
+				var props := world.get_node("Props")
+				if props.find_children("RevolverSpentCase*", "RigidBody3D", false, false).size() != 1 \
+						or props.find_children("RevolverCartridge*", "RigidBody3D", false, false).size() != 5:
+					_finish(false, "Guest ejection should create one spent case and five unused rounds")
+					return
+				guest._request_quick_slot(0)
+				stage = 7
+			elif host and stage == 5 and guest.selected_weapon_slot == 0 and guest.revolver_ammo == 0:
+				if not world.has_node("Props/RevolverSpentCase"):
+					_finish(false, "Host casing disappeared before round restart")
+					return
 				if not world.restart_round():
 					_finish(false, "Host could not restart")
 					return
-				stage = 5
-			elif stage == (5 if host else 6) and world.round_generation == 1:
+				stage = 6
+			elif stage == (6 if host else 7) and world.round_generation == 1:
 				var cleared: bool = guest.weapon_inventory_mask == 0 and guest.joint_stock == 0 and guest._pistol == null \
-					and guest.revolver_ammo == 0 and not world.get_node("Props/RevolverStand").taken
+					and guest.revolver_ammo == 0 and not world.get_node("Props/RevolverStand").taken \
+					and not world.has_node("Props/RevolverSpentCase")
 				# Keep the guest registered long enough for the host to check its reset.
 				await create_timer(1.0 if host else 0.35).timeout
 				world.leave_session(false)
 				world.queue_free()
 				await process_frame
-				_finish(cleared, "Guest quick slots, switching, revolver chambers, smoking and restart")
+				_finish(cleared, "Guest quick slots, revolver chambers and ejection, smoking and restart")
 				return
 		await create_timer(0.016).timeout
 	_finish(false, "Quick bar network scenario timed out at stage %d" % stage)

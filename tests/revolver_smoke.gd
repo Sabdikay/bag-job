@@ -58,7 +58,10 @@ func _run() -> void:
 	mount.update_pose(1.0, true)
 	_check(absf(mount._ads_weight - 1.0) < 0.01, "Revolver mounts on the ordinary iron-sight aim path")
 	var sight: Vector3 = player.camera.to_local(weapon.iron_sight.global_position)
-	_check(Vector2(sight.x, sight.y).length() < 0.001, "Scaled sights stay centered while aiming")
+	var front := rig.get_node("FrontSight") as Marker3D
+	var blade: Vector3 = player.camera.to_local(front.global_position)
+	_check(Vector2(sight.x, sight.y).length() < 0.001 and Vector2(blade.x, blade.y).length() < 0.001
+		and blade.z < sight.z - 0.2, "The red front blade and rear notch line up with the center of the aimed view")
 	player._pistol_hands.follow(weapon)
 	await _check_hand_fit(player, weapon, "aimed grip", true)
 	player.set_process(true)
@@ -89,6 +92,7 @@ func _run() -> void:
 	await _frames(33)
 	_check(_shots == 6 and _dry_fires == 1 and player.revolver_ammo == 0,
 		"An empty cylinder plays DryFire without a hit or ammo underflow")
+	_check(rig.spent_mask == CartoonRevolver.FULL_CYLINDER, "Fired chambers retain their spent cases until reload")
 	_check(smoke_origins.size() == 6 and smoke.global_position.is_equal_approx(smoke_origins.back())
 		and not smoke.emitting and not smoke.local_coords,
 		"Every live shot emits world-space smoke from the muzzle and dry fire leaves it alone")
@@ -99,7 +103,15 @@ func _run() -> void:
 	var wrist := weapon.get_reload_hand_target().origin
 	await _frames(31)
 	await _check_hand_fit(player, weapon, "ejector pose")
-	await _frames(35)
+	_check(weapon._active_casings.is_empty(), "Cases stay attached until the authored ejection clears the cylinder")
+	await _frames(23)
+	var cases := room.get_node("Props").find_children("RevolverSpentCase*", "RigidBody3D", false, false)
+	_check(cases.size() == CartoonRevolver.CAPACITY and rig.spent_mask == 0
+		and weapon._active_casings.size() == cases.size(), "All six spent cases transfer once to world physics")
+	var initial_height: float = cases[0].global_position.y if not cases.is_empty() else 0.0
+	await _frames(12)
+	if not cases.is_empty():
+		_check(cases[0].global_position.y < initial_height - 0.1, "Ejected cases fall away from the camera-mounted animation")
 	_check(rig.is_reloading() and weapon.get_reload_hand_weight() > 0.9
 		and weapon.get_reload_hand_target().origin.distance_to(wrist) > 0.04,
 		"The support hand follows a moving cylinder and speedloader target")
@@ -113,8 +125,15 @@ func _run() -> void:
 	await _frames(45)
 	_check(rig.action == &"Idle" and player.revolver_ammo == 6 and _shots == 6,
 		"Reload locks the cylinder and blocks firing until finished")
+	_check(cases.size() == CartoonRevolver.CAPACITY and cases.all(func(node: Node) -> bool:
+		var spent_case := node as RigidBody3D
+		return is_instance_valid(spent_case) and spent_case.visible and spent_case.global_position.y > 0.0 and spent_case.global_position.y < 0.12
+	), "All spent cases remain visible on the floor after the reload closes")
 	_check(spins[0] == 1, "The cylinder spin cue fires once during reload")
 	_check(weapon.motion.aim_recoil.is_zero_approx(), "Pausing between shots lets the sights settle")
+	await _frames(8 * 60)
+	_check(weapon._active_casings.is_empty() and cases.all(func(node: Variant) -> bool: return not is_instance_valid(node)),
+		"Spent cases clean themselves up after lingering on the floor")
 	player._unhandled_input(_key(KEY_F))
 	await _frames(27)
 	var cocked_chamber := rig.chamber
@@ -153,12 +172,15 @@ func _check_hand_fit(player: CharacterBody3D, weapon: RevolverWeapon, pose: Stri
 	var view: Skeleton3D = hands._skeleton
 	var view_errors: Array[float] = []
 	var index_offsets: Array[float] = []
+	var wrist_bends: Array[float] = []
 	view.skeleton_updated.connect(func() -> void:
 		var right := view.get_bone_global_pose(view.find_bone(&"RightHand"))
 		var left := view.get_bone_global_pose(view.find_bone(&"LeftHand"))
 		view_errors.append(view.to_global(right.origin).distance_to(hands._right_ik.target.origin))
 		view_errors.append(view.to_global(left.origin).distance_to(hands._left_ik.target.origin))
 		var index := view.get_bone_global_pose(view.find_bone(&"RightIndexProximal"))
+		var forearm := view.get_bone_global_pose(view.find_bone(&"RightLowerArm"))
+		wrist_bends.append(rad_to_deg((right.origin - forearm.origin).angle_to(right.basis.y)))
 		var toward_barrel := -weapon.revolver.global_basis.z.normalized()
 		index_offsets.append((view.global_basis * (index.origin - right.origin)).dot(toward_barrel))
 	, CONNECT_ONE_SHOT)
@@ -181,6 +203,8 @@ func _check_hand_fit(player: CharacterBody3D, weapon: RevolverWeapon, pose: Stri
 		_check(body_errors.size() == 2 and body_errors.max() < 0.015, "Full-body wrists reach the " + pose)
 	if check_fingers:
 		_check(not index_offsets.is_empty() and index_offsets[0] > 0.055, "Right fingers face the frame in the " + pose)
+		var wrist_bend := wrist_bends[0] if not wrist_bends.is_empty() else INF
+		_check(wrist_bend < 45.0, "The firing wrist stays aligned with the forearm in the %s (%.0f°)" % [pose, wrist_bend])
 
 
 func _check_inventory(player: CharacterBody3D, weapon: RevolverWeapon) -> void:
@@ -191,7 +215,8 @@ func _check_inventory(player: CharacterBody3D, weapon: RevolverWeapon) -> void:
 	player.server_select_quick_slot(-2)
 	await _frames(36)
 	_check(player._pistol == weapon and weapon.revolver.action == &"Idle"
-		and weapon.revolver.live_mask == saved.chamber_mask and weapon.revolver.chamber == saved.cylinder_index,
+		and weapon.revolver.live_mask == saved.chamber_mask and weapon.revolver.chamber == saved.cylinder_index
+		and weapon.revolver.spent_mask == saved.spent_chamber_mask,
 		"Scrolling redraws the revolver and preserves the chamber load when holstering cancels reload")
 	var inventory: Dictionary = player.capture_travel_inventory()
 	change_scene_to_file(AUIREL)
@@ -201,7 +226,8 @@ func _check_inventory(player: CharacterBody3D, weapon: RevolverWeapon) -> void:
 	weapon = player._pistol as RevolverWeapon
 	var stand := current_scene.get_node("RevolverStand") as PistolPickup
 	_check(weapon != null and stand.taken and stand.weapon == weapon
-		and weapon.revolver.live_mask == saved.chamber_mask and weapon.revolver.chamber == saved.cylinder_index,
+		and weapon.revolver.live_mask == saved.chamber_mask and weapon.revolver.chamber == saved.cylinder_index
+		and weapon.revolver.spent_mask == saved.spent_chamber_mask,
 		"Travel to Auirel preserves the loaded chambers and uses the matching stand")
 	var population := current_scene.get_node("Population")
 	if not population.ready_to_live:
