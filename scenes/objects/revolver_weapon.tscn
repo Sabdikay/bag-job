@@ -40,13 +40,12 @@ weapon_mass = 1.25
 recoil_impulse = 4.6
 recoil_pitch_impulse = 505.0
 recoil_lift_impulse = 0.85
-recoil_yaw_randomness = 120.0
-recoil_roll_impulse = 56.0
-recoil_angle_limits = Vector3(8.5, 5.5, 3.0)
+recoil_yaw_randomness = 0.0
+recoil_roll_impulse = 0.0
 recoil_stiffness = 590.0
 recoil_damping = 33.0
 camera_kick = 78.0
-camera_yaw_randomness = 22.0
+camera_yaw_randomness = 8.0
 camera_recoil_stiffness = 375.0
 camera_recoil_damping = 28.0
 

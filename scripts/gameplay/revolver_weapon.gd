@@ -2,11 +2,10 @@ class_name RevolverWeapon
 extends PistolWeapon
 
 const TORSO_DAMAGE := 35.0
-const AIM_KICK := Vector2(3.3, 4.3) * (PI / 180.0)
-const AIM_KICK_LIMIT := Vector2(8.0, 16.0) * (PI / 180.0)
-const AIM_YAW_RETURN_THRESHOLD := deg_to_rad(4.2)
-const AIM_HOLD_TIME := 0.27
-const AIM_RECOVERY := deg_to_rad(6.0)
+const AIM_PITCH_KICK := deg_to_rad(3.2)
+const AIM_PITCH_LIMIT := deg_to_rad(12.0)
+const AIM_HOLD_TIME := 0.24
+const AIM_RECOVERY := deg_to_rad(4.8)
 const CASE_FLOOR_LIFETIME := 8.0
 const CASE_FLOOR_PADDING := 0.006
 
@@ -16,7 +15,6 @@ const CASE_FLOOR_PADDING := 0.006
 @onready var muzzle_smoke: CPUParticles3D = $MuzzleSmoke
 
 var _aim_hold: float = 0.0
-var _aim_recoil_random := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
@@ -122,19 +120,10 @@ func _on_revolver_shot(muzzle: Transform3D) -> void:
 		muzzle_smoke.show()
 		muzzle_smoke.restart()
 		muzzle_smoke.emitting = true
-		var side := _recoil_side()
-		_fire_from_view(muzzle, false, side)
-		# Use the same side for the visible kick and the offset carried into the next shot.
-		var kick := Vector2(AIM_KICK.x * side, AIM_KICK.y)
-		motion.aim_recoil = (motion.aim_recoil + kick).clamp(Vector2(-AIM_KICK_LIMIT.x, 0.0), AIM_KICK_LIMIT)
+		_fire_from_view(muzzle)
+		# Carry the upward kick into the next shot. The camera spring handles the sideways nudge.
+		motion.aim_recoil.y = minf(motion.aim_recoil.y + AIM_PITCH_KICK, AIM_PITCH_LIMIT)
 		_aim_hold = AIM_HOLD_TIME
-
-
-func _recoil_side() -> float:
-	var side := -1.0 if _aim_recoil_random.randf() < 0.5 else 1.0
-	if absf(motion.aim_recoil.x) >= AIM_YAW_RETURN_THRESHOLD:
-		side = -signf(motion.aim_recoil.x)
-	return side * _aim_recoil_random.randf_range(0.70, 1.0)
 
 
 func _on_cases_released(spent: int) -> void:
@@ -162,7 +151,7 @@ func _forget_case(id: int) -> void:
 	_active_casings.erase(id)
 
 
-static func spawn_ejected_cases(level: Node, model: CartoonRevolver, owner: PhysicsBody3D, spent: int,
+static func spawn_ejected_cases(level: Node, model: CartoonRevolver, shooter: PhysicsBody3D, spent: int,
 		poses: Array[Transform3D], inherited: Vector3) -> Array[RigidBody3D]:
 	var parent := level.get_node_or_null("Props")
 	if parent == null:
@@ -200,7 +189,7 @@ static func spawn_ejected_cases(level: Node, model: CartoonRevolver, owner: Phys
 		collision.rotation.x = PI * 0.5
 		body.add_child(collision)
 		parent.add_child(body, true)
-		body.add_collision_exception_with(owner)
+		body.add_collision_exception_with(shooter)
 		body.global_transform = Transform3D(pose.basis.orthonormalized(), pose * bounds.get_center())
 		body.linear_velocity = inherited + pose.basis.z.normalized() * 0.6 + Vector3.DOWN * (0.75 + index * 0.045)
 		body.angular_velocity = pose.basis.x.normalized() * (6.0 + index * 1.4)

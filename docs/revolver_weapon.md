@@ -22,11 +22,11 @@ and the cylinder's position. Test Room restart returns the revolver to its stand
 
 `RevolverWeapon` uses the shared hit detection, glass, aiming, and pickup paths.
 Both torso hitboxes take 35 HP per hit, enough to defeat a 100 HP NPC in
-three torso hits. Each shot kicks up and can turn the gun left or right.
-Rapid shots build a stronger climb and carry the sideways offset into the next
-shot. The sights settle after a pause. The host owns inventory and chamber
-changes. Guests receive the equipped view, chamber state, and world ejection.
-Guest fire input remains outside the current co-op weapon prototype.
+three torso hits. Each shot kicks the weapon up and adds up to 3.2 degrees of
+upward aim offset. Rapid shots build climb, while the camera gives a small
+sideways nudge. The sights settle after a pause. The host owns inventory and
+chamber changes. Guests receive the equipped view, chamber state, and world
+ejection. Guest fire input remains outside the current co-op weapon prototype.
 
 Each live shot releases a small gray puff at the muzzle. The smoke drifts up
 and fades in about half a second.

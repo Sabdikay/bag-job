@@ -21,8 +21,8 @@ document assumes is present.
   Slot 4 equips the revolver and shows its six-chamber ammo count. F cocks
   the hammer and R plays the speedloader reload with animated hand targets.
   The revolver deals 35 HP to either torso region. It uses the original shot
-  recording and dedicated handling sounds. Rapid shots build recoil that climbs
-  and kicks to either side.
+  recording and dedicated handling sounds. Rapid shots build upward recoil
+  with a small sideways camera nudge.
 
 - Auirel starts with $1,000 in pocket cash and both dealers use E to open a
   purchase menu. The Arms Dealer shows and hands over $50 grenades and opens

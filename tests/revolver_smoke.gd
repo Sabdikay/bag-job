@@ -44,9 +44,7 @@ func _run() -> void:
 		"Ballistic muzzle is near the front of the barrel")
 	var smoke := weapon.muzzle_smoke
 	var smoke_origins: Array[Vector3] = []
-	var yaw_impulses: Array[float] = []
 	rig.fired.connect(func(muzzle: Transform3D) -> void:
-		yaw_impulses.append(weapon.motion._recoil.rotation.velocity.y)
 		if smoke.emitting and smoke.global_position.distance_to(muzzle.origin) < 0.001:
 			smoke_origins.append(smoke.global_position))
 	weapon.shot_fired.connect(func(_origin: Vector3) -> void: _shots += 1)
@@ -77,11 +75,19 @@ func _run() -> void:
 	room.add_child(wall)
 	wall.position = player.camera.global_position + Vector3(0, 0.2, -2.6)
 	await _frames(2)
-	weapon._aim_recoil_random.seed = 82
+	weapon.motion._recoil_random.seed = 82
 	var impact_start := weapon._impact_index
+	var max_gun_turn := 0.0
+	var camera_yaw_range := Vector2.ZERO
 	for shot: int in range(1, 7):
 		player._handle_captured_fire_press()
-		await _frames(35)
+		for frame: int in 35:
+			await process_frame
+			var gun_rotation := weapon.motion.rotation
+			max_gun_turn = maxf(max_gun_turn, maxf(absf(gun_rotation.y), absf(gun_rotation.z)))
+			var camera_yaw := rad_to_deg(weapon.motion.get_camera_recoil_basis().get_euler().y)
+			camera_yaw_range.x = minf(camera_yaw_range.x, camera_yaw)
+			camera_yaw_range.y = maxf(camera_yaw_range.y, camera_yaw)
 		_check(_shots == shot and rig.ammo == 6 - shot and rig.chamber == shot % 6,
 			"Trigger pull %d fires once and advances exactly one chamber" % shot)
 		_check(weapon._active_casings.is_empty(), "No case leaves the revolver during firing")
@@ -91,17 +97,19 @@ func _run() -> void:
 	var marks := weapon._impact_pool
 	var first_mark := marks[impact_start].global_position
 	var last_mark := marks[(impact_start + 5) % marks.size()].global_position
-	var lateral_steps: Array[float] = []
+	var max_lateral_shift := 0.0
 	for shot: int in range(1, 6):
-		var previous_index := (impact_start + shot - 1) % marks.size()
 		var current_index := (impact_start + shot) % marks.size()
-		lateral_steps.append(marks[current_index].global_position.x - marks[previous_index].global_position.x)
+		max_lateral_shift = maxf(max_lateral_shift, absf(marks[current_index].global_position.x - first_mark.x))
 	_check(weapon._impact_index == (impact_start + 6) % marks.size()
-		and last_mark.y - first_mark.y > 0.40 and lateral_steps.min() < -0.06 and lateral_steps.max() > 0.06,
-		"Fast follow-up impacts climb %.2f m and step both left and right (%+.2f to %+.2f m)"
-		% [last_mark.y - first_mark.y, lateral_steps.min(), lateral_steps.max()])
-	_check(yaw_impulses.size() == 6 and yaw_impulses.min() < -1.0 and yaw_impulses.max() > 1.0,
-		"The gun visibly kicks left and right across a rapid cylinder")
+		and last_mark.y - first_mark.y > 0.25 and max_lateral_shift < 0.01,
+		"Fast follow-up impacts climb %.2f m with %.1f mm maximum lateral shift"
+		% [last_mark.y - first_mark.y, max_lateral_shift * 1000.0])
+	_check(max_gun_turn < deg_to_rad(0.01), "Firing recoil keeps the gun free of yaw and roll")
+	var max_camera_yaw := maxf(-camera_yaw_range.x, camera_yaw_range.y)
+	_check(camera_yaw_range.x < -0.04 and camera_yaw_range.y > 0.04 and max_camera_yaw < 0.25,
+		"The shot nudges the camera gently to either side (%+.2f to %+.2f degrees)"
+		% [camera_yaw_range.x, camera_yaw_range.y])
 	player._handle_captured_fire_press()
 	await _frames(33)
 	_check(_shots == 6 and _dry_fires == 1 and player.revolver_ammo == 0,

@@ -39,7 +39,6 @@ extends Node3D
 @export_range(0.0, 650.0, 1.0, "suffix:°/s") var recoil_pitch_impulse: float = 135.0
 @export_range(0.0, 150.0, 1.0, "suffix:°/s") var recoil_yaw_randomness: float = 30.0
 @export_range(0.0, 90.0, 1.0, "suffix:°/s") var recoil_roll_impulse: float = 14.0
-@export var recoil_angle_limits := Vector3(8.0, 2.0, 1.0)
 @export_range(1.0, 1.6, 0.01) var hip_recoil_multiplier: float = 1.28
 @export_range(100.0, 1600.0, 5.0) var recoil_stiffness: float = 760.0
 @export_range(8.0, 80.0, 0.5) var recoil_damping: float = 40.0
@@ -97,8 +96,8 @@ func sample_movement(world_position: Vector3, grounded: bool, delta: float) -> v
 		_ground_speed = 0.0
 
 
-func add_recoil(shot_strength: float = 1.0, shot_side: float = NAN) -> void:
-	var side := _recoil_random.randf_range(-1.0, 1.0) if is_nan(shot_side) else shot_side
+func add_recoil(shot_strength: float = 1.0) -> void:
+	var side := _recoil_random.randf_range(-1.0, 1.0)
 	var strength := recoil_strength * shot_strength
 	var impulse := strength * lerpf(hip_recoil_multiplier, 1.0, ads_weight)
 	var weapon_impulse := impulse / weapon_mass
@@ -170,7 +169,7 @@ func update_motion(delta: float, ads: float, camera_turn: Vector2, view_basis: B
 	var angles := rotation_offset * Vector3(hip, hip, lerpf(0.2, 1.0, hip))
 	var pivot := grip_pivot.lerp(sight_pivot, ads)
 	var handling_turn := Basis.from_euler(angles)
-	var recoil_turn := Basis.from_euler(_soft_limit_axes(_recoil.rotation.value, recoil_angle_limits * (PI / 180.0)))
+	var recoil_turn := Basis.from_euler(_soft_limit_axes(_recoil.rotation.value, Vector3(8.0, 2.0, 1.0) * (PI / 180.0)))
 	# Pitch lifts the sights around the hands, or around the rifle's stock in ADS.
 	var recoil_pivot := grip_pivot
 	if not stock_rear_point.is_zero_approx():
