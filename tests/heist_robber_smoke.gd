@@ -90,6 +90,7 @@ func _check_offline(room: NetworkWorld) -> void:
 	await _expect_clip(player, &"Walk_loop", &"ArmedWalk")
 	_check(is_instance_valid(player._pistol_hands) and player._pistol_hands._body_sweater.name == &"CH_TrackTop",
 		"First-person grips use the robber's gloves and tracksuit sleeves")
+	_check_sleeve_material(player._pistol_hands)
 	Input.action_press(&"aim")
 	if not captures_mouse:
 		# The headless display backend cannot capture the pointer. Sample the
@@ -109,6 +110,7 @@ func _check_offline(room: NetworkWorld) -> void:
 	var rifle_stand := room.get_node("Props/MiddleDisplay/AR15Pickup") as PistolPickup
 	rifle_stand.interact(player)
 	await _frames(5)
+	await _check_rifle_wrist(player._pistol_hands)
 	var skeleton: Skeleton3D = player._skeleton
 	await skeleton.skeleton_updated
 	var rifle_model := player._body_ar15.get_child(0) as Node3D
@@ -158,6 +160,36 @@ func _check_offline(room: NetworkWorld) -> void:
 	_check((current_scene as NetworkWorld).restart_round(), "The room restarts with Heist Robber equipped")
 	await _frames(3)
 	_check(returned.has_node("HeistRobber") and not returned.robber_mask_on, "Restart keeps the avatar and rolls up the mask")
+
+
+func _check_sleeve_material(hands: PistolHands) -> void:
+	var sleeves: Mesh = hands._sleeves.mesh
+	var jacket: Mesh = hands._body_sweater.mesh
+	var cloth := jacket.surface_get_material(jacket.get_surface_count() - 2) as ShaderMaterial
+	var first_person_cloth := hands._sleeves.get_active_material(0) as ShaderMaterial
+	var arrays := sleeves.surface_get_arrays(0)
+	_check(sleeves.get_surface_count() == 2 and arrays[Mesh.ARRAY_CUSTOM0] is PackedFloat32Array
+		and arrays[Mesh.ARRAY_CUSTOM0].size() == arrays[Mesh.ARRAY_VERTEX].size() * 3
+		and cloth != null and first_person_cloth != null and first_person_cloth != cloth,
+		"The closed sleeve carries stripes in its cloth and has a private first-person material")
+	if first_person_cloth != null and cloth != null:
+		hands._view_materials.set_pullback(1.0)
+		_check(is_equal_approx(float(first_person_cloth.get_shader_parameter(&"z_clip_scale")), 0.01)
+			and is_equal_approx(float(cloth.get_shader_parameter(&"z_clip_scale")), 1.0),
+			"Near-wall depth correction keeps the striped sleeve with the hands")
+		hands._view_materials.set_pullback(0.0)
+
+
+func _check_rifle_wrist(hands: PistolHands) -> void:
+	var rig := hands._skeleton
+	await rig.skeleton_updated
+	var wrist_index := rig.find_bone(&"RightHand")
+	var wrist := rig.get_bone_global_pose(wrist_index)
+	var elbow := rig.get_bone_global_pose(rig.find_bone(&"RightLowerArm"))
+	var forearm_axis := wrist.basis * rig.get_bone_rest(wrist_index).basis.inverse() * Vector3.UP
+	var wrist_angle := rad_to_deg(forearm_axis.angle_to(wrist.origin - elbow.origin))
+	_check(wrist_angle < 75.0 and rig.to_global(wrist.origin).distance_to(hands._right_ik.target.origin) < 0.015,
+		"The firing glove reaches the rifle grip without folding back over the forearm (%.0f°)" % wrist_angle)
 
 
 func _check_network(room: NetworkWorld, host: bool) -> void:

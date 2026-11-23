@@ -28,6 +28,7 @@ class Bend:
 var rifle_sleeves := ArrayMesh.new()
 var pistol_sleeves := ArrayMesh.new()
 var use_pistol_sleeves := true
+var tracksuit := false
 var _arms: Array[Arm] = []
 var _elbows: Array[Bend] = []
 var _pistol_bends: Array[Bend] = []
@@ -77,21 +78,28 @@ func build_sleeves(source: MeshInstance3D, skeleton: Skeleton3D, skin: Skin) -> 
 		if bindings_by_name.has(lower_name) and bindings_by_name.has(hand_name):
 			_pistol_bends.append(_add_bend(skeleton, skin, side + "CuffBend", hand_name,
 				bindings_by_name[lower_name], bindings_by_name[hand_name]))
-	for surface_index in source_mesh.get_surface_count():
+	# The tracksuit already has separate, closed sleeve and cuff surfaces.
+	var first_surface := source_mesh.get_surface_count() - 2 if tracksuit else 0
+	for surface_index in range(first_surface, source_mesh.get_surface_count()):
 		var arrays := source_mesh.surface_get_arrays(surface_index)
-		var flags := source_mesh.surface_get_format(surface_index) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
-		var weights_per_vertex := 8 if flags else 4
-		var sleeve_indices := _filter_triangles(arrays, sleeve_bindings, weights_per_vertex)
-		if sleeve_indices.is_empty():
-			continue
-		arrays[Mesh.ARRAY_INDEX] = sleeve_indices
+		var format := source_mesh.surface_get_format(surface_index)
+		var flags := format & (Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS | (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT))
+		var weights_per_vertex := 8 if format & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS else 4
+		if not tracksuit:
+			var sleeve_indices := _filter_triangles(arrays, sleeve_bindings, weights_per_vertex)
+			if sleeve_indices.is_empty():
+				continue
+			arrays[Mesh.ARRAY_INDEX] = sleeve_indices
 		var material := source.get_active_material(surface_index)
 		_apply_bend_weights(arrays, weights_per_vertex, _elbows)
-		rifle_sleeves.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
-		rifle_sleeves.surface_set_material(rifle_sleeves.get_surface_count() - 1, material)
+		if not tracksuit:
+			rifle_sleeves.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
+			rifle_sleeves.surface_set_material(rifle_sleeves.get_surface_count() - 1, material)
 		_apply_bend_weights(arrays, weights_per_vertex, _pistol_bends)
 		pistol_sleeves.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
 		pistol_sleeves.surface_set_material(pistol_sleeves.get_surface_count() - 1, material)
+	if tracksuit:
+		rifle_sleeves = pistol_sleeves
 
 
 func _add_bend(skeleton: Skeleton3D, skin: Skin, bone_name: String, joint_name: StringName,
@@ -126,12 +134,12 @@ func limit_pistol_shoulder_shift(shift: float, back: Vector3, left_grip: Vector3
 
 func _process_modification_with_delta(_delta: float) -> void:
 	var skeleton := get_skeleton()
-	if use_pistol_sleeves:
+	if use_pistol_sleeves or tracksuit:
 		for arm in _arms:
 			_align_arm_roll(skeleton, arm)
 	for elbow in _elbows:
 		_update_bend(skeleton, elbow)
-	if use_pistol_sleeves:
+	if use_pistol_sleeves or tracksuit:
 		for bend in _pistol_bends:
 			_update_bend(skeleton, bend)
 
@@ -141,8 +149,10 @@ func _align_arm_roll(skeleton: Skeleton3D, arm: Arm) -> void:
 	var lower := skeleton.get_bone_global_pose(arm.lower)
 	var hand := skeleton.get_bone_global_pose(arm.hand)
 	# Carry the grip's roll through the sleeve while keeping the solved joint positions.
-	lower.basis = _align_to_child(lower, hand, arm.hand_rest)
-	upper.basis = _align_to_child(upper, lower, arm.lower_rest)
+	var forearm_roll := _align_to_child(lower, hand, arm.hand_rest)
+	lower.basis = lower.basis.slerp(forearm_roll, 0.7) if tracksuit else forearm_roll
+	var upper_roll := _align_to_child(upper, lower, arm.lower_rest)
+	upper.basis = upper.basis.slerp(upper_roll, 0.4) if tracksuit else upper_roll
 	skeleton.set_bone_global_pose(arm.upper, upper)
 	skeleton.set_bone_global_pose(arm.lower, lower)
 	skeleton.set_bone_global_pose(arm.hand, hand)

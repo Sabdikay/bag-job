@@ -22,6 +22,11 @@ grenade physics, and damage use the existing gameplay systems. Hitboxes,
 footsteps, body attachments, and the first-person gloves and sleeves bind
 to the selected skeleton.
 
+The tracksuit uses continuous skinned sleeves and ribbed cuffs in both
+views. The stripes are drawn on the cloth, so they follow it through elbow
+bends and reloads. The first-person grip solver aligns the elbows to the
+robber's wrists and keeps his finger lengths when posing the rifle grip.
+
 ## Verification
 
 - Run `tests/heist_robber_smoke.gd` headless with `--fixed-fps 60` for the

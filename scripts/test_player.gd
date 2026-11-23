@@ -741,7 +741,7 @@ func _setup_pistol_hands() -> void:
 	_pistol_hands = PistolHands.new()
 	_pistol_hands.name = "PistolHands"
 	camera.add_child(_pistol_hands)
-	_pistol_hands.setup(_skeleton, body_hands, body_top)
+	_pistol_hands.setup(_skeleton, body_hands, body_top, _robber != null)
 	_pistol_hands.set_drawn(false)
 
 

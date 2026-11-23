@@ -5,10 +5,13 @@ extends Node3D
 const ArmMesh := preload("res://scripts/presentation/pistol_arm_mesh.gd")
 const RevolverGrip := preload("res://scripts/presentation/revolver_grip.gd")
 const RIFLE_LOCOMOTION := preload("res://assets/characters/cool_guy/ar15_locomotion.tres")
+const RIFLE_GRIP_SOURCE := preload("res://assets/characters/cool_guy/character.glb")
 const PISTOL_RIGHT_ELBOW := Vector3(-0.37, 0.74, 0.15)
 const PISTOL_LEFT_ELBOW := Vector3(0.37, 0.74, 0.15)
 const REVOLVER_LEFT_ELBOW := Vector3(0.11, 0.82, -0.22)
 const REVOLVER_FIRING_ARM_BEND := Vector3(-0.74, -1.0, -0.10)
+const RIFLE_RIGHT_ELBOW := Vector3(-0.43, 0.72, -0.02)
+const RIFLE_LEFT_ELBOW := Vector3(0.40, 0.82, 0.22)
 const GRENADE_RIGHT_ELBOW := Vector3(-0.41, 1.07, -0.08)
 const GRENADE_LEFT_ELBOW := Vector3(0.44, 1.01, -0.03)
 const PISTOL_SHOULDER_SHIFT := 0.07
@@ -70,11 +73,14 @@ var _weapon_kind: int = PistolWeapon.Kind.PISTOL
 var _grenade: GrenadeModel
 var _view_materials := WeaponViewMaterials.new()
 var _rifle_left_fingers: Array[Quaternion] = []
+var _tracksuit := false
+static var _rifle_source_rest: Dictionary[StringName, Quaternion] = {}
 
 
-func setup(source: Skeleton3D, body_hands: MeshInstance3D, body_sweater: MeshInstance3D) -> void:
+func setup(source: Skeleton3D, body_hands: MeshInstance3D, body_sweater: MeshInstance3D, tracksuit: bool = false) -> void:
 	_body_hands = body_hands
 	_body_sweater = body_sweater
+	_tracksuit = tracksuit
 	rotation.y = PI
 	_skeleton = Skeleton3D.new()
 	_skeleton.name = "Skeleton3D"
@@ -86,6 +92,7 @@ func setup(source: Skeleton3D, body_hands: MeshInstance3D, body_sweater: MeshIns
 	add_child(_skeleton)
 	_add_mesh(body_hands, body_hands.mesh, body_hands.skin, source)
 	_sleeve_bend = ArmMesh.new()
+	_sleeve_bend.tracksuit = _tracksuit
 	var sleeve_skin := body_sweater.skin.duplicate() as Skin if body_sweater.skin != null else null
 	_sleeve_bend.build_sleeves(body_sweater, _skeleton, sleeve_skin)
 	_sleeves = _add_mesh(body_sweater, _sleeve_bend.pistol_sleeves, sleeve_skin, source)
@@ -129,6 +136,9 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 	# Keep the sleeves below the view and the two wrists within arm's reach.
 	if _weapon_kind == PistolWeapon.Kind.AR15:
 		position = Vector3(center.x * 0.76, center.y - 1.12, center.z + 0.10)
+		if _tracksuit:
+			position.z += _sleeve_bend.limit_pistol_shoulder_shift(0.045, camera.global_basis.z,
+				left_target.origin, right_target.origin)
 	else:
 		position = Vector3(center.x * 0.68, center.y - 1.18, center.z + 0.30)
 		if weapon is RevolverWeapon:
@@ -142,10 +152,16 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 	position.z -= 0.065 * pullback
 	_right_ik.target = right_target
 	_left_ik.target = left_target
+	if _tracksuit and not weapon is RevolverWeapon:
+		var rifle := _weapon_kind == PistolWeapon.Kind.AR15
+		_right_ik.magnet = _wrist_aligned_elbow(right_target, &"RightHand",
+			RIFLE_RIGHT_ELBOW if rifle else PISTOL_RIGHT_ELBOW, 0.24)
+		_left_ik.magnet = _wrist_aligned_elbow(left_target, &"LeftHand",
+			RIFLE_LEFT_ELBOW if rifle else PISTOL_LEFT_ELBOW, 0.30)
 	if weapon is RevolverWeapon:
 		var elbow_weight := lerpf(0.12, 0.22, reload_weight)
 		_right_ik.magnet = _revolver_right_elbow(right_target, revolver_aim, reload_weight)
-		_left_ik.magnet = _revolver_elbow(left_target, &"LeftHand", REVOLVER_LEFT_ELBOW, elbow_weight)
+		_left_ik.magnet = _wrist_aligned_elbow(left_target, &"LeftHand", REVOLVER_LEFT_ELBOW, elbow_weight)
 		RevolverGrip.apply(_skeleton, weapon.revolver.elapsed, reload_weight)
 	elif _weapon_kind != PistolWeapon.Kind.AR15:
 		# Start from the authored finger pose every frame so repeated reloads
@@ -164,7 +180,7 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 			_skeleton.set_bone_pose_rotation(bone, _rifle_left_fingers[joint] * Quaternion(Vector3.RIGHT, curl * reload_weight))
 
 
-func _revolver_elbow(wrist: Transform3D, hand_bone: StringName, elbow_pole: Vector3, pole_weight: float) -> Vector3:
+func _wrist_aligned_elbow(wrist: Transform3D, hand_bone: StringName, elbow_pole: Vector3, pole_weight: float) -> Vector3:
 	var forearm_length := _skeleton.get_bone_rest(_skeleton.find_bone(hand_bone)).origin.length()
 	var aligned_elbow := _skeleton.to_local(wrist.origin - wrist.basis.y * forearm_length)
 	# Favor the longest axis of the wrist while keeping a stable elbow bend during reload.
@@ -232,6 +248,8 @@ func _set_grip(kind: PistolWeapon.Kind) -> void:
 		_left_ik.magnet = PISTOL_LEFT_ELBOW
 		return
 	var pose: Animation = RIFLE_LOCOMOTION.get_animation(&"Idle")
+	if _tracksuit and _rifle_source_rest.is_empty():
+		_cache_rifle_source_rest()
 	for side in ["Left", "Right"]:
 		for joint in FINGER_JOINTS:
 			var bone_name: String = side + joint
@@ -239,13 +257,30 @@ func _set_grip(kind: PistolWeapon.Kind) -> void:
 			var path := NodePath("CoolGuy/Skeleton3D:" + bone_name)
 			var rotation_track := pose.find_track(path, Animation.TYPE_ROTATION_3D)
 			var position_track := pose.find_track(path, Animation.TYPE_POSITION_3D)
-			_skeleton.set_bone_pose_rotation(index, pose.track_get_key_value(rotation_track, 0))
-			_skeleton.set_bone_pose_position(index, pose.track_get_key_value(position_track, 0))
-	_right_ik.magnet = Vector3(-0.43, 0.72, -0.02)
-	_left_ik.magnet = Vector3(0.40, 0.82, 0.22)
+			var rotation_key: Quaternion = pose.track_get_key_value(rotation_track, 0)
+			var position_key: Vector3 = pose.track_get_key_value(position_track, 0)
+			if _tracksuit:
+				# Transfer the authored curl to this rig's own joint proportions.
+				var rest := _skeleton.get_bone_rest(index)
+				rotation_key = rest.basis.get_rotation_quaternion() * _rifle_source_rest[StringName(bone_name)].inverse() * rotation_key
+				position_key = rest.origin
+			_skeleton.set_bone_pose_rotation(index, rotation_key)
+			_skeleton.set_bone_pose_position(index, position_key)
+	_right_ik.magnet = RIFLE_RIGHT_ELBOW
+	_left_ik.magnet = RIFLE_LEFT_ELBOW
 	_rifle_left_fingers.clear()
 	for joint: String in FINGER_JOINTS:
 		_rifle_left_fingers.append(_skeleton.get_bone_pose_rotation(_skeleton.find_bone("Left" + joint)))
+
+
+static func _cache_rifle_source_rest() -> void:
+	var model := RIFLE_GRIP_SOURCE.instantiate()
+	var source := model.find_child("Skeleton3D", true, false) as Skeleton3D
+	for side: String in ["Left", "Right"]:
+		for joint: String in FINGER_JOINTS:
+			var bone := StringName(side + joint)
+			_rifle_source_rest[bone] = source.get_bone_rest(source.find_bone(bone)).basis.get_rotation_quaternion()
+	model.free()
 
 
 func _add_mesh(source: MeshInstance3D, mesh: Mesh, skin: Skin, source_skeleton: Skeleton3D) -> MeshInstance3D:
