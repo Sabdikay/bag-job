@@ -7,9 +7,8 @@ const RevolverGrip := preload("res://scripts/presentation/revolver_grip.gd")
 const RIFLE_LOCOMOTION := preload("res://assets/characters/cool_guy/ar15_locomotion.tres")
 const PISTOL_RIGHT_ELBOW := Vector3(-0.37, 0.74, 0.15)
 const PISTOL_LEFT_ELBOW := Vector3(0.37, 0.74, 0.15)
-const REVOLVER_RIGHT_ELBOW := Vector3(-0.31, 0.92, -0.17)
 const REVOLVER_LEFT_ELBOW := Vector3(0.11, 0.82, -0.22)
-const REVOLVER_AIMED_ELBOW := Vector3(-0.34, 0.75, 0.055)
+const REVOLVER_FIRING_ARM_BEND := Vector3(-0.74, -1.0, -0.10)
 const GRENADE_RIGHT_ELBOW := Vector3(-0.41, 1.07, -0.08)
 const GRENADE_LEFT_ELBOW := Vector3(0.44, 1.01, -0.03)
 const PISTOL_SHOULDER_SHIFT := 0.07
@@ -133,7 +132,9 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 	else:
 		position = Vector3(center.x * 0.68, center.y - 1.18, center.z + 0.30)
 		if weapon is RevolverWeapon:
-			position = Vector3(center.x * 0.53, center.y - 1.145 - 0.10 * revolver_aim, center.z + 0.25)
+			# Keep the rear ends of the sleeves below the camera as the gun opens.
+			position = Vector3(center.x * 0.53, center.y - lerpf(1.005, 1.185, reload_weight) - 0.10 * revolver_aim,
+				center.z + 0.285 + 0.030 * revolver_aim + 0.025 * reload_weight)
 		position.z += _sleeve_bend.limit_pistol_shoulder_shift(PISTOL_SHOULDER_SHIFT,
 			camera.global_basis.z, left_target.origin, right_target.origin)
 	# Let the wrists come back toward the shoulders instead of carrying the
@@ -143,8 +144,7 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 	_left_ik.target = left_target
 	if weapon is RevolverWeapon:
 		var elbow_weight := lerpf(0.12, 0.22, reload_weight)
-		var firing_elbow := REVOLVER_RIGHT_ELBOW.lerp(REVOLVER_AIMED_ELBOW, revolver_aim)
-		_right_ik.magnet = _revolver_elbow(right_target, &"RightHand", firing_elbow, lerpf(elbow_weight, 0.28, revolver_aim))
+		_right_ik.magnet = _revolver_right_elbow(right_target, revolver_aim, reload_weight)
 		_left_ik.magnet = _revolver_elbow(left_target, &"LeftHand", REVOLVER_LEFT_ELBOW, elbow_weight)
 		RevolverGrip.apply(_skeleton, weapon.revolver.elapsed, reload_weight)
 	elif _weapon_kind != PistolWeapon.Kind.AR15:
@@ -169,6 +169,17 @@ func _revolver_elbow(wrist: Transform3D, hand_bone: StringName, elbow_pole: Vect
 	var aligned_elbow := _skeleton.to_local(wrist.origin - wrist.basis.y * forearm_length)
 	# Favor the longest axis of the wrist while keeping a stable elbow bend during reload.
 	return aligned_elbow.lerp(elbow_pole, pole_weight)
+
+
+func _revolver_right_elbow(wrist: Transform3D, aim_weight: float, reload_weight: float) -> Vector3:
+	var shoulder := _skeleton.get_bone_global_rest(_skeleton.find_bone(&"RightUpperArm")).origin
+	var axis := (_skeleton.to_local(wrist.origin) - shoulder).normalized()
+	var outward := REVOLVER_FIRING_ARM_BEND.slide(axis).normalized()
+	var wrist_bend := (_skeleton.global_basis.inverse() * -wrist.basis.y).slide(axis).normalized()
+	# Keep the elbow on the same side of the arm chain as the gun moves through reload and recoil.
+	var alignment := lerpf(lerpf(0.78, 0.72, reload_weight), 0.44, aim_weight)
+	var bend := (outward + wrist_bend * alignment).normalized()
+	return shoulder + axis * 0.20 + bend * 0.30
 
 
 func follow_grenade(place: Transform3D, source: GrenadeModel, pin_weight: float, grip_weight: float, held: bool) -> void:

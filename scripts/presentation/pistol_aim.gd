@@ -256,7 +256,7 @@ func update_pose(
 			_motion.position += basis.inverse() * Vector3(0, 0.14 * reload_weight, 0)
 		elif _is_revolver:
 			# Turn the open cylinder and speedloader toward the camera.
-			_motion.position += basis.inverse() * Vector3(-0.105, 0.105, -0.065) * reload_weight
+			_motion.position += basis.inverse() * Vector3(-0.105, 0.065, -0.065) * reload_weight
 			_motion.rotate_object_local(Vector3.UP, deg_to_rad(39.0) * reload_weight)
 		_frame_weapon(yaw_limit)
 		transform = _draw_pose(transform, raised)

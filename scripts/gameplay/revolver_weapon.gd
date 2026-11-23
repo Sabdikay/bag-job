@@ -127,32 +127,32 @@ func _on_revolver_shot(muzzle: Transform3D) -> void:
 		_aim_hold = AIM_HOLD_TIME
 
 
-func _on_cases_released(live: int, spent: int) -> void:
+func _on_cases_released(spent: int) -> void:
 	if not is_active():
 		return
 	var case_poses: Array[Transform3D] = []
 	for index: int in CartoonRevolver.CAPACITY:
 		var bit := 1 << index
-		if (live | spent) & bit:
-			var source := revolver.cartridge(index, (live & bit) != 0)
+		if spent & bit:
+			var source := revolver.cartridge(index, false)
 			var attachment := source.get_parent() as BoneAttachment3D
 			attachment.on_skeleton_update()
 			case_poses.append(source.global_transform)
 	var level := _presentation_parent()
 	var inherited := _owner.velocity
-	for body: RigidBody3D in spawn_ejected_cases(level, revolver, _owner, live, spent, case_poses, inherited):
+	for body: RigidBody3D in spawn_ejected_cases(level, revolver, _owner, spent, case_poses, inherited):
 		var id := body.get_instance_id()
 		_active_casings.append(id)
 		body.tree_exited.connect(_forget_case.bind(id))
 	if level is NetworkWorld:
-		level.broadcast_revolver_cases(_owner.owner_peer_id, live, spent, case_poses, inherited)
+		level.broadcast_revolver_cases(_owner.owner_peer_id, spent, case_poses, inherited)
 
 
 func _forget_case(id: int) -> void:
 	_active_casings.erase(id)
 
 
-static func spawn_ejected_cases(level: Node, model: CartoonRevolver, owner: PhysicsBody3D, live: int, spent: int,
+static func spawn_ejected_cases(level: Node, model: CartoonRevolver, owner: PhysicsBody3D, spent: int,
 		poses: Array[Transform3D], inherited: Vector3) -> Array[RigidBody3D]:
 	var parent := level.get_node_or_null("Props")
 	if parent == null:
@@ -163,14 +163,14 @@ static func spawn_ejected_cases(level: Node, model: CartoonRevolver, owner: Phys
 	var bodies: Array[RigidBody3D] = []
 	for index: int in CartoonRevolver.CAPACITY:
 		var bit := 1 << index
-		if ((live | spent) & bit) == 0:
+		if (spent & bit) == 0:
 			continue
-		var round_mesh := model.cartridge(index, (live & bit) != 0).mesh
+		var round_mesh := model.cartridge(index, false).mesh
 		var bounds := round_mesh.get_aabb()
 		var pose := poses[bodies.size()]
 		var model_scale := pose.basis.x.length()
 		var body := RigidBody3D.new()
-		body.name = "RevolverCartridge" if (live & bit) != 0 else "RevolverSpentCase"
+		body.name = "RevolverSpentCase"
 		body.collision_layer = 0
 		body.collision_mask = 1 | CarryableLoot.PHYSICS_LAYER
 		body.mass = 0.012

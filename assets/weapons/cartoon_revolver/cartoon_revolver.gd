@@ -6,13 +6,14 @@ signal fired(muzzle: Transform3D)
 signal dry_fired
 signal ammo_changed(rounds: int, capacity: int)
 signal reload_started
-signal cases_released(live: int, spent: int)
+signal cases_released(spent: int)
 signal cylinder_spun
 signal cocked
 
 const CAPACITY := 6
 const FULL_CYLINDER := (1 << CAPACITY) - 1
 const SHOT_TIME := 7.0 / 60.0
+const EJECTOR_TIME := 40.0 / 60.0
 const CASE_RELEASE_TIME := 51.0 / 60.0
 const SEATED_TIME := 90.0 / 60.0
 const CLIPS: Array[StringName] = [&"Idle", &"Shoot", &"DryFire", &"Cock", &"Reload"]
@@ -81,6 +82,7 @@ func _ready() -> void:
 	for index: int in CAPACITY:
 		_live_meshes.append(find_child("LiveRound%d" % index, true, false) as MeshInstance3D)
 		_case_meshes.append(find_child("SpentCase%d" % index, true, false) as MeshInstance3D)
+	_finish_spent_case_materials()
 	# Preserve the authored flash textures and keep them out of the shadow pass.
 	for flash: MeshInstance3D in find_children("MuzzleFlashFX*", "MeshInstance3D", true, false):
 		flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -101,6 +103,25 @@ func _ready() -> void:
 
 func get_aim_transform() -> Transform3D:
 	return global_transform * _muzzle_rest
+
+
+func _finish_spent_case_materials() -> void:
+	# Use separate materials so a fired chamber reads as a dark, empty case from either end.
+	var finishes: Dictionary[StringName, BaseMaterial3D] = {}
+	for casing: MeshInstance3D in _case_meshes:
+		var mesh := casing.mesh.duplicate() as ArrayMesh
+		for surface: int in mesh.get_surface_count():
+			var source := mesh.surface_get_material(surface) as BaseMaterial3D
+			var name_of_material := StringName(source.resource_name)
+			if name_of_material not in [&"M_Brass", &"M_Primer"]:
+				continue
+			if not finishes.has(name_of_material):
+				var finish := source.duplicate() as BaseMaterial3D
+				finish.albedo_color = Color(0.39, 0.42, 0.46) if name_of_material == &"M_Brass" else Color(0.28, 0.28, 0.28)
+				finish.roughness = 0.62
+				finishes[name_of_material] = finish
+			mesh.surface_set_material(surface, finishes[name_of_material])
+		casing.mesh = mesh
 
 
 func wrist_in_model(left: bool) -> Transform3D:
@@ -223,10 +244,10 @@ func _physics_process(delta: float) -> void:
 					dry_fired.emit()
 		&"Reload":
 			if previous < CASE_RELEASE_TIME and elapsed >= CASE_RELEASE_TIME:
-				if live_mask | spent_mask:
+				if spent_mask != 0:
 					# Capture the pose before the source clip shrinks the case bones.
 					anim.seek(CASE_RELEASE_TIME, true)
-					cases_released.emit(live_mask, spent_mask)
+					cases_released.emit(spent_mask)
 					anim.seek(elapsed, true)
 				live_mask = 0
 				spent_mask = 0
@@ -254,9 +275,10 @@ func _apply_chambers() -> void:
 		if elapsed < timing.y:
 			active_chamber += smoothstep(timing.x, timing.y, elapsed)
 	rig.set_bone_pose_rotation(_cylinder_bone, _cylinder_rest * Quaternion(_cylinder_axis, TAU * active_chamber / CAPACITY))
+	var ejecting := action == &"Reload" and elapsed >= EJECTOR_TIME and elapsed < SEATED_TIME
 	for index: int in CAPACITY:
 		var bit := 1 << index
-		_live_meshes[index].visible = (bit & live_mask) != 0
+		_live_meshes[index].visible = not ejecting and (bit & live_mask) != 0
 		_case_meshes[index].visible = (bit & spent_mask) != 0
 
 

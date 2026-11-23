@@ -4,7 +4,7 @@ extends Node3D
 
 const MAX_PLAYERS: int = 4
 const DEVELOPMENT_APP_ID: int = 480
-const PROTOCOL: String = "bag-job-w2-v16"
+const PROTOCOL: String = "bag-job-w2-v17"
 const LOBBY_TYPE_FRIENDS_ONLY: int = 1
 const LOBBY_COMPARISON_EQUAL: int = 0
 const CHAT_ROOM_ENTER_SUCCESS: int = 1
@@ -221,19 +221,19 @@ func finish_grenade(serial: int, kind: int, origin: Vector3) -> void:
 		_rpc_finish_grenade.rpc(round_generation, serial, kind, origin)
 
 
-func broadcast_revolver_cases(peer_id: int, live: int, spent: int, poses: Array[Transform3D], inherited: Vector3) -> void:
+func broadcast_revolver_cases(peer_id: int, spent: int, poses: Array[Transform3D], inherited: Vector3) -> void:
 	if multiplayer.is_server() and not _restart_pending and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
-		_rpc_revolver_cases.rpc(round_generation, peer_id, live, spent, poses, inherited)
+		_rpc_revolver_cases.rpc(round_generation, peer_id, spent, poses, inherited)
 
 
 @rpc("authority", "call_remote", "reliable")
-func _rpc_revolver_cases(generation: int, peer_id: int, live: int, spent: int, poses: Array[Transform3D], inherited: Vector3) -> void:
+func _rpc_revolver_cases(generation: int, peer_id: int, spent: int, poses: Array[Transform3D], inherited: Vector3) -> void:
 	if generation != round_generation or _restart_pending:
 		return
 	var actor := _peer_players.get(peer_id) as CharacterBody3D
 	if actor != null and is_instance_valid(actor._body_revolver):
 		var model := actor._body_revolver.get_child(0) as CartoonRevolver
-		RevolverWeapon.spawn_ejected_cases(self, model, actor, live, spent, poses, inherited)
+		RevolverWeapon.spawn_ejected_cases(self, model, actor, spent, poses, inherited)
 
 
 @rpc("authority", "call_local", "reliable")

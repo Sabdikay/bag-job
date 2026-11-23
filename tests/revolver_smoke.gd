@@ -82,6 +82,9 @@ func _run() -> void:
 		_check(_shots == shot and rig.ammo == 6 - shot and rig.chamber == shot % 6,
 			"Trigger pull %d fires once and advances exactly one chamber" % shot)
 		_check(weapon._active_casings.is_empty(), "No case leaves the revolver during firing")
+		_check(_visible_live_cartridges(rig) == CartoonRevolver.CAPACITY - shot
+			and not rig.cartridge(rig.chamber, true).visible and rig.cartridge(rig.chamber, false).visible,
+			"Shot %d replaces the live cartridge with an empty case" % shot)
 	var marks := weapon._impact_pool
 	var first_mark := marks[impact_start].global_position
 	var last_mark := marks[(impact_start + 5) % marks.size()].global_position
@@ -93,6 +96,11 @@ func _run() -> void:
 	_check(_shots == 6 and _dry_fires == 1 and player.revolver_ammo == 0,
 		"An empty cylinder plays DryFire without a hit or ammo underflow")
 	_check(rig.spent_mask == CartoonRevolver.FULL_CYLINDER, "Fired chambers retain their spent cases until reload")
+	var new_brass := rig.cartridge(0, true).mesh.surface_get_material(0) as BaseMaterial3D
+	var fired_brass := rig.cartridge(0, false).mesh.surface_get_material(0) as BaseMaterial3D
+	_check(new_brass != fired_brass and fired_brass.albedo_color.v < new_brass.albedo_color.v
+		and rig.cartridge(0, false).get_aabb().size.z < rig.cartridge(0, true).get_aabb().size.z,
+		"Spent cases have darkened brass and a shorter, empty profile")
 	_check(smoke_origins.size() == 6 and smoke.global_position.is_equal_approx(smoke_origins.back())
 		and not smoke.emitting and not smoke.local_coords,
 		"Every live shot emits world-space smoke from the muzzle and dry fire leaves it alone")
@@ -146,11 +154,30 @@ func _run() -> void:
 	await _frames(5)
 	weapon.clear_round_effects()
 	_check(not smoke.emitting and not smoke.visible, "Reset cleanup stops active muzzle smoke")
+	await _frames(33)
+	var before_reload := weapon.capture_travel_state()
+	weapon.reload()
+	await _frames(45)
+	_check(rig.is_reloading() and _visible_live_cartridges(rig) == 0 and weapon._active_casings.is_empty(),
+		"Unused rounds are hidden during the ejection stroke")
+	await _frames(12)
+	_check(weapon._active_casings.size() == 1 and room.get_node("Props").has_node("RevolverSpentCase")
+		and room.get_node("Props").find_children("RevolverCartridge*", "RigidBody3D", false, false).is_empty(),
+		"A partial reload drops only the fired chamber's empty case")
+	weapon.clear_round_effects()
+	weapon.restore_travel_state(before_reload)
 	wall.queue_free()
 	await _frames(33)
 	await _check_inventory(player, weapon)
 	print("Revolver smoke: %d failures" % _failures)
 	quit(0 if _failures == 0 else 1)
+
+
+func _visible_live_cartridges(model: CartoonRevolver) -> int:
+	var count := 0
+	for index: int in CartoonRevolver.CAPACITY:
+		count += int(model.cartridge(index, true).visible)
+	return count
 
 
 func _check_audio(weapon: RevolverWeapon) -> void:
@@ -173,6 +200,7 @@ func _check_hand_fit(player: CharacterBody3D, weapon: RevolverWeapon, pose: Stri
 	var view_errors: Array[float] = []
 	var index_offsets: Array[float] = []
 	var wrist_bends: Array[float] = []
+	var elbow_clearance: Array[float] = []
 	view.skeleton_updated.connect(func() -> void:
 		var right := view.get_bone_global_pose(view.find_bone(&"RightHand"))
 		var left := view.get_bone_global_pose(view.find_bone(&"LeftHand"))
@@ -181,6 +209,7 @@ func _check_hand_fit(player: CharacterBody3D, weapon: RevolverWeapon, pose: Stri
 		var index := view.get_bone_global_pose(view.find_bone(&"RightIndexProximal"))
 		var forearm := view.get_bone_global_pose(view.find_bone(&"RightLowerArm"))
 		wrist_bends.append(rad_to_deg((right.origin - forearm.origin).angle_to(right.basis.y)))
+		elbow_clearance.append(right.origin.y - forearm.origin.y)
 		var toward_barrel := -weapon.revolver.global_basis.z.normalized()
 		index_offsets.append((view.global_basis * (index.origin - right.origin)).dot(toward_barrel))
 	, CONNECT_ONE_SHOT)
@@ -199,6 +228,7 @@ func _check_hand_fit(player: CharacterBody3D, weapon: RevolverWeapon, pose: Stri
 	await process_frame
 	await process_frame
 	_check(view_errors.size() == 2 and view_errors.max() < 0.015, "First-person wrists reach the " + pose)
+	_check(not elbow_clearance.is_empty() and elbow_clearance[0] > 0.02, "The firing elbow stays below the wrist in the " + pose)
 	if pose != "aimed grip":
 		_check(body_errors.size() == 2 and body_errors.max() < 0.015, "Full-body wrists reach the " + pose)
 	if check_fingers:

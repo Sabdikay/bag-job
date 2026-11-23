@@ -8,9 +8,10 @@ press **R** to reload. The quick bar shows the loaded round count.
 
 The supplied `Idle`, `Shoot`, `DryFire`, `Cock`, and `Reload` clips play on the
 original rig. A trigger pull advances one chamber. A cocked shot uses the
-already selected chamber. Spent cases stay in their chambers until the ejector
-moves them clear. Ejected cases and unused rounds fall and bounce on the floor
-for up to eight seconds, and Test Room restart clears them. The left hand
+already selected chamber. Each shot replaces the live cartridge with a dark,
+empty case. During a partial reload, unused rounds clear as the ejector moves,
+and only spent cases fall and bounce on the floor. They stay for up to eight
+seconds, and Test Room restart clears them. The left hand
 follows the cylinder, ejector, and speedloader through the reload.
 The held model is 25% larger than the display model. Both views use the same
 seated firing grip and fitted support fingers. The first-person aiming pose
