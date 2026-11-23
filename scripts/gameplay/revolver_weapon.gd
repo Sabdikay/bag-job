@@ -2,10 +2,11 @@ class_name RevolverWeapon
 extends PistolWeapon
 
 const TORSO_DAMAGE := 35.0
-const AIM_KICK := Vector2(-0.42, 3.2) * (PI / 180.0)
-const AIM_KICK_LIMIT := Vector2(-2.2, 12.0) * (PI / 180.0)
-const AIM_HOLD_TIME := 0.24
-const AIM_RECOVERY := deg_to_rad(4.8)
+const AIM_KICK := Vector2(3.3, 4.3) * (PI / 180.0)
+const AIM_KICK_LIMIT := Vector2(8.0, 16.0) * (PI / 180.0)
+const AIM_YAW_RETURN_THRESHOLD := deg_to_rad(4.2)
+const AIM_HOLD_TIME := 0.27
+const AIM_RECOVERY := deg_to_rad(6.0)
 const CASE_FLOOR_LIFETIME := 8.0
 const CASE_FLOOR_PADDING := 0.006
 
@@ -15,6 +16,7 @@ const CASE_FLOOR_PADDING := 0.006
 @onready var muzzle_smoke: CPUParticles3D = $MuzzleSmoke
 
 var _aim_hold: float = 0.0
+var _aim_recoil_random := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
@@ -120,11 +122,19 @@ func _on_revolver_shot(muzzle: Transform3D) -> void:
 		muzzle_smoke.show()
 		muzzle_smoke.restart()
 		muzzle_smoke.emitting = true
-		_fire_from_view(muzzle)
-		# Apply the climb after this shot so the first round follows the settled sights.
-		motion.aim_recoil = (motion.aim_recoil + AIM_KICK).clamp(
-			Vector2(AIM_KICK_LIMIT.x, 0.0), Vector2(0.0, AIM_KICK_LIMIT.y))
+		var side := _recoil_side()
+		_fire_from_view(muzzle, false, side)
+		# Use the same side for the visible kick and the offset carried into the next shot.
+		var kick := Vector2(AIM_KICK.x * side, AIM_KICK.y)
+		motion.aim_recoil = (motion.aim_recoil + kick).clamp(Vector2(-AIM_KICK_LIMIT.x, 0.0), AIM_KICK_LIMIT)
 		_aim_hold = AIM_HOLD_TIME
+
+
+func _recoil_side() -> float:
+	var side := -1.0 if _aim_recoil_random.randf() < 0.5 else 1.0
+	if absf(motion.aim_recoil.x) >= AIM_YAW_RETURN_THRESHOLD:
+		side = -signf(motion.aim_recoil.x)
+	return side * _aim_recoil_random.randf_range(0.70, 1.0)
 
 
 func _on_cases_released(spent: int) -> void:

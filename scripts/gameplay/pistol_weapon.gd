@@ -244,13 +244,13 @@ func _on_pistol_shot(visible_muzzle: Transform3D) -> void:
 		_burst_recoil_hold = BURST_RECOIL_HOLD
 
 
-func _fire_from_view(visible_muzzle: Transform3D, burst_round: bool = false) -> void:
+func _fire_from_view(visible_muzzle: Transform3D, burst_round: bool = false, recoil_side: float = NAN) -> void:
 	var camera := _owner.get_node_or_null("Camera3D") as Camera3D
 	var eye := camera.global_position if camera != null else Vector3.INF
 	var aim := Vector3.ZERO
 	if camera != null and camera.is_ancestor_of(self):
 		aim = -(camera.global_basis * motion.get_aim_recoil_basis()).z.normalized()
-	_on_fired(get_ballistic_transform(visible_muzzle), visible_muzzle.origin, eye, aim, burst_round)
+	_on_fired(get_ballistic_transform(visible_muzzle), visible_muzzle.origin, eye, aim, burst_round, recoil_side)
 
 
 func _get_bore_start(muzzle: Vector3, direction: Vector3, eye: Vector3) -> Vector3:
@@ -262,13 +262,13 @@ func _get_bore_start(muzzle: Vector3, direction: Vector3, eye: Vector3) -> Vecto
 
 func _on_fired(
 	muzzle_transform: Transform3D, visual_origin: Vector3 = Vector3.INF, eye: Vector3 = Vector3.INF,
-	view_aim: Vector3 = Vector3.ZERO, burst_round: bool = false
+	view_aim: Vector3 = Vector3.ZERO, burst_round: bool = false, recoil_side: float = NAN
 ) -> void:
 	if not is_active():
 		return
 	var sound := _burst_shot_audio if burst_round and _burst_shot_audio != null else shot_audio
 	sound.play(shot_audio_start)
-	motion.add_recoil(BURST_KICK_MULTIPLIER if burst_round else 1.0)
+	motion.add_recoil(BURST_KICK_MULTIPLIER if burst_round else 1.0, recoil_side)
 	var world := get_world_3d()
 	if world == null:
 		return
