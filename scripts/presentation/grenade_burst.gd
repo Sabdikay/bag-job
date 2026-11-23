@@ -2,7 +2,7 @@ class_name GrenadeBurst
 extends Node3D
 
 const SMOKE_RADIUS := 3.8
-const SMOKE_TIME := 12.0
+const SMOKE_TIME := 17.0
 const EFFECT_LIFETIMES: Array[float] = [3.15, SMOKE_TIME + 2.5, 1.75]
 const FragVisual := preload("res://scripts/presentation/frag_blast_visual.gd")
 const FLASH_TEXTURE := preload("res://assets/weapons/cartoon_grenades/fx/flash_glow.png")

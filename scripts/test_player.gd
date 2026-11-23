@@ -732,17 +732,19 @@ func _update_hand_ik(furniture: PhysicalFurniture, delta: float) -> void:
 
 
 func _grenade_model_pose() -> Transform3D:
-	var ready_pose := Transform3D(Basis.from_euler(Vector3(-0.14, -1.05, -0.13)), GRENADE_READY)
+	var ready_pose := Transform3D(Basis.from_euler(Vector3(0.22, -1.05, -0.13)), GRENADE_READY)
 	if grenade_throw_phase == GrenadeThrow.IDLE:
 		return ready_pose
-	var primed := Transform3D(Basis.from_euler(Vector3(-0.10, -0.82, -0.07)), GRENADE_PIN_REACH)
+	var primed := Transform3D(Basis.from_euler(Vector3(0.32, -0.82, -0.07)), GRENADE_PIN_REACH)
 	if grenade_throw_phase == GrenadeThrow.PULLING_PIN:
 		return ready_pose.interpolate_with(primed, smoothstep(0.0, 0.17, _grenade_pose_time))
 	if grenade_throw_phase == GrenadeThrow.PRIMED:
 		return primed
 	var release := _grenade_release_pose()
 	if grenade_throw_phase == GrenadeThrow.WINDUP:
-		var draw := Transform3D(Basis.from_euler(Vector3(0.40, -1.26, 0.35)), Vector3(0.37, 0.095, -0.11))
+		# Raise the grip with the forearm as the hand draws back beside the shoulder.
+		var draw_basis := Basis.from_euler(Vector3(1.06, -1.50, 0.10)).rotated(Vector3.RIGHT, 1.62)
+		var draw := Transform3D(draw_basis, Vector3(0.37, 0.095, -0.11))
 		var windup_progress := _grenade_pose_time / GRENADE_WINDUP
 		if windup_progress < 0.65:
 			return primed.interpolate_with(draw, smoothstep(0.0, 0.65, windup_progress))
@@ -756,7 +758,7 @@ func _grenade_model_pose() -> Transform3D:
 
 
 func _grenade_release_pose() -> Transform3D:
-	return Transform3D(Basis.from_euler(Vector3(-0.82, -1.03, -0.24)), GRENADE_RELEASE)
+	return Transform3D(Basis.from_euler(Vector3(0.50, -1.03, -0.24)), GRENADE_RELEASE)
 
 
 func _grenade_body_pose() -> Transform3D:

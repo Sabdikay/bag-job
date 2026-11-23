@@ -64,6 +64,10 @@ func _practice() -> void:
 		and (view.find_child("GrenadeBody", true, false) as MeshInstance3D).layers == PlayerViewLayers.FIRST_PERSON
 		and (player._held_grenade.find_child("GrenadeBody", true, false) as MeshInstance3D).layers == PlayerViewLayers.EXTERNAL_BODY,
 		"First-person and external grips sample the same clip without drawing a second grenade")
+	var view_rig := player._pistol_hands._skeleton as Skeleton3D
+	await view_rig.skeleton_updated
+	_check(_wrist_bend(view_rig, "Right") < 45.0 and _wrist_bend(view_rig, "Left") < 45.0,
+		"Both first-person wrists follow their forearms while the off hand grips the ring")
 	_check(not player._grenade_hand.has_node("pin_pull"), "The pin stays quiet while the hand reaches for it")
 	player._advance_grenade_throw(GrenadeModel.PIN_CLEARS_TIME - 0.24 + 0.01)
 	player._process(0.016)
@@ -82,9 +86,12 @@ func _practice() -> void:
 	var mouse_up := InputEventMouseButton.new()
 	mouse_up.button_index = MOUSE_BUTTON_LEFT
 	player._unhandled_input(mouse_up)
-	player._advance_grenade_throw(0.20)
+	player._advance_grenade_throw(0.28)
 	_check(player.grenade_throw_phase == player.GrenadeThrow.WINDUP and player.grenade_stock.z == 1 and not room.has_node("Props/Grenade_1"), "Wind-up keeps the grenade in hand and stock intact")
-	player._advance_grenade_throw(player.GRENADE_WINDUP - 0.19)
+	player._process(0.016)
+	await view_rig.skeleton_updated
+	_check(_wrist_bend(view_rig, "Right") < 45.0, "The throwing wrist stays aligned at the top of the wind-up")
+	player._advance_grenade_throw(player.GRENADE_WINDUP - 0.27)
 	var projectile := room.get_node_or_null("Props/Grenade_1") as GameGrenade
 	_check(is_instance_valid(projectile) and player.grenade_stock == Vector3i(2, 1, 0) and player.grenade_throw_phase == player.GrenadeThrow.FOLLOW_THROUGH, "Release consumes one grenade and starts the follow-through")
 	if projectile != null:
@@ -106,6 +113,13 @@ func _practice() -> void:
 	_check(room.restart_round(), "Round restart is available during the fuse")
 	await _frames(3)
 	_check(player.grenade_count() == 0 and not is_instance_valid(projectile), "Restart clears stock and pending grenades")
+
+
+func _wrist_bend(rig: Skeleton3D, side: String) -> float:
+	var lower := rig.get_bone_global_pose(rig.find_bone(side + "LowerArm"))
+	var hand := rig.get_bone_global_pose(rig.find_bone(side + "Hand"))
+	var forearm := hand.origin - lower.origin
+	return rad_to_deg(forearm.angle_to(hand.basis.y))
 
 
 func _physical_flight() -> void:
@@ -209,8 +223,15 @@ func _effects() -> void:
 	_check(GrenadeBurst.blocks_sight(player, Vector3(0, 1.1, -7), Vector3(0, 1.1, 7)), "Smoke blocks a sight line even when both actors are outside")
 	_check(not GrenadeBurst.blocks_sight(player, Vector3(6, 1.1, -7), Vector3(6, 1.1, 7)), "Smoke does not block a clear line around the cloud")
 	_check(GrenadeBurst.density_at(player, Vector3(0, 1.1, 0)) > 0.9, "Inside the cloud the player has dense obstruction")
-	await _frames(800)
-	_check(not GrenadeBurst.blocks_sight(player, Vector3(0, 1.1, -7), Vector3(0, 1.1, 7)), "Smoke fades and sight returns")
+	await _frames(14 * 60 - 85)
+	var cloud := get_first_node_in_group("grenade_smoke") as GrenadeBurst
+	_check(cloud != null and (cloud.get_node("Cloud") as CPUParticles3D).emitting
+		and GrenadeBurst.density_at(player, Vector3(0, 1.1, 0)) > 0.9
+		and GrenadeBurst.blocks_sight(player, Vector3(0, 1.1, -7), Vector3(0, 1.1, 7)),
+		"Smoke still emits and obscures vision after 14 seconds")
+	await _frames(6 * 60)
+	_check(not is_instance_valid(cloud) and not GrenadeBurst.blocks_sight(player, Vector3(0, 1.1, -7), Vector3(0, 1.1, 7)),
+		"Smoke fades, clears sight and frees the cloud by 20 seconds")
 	var pane := (load("res://scenes/objects/auirel_breakable_window.tscn") as PackedScene).instantiate() as AuirelBreakableWindow
 	pane.position = Vector3(8.5, 1.4, -4.0)
 	world.add_child(pane)

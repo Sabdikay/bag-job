@@ -101,6 +101,8 @@ func wrist_pose(left: bool) -> Transform3D:
 	# CoolGuy's hand +Z points toward the thumb, while the prop's +Z is the palm normal.
 	var wrist_basis := Basis(inward, fingers, -palm.basis.x) if left else Basis(-inward, fingers, palm.basis.x)
 	if left:
+		# Approach the ring across the body with the back of the hand up.
+		wrist_basis = Basis(Vector3.UP, deg_to_rad(67.0)) * wrist_basis * Basis(Vector3.UP, deg_to_rad(-110.0))
 		var animated_ring := model_from_rig * _rig.get_bone_global_pose(_ring_bone) * ring.transform
 		var ring_center := animated_ring * ring.get_aabb().get_center()
 		return Transform3D(wrist_basis, ring_center - wrist_basis * PINCH_CONTACT)

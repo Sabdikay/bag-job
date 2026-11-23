@@ -6,6 +6,8 @@ const ArmMesh := preload("res://scripts/presentation/pistol_arm_mesh.gd")
 const RIFLE_LOCOMOTION := preload("res://assets/characters/cool_guy/ar15_locomotion.tres")
 const PISTOL_RIGHT_ELBOW := Vector3(-0.37, 0.74, 0.15)
 const PISTOL_LEFT_ELBOW := Vector3(0.37, 0.74, 0.15)
+const GRENADE_RIGHT_ELBOW := Vector3(-0.41, 1.07, -0.08)
+const GRENADE_LEFT_ELBOW := Vector3(0.44, 1.01, -0.03)
 const PISTOL_SHOULDER_SHIFT := 0.07
 const FINGER_JOINTS: Array[String] = [
 	"ThumbMetacarpal", "ThumbProximal", "ThumbDistal",
@@ -155,6 +157,8 @@ func follow_grenade(place: Transform3D, source: GrenadeModel, pin_weight: float,
 	if _weapon_kind != -1:
 		_set_grip(PistolWeapon.Kind.PISTOL)
 		_weapon_kind = -1
+		_right_ik.magnet = GRENADE_RIGHT_ELBOW
+		_left_ik.magnet = GRENADE_LEFT_ELBOW
 	_view_materials.set_pullback(0.0)
 	# Keep first-person sleeves below the eye with both wrists in reach of the ring.
 	position = Vector3(0.0, -1.30, -0.13)
@@ -173,7 +177,7 @@ func follow_grenade(place: Transform3D, source: GrenadeModel, pin_weight: float,
 		_grenade.sample(source.animator.current_animation, source.animator.current_animation_position)
 	_right_ik.target = _grenade.global_transform * source.wrist_pose(false)
 	var pin := place * source.wrist_pose(true)
-	var lowered := Transform3D(pin.basis, Vector3(-0.28, -0.47, -0.27))
+	var lowered := Transform3D(Basis.from_euler(Vector3(-1.90, -0.22, 0.25)), Vector3(-0.29, -0.52, -0.31))
 	_left_ik.target = camera.global_transform * lowered.interpolate_with(pin, pin_weight)
 	for joint: int in FINGER_JOINTS.size():
 		for side: String in ["Right", "Left"]:
