@@ -18,6 +18,10 @@ walkthrough; Test Room retains its existing animation preview interactions.
 | Sales Assistant | Types behind the checkout, tidies her hair, visits the showroom and presents a ring box. Welcomes entering visitors and chats with the salesman. |
 | Regular Citizen | Walks across the public district, drinks coffee, browses windows and checks his phone. Avoids both alleys. |
 | Regular Citizen 2 | Walks and shop-walks across the public district, takes selfies and pauses to browse. Avoids both alleys. |
+| Elderly Man | Strolls with his cane, tips his cap, reads the newspaper and feeds pigeons at the west bench. |
+| Jogger | Stretches, jogs across the east side of the shopping street, checks her watch and pauses for water. |
+| Office Worker | Checks the time, takes calls, hails a taxi from the south pavement and takes a seated phone break. |
+| Courier | Carries a parcel to the storefront entrance, knocks, delivers it and takes a coffee break on the east bench. |
 | Street Dealer | Starts behind the rear doors, spends most of his routine in the back and shady alleys, and visits the street for customers. Approaches citizens, gestures and sometimes performs HandOff. Uses Psst near a player; E answers with HandOff. Seeing a close officer interrupts even a conversation: he runs to an alley hideout behind buildings and waits there before resuming. |
 
 All imported animation libraries remain on the original character prefabs.
@@ -28,7 +32,7 @@ and short overhead text. These lines have no voice audio. Dealer offers and
 handoffs with other NPCs are ambient presentation. Player handoffs sell joints
 and cigars for pocket cash and add them to Q. See [Quick bar](QUICK_BAR.md).
 
-All ten NPCs open and close their mouths while their dialogue is showing,
+NPCs open and close their mouths while their dialogue is showing,
 including greetings, staff conversations, dealer offers and security lines.
 Movement follows the line's text/duration, with wider vowels, closed-lip
 consonants and pauses at spaces/punctuation. It settles to the original face
@@ -36,13 +40,26 @@ after the line ends or is replaced. Fleeing, knockout and death cancel speech;
 dead or unconscious actors cannot start another line. This is text-timed
 animation, not audio-driven lip sync or new voice recordings.
 
-Gunshots interrupt nearby routines: citizens react with shock, raised hands or
+Gunshots and frag explosions interrupt nearby routines. Citizens react with shock, raised hands or
 cowering, then flee; the dealer runs; security reports by radio and the bouncer
 signals to stop. These are ambient reactions, not new armed combat AI.
+When the player breaks a storefront pane by hand, nearby Street Citizens with
+a clear view can watch, film, mime a call for help or shake a cane. Their next
+routine resumes after the reaction. The elder's pigeons scatter during alarms.
+
+The supplied Street Citizens pack provides the four GLBs, clips, skinned props
+and pigeon visuals. Auirel runs them through its own navigation, combat
+reactions and schedules. The pack's two Regular Citizen GLBs match those
+already in the project. The officer's collar follows the neck, the tie moves
+with the front of the shirt, and the belt radio moves as one piece so its
+antenna stays outside the fabric.
 
 ## Composition and navigation
 
 - `ambient_profile.gd` defines a cast prefab, role, walking speed and body size.
+  Pedestrian profiles may provide clip-specific speeds, a greeting, incident
+  reactions and a street bench. The bench sits at the 0.42 m height authored
+  for the imported sit, activity and stand-up clips.
   Its ordered `ambient_stop.gd` children define destination, facing (+Z), action,
   travel clip, dwell time, seated flag and optional line. Edit these markers in the population
   scene to tune routes without changing imported assets.
@@ -116,6 +133,7 @@ Run these checks after headless import with Godot 4.7.2:
 
 ```sh
 Godot --headless --fixed-fps 60 --path . --script res://tests/auirel_population_smoke.gd
+Godot --headless --fixed-fps 60 --path . --script res://tests/auirel_street_citizens_smoke.gd
 Godot --headless --path . --script res://tests/auirel_smoke.gd
 Godot --headless --path . --script res://tests/auirel_weapon_travel_smoke.gd
 Godot --headless --fixed-fps 60 --path . --script res://tests/npc_ragdoll_smoke.gd
@@ -131,10 +149,13 @@ visits/return, all four public street directions, alley exclusion, staff/boss
 conversations, entry greetings and their cooldown, dealer/citizen encounters,
 player offers, hiding out of police sight, real shot reactions, knockout
 recovery and death/corpse behavior.
+The Street Citizens test checks the new stops, 160 simulated seconds of public
+routes, the flock and the storefront witness event. It verifies that all 61
+new clips play through the four routines and their reactions.
 The 2026-11-22 run passed Bouncer 2's schedule, clearance, interaction and
 alarm checks. The full run reproduced the same 15 navigation and staff
 behavior failures as the run before his addition.
-The speech test checks all ten faces, private morph geometry, unchanged
+The speech test checks the cast's faces, private morph geometry, unchanged
 non-mouth surfaces/materials/skin bindings, actual dialogue-driven movement,
 silence, replacement lines, punctuation, knockout/recovery and death. The
 existing eye-motion regression also passes. Silent/speaking close-ups were

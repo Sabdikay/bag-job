@@ -29,7 +29,7 @@ func setup(body: CharacterBody3D, model: Node3D, seat: PhysicsBody3D, shape: Col
 
 
 func _on_animation_finished(_clip: StringName) -> void:
-	if seated and not persona.is_dead() and not persona.is_knocked_out():
+	if seated and chair is CarryableLoot and not persona.is_dead() and not persona.is_knocked_out():
 		_player.play(resolve(persona._prepare_animation(persona._resolve_animation(&"Idle"))), 0.15)
 
 
@@ -38,11 +38,12 @@ func set_seated(value: bool) -> void:
 	if value and not _excluded:
 		_excluded = true
 		actor.add_collision_exception_with(chair)
-		(chair as CarryableLoot).set_contact_exception(actor, true)
+		if chair is CarryableLoot:
+			chair.set_contact_exception(actor, true)
 
 
 func resolve(standing_clip: StringName) -> StringName:
-	if not seated:
+	if not seated or chair is StaticBody3D:
 		return standing_clip
 	if _variants.has(standing_clip):
 		return _variants[standing_clip]
@@ -98,4 +99,5 @@ func _process(delta: float) -> void:
 	if not seated and amount == 0.0 and _excluded:
 		_excluded = false
 		actor.remove_collision_exception_with(chair)
-		(chair as CarryableLoot).set_contact_exception(actor, false)
+		if chair is CarryableLoot:
+			chair.set_contact_exception(actor, false)

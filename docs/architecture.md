@@ -93,7 +93,7 @@ ring cases along the front and rear and necklace cases joining the outer ends.
 The occupied chair is fixed at the workstation. Intact storefront and display
 glass blocks player movement until it breaks.
 
-Auirel composes `scenes/levels/auirel_population.tscn` for ten offline ambient
+Auirel composes `scenes/levels/auirel_population.tscn` for fourteen offline ambient
 roles. Scene-authored profiles and ordered stops select imported animations;
 physical character wrappers follow collision-sampled AStar grids spanning the
 district. Public-only routes keep citizens and police out of private alleys;
@@ -101,7 +101,8 @@ the dealer uses the full grid and authored alley hideouts. A separate
 director coordinates greetings, staff conversations and the dealer's police
 avoidance. Shared skin hitboxes, injuries and ragdolls remain on the character
 prefabs. Death stops the moving wrapper through the shared character's `died`
-signal; the weapon's `shot_fired` signal drives nearby ambient reactions.
+signal. Gunshots and frag blasts drive nearby ambient reactions. Breaking a
+storefront pane by hand can draw attention from the new pedestrians.
 This population is not replicated and does not change Test Room's cast previews.
 Private seated animation variants let the boss keep his authored cash-counting
 and facial animation while sitting in the office chair. Chair occupancy uses

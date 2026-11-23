@@ -53,7 +53,9 @@ document assumes is present.
   animations. In Auirel he guards the west approach to the jewelry-store
   entrance, checks his earpiece, and greets visitors. See `CHARACTER_CAST.md`.
 
-- Auirel has ten cast members with physical daily routines. These include
+- Auirel has fourteen cast members with physical daily routines. The elder,
+  jogger, office worker and courier follow street and pavement schedules with
+  their imported props and activities. The cast also includes
   a seated cash-counting boss and security in the safe office, two bouncers
   by the entrance with a neutral welcome, two sales staff working and greeting
   in the shop, two citizens and an officer covering all public streets, and
@@ -62,7 +64,7 @@ document assumes is present.
   cover when police approach. The boss wears the mouth cigar and rarely
   visits the shop to talk with staff. Contextual gestures,
   conversations, offers and gunshot reactions use the imported animations.
-  All ten faces animate their mouths during displayed speech and return
+  NPC faces animate their mouths during displayed speech and return
   to their original expression afterward. Text-timed private mouth/lip morphs
   preserve skin, eye motion and gestures; knockout, fleeing and death stop
   speech. Speech and eye-motion checks pass, with rendered face close-ups.

@@ -3,6 +3,7 @@ extends Node3D
 
 signal population_ready
 const ACTOR_SCRIPT := preload("res://scripts/ai/auirel_ambient_actor.gd")
+const PIGEON_FLOCK := preload("res://scripts/presentation/street_pigeon_flock.gd")
 var navigation: AuirelCrowdNavigation
 var actors: Dictionary = {}
 var player: CharacterBody3D
@@ -21,6 +22,7 @@ var _near_bouncer: bool = false
 var _customer_clock: float = 12.0
 var _customer_pair: Array[AuirelAmbientActor] = []
 var _customer_wait: float = 0.0
+var _pigeons: Node3D
 
 
 func _ready() -> void:
@@ -43,7 +45,7 @@ func _start() -> void:
 		actor.profile = profile
 		actor.navigation = navigation
 		actor.director = self
-		var public_only: bool = profile.role in [&"citizen", &"citizen2", &"officer"]
+		var public_only: bool = actor.uses_public_routes()
 		var spawn := navigation.nearest((profile.get_child(0) as Node3D).global_position, public_only)
 		assert(spawn.is_finite(), "Ambient role needs a clear authored spawn")
 		actor.position = to_local(spawn)
@@ -51,6 +53,10 @@ func _start() -> void:
 		actors[profile.role] = actor
 		add_child(actor)
 		navigation.ignored.append(actor.get_rid())
+	for node: Node in get_tree().get_nodes_in_group(&"blast_glass"):
+		if node is AuirelBreakableWindow and get_parent().is_ancestor_of(node):
+			node.disturbed.connect(_on_commotion)
+	add_to_group(&"ambient_incident_listeners")
 	ready_to_live = true
 	population_ready.emit()
 
@@ -69,6 +75,7 @@ func _physics_process(delta: float) -> void:
 		bouncer.interact(player)
 	_near_bouncer = near_bouncer
 	_update_customers(delta)
+	_update_pigeons()
 	# Hook real shots, not frame-based guesses from recoil or ammo.
 	var current: PistolWeapon = player._pistol
 	if current != _weapon:
@@ -236,5 +243,37 @@ func start_customer_conversation(customer: AuirelAmbientActor) -> bool:
 
 
 func _on_shot(origin: Vector3) -> void:
+	if is_instance_valid(_pigeons) and _pigeons.global_position.distance_to(origin) < 18.0:
+		_pigeons.scatter(origin)
+		_pigeons = null
 	for actor: AuirelAmbientActor in actors.values():
 		actor.react_to_shot(origin)
+
+
+func react_to_explosion(origin: Vector3) -> void:
+	_on_shot(origin)
+
+
+func _on_commotion(origin: Vector3) -> void:
+	for actor: AuirelAmbientActor in actors.values():
+		if actor.profile.incident_actions.is_empty() or actor.global_position.distance_to(origin) > 16.0:
+			continue
+		var eye := actor.global_position + Vector3.UP * 1.3
+		var line := PhysicsRayQueryParameters3D.create(eye, origin, 1, navigation.ignored)
+		if get_world_3d().direct_space_state.intersect_ray(line).is_empty() and not GrenadeBurst.blocks_sight(actor, eye, origin):
+			actor.notice_incident(origin)
+
+
+func _update_pigeons() -> void:
+	var elder := actors[&"elderly_man"] as AuirelAmbientActor
+	var feeding: bool = elder.mode == &"routine" and elder.current_action == &"FeedPigeons" \
+		and not elder.persona.is_knocked_out() and not elder.persona.is_flash_blind()
+	if feeding and not is_instance_valid(_pigeons):
+		_pigeons = PIGEON_FLOCK.new()
+		_pigeons.name = "StreetPigeons"
+		add_child(_pigeons)
+		_pigeons.global_position = elder.persona.global_position + elder.persona.global_basis.z * 1.12
+		_pigeons.spawn(4)
+	elif not feeding and is_instance_valid(_pigeons):
+		_pigeons.leave()
+		_pigeons = null

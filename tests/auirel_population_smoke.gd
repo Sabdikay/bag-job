@@ -26,7 +26,7 @@ func _run() -> void:
 	if not _population.ready_to_live:
 		quit(1)
 		return
-	_check(_population.actors.size() == 10, "All ten cast members spawn in Auirel")
+	_check(_population.actors.size() == 14, "All fourteen cast members spawn in Auirel")
 	_check_authored_routines()
 	await _check_seating()
 	await _check_daily_life()
@@ -331,7 +331,7 @@ func _clear_of_furniture(actor: AuirelAmbientActor) -> bool:
 	query.transform.origin = capsule_node.global_position + Vector3.UP * 0.04
 	var excluded: Array[RID] = _population.navigation.ignored.duplicate()
 	if actor._seat != null and actor._seat.amount > 0:
-		excluded.append(_population.boss_chair.get_rid())
+		excluded.append(actor._seat.chair.get_rid())
 	query.exclude = excluded
 	query.collision_mask = 13
 	return actor.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()

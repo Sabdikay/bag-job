@@ -43,6 +43,7 @@ var _was_flash_blind: bool = false
 var _seat: Node
 var _pending_seated: bool = false
 var _speech_mouth: Node
+var _incident_index: int = 0
 
 
 func _ready() -> void:
@@ -83,10 +84,12 @@ func _ready() -> void:
 		var cigar := preload("res://scripts/presentation/npc_mouth_cigar.gd").new()
 		cigar.name = "MouthCigar"
 		persona.add_child(cigar)
+	var seat: PhysicsBody3D = director.boss_chair if role == &"boss" else profile.authored_seat
+	if seat != null:
 		_seat = preload("res://scripts/presentation/npc_seated_pose.gd").new()
 		_seat.name = "SeatedPose"
 		add_child(_seat)
-		_seat.setup(self, persona, director.boss_chair, collider)
+		_seat.setup(self, persona, seat, collider)
 	_start_stop(0)
 
 
@@ -235,7 +238,11 @@ func _physics_process(delta: float) -> void:
 				else:
 					_flee_safe_time = 0
 			elif mode == &"fear":
-				if role == &"citizen2" and _fear_stage == 0 and global_position.distance_to(director.player.global_position) < 6.0:
+				if not profile.incident_actions.is_empty() and _fear_stage == 0 and global_position.distance_to(_threat_origin) < 9.0:
+					_fear_stage = 1
+					_remaining = 2.0
+					_play(&"HandsUp" if global_position.distance_to(_threat_origin) < 4.0 else &"Cower")
+				elif role == &"citizen2" and _fear_stage == 0 and global_position.distance_to(director.player.global_position) < 6.0:
 					_fear_stage = 1
 					_remaining = 3.0
 					_play(&"HandsUp" if global_position.distance_to(director.player.global_position) < 3.0 else &"Cower")
@@ -293,7 +300,8 @@ func _walk(delta: float) -> void:
 	direction = (direction + separation * 1.4).normalized()
 	if uses_public_routes() and not navigation.is_public(global_position + direction * 0.5):
 		direction = (_path[_path_index] - global_position).normalized()
-	var speed: float = profile.walk_speed * (2.4 if mode == &"flee" else 1.0)
+	var default_speed: float = profile.walk_speed * (2.4 if mode == &"flee" else 1.0)
+	var speed: float = profile.travel_speeds.get(_travel_clip, default_speed)
 	speed *= clampf(global_position.distance_to(destination) * 2.0, 0.25, 1.0)
 	velocity.x = move_toward(velocity.x, direction.x * speed, delta * 4)
 	velocity.z = move_toward(velocity.z, direction.z * speed, delta * 4)
@@ -383,7 +391,7 @@ func flee_from(threat: Vector3) -> void:
 	_threat_origin = threat
 	_focus = null
 	partner = null
-	_pending_clip = &"Idle"
+	_pending_clip = &"Cower" if not profile.incident_actions.is_empty() else &"Idle"
 	_pending_seconds = 0.0
 	_pending_line = ""
 	_travel_clip = &"Run" if role == &"dealer" else &"Flee"
@@ -395,16 +403,21 @@ func react_to_shot(origin: Vector3) -> void:
 	if mode == &"dead" or persona.is_knocked_out() or global_position.distance_to(origin) > 18.0:
 		return
 	_stop_speaking()
-	if role in [&"citizen", &"citizen2"]:
+	if profile.pedestrian:
 		if mode in [&"fear", &"flee"]:
 			return
+		if _seat != null:
+			_seat.set_seated(false)
 		_threat_origin = origin
 		_fear_stage = 0
 		mode = &"fear"
 		_moving = false
 		_focus = director.player
 		_remaining = 3.2
-		_play(&"Shocked" if role == &"citizen2" else (&"HandsUp" if global_position.distance_to(origin) < 4.0 else &"Cower"))
+		if not persona._resolve_animation(&"Shocked").is_empty():
+			_play(&"Shocked")
+		else:
+			_play(&"HandsUp" if global_position.distance_to(origin) < 4.0 else &"Cower")
 		return
 	if role == &"dealer":
 		flee_from(origin)
@@ -418,6 +431,22 @@ func react_to_shot(origin: Vector3) -> void:
 		say("Security, shots outside. Stay back.")
 
 
+func notice_incident(origin: Vector3) -> void:
+	if profile.incident_actions.is_empty() or mode != &"routine" or persona.is_knocked_out() or persona.is_flash_blind():
+		return
+	var offset := origin - global_position
+	if offset.length() > 16.0:
+		return
+	if _seat != null and _seat.seated:
+		return
+	mode = &"incident"
+	_moving = false
+	_face = offset
+	_remaining = 7.0
+	_play(profile.incident_actions[_incident_index])
+	_incident_index = (_incident_index + 1) % profile.incident_actions.size()
+
+
 func interact(actor: CharacterBody3D) -> bool:
 	if role == &"dealer":
 		if not actor.open_dealer_shop(self):
@@ -428,6 +457,8 @@ func interact(actor: CharacterBody3D) -> bool:
 		_remaining = 12.0
 		return true
 	if not multiplayer.is_server() or mode in [&"dead", &"flee", &"hide"] or persona.is_knocked_out() or _event_cooldown > 0 or not can_see_through_smoke(actor):
+		return false
+	if _seat != null and _seat.seated and role != &"boss":
 		return false
 	_event_cooldown = 8
 	_focus = actor
@@ -454,7 +485,7 @@ func interact(actor: CharacterBody3D) -> bool:
 			_play(&"Idle")
 			say("Good afternoon.")
 		_:
-			_play(&"Wave")
+			_play(profile.greeting)
 	return true
 
 
@@ -491,13 +522,15 @@ func buy_shop_item(actor: CharacterBody3D, item: int) -> String:
 func get_prompt() -> String:
 	if mode in [&"dead", &"flee", &"hide"] or persona.is_knocked_out():
 		return ""
+	if _seat != null and _seat.seated and role != &"boss":
+		return ""
 	if role == &"dealer":
 		return "E — Browse Street Dealer"
 	return "E — Talk to " + String(profile.display_name)
 
 
 func uses_public_routes() -> bool:
-	return role in [&"citizen", &"citizen2", &"officer"]
+	return profile.pedestrian or profile.role == &"officer"
 
 
 func say(line: String, seconds: float = 3.5) -> void:

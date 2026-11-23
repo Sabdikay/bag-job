@@ -14,6 +14,12 @@
 [ext_resource type="PackedScene" path="res://scenes/characters/regular_citizen_2.tscn" id="char_citizen2"]
 [ext_resource type="PackedScene" path="res://scenes/characters/street_dealer.tscn" id="char_dealer"]
 
+[ext_resource type="PackedScene" path="res://scenes/characters/elderly_man.tscn" id="char_elderly_man"]
+[ext_resource type="PackedScene" path="res://scenes/characters/jogger.tscn" id="char_jogger"]
+[ext_resource type="PackedScene" path="res://scenes/characters/office_worker.tscn" id="char_office_worker"]
+[ext_resource type="PackedScene" path="res://scenes/characters/courier.tscn" id="char_courier"]
+[ext_resource type="PackedScene" path="res://scenes/objects/auirel_street_bench.tscn" id="4_bench"]
+
 [node name="Population" type="Node3D"]
 script = ExtResource("1_director")
 
@@ -402,6 +408,7 @@ seconds = 22.0
 script = ExtResource("2_profile")
 character = ExtResource("char_citizen")
 role = &"citizen"
+pedestrian = true
 display_name = "Pedestrian"
 walk_speed = 1.0
 body_height = 1.67
@@ -531,6 +538,7 @@ seconds = 6.0
 script = ExtResource("2_profile")
 character = ExtResource("char_citizen2")
 role = &"citizen2"
+pedestrian = true
 display_name = "Shopper"
 walk_speed = 0.95
 body_height = 1.69
@@ -721,6 +729,271 @@ action = &"Idle"
 travel_action = &"Walk"
 seconds = 25.0
 
+[node name="ElderlyMan" type="Node3D" parent="Schedules" node_paths=PackedStringArray("authored_seat")]
+script = ExtResource("2_profile")
+character = ExtResource("char_elderly_man")
+role = &"elderly_man"
+display_name = "Elderly man"
+walk_speed = 0.43
+body_height = 1.62
+body_radius = 0.27
+pedestrian = true
+greeting = &"TipCap"
+travel_speeds = Dictionary[StringName, float]({&"Flee": 1.5})
+incident_actions = Array[StringName]([&"Watch", &"ShakeCane"])
+authored_seat = NodePath("../../StreetFurniture/WestBench")
+
+[node name="MorningStroll" type="Marker3D" parent="Schedules/ElderlyMan"]
+position = Vector3(-17.8, 0.144, -2.4)
+script = ExtResource("3_stop")
+action = &"Idle"
+seconds = 3.0
+
+[node name="SitDown" type="Marker3D" parent="Schedules/ElderlyMan"]
+position = Vector3(-20.2, 0.144, -2.0)
+script = ExtResource("3_stop")
+action = &"SitDown"
+seconds = 0.0
+seated = true
+
+[node name="SitIdle" type="Marker3D" parent="Schedules/ElderlyMan"]
+position = Vector3(-20.2, 0.144, -2.0)
+script = ExtResource("3_stop")
+action = &"SitIdle"
+seconds = 7.0
+seated = true
+
+[node name="ReadNewspaper" type="Marker3D" parent="Schedules/ElderlyMan"]
+position = Vector3(-20.2, 0.144, -2.0)
+script = ExtResource("3_stop")
+action = &"ReadNewspaper"
+seconds = 10.0
+seated = true
+
+[node name="FeedPigeons" type="Marker3D" parent="Schedules/ElderlyMan"]
+position = Vector3(-20.2, 0.144, -2.0)
+script = ExtResource("3_stop")
+action = &"FeedPigeons"
+seconds = 10.0
+seated = true
+
+[node name="StandUp" type="Marker3D" parent="Schedules/ElderlyMan"]
+position = Vector3(-20.2, 0.144, -2.0)
+script = ExtResource("3_stop")
+action = &"StandUp"
+seconds = 0.0
+seated = true
+
+[node name="PoliteHello" type="Marker3D" parent="Schedules/ElderlyMan"]
+position = Vector3(-22.6, 0.144, -2.4)
+script = ExtResource("3_stop")
+action = &"TipCap"
+seconds = 0.0
+
+[node name="Jogger" type="Node3D" parent="Schedules"]
+script = ExtResource("2_profile")
+character = ExtResource("char_jogger")
+role = &"jogger"
+display_name = "Jogger"
+walk_speed = 0.89
+body_height = 1.71
+body_radius = 0.27
+pedestrian = true
+travel_speeds = Dictionary[StringName, float]({&"Jog": 2.7, &"Flee": 3.9})
+incident_actions = Array[StringName]([&"FilmIncident", &"CallPolice", &"Watch"])
+
+[node name="WarmUp" type="Marker3D" parent="Schedules/Jogger"]
+position = Vector3(15.8, 0.144, -2.4)
+script = ExtResource("3_stop")
+action = &"Stretch"
+seconds = 8.0
+
+[node name="CrossingStart" type="Marker3D" parent="Schedules/Jogger"]
+position = Vector3(18.4, 0.144, -2.4)
+script = ExtResource("3_stop")
+action = &"CheckWatch"
+seconds = 0.0
+travel_action = &"Jog"
+
+[node name="CrossingMiddle" type="Marker3D" parent="Schedules/Jogger"]
+position = Vector3(18.4, 0, 3.0)
+script = ExtResource("3_stop")
+action = &"Idle"
+seconds = 0.15
+travel_action = &"Jog"
+
+[node name="SouthRun" type="Marker3D" parent="Schedules/Jogger"]
+position = Vector3(18.4, 0.144, 10.8)
+script = ExtResource("3_stop")
+action = &"CatchBreath"
+seconds = 3.0
+travel_action = &"Jog"
+
+[node name="WaterBreak" type="Marker3D" parent="Schedules/Jogger"]
+position = Vector3(20.2, 0.144, 10.8)
+script = ExtResource("3_stop")
+action = &"DrinkWater"
+seconds = 0.0
+travel_action = &"Jog"
+
+[node name="PavementWave" type="Marker3D" parent="Schedules/Jogger"]
+position = Vector3(23.0, 0.144, 10.8)
+script = ExtResource("3_stop")
+action = &"Wave"
+seconds = 0.0
+travel_action = &"Jog"
+
+[node name="ReturnCrossing" type="Marker3D" parent="Schedules/Jogger"]
+position = Vector3(18.4, 0, 3.0)
+script = ExtResource("3_stop")
+action = &"Idle"
+seconds = 0.15
+travel_action = &"Jog"
+
+[node name="OfficeWorker" type="Node3D" parent="Schedules" node_paths=PackedStringArray("authored_seat")]
+script = ExtResource("2_profile")
+character = ExtResource("char_office_worker")
+role = &"office_worker"
+display_name = "Office worker"
+walk_speed = 1.08
+body_height = 1.68
+body_radius = 0.28
+pedestrian = true
+greeting = &"CheckTime"
+travel_speeds = Dictionary[StringName, float]({&"Flee": 3.25})
+incident_actions = Array[StringName]([&"CallPolice", &"Watch", &"FilmIncident"])
+authored_seat = NodePath("../../StreetFurniture/SouthBench")
+
+[node name="CheckTime" type="Marker3D" parent="Schedules/OfficeWorker"]
+position = Vector3(2.6, 0.144, 10.8)
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("3_stop")
+action = &"CheckTime"
+seconds = 0.0
+
+[node name="TaxiCurb" type="Marker3D" parent="Schedules/OfficeWorker"]
+position = Vector3(-1.0, 0.144, 10.4)
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("3_stop")
+action = &"HailTaxi"
+seconds = 0.0
+
+[node name="WorkCall" type="Marker3D" parent="Schedules/OfficeWorker"]
+position = Vector3(-5.0, 0.144, 10.8)
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("3_stop")
+action = &"PhoneCall"
+seconds = 8.0
+
+[node name="SitDown" type="Marker3D" parent="Schedules/OfficeWorker"]
+position = Vector3(-9.0, 0.144, 10.8)
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("3_stop")
+action = &"SitDown"
+seconds = 0.0
+seated = true
+
+[node name="SitPhone" type="Marker3D" parent="Schedules/OfficeWorker"]
+position = Vector3(-9.0, 0.144, 10.8)
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("3_stop")
+action = &"SitPhone"
+seconds = 10.0
+seated = true
+
+[node name="StandUp" type="Marker3D" parent="Schedules/OfficeWorker"]
+position = Vector3(-9.0, 0.144, 10.8)
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("3_stop")
+action = &"StandUp"
+seconds = 0.0
+seated = true
+
+[node name="CheckStreet" type="Marker3D" parent="Schedules/OfficeWorker"]
+position = Vector3(-6.6, 0.144, 10.8)
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("3_stop")
+seconds = 3.0
+
+[node name="Courier" type="Node3D" parent="Schedules" node_paths=PackedStringArray("authored_seat")]
+script = ExtResource("2_profile")
+character = ExtResource("char_courier")
+role = &"courier"
+display_name = "Delivery courier"
+walk_speed = 0.89
+body_height = 1.73
+body_radius = 0.3
+pedestrian = true
+travel_speeds = Dictionary[StringName, float]({&"CarryWalk": 0.83, &"Flee": 3.3})
+incident_actions = Array[StringName]([&"Watch", &"CallPolice", &"FilmIncident"])
+authored_seat = NodePath("../../StreetFurniture/EastBench")
+
+[node name="CollectParcel" type="Marker3D" parent="Schedules/Courier"]
+position = Vector3(14.2, 0.144, -2.8)
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("3_stop")
+action = &"CarryIdle"
+seconds = 3.0
+
+[node name="DeliveryDoor" type="Marker3D" parent="Schedules/Courier"]
+position = Vector3(-4.2, 0.16, -6.4)
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("3_stop")
+action = &"Knock"
+seconds = 0.0
+travel_action = &"CarryWalk"
+
+[node name="HandOverParcel" type="Marker3D" parent="Schedules/Courier"]
+position = Vector3(-4.2, 0.16, -6.4)
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("3_stop")
+action = &"HandOver"
+seconds = 0.0
+
+[node name="BackOnShift" type="Marker3D" parent="Schedules/Courier"]
+position = Vector3(9.8, 0.144, -2.4)
+script = ExtResource("3_stop")
+action = &"Wave"
+seconds = 0.0
+
+[node name="SitDown" type="Marker3D" parent="Schedules/Courier"]
+position = Vector3(5.0, 0.144, -2.0)
+script = ExtResource("3_stop")
+action = &"SitDown"
+seconds = 0.0
+seated = true
+
+[node name="SitCoffee" type="Marker3D" parent="Schedules/Courier"]
+position = Vector3(5.0, 0.144, -2.0)
+script = ExtResource("3_stop")
+action = &"SitCoffee"
+seconds = 8.0
+seated = true
+
+[node name="StandUp" type="Marker3D" parent="Schedules/Courier"]
+position = Vector3(5.0, 0.144, -2.0)
+script = ExtResource("3_stop")
+action = &"StandUp"
+seconds = 0.0
+seated = true
+
+[node name="CheckRoute" type="Marker3D" parent="Schedules/Courier"]
+position = Vector3(7.8, 0.144, -2.4)
+script = ExtResource("3_stop")
+seconds = 2.0
+
+[node name="StreetFurniture" type="Node3D" parent="."]
+
+[node name="WestBench" parent="StreetFurniture" instance=ExtResource("4_bench")]
+position = Vector3(-20.2, 0.144, -2.8)
+
+[node name="SouthBench" parent="StreetFurniture" instance=ExtResource("4_bench")]
+position = Vector3(-9.0, 0.144, 11.6)
+rotation_degrees = Vector3(0, 180, 0)
+
+[node name="EastBench" parent="StreetFurniture" instance=ExtResource("4_bench")]
+position = Vector3(5.0, 0.144, -2.8)
+
 [node name="SocialA" type="Marker3D" parent="."]
 position = Vector3(-0.8, 0.16, -10.2)
 
@@ -752,6 +1025,12 @@ position = Vector3(-25.8, 0.144, 9.2)
 
 [node name="Escape5" type="Marker3D" parent="Escapes"]
 position = Vector3(18.4, 0.144, 9.2)
+
+[node name="SouthPavementWest" type="Marker3D" parent="Escapes"]
+position = Vector3(-16.2, 0.144, 10.8)
+
+[node name="SouthPavementEast" type="Marker3D" parent="Escapes"]
+position = Vector3(9.4, 0.144, 10.8)
 
 [node name="DealerHideouts" type="Node3D" parent="."]
 

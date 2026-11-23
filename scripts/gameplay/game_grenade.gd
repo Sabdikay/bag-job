@@ -147,6 +147,7 @@ func detonate() -> void:
 		_damage_actors(center)
 		_break_glass(center, FRAG_GLASS_RADIUS)
 		_push_loose_props(center)
+		get_tree().call_group(&"ambient_incident_listeners", &"react_to_explosion", center)
 	elif kind == GrenadeModel.Kind.FLASH:
 		_flash_actors(center)
 		_break_glass(center, FLASH_GLASS_RADIUS)

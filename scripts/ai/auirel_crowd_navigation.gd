@@ -63,9 +63,10 @@ func _sample(cell: Vector2i) -> void:
 
 
 func is_public(point: Vector3) -> bool:
-	# Main street and its pavements, plus both outer north/south streets.
+	# Main street, south pavement, front entry plaza, and both outer streets.
 	# Excludes the rear courtyard, shop interior and both narrow side alleys.
-	return (Rect2(-41.4, -4.0, 78.0, 14.2).has_point(Vector2(point.x, point.z))
+	return (Rect2(-41.4, -4.16, 78.0, 16.76).has_point(Vector2(point.x, point.z))
+		or Rect2(-8.0, -6.9, 13.0, 3.3).has_point(Vector2(point.x, point.z))
 		or Rect2(-41.4, -30.4, 12.8, 57.0).has_point(Vector2(point.x, point.z))
 		or Rect2(24.6, -30.4, 12.0, 57.0).has_point(Vector2(point.x, point.z)))
 

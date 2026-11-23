@@ -2,6 +2,8 @@
 class_name AuirelBreakableWindow
 extends StaticBody3D
 
+signal disturbed(origin: Vector3)
+
 @export var pane_width: float = 3.516:
 	set(value):
 		pane_width = value
@@ -32,7 +34,10 @@ func _resize_pane() -> void:
 
 
 func interact(_actor: CharacterBody3D) -> bool:
-	return break_glass()
+	if not break_glass():
+		return false
+	disturbed.emit(_pane.global_position + global_basis.z * 0.32)
+	return true
 
 
 func get_prompt() -> String:
