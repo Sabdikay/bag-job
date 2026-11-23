@@ -5,26 +5,31 @@ extends Node3D
 const BONE_SCRIPT = preload("res://scripts/gameplay/corpse_bone.gd")
 const CORPSE_LAYER: int = 8
 const WORLD_LAYER := 1
+const CONTACT_MASK := WORLD_LAYER | CarryableLoot.PHYSICS_LAYER
 const MAX_START_CLEARANCE := 0.45
+const MAX_SETTLE_TIME := 5.0
 const REST_SAMPLE_INTERVAL := 0.25
 const REST_LINEAR_SPEED_SQUARED := 0.16 * 0.16
 const REST_ANGULAR_SPEED_SQUARED := 2.5 * 2.5
 var _actor: Node3D
+var _controller: HumanoidHitboxController
 var _skeleton: Skeleton3D
 var _head: PhysicalBone3D
 var _head_rest_basis := Basis.IDENTITY
 var _chest: PhysicalBone3D
 var _chest_rest_basis := Basis.IDENTITY
 var _simulator: PhysicalBoneSimulator3D
-var _bodies: Array[PhysicalBone3D] = []
+var _bodies: Array[CorpseBone] = []
 var _active: bool = false
 var _player_exceptions: Array[RID] = []
+var _start_exceptions: Array[RID] = []
 var _drag_actor: CharacterBody3D
 var _drag_body: PhysicalBone3D
 var _drag_facing := Vector3.FORWARD
 var _drag_clearance := PhysicsShapeQueryParameters3D.new()
 var _player_contact_time := 0.0
 var _rest_timer := 0.0
+var _settle_time := 0.0
 var _quiet_samples := 0
 var _parked := false
 var _snapshot_time: float = 0.0
@@ -38,17 +43,17 @@ func _ready() -> void:
 	clearance_shape.radius = 0.14
 	_drag_clearance.shape = clearance_shape
 	_drag_clearance.collision_mask = WORLD_LAYER
-	var controller := _actor.get_node("DamageHitboxes") as HumanoidHitboxController
-	_skeleton = controller.get_skeleton()
+	_controller = _actor.get_node("DamageHitboxes") as HumanoidHitboxController
+	_skeleton = _controller.get_skeleton()
 	_simulator = PhysicalBoneSimulator3D.new()
 	_simulator.name = "CorpseSimulator"
 	_skeleton.add_child(_simulator)
-	var hitboxes: Array[DamageHitbox] = controller._hitboxes.duplicate()
+	var hitboxes: Array[DamageHitbox] = _controller._hitboxes.duplicate()
 	hitboxes.sort_custom(func(a: DamageHitbox, b: DamageHitbox) -> bool: return a.bone_index < b.bone_index)
 	for hitbox: DamageHitbox in hitboxes:
 		# Keep render-mesh detail on the shot-query path.
 		var shape_pose := hitbox.local_transform * hitbox.ragdoll_shape_transform
-		var body: PhysicalBone3D = BONE_SCRIPT.new()
+		var body: CorpseBone = BONE_SCRIPT.new()
 		body.name = "Body_" + String(hitbox.bone_name)
 		body.set("ragdoll", self)
 		body.collision_layer = 0
@@ -62,9 +67,6 @@ func _ready() -> void:
 		var center: Vector3 = shape_pose.origin
 		body.body_offset = Transform3D(Basis.IDENTITY, center)
 		body.joint_offset = body.body_offset.affine_inverse()
-		body.joint_type = PhysicalBone3D.JOINT_TYPE_CONE
-		body.set("joint_constraints/swing_span", 55.0)
-		body.set("joint_constraints/twist_span", 25.0)
 		var shape := CollisionShape3D.new()
 		shape.shape = hitbox.ragdoll_shape
 		shape.transform = body.body_offset.affine_inverse() * shape_pose
@@ -77,15 +79,11 @@ func _ready() -> void:
 		if hitbox.body_part == "upper_torso":
 			_chest = body
 			_chest_rest_basis = _skeleton.get_bone_global_rest(hitbox.bone_index).basis.orthonormalized()
-	# Adjacent/overlapping skin envelopes must not fight the skeleton joints.
-	for first: PhysicalBone3D in _bodies:
-		for second: PhysicalBone3D in _bodies:
-			if first != second:
-				first.add_collision_exception_with(second)
 	_simulator.physical_bones_stop_simulation()
 	_remote_pose = preload("res://scripts/gameplay/corpse_pose.gd").new()
 	_remote_pose.name = "CorpsePose"
 	_skeleton.add_child(_remote_pose)
+	set_physics_process(false)
 
 
 func get_bone_pose(bone_index: int) -> Transform3D:
@@ -104,6 +102,8 @@ func start() -> void:
 		return
 	_active = true
 	_rest_timer = -1.0
+	_settle_time = 0.0
+	_snapshot_time = 0.0
 	_quiet_samples = 0
 	# A paused animation does not restore translations written by procedural
 	# aim/crouch. Those offsets would become permanent lengths of un-simulated
@@ -112,14 +112,34 @@ func start() -> void:
 	for index in _skeleton.get_bone_count():
 		if _skeleton.get_bone_parent(index) >= 0 and _skeleton.get_bone_name(index) != "Hips":
 			_skeleton.set_bone_pose_position(index, _skeleton.get_bone_rest(index).origin)
+	_start_exceptions = _overlapping_movers(true)
 	_clear_start_overlaps()
+	# Build joints from the posed chain. Rest-pose anchors can pull a bent
+	# elbow or knee back through the furniture as soon as simulation starts.
 	for body: PhysicalBone3D in _bodies:
-		body.collision_mask = WORLD_LAYER | 4 | CORPSE_LAYER
+		body.global_transform = _skeleton.global_transform * _skeleton.get_bone_global_pose(body.get_bone_id()) * body.body_offset
+		if body.get_bone_id() != _bodies[0].get_bone_id():
+			body.joint_type = PhysicalBone3D.JOINT_TYPE_CONE
+			body.set("joint_constraints/swing_span", 55.0)
+			body.set("joint_constraints/twist_span", 25.0)
+	for rid: RID in _overlapping_movers():
+		if rid not in _start_exceptions:
+			_start_exceptions.append(rid)
+	for rid: RID in _start_exceptions:
+		_simulator.physical_bones_add_collision_exception(rid)
+	for body: PhysicalBone3D in _bodies:
+		# The corpse layer is for interaction and movement queries. Corpses
+		# don't collide with each other or their own overlapping limb shapes.
+		body.collision_mask = CONTACT_MASK
 		body.collision_layer = CORPSE_LAYER
 	_simulator.physical_bones_start_simulation()
+	for body: CorpseBone in _bodies:
+		body.track_orientation()
 	_remote_pose.preserve_lengths = true
-	# A small backward impulse breaks a perfectly balanced standing pose.
-	_bodies[0].apply_central_impulse(-_actor.global_basis.z * 1.5)
+	set_physics_process(true)
+	# Gravity owns the fall. A low horizontal nudge only tips the torso.
+	var fall_direction := -_actor.global_basis.z.slide(Vector3.UP).normalized()
+	_bodies[0].apply_central_impulse(fall_direction * 1.5)
 
 
 func _clear_start_overlaps() -> void:
@@ -128,8 +148,10 @@ func _clear_start_overlaps() -> void:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.collision_mask = WORLD_LAYER
 	var standing_body := _actor.get_node_or_null("CollisionBody") as CollisionObject3D
+	var excluded := _start_exceptions.duplicate()
 	if standing_body != null:
-		query.exclude = [standing_body.get_rid()]
+		excluded.append(standing_body.get_rid())
+	query.exclude = excluded
 	var space := _actor.get_world_3d().direct_space_state
 	var skeleton_pose := _skeleton.global_transform
 	var offset := Vector3.ZERO
@@ -158,34 +180,60 @@ func _clear_start_overlaps() -> void:
 		_actor.global_position += offset
 
 
+func _overlapping_movers(use_animation_pose: bool = false) -> Array[RID]:
+	var result: Array[RID] = []
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.collision_mask = CONTACT_MASK
+	var exclude: Array[RID] = []
+	var standing := _actor.get_node_or_null("CollisionBody") as CollisionObject3D
+	if standing != null:
+		exclude.append(standing.get_rid())
+	query.exclude = exclude
+	var space := get_world_3d().direct_space_state
+	for body: PhysicalBone3D in _bodies:
+		var shape := body.get_child(0) as CollisionShape3D
+		query.shape = shape.shape
+		if use_animation_pose:
+			query.transform = _skeleton.global_transform * _skeleton.get_bone_global_pose(body.get_bone_id()) * body.body_offset * shape.transform
+		else:
+			query.transform = shape.global_transform
+		for contact: Dictionary in space.intersect_shape(query, 12):
+			var collider := contact.collider as PhysicsBody3D
+			if (collider is RigidBody3D or collider is CharacterBody3D) and contact.rid not in result:
+				result.append(contact.rid)
+	return result
+
+
 func stop() -> void:
 	stop_drag()
-	for rid: RID in _player_exceptions:
+	for rid: RID in _player_exceptions + _start_exceptions:
 		_simulator.physical_bones_remove_collision_exception(rid)
 	_player_exceptions.clear()
+	_start_exceptions.clear()
 	_player_contact_time = 0.0
 	_active = false
 	_parked = false
+	set_physics_process(false)
 	_remote_pose.poses.clear()
 	_remote_pose.preserve_lengths = false
 	_simulator.active = true
 	_simulator.physical_bones_stop_simulation()
 	for body: PhysicalBone3D in _bodies:
+		body.joint_type = PhysicalBone3D.JOINT_TYPE_NONE
 		body.collision_layer = 0
 		body.collision_mask = 0
 		body.linear_velocity = Vector3.ZERO
 		body.angular_velocity = Vector3.ZERO
 	_skeleton.reset_bone_poses()
+	_controller.set_pose_updates_enabled(true)
 
 
 func apply_shot_impulse(bone_index: int, impulse: Vector3) -> void:
-	if not _active or not multiplayer.is_server():
+	if not _active or _parked or not multiplayer.is_server() or not _simulator.active:
 		return
-	for body: PhysicalBone3D in _bodies:
-		if body.get_bone_id() == bone_index:
-			_wake()
-			body.apply_central_impulse(impulse.limit_length(4.0))
-			return
+	var body := _bone_bodies.get(bone_index) as PhysicalBone3D
+	if body != null:
+		body.apply_central_impulse(impulse.slide(Vector3.UP).limit_length(0.32))
 
 
 func try_drag(actor: CharacterBody3D, body: PhysicalBone3D) -> bool:
@@ -214,6 +262,7 @@ func try_drag(actor: CharacterBody3D, body: PhysicalBone3D) -> bool:
 func stop_drag() -> void:
 	if is_instance_valid(_drag_actor):
 		_drag_actor.set("_dragged_corpse", null)
+		_settle_time = 0.0
 	_drag_actor = null
 	_drag_body = null
 
@@ -257,15 +306,12 @@ func _physics_process(delta: float) -> void:
 		_quiet_samples = 0
 	elif not _parked:
 		_check_rest(delta)
-	if _player_contact_time > 0.0:
-		_player_contact_time -= delta
-		for body: PhysicalBone3D in _bodies:
-			if body.angular_velocity.length_squared() > 36.0:
-				body.angular_velocity = body.angular_velocity.limit_length(6.0)
-			if body.linear_velocity.length_squared() > 25.0:
-				body.linear_velocity = body.linear_velocity.limit_length(5.0)
+	_player_contact_time = maxf(0.0, _player_contact_time - delta)
+	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		return
 	_snapshot_time += delta
-	if _snapshot_time >= 0.05 and multiplayer.has_multiplayer_peer() and not multiplayer.get_peers().is_empty():
+	var interval := 0.5 if _parked else 0.05
+	if _snapshot_time >= interval and multiplayer.has_multiplayer_peer() and not multiplayer.get_peers().is_empty():
 		_snapshot_time = 0.0
 		var poses: Array[Transform3D] = []
 		for body: PhysicalBone3D in _bodies:
@@ -350,7 +396,7 @@ func limit_drag_velocity(actor: CharacterBody3D, requested: Vector3) -> Vector3:
 	if adjusted.is_zero_approx():
 		return Vector3.ZERO
 	# A short look-ahead lets the player brake with the body at solid walls.
-	var motion := adjusted.normalized() * 0.14
+	var motion := adjusted.normalized() * 0.22
 	var chest_start := _chest.global_position
 	var hips_start := _bodies[0].global_position
 	var chest_clearance := _clear_drag_target(chest_start, chest_start + motion) - chest_start
@@ -372,9 +418,20 @@ func _guide_drag_rotation(body: PhysicalBone3D, target: Basis, torque_limit: flo
 
 func _check_rest(delta: float) -> void:
 	_rest_timer += delta
+	_settle_time += delta
 	if _rest_timer < REST_SAMPLE_INTERVAL:
 		return
 	_rest_timer = 0.0
+	if not _start_exceptions.is_empty():
+		var overlaps := _overlapping_movers()
+		for rid: RID in _start_exceptions.duplicate():
+			if rid not in overlaps:
+				if rid not in _player_exceptions:
+					_simulator.physical_bones_remove_collision_exception(rid)
+				_start_exceptions.erase(rid)
+	if _settle_time >= MAX_SETTLE_TIME and _player_contact_time <= 0.0 and _has_floor_support():
+		_park()
+		return
 	for body: PhysicalBone3D in _bodies:
 		if body.linear_velocity.length_squared() > REST_LINEAR_SPEED_SQUARED \
 				or body.angular_velocity.length_squared() > REST_ANGULAR_SPEED_SQUARED:
@@ -382,13 +439,29 @@ func _check_rest(delta: float) -> void:
 			return
 	_quiet_samples += 1
 	if _quiet_samples >= 3:
-		# Keep the pose and interaction shapes while removing resting limbs
-		# from the dynamic contact solver. Nearby ragdolls can still land on them.
-		_parked = true
-		for body: PhysicalBone3D in _bodies:
-			body.linear_velocity = Vector3.ZERO
-			body.angular_velocity = Vector3.ZERO
-			PhysicsServer3D.body_set_mode(body.get_rid(), PhysicsServer3D.BODY_MODE_STATIC)
+		_park()
+
+
+func _has_floor_support() -> bool:
+	var hips := _bodies[0]
+	if absf(hips.linear_velocity.y) > 0.65:
+		return false
+	var pelvis := hips.global_position
+	var ray := PhysicsRayQueryParameters3D.create(pelvis, pelvis + Vector3.DOWN * 0.28, CONTACT_MASK,
+		_start_exceptions + _player_exceptions)
+	return not get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+func _park() -> void:
+	# Keep the interaction rays and posed damage surfaces, while freeing the
+	# dynamic solver and per-frame hitbox updates for objects that still move.
+	_parked = true
+	_snapshot_time = 0.5
+	for body: PhysicalBone3D in _bodies:
+		body.linear_velocity = Vector3.ZERO
+		body.angular_velocity = Vector3.ZERO
+		PhysicsServer3D.body_set_mode(body.get_rid(), PhysicsServer3D.BODY_MODE_STATIC)
+	_controller.set_pose_updates_enabled(false)
 
 
 func _wake() -> void:
@@ -397,8 +470,12 @@ func _wake() -> void:
 		return
 	_parked = false
 	_rest_timer = -0.5
-	for body: PhysicalBone3D in _bodies:
+	_settle_time = 0.0
+	_snapshot_time = 0.05
+	for body: CorpseBone in _bodies:
+		body.track_orientation()
 		PhysicsServer3D.body_set_mode(body.get_rid(), PhysicsServer3D.BODY_MODE_RIGID)
+	_controller.set_pose_updates_enabled(true)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")

@@ -65,6 +65,19 @@ func _process(_delta: float) -> void:
 		sync_hitboxes()
 
 
+func set_pose_updates_enabled(enabled: bool) -> void:
+	if not is_instance_valid(_skeleton):
+		return
+	set_process(enabled)
+	set_physics_process(enabled)
+	var connected := _skeleton.skeleton_updated.is_connected(sync_hitboxes)
+	if enabled and not connected:
+		_skeleton.skeleton_updated.connect(sync_hitboxes)
+	elif not enabled and connected:
+		_skeleton.skeleton_updated.disconnect(sync_hitboxes)
+	sync_hitboxes()
+
+
 func _init_resources() -> void:
 	if _wound_mesh != null:
 		return

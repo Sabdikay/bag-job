@@ -342,10 +342,10 @@ func _on_fired(
 		_spawn_character_impact_mark(endpoint, normal, hitbox)
 		hitbox.register_hit(endpoint, normal)
 		if target != null:
-			target.call("apply_weapon_damage", _damage_for_hitbox(hitbox), hitbox.body_part)
 			var ragdoll := target.get_node_or_null("Ragdoll") as HumanoidRagdoll
-			if ragdoll != null:
-				ragdoll.apply_shot_impulse.call_deferred(hitbox.bone_index, direction * 2.0)
+			if ragdoll != null and ragdoll.is_active():
+				ragdoll.apply_shot_impulse.call_deferred(hitbox.bone_index, direction)
+			target.call("apply_weapon_damage", _damage_for_hitbox(hitbox), hitbox.body_part)
 		hit_confirmed.emit(hitbox.body_part)
 	elif not world_hit.is_empty():
 		var collider := world_hit["collider"] as Node
