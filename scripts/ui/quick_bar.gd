@@ -1,6 +1,7 @@
 extends CanvasLayer
-## Local presentation of the host-owned quick slots.
+## Local health and equipment in a shared row with a reserved health column.
 
+const HealthReadout := preload("res://scripts/ui/health_readout.gd")
 const RIFLE := preload("res://assets/ui/quick_bar/rifle.svg")
 const PISTOL := preload("res://assets/ui/quick_bar/pistol.svg")
 const REVOLVER := preload("res://assets/ui/quick_bar/revolver.svg")
@@ -15,37 +16,68 @@ const GRENADES: Array[Texture2D] = [
 const INK := Color("#f2eee6")
 const SELECTED := Color("#ffe2ad")
 const BAR_SIZE := Vector2(440, 42)
+const HEALTH_GAP := 16.0
+const ROW_SIZE := Vector2(HealthReadout.SIZE.x + HEALTH_GAP + BAR_SIZE.x, BAR_SIZE.y)
 
 @onready var _actor: CharacterBody3D = get_parent()
+@onready var _packing_panel: Control = _actor.get_node("CashPackingHUD")._panel
+var _row: Control
+var _health_readout: HealthReadout
 var _bar: Control
 var _is_test_room: bool
+var _driving: bool
+var _packing_bounds: Rect2
 var _last_state := PackedInt32Array()
 
 
 func _ready() -> void:
-	layer = 3
+	layer = 5
 	_is_test_room = _actor.get_parent() is NetworkWorld
+	_row = Control.new()
+	_row.name = "PlayerStatus"
+	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_row.size = ROW_SIZE
+	_row.hide()
+	add_child(_row)
+	_health_readout = HealthReadout.new()
+	_health_readout.name = "HealthReadout"
+	_row.add_child(_health_readout)
+	_health_readout.set_health(_actor.maximum_health, _actor.maximum_health)
+	_actor.health_changed.connect(_health_readout.set_health)
 	_bar = Control.new()
+	_bar.position.x = HealthReadout.SIZE.x + HEALTH_GAP
+	_bar.size = BAR_SIZE
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar.hide()
 	_bar.draw.connect(_draw_bar)
-	add_child(_bar)
+	_row.add_child(_bar)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 
 
 func _layout() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
-	var margin := 28.0 if _is_test_room else 24.0
-	var bottom := 94.0 if _is_test_room else 24.0
-	var fit := clampf((viewport_size.x - margin * 2.0) / BAR_SIZE.x, 0.1, 1.0)
-	_bar.position = Vector2(margin, viewport_size.y - bottom - BAR_SIZE.y * fit)
-	_bar.scale = Vector2.ONE * fit
-	_bar.size = BAR_SIZE
+	var margin := minf(28.0 if _is_test_room else 24.0, viewport_size.x * 0.05)
+	var bottom := 94.0 if _is_test_room else (86.0 if _driving else 24.0)
+	var fit := minf((viewport_size.x - margin * 2.0) / ROW_SIZE.x, 1.0)
+	var row_rect := Rect2(Vector2(margin, viewport_size.y - bottom - ROW_SIZE.y * fit), ROW_SIZE * fit)
+	if row_rect.intersects(_packing_bounds):
+		var prompt: Control = _actor.interaction_prompt
+		var ceiling := minf(_packing_bounds.position.y, prompt.get_global_rect().position.y)
+		row_rect.position.y = ceiling - 10.0 - row_rect.size.y
+	_row.position = row_rect.position
+	_row.scale = Vector2.ONE * fit
 
 
 func _process(_delta: float) -> void:
-	_bar.visible = _actor._is_local_player and not _actor._is_dead and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	_row.visible = _actor._is_local_player and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	var driving := is_instance_valid(_actor._vehicle_session)
+	var packing_bounds := _packing_panel.get_global_rect() if _packing_panel.is_visible_in_tree() else Rect2()
+	if _driving != driving or _packing_bounds != packing_bounds:
+		_driving = driving
+		_packing_bounds = packing_bounds
+		_layout()
+	_bar.visible = _row.visible and not _actor._is_dead and not _driving
 	if not _bar.visible:
 		return
 	var stock: Vector3i = _actor.grenade_stock

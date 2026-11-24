@@ -4,6 +4,11 @@ Test Room and Auirel show translucent equipment icons at the lower left.
 Amber marks the current selection and the lit joint or cigar. Each owned
 grenade type and smoking item shows its count.
 
+The health readout has its own space on the left of the equipment row. The
+number and meter follow the local player's health, turn red at 25% or below,
+and show zero on death. Restart restores the full amount. While driving, the
+health readout sits above the driving controls.
+
 | Key | Item |
 | --- | --- |
 | **1** | AR-15 |

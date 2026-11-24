@@ -1888,7 +1888,6 @@ func begin_vehicle_drive(session: StreetCarSession) -> bool:
 		_pistol_hands.hide()
 	if interaction_crosshair != null:
 		interaction_crosshair.hide()
-	$QuickBar.hide()
 	return true
 
 
@@ -1911,7 +1910,6 @@ func end_vehicle_drive(feet: Vector3, yaw: float) -> void:
 	_damage_hitboxes.set_hitboxes_active(true)
 	interaction_ray.enabled = true
 	_body_model.show()
-	$QuickBar.show()
 	if loot_carrier != null and loot_carrier.worn_duffel != null:
 		loot_carrier.worn_duffel.show()
 	interaction_prompt.hide()
