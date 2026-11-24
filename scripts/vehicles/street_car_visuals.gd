@@ -19,9 +19,11 @@ const MATERIALS := {
 }
 const STEERING_RADIUS := 0.175
 
+@export var replacement_model: PackedScene
+
 @onready var model: Node3D = $StreetCar/StreetCar
-@onready var steering_wheel: Node3D = model.get_node("SteeringWheel")
-@onready var seat: Node3D = model.get_node("Seat_Driver")
+var steering_wheel: Node3D
+var seat: Node3D
 
 var headlights_on := false
 var indicator := 0
@@ -37,6 +39,17 @@ var _mirrors: Array[StreetCarMirror] = []
 
 
 func _ready() -> void:
+	if replacement_model != null:
+		var factory_model := model.get_parent()
+		remove_child(factory_model)
+		factory_model.queue_free()
+		var imported := replacement_model.instantiate() as Node3D
+		add_child(imported)
+		model = imported.get_child(0) as Node3D
+		$FrontPlate.hide()
+		$RearPlate.hide()
+	steering_wheel = model.get_node("SteeringWheel")
+	seat = model.get_node("Seat_Driver")
 	_steering_basis = steering_wheel.basis
 	for key: String in DOORS:
 		_doors[key] = model.get_node("Door_" + key) as Node3D
@@ -54,7 +67,7 @@ func _ready() -> void:
 			if not _mats.has(key):
 				_mats[key] = material.duplicate()
 			mesh_node.set_surface_override_material(index, _mats[key])
-	for key: String in ["FL", "FR"]:
+	for key: String in ["FL", "FR"] if replacement_model == null else []:
 		var side := 1.0 if key == "FL" else -1.0
 		var mirror := SIDE_MIRROR.instantiate() as StreetCarMirror
 		mirror.side = side
@@ -65,7 +78,8 @@ func _ready() -> void:
 
 
 func set_paint(index: int) -> void:
-	_mats[&"paint"].albedo_color = COLORS[posmod(index, COLORS.size())]
+	if index >= 0 and _mats.has(&"paint"):
+		_mats[&"paint"].albedo_color = COLORS[posmod(index, COLORS.size())]
 
 
 func set_registration(value: String) -> void:

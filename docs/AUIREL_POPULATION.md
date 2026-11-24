@@ -11,7 +11,7 @@ walkthrough; Test Room retains its existing animation preview interactions.
 | --- | --- |
 | Mafia Boss | Usually sits in the desk chair counting cash or smoking. After several minutes, briefly visits the showroom near the office, speaks with the salesman and returns to his chair. His lit cigar stays at his mouth. |
 | Security Guard | Watches the safe, walks around the office, and checks/reports on his radio. |
-| Bouncer | Stands just inside the entrance, checks the door area, and welcomes visitors in a relaxed Idle pose. StopGesture is reserved for gunshot alarms. |
+| Bouncer | Stands outside beside the front doors, checks the plaza, and welcomes visitors in a relaxed Idle pose. StopGesture is reserved for gunshot alarms. |
 | Bouncer 2 | Guards the west side of the entrance from inside. Alternates between ArmsCrossed and GuardStance, checks the vestibule, and checks his earpiece. E greets the player in Idle. StopGesture is reserved for gunshot alarms. |
 | Officer | Patrols the west/east streets, north/south branches and both shopping pavements. Returns past the shop but does not enter the rear or shady alleys. No cigar. |
 | Undercover Detective | Walks a public route between the east avenue, west district, and shopfront. E shows his badge. He checks nearby disturbances and draws only when he identifies the player as the shooter. |

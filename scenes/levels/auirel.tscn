@@ -22,6 +22,7 @@
 [ext_resource type="Script" path="res://scripts/gameplay/arms_dealer_sales.gd" id="16_dealer_sales"]
 
 [ext_resource type="PackedScene" path="res://scenes/levels/auirel_vehicles.tscn" id="17_vehicles"]
+[ext_resource type="Script" path="res://scripts/ai/auirel_police_dispatch.gd" id="18_police"]
 
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial"]
@@ -189,6 +190,9 @@ script = ExtResource("10_shop")
 [node name="Population" parent="." instance=ExtResource("9_population")]
 
 [node name="Vehicles" parent="." instance=ExtResource("17_vehicles")]
+
+[node name="PoliceDispatch" type="Node3D" parent="."]
+script = ExtResource("18_police")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment")

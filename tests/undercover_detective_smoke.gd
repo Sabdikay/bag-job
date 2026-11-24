@@ -86,7 +86,6 @@ func _check_response(population: Node3D, actor: AuirelDetective, player: Charact
 	for other: AuirelAmbientActor in population.actors.values():
 		if other != actor:
 			other.set_physics_process(false)
-	actor.detective.gun.shot_audio.stream = null
 	actor.detective.gun.loading_audio.stream = null
 	actor.detective.gun.cylinder_audio.stream = null
 	var start := Vector3(24.0, 0.16, -3.45)
@@ -112,7 +111,10 @@ func _check_response(population: Node3D, actor: AuirelDetective, player: Charact
 	_check(actor.mode == &"investigate" and actor._suspect == null and actor.current_action == &"Run",
 		"He runs to investigate gunfire without identifying a shooter hidden behind cover")
 	var shots: Array[Vector3] = []
+	var heard := [false]
 	actor.detective.gun.shot_fired.connect(shots.append)
+	actor.detective.gun.shot_fired.connect(func(_origin: Vector3) -> void:
+		heard[0] = heard[0] or actor.detective.gun.shot_audio.playing)
 	await _frames(55)
 	_check(shots.is_empty() and is_equal_approx(player._health, player.maximum_health),
 		"He does not shoot at the unwitnessed disturbance")
@@ -130,6 +132,7 @@ func _check_response(population: Node3D, actor: AuirelDetective, player: Charact
 		"A witnessed player shot triggers draw, aim and return fire")
 	_check(player._health < player.maximum_health and actor.detective.gun.revolver.ammo < 6,
 		"An NPC round spends one chamber and damages the player through shared hit detection")
+	_check(heard[0], "A confirmed detective shot starts the spatial shot sound")
 
 	var cloud := GrenadeBurst.new()
 	cloud.kind = GrenadeModel.Kind.SMOKE

@@ -60,8 +60,8 @@ func _check_authored_routines() -> void:
 	var officer := _actor(&"officer")
 	_check(boss.global_position.z < -14 and _actor(&"security").global_position.z < -14,
 		"Boss and security guard start in the safe office")
-	_check(_actor(&"bouncer").global_position.distance_to(Vector3(-1.4, 0.1608, -8.4)) < 0.5,
-		"Bouncer starts inside the main entrance")
+	_check(_actor(&"bouncer").global_position.distance_to(Vector3(-1.5, 0.1608, -5.85)) < 0.55,
+		"Bouncer starts outside beside the main entrance")
 	_check(_actor(&"bouncer2").global_position.distance_to(Vector3(-6.6, 0.1608, -8.4)) < 0.5,
 		"Bouncer 2 starts just inside the west side of the entrance")
 	_check(_actor(&"assistant").current_action == &"CheckoutTyping", "Assistant starts working the checkout")

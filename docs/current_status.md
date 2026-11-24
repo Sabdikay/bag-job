@@ -52,6 +52,7 @@ document assumes is present.
 - Bouncer 2 stands in Test Room's west aisle. E previews all six imported
   animations. In Auirel he guards the west side inside the jewelry-store
   entrance, checks his earpiece, and greets visitors. See `CHARACTER_CAST.md`.
+  The main bouncer watches the front doors from the outside plaza.
 
 - The Undercover Detective patrols public streets in Auirel and investigates
   nearby disturbances. He shows his badge on E and can return fire with the
@@ -71,7 +72,7 @@ document assumes is present.
   the original benches, and the courier carries her parcel on the east side.
   The cast also includes
   a seated cash-counting boss and security in the safe office, two bouncers
-  inside the entrance with a neutral welcome, two sales staff working and greeting
+  at the entrance with a neutral welcome, two sales staff working and greeting
   in the shop, two citizens and an officer covering all public streets, and
   a dealer based in the back/shady alleys. Civilians and police avoid those
   alleys. The dealer visits the street for citizens/customers and runs into
@@ -234,13 +235,16 @@ document assumes is present.
   Test Room's settings menu. It includes closed operable doors, breakable
   storefront panes, front door glass and jewelry cases, one carryable duffel
   worn on the player's back with simulated straps per collected ring tray, individual necklace pickup,
-  and movable shop and office furniture. The two bouncers stay inside the
-  entrance. The supplied First Heist track loops
+  and movable shop and office furniture. The supplied First Heist track loops
   through the Music bus while visiting Auirel.
 - Auirel has an office worker driving a sedan around the district, plus a
   parked sedan the player can drive. Both avatars have seated steering poses.
   Ten paint colors, four hinged doors, three driving views, lights, and
   spatial car audio are available. See [Auirel driving](AUIREL_DRIVING.md).
+- Six uniformed officers travel in a patrol sedan and SUV. Nearby gunfire
+  can prompt a security radio call. A responding cruiser uses its siren and
+  lightbar en route, then its crew walks to the report and uses the shared
+  sidearm effects when engaging a visible suspect.
 - Smoke checks exist for the greybox, diamond, safe, displays and asset lab.
 - A four-peer Steam friends-lobby/listen-server shell is present. Player input,
   interactions and throws route through the host; Steam two-machine behavior

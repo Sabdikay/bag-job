@@ -451,6 +451,20 @@ func react_to_shot(origin: Vector3) -> void:
 		say("Security, shots outside. Stay back.")
 
 
+func report_gunfire_on_radio(origin: Vector3) -> void:
+	if role == &"detective" and mode == &"combat":
+		return
+	if not persona._resolve_animation(&"RadioTalk").is_empty():
+		mode = &"alarm"
+		_remaining = 4.0
+		_moving = false
+		_focus = null
+		_face = origin - global_position
+		_play(&"RadioTalk")
+	var indoors := Rect2(-16.5, -28.7, 32.5, 21.7).has_point(Vector2(origin.x, origin.z))
+	say("Dispatch, shots reported %s the jewelry store. Send a unit." % ("inside" if indoors else "outside"))
+
+
 func notice_incident(origin: Vector3) -> void:
 	if profile.incident_actions.is_empty() or mode != &"routine" or persona.is_knocked_out() or persona.is_flash_blind():
 		return

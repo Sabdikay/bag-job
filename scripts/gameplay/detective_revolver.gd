@@ -6,6 +6,13 @@ var clear_aim: Callable
 var _shot_direction := Vector3.ZERO
 
 
+func _ready() -> void:
+	super._ready()
+	shot_audio.unit_size = 9.0
+	shot_audio.max_distance = 75.0
+	shot_audio.max_polyphony = 2
+
+
 func _on_revolver_shot(muzzle: Transform3D) -> void:
 	if not clear_aim.is_valid():
 		return

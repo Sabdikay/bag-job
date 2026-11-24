@@ -38,6 +38,7 @@ var _recover_when_down := false
 
 func _ready() -> void:
 	super._ready()
+	_fit_coat()
 	preview_clips.assign(CLIP_ORDER)
 	var rig := ($DamageHitboxes as HumanoidHitboxController).get_skeleton()
 	_hand = _mount(rig, &"RightHand", "DetectiveHand")
@@ -58,6 +59,21 @@ func _ready() -> void:
 	_weapon_pose.setup(_hand, gun)
 	_weapon_pose.setup_revolver(gun.revolver, gun)
 	_place_revolver(false)
+
+
+func _fit_coat() -> void:
+	# The shoulder rig is under the jacket. Keep the draw and holster cues,
+	# and hide the source mesh that was authored over the leather.
+	var holster := find_child("CH_Holster", true, false) as MeshInstance3D
+	holster.hide()
+	var coat := find_child("CH_Coat", true, false) as MeshInstance3D
+	for surface: int in coat.mesh.get_surface_count():
+		var material := coat.mesh.surface_get_material(surface) as StandardMaterial3D
+		if material == null or material.resource_name != "M_CoatLeather":
+			continue
+		var leather := material.duplicate() as StandardMaterial3D
+		leather.metallic_specular = 0.36
+		coat.set_surface_override_material(surface, leather)
 
 
 func configure_revolver(actor: CharacterBody3D, aim: Callable) -> void:

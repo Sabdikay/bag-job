@@ -14,6 +14,7 @@ const BRAKE_FORCE := 85.0
 @export var paint_index := 0
 @export var registration := "AU 100"
 @export var driving_bounds: Rect2
+@export var wheel_radius := WHEEL_RADIUS
 
 @onready var visuals: StreetCarVisuals = $Visuals
 @onready var audio: StreetCarAudio = $Audio
@@ -49,7 +50,7 @@ func _ready() -> void:
 		var wheel := VehicleWheel3D.new()
 		wheel.name = "Suspension_" + suffix
 		wheel.position = mesh.position + Vector3(0, 0.10, 0)
-		wheel.wheel_radius = WHEEL_RADIUS
+		wheel.wheel_radius = wheel_radius
 		wheel.wheel_rest_length = 0.16
 		wheel.suspension_travel = 0.19
 		wheel.suspension_stiffness = 42.0

@@ -2,6 +2,7 @@ extends Node3D
 ## Offline district population director: work, patrol, greeting and social events.
 
 signal population_ready
+signal gunfire_reported(origin: Vector3, suspect: CharacterBody3D)
 const ACTOR_SCRIPT := preload("res://scripts/ai/auirel_ambient_actor.gd")
 const DETECTIVE_SCRIPT := preload("res://scripts/ai/auirel_detective.gd")
 const PIGEON_FLOCK := preload("res://scripts/presentation/street_pigeon_flock.gd")
@@ -262,6 +263,8 @@ func report_shot(origin: Vector3, source: Node3D) -> void:
 			actor.notice_report(origin, source)
 		else:
 			actor.react_to_shot(origin)
+	if source == player:
+		gunfire_reported.emit(origin, player)
 
 
 func react_to_explosion(origin: Vector3) -> void:

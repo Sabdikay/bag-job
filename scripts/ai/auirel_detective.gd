@@ -125,7 +125,7 @@ func _engage() -> void:
 	mode = &"combat"
 	_moving = false
 	_focus = _suspect
-	detective.aim_weapon((_suspect.global_position - global_position - Vector3.UP * 0.13).normalized())
+	detective.aim_weapon(detective.gun.revolver.get_aim_transform().origin.direction_to(_aim_point(_suspect)))
 	if detective.is_action_playing():
 		return
 	if not detective.gun_drawn:
@@ -181,7 +181,7 @@ func _clear_shot(muzzle: Transform3D) -> Vector3:
 		return Vector3.ZERO
 	var point := _aim_point(_suspect)
 	var aim := muzzle.origin.direction_to(point)
-	if muzzle.origin.distance_squared_to(point) > FIRE_RANGE * FIRE_RANGE or aim.dot(-muzzle.basis.z.normalized()) < 0.90:
+	if muzzle.origin.distance_squared_to(point) > FIRE_RANGE * FIRE_RANGE or aim.dot(-muzzle.basis.z.normalized()) < 0.73:
 		return Vector3.ZERO
 	return aim if _clear_line(muzzle.origin, point, _suspect) else Vector3.ZERO
 
