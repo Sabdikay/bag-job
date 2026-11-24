@@ -50,7 +50,7 @@ document assumes is present.
   nine imported animations, with the supplied carbine following his hand
   and playing its matching visual effects during Fire and Reload.
 - Bouncer 2 stands in Test Room's west aisle. E previews all six imported
-  animations. In Auirel he guards the west approach to the jewelry-store
+  animations. In Auirel he guards the west side inside the jewelry-store
   entrance, checks his earpiece, and greets visitors. See `CHARACTER_CAST.md`.
 
 - The Undercover Detective patrols public streets in Auirel and investigates
@@ -59,16 +59,19 @@ document assumes is present.
   clips. See `CHARACTER_CAST.md` and `AUIREL_POPULATION.md`.
 
 - Harold, Nina, and Victor work in the computer office next to the manager.
-  They count and check cash, use their ledgers and calculators, type and
-  stamp forms. Nina uses the included workstation with its sliding chair.
+  Nina and Harold sit at the two existing computer desks. Nina types and
+  reviews the ledger while Harold works with cash and a calculator. Victor
+  works nearby on foot.
   Test Room previews all 21 supplied clips per accountant. See
   `CHARACTER_CAST.md` and `AUIREL_POPULATION.md`.
 
 - Auirel has eighteen cast members with physical daily routines. The elder,
   jogger, office worker and courier follow street and pavement schedules with
-  their imported props and activities. The cast also includes
+  their imported props and activities. The elder and office worker sit on
+  the original benches, and the courier carries her parcel on the east side.
+  The cast also includes
   a seated cash-counting boss and security in the safe office, two bouncers
-  by the entrance with a neutral welcome, two sales staff working and greeting
+  inside the entrance with a neutral welcome, two sales staff working and greeting
   in the shop, two citizens and an officer covering all public streets, and
   a dealer based in the back/shady alleys. Civilians and police avoid those
   alleys. The dealer visits the street for citizens/customers and runs into
@@ -228,8 +231,8 @@ document assumes is present.
   Test Room's settings menu. It includes closed operable doors, breakable
   storefront panes, front door glass and jewelry cases, one carryable duffel
   worn on the player's back with simulated straps per collected ring tray, individual necklace pickup,
-  and movable shop and office furniture. Two security guards stand on the
-  sidewalk beside the main entrance. The supplied First Heist track loops
+  and movable shop and office furniture. The two bouncers stay inside the
+  entrance. The supplied First Heist track loops
   through the Music bus while visiting Auirel.
 - Auirel has an office worker driving a sedan around the district, plus a
   parked sedan the player can drive. Both avatars have seated steering poses.

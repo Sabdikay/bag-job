@@ -44,7 +44,8 @@ func _check_authored_routines() -> void:
 		var all_animated := true
 		for stop: Marker3D in actor.profile.get_children():
 			var route := actor.navigation.path(actor.global_position, stop.global_position, actor.uses_public_routes())
-			all_reachable = all_reachable and not route.is_empty()
+			all_reachable = all_reachable and not route.is_empty() \
+				and Array(route).all(func(point: Vector3) -> bool: return actor.can_route_through(point))
 			if not route.is_empty():
 				all_reachable = all_reachable and route[-1].distance_to(stop.global_position) < 0.9
 				if actor.uses_public_routes():
@@ -59,10 +60,10 @@ func _check_authored_routines() -> void:
 	var officer := _actor(&"officer")
 	_check(boss.global_position.z < -14 and _actor(&"security").global_position.z < -14,
 		"Boss and security guard start in the safe office")
-	_check(_actor(&"bouncer").global_position.distance_to(Vector3(1.8, 0.144, -3.6)) < 0.5,
-		"Bouncer starts beside the main entrance")
-	_check(_actor(&"bouncer2").global_position.distance_to(Vector3(-6.6, 0.144, -4.0)) < 0.5,
-		"Bouncer 2 starts on the west approach to the entrance")
+	_check(_actor(&"bouncer").global_position.distance_to(Vector3(-1.4, 0.1608, -8.4)) < 0.5,
+		"Bouncer starts inside the main entrance")
+	_check(_actor(&"bouncer2").global_position.distance_to(Vector3(-6.6, 0.1608, -8.4)) < 0.5,
+		"Bouncer 2 starts just inside the west side of the entrance")
 	_check(_actor(&"assistant").current_action == &"CheckoutTyping", "Assistant starts working the checkout")
 	_check(boss.persona.has_node("MouthCigar") and officer.persona.find_child("CigarMouth", true, false) == null,
 		"Only the boss smokes a cigar; the patrolling officer has none")
@@ -141,7 +142,7 @@ func _check_daily_life() -> void:
 	_check(boss_visited and boss_returned, "Boss walks from the safe office into the showroom and back")
 	_check(office_guard and distances[&"security"] > 4.0, "Security walks around the office and stays with the safe")
 	_check(entrance_bouncer, "Bouncer remains on entrance duty")
-	_check(distances[&"bouncer2"] > 0.75 and distances[&"bouncer2"] < 2.0,
+	_check(distances[&"bouncer2"] > 0.35 and distances[&"bouncer2"] < 2.0,
 		"Bouncer 2 walks a short circuit and stays by the entrance")
 	_check([&"ArmsCrossed", &"Earpiece", &"GuardStance", &"Idle", &"Walk"].all(
 		func(clip: StringName) -> bool: return seen[&"bouncer2"].has(clip)),
@@ -168,29 +169,29 @@ func _check_greeting() -> void:
 		if actor.mode in [&"meet", &"wait_social", &"talk"]:
 			actor.cancel_social()
 	var salesman := _actor(&"salesman")
-	var assistant := _actor(&"assistant")
 	salesman._event_cooldown = 0
-	assistant._event_cooldown = 0
 	_player.position = Vector3(0, 0.17, -2.6)
 	await _frames(2)
 	var before := salesman.greeted_count
 	_player.position = Vector3(0, 0.17, -5.8)
 	await _frames(2)
-	_check(salesman.greeted_count == before + 1 and assistant.mode == &"greet",
-		"Entering the store triggers a greeting from both sales staff")
+	_check(salesman.greeted_count == before, "The salesman stays on duty as the player approaches from outside")
+	_player.position = Vector3(-3.8, 0.17, -8.0)
+	await _frames(2)
+	_check(salesman.greeted_count == before + 1, "Crossing the front threshold triggers the salesman's greeting")
 	for frame: int in 1200:
 		await physics_frame
 		if salesman.current_action == &"Greet":
 			break
-	_check(salesman.current_action == &"Greet" and salesman.global_position.z > -7.0,
-		"Salesman physically approaches the entrance and plays his greeting")
+	_check(salesman.current_action == &"Greet" and salesman.global_position.z < -7.35,
+		"Salesman approaches and greets the player from inside")
 	_player.position = Vector3(0, 0.17, -2.6)
 	await _frames(2)
-	_player.position = Vector3(0, 0.17, -5.8)
+	_player.position = Vector3(-3.8, 0.17, -8.0)
 	await _frames(2)
 	_check(salesman.greeted_count == before + 1, "Repeated threshold crossings do not spam greetings")
 	var bouncer2 := _actor(&"bouncer2")
-	_player.global_position = bouncer2.global_position + Vector3(0, 0.04, 1.8)
+	_player.global_position = bouncer2.global_position + Vector3(1.4, 0.04, -0.4)
 	await _frames(2)
 	_player.camera.look_at(bouncer2.global_position + Vector3.UP * 1.1)
 	_player.interaction_ray.force_raycast_update()
@@ -332,6 +333,8 @@ func _clear_of_furniture(actor: AuirelAmbientActor) -> bool:
 	var excluded: Array[RID] = _population.navigation.ignored.duplicate()
 	if actor._seat != null and actor._seat.amount > 0:
 		excluded.append(actor._seat.chair.get_rid())
+		if actor._seat.desk != null:
+			excluded.append(actor._seat.desk.get_rid())
 	query.exclude = excluded
 	query.collision_mask = 13
 	return actor.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()

@@ -11,4 +11,7 @@ extends Node3D
 @export var greeting: StringName = &"Wave"
 @export var travel_speeds: Dictionary[StringName, float] = {}
 @export var incident_actions: Array[StringName] = []
-@export var authored_seat: StaticBody3D
+@export var authored_seat_path: NodePath
+@export var seated_root_offset: Vector3
+@export var authored_seated_actions: Array[StringName] = []
+@export var route_bounds: Rect2

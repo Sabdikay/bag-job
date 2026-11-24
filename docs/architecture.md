@@ -121,10 +121,10 @@ pipeline. The population reports the event source so he can distinguish a
 witnessed player shot from an unwitnessed disturbance.
 This population is not replicated and does not change Test Room's cast previews.
 Private seated animation variants let the boss keep his authored cash-counting
-and facial animation while sitting in the office chair. Nina's station uses
-the accountant model's authored seated tracks and slides the chair between
-work and standing transitions. Chair occupancy uses explicit physics/query
-collision exceptions; inactive corpse bones stay inert.
+and facial animation while sitting in the office chair. The accountants and
+seated street civilians reuse the same pose controller with their own anchors
+on original map furniture. Desk and chair occupancy use explicit physics and
+query collision exceptions. Inactive corpse bones stay inert.
 NPC `say()` also drives a reusable presentation component that adds a private
 mouth/lip blend shape to the cast's unrigged faces. Text-timed opening blends
 over skeletal gestures and restores the neutral face after dialogue; death,

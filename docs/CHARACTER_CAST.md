@@ -178,7 +178,7 @@ in place. Earpiece and StopGesture play once and return to Idle. A room restart
 restores his spawn and GuardStance. He uses the shared collision, fitted hit
 surfaces, injuries, and ragdoll.
 
-At Auirel he guards the west side of the entrance. His routine uses both guard
+At Auirel he guards the west side from inside the entrance. His routine uses both guard
 poses, short walks, and the earpiece check. He greets the player in Idle and
 uses StopGesture during a gunshot alarm.
 
@@ -220,10 +220,10 @@ in place. The included handoff animation shows the cash stack leaving the
 hands at the authored cue.
 
 In Auirel, all three work in the computer office next to the manager's
-room. Their routines use the supplied calculators, ledgers, bills, cash,
-and stamp. Nina has the included desk and sliding chair for her authored
-sitting, typing, stamping, and standing animations. Use **E** to talk to any
-of them during office work. They share the cast's injuries and ragdolls.
+room. Nina types at the first original computer desk and Harold does seated cash
+and ledger work at the second. Victor uses his ledger and calculator on foot
+nearby. Use **E** to talk to any of them during office work. They share the
+cast's injuries and ragdolls.
 
 Run `tests/accountants_smoke.gd` and `tests/cast_clearance_smoke.gd` with
 Godot 4.7.2 in headless mode at a fixed 60 FPS.

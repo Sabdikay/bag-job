@@ -69,7 +69,7 @@ func _run() -> void:
 	await _check_interior_doors(level, player)
 	_check_store_layout(level, player)
 	await _check_furniture_contact(level, player)
-	_check_entrance_guards(level)
+	await _check_entrance_staff(level)
 	await _check_storefront(level, player)
 	await _check_doors(level, player)
 	await _check_jewelry(level, player)
@@ -153,35 +153,23 @@ func _check_scale(level: Node3D, player: CharacterBody3D) -> void:
 			"Crosswalk curb has a continuous ramp from the road")
 
 
-func _check_entrance_guards(level: Node3D) -> void:
-	var guards := level.get_node_or_null("EntranceGuards")
-	_check(guards != null and guards.get_child_count() == 2, "Two guards are posted at the main entrance")
-	if guards == null:
-		return
-
+func _check_entrance_staff(level: Node3D) -> void:
+	_check(not level.has_node("EntranceGuards"), "The two exterior guards are removed")
+	var population := level.get_node("Population")
+	if not population.ready_to_live:
+		await population.population_ready
 	var front := level.get_node("FrontDoors") as Node3D
-	var space := level.get_world_3d().direct_space_state
-	var min_x := INF
-	var max_x := -INF
-	for guard: Node3D in guards.get_children():
-		var animation := guard.find_child("AnimationPlayer", true, false) as AnimationPlayer
-		_check(animation != null and animation.is_playing() and String(animation.current_animation).begins_with("Idle"),
-			"%s is playing the standing guard animation" % guard.name)
-		var body := guard.get_node("CollisionBody") as StaticBody3D
-		_check(body.collision_layer == 1 and guard.get_node_or_null("DamageHitboxes") is HumanoidHitboxController,
-			"%s reuses the guard's physical body and hitboxes" % guard.name)
-
-		var feet := guard.global_position
-		var query := PhysicsRayQueryParameters3D.create(feet + Vector3.UP, feet + Vector3.DOWN * 0.2, 1, [body.get_rid()])
-		var ground := space.intersect_ray(query)
-		_check(ground.get("collider") == level.get_node("WorldCollision")
-			and absf((ground.position as Vector3).y - feet.y) < 0.01 and feet.z > front.global_position.z,
-			"%s stands on the sidewalk in front of the doors" % guard.name)
-		min_x = minf(min_x, feet.x)
-		max_x = maxf(max_x, feet.x)
-	_check(min_x < (front.get_node("LeftHinge") as Node3D).global_position.x
-		and max_x > (front.get_node("RightHinge") as Node3D).global_position.x,
-		"Guards stand on either side of the main entrance")
+	var left := front.get_node("LeftHinge") as Node3D
+	var right := front.get_node("RightHinge") as Node3D
+	var west := population.actors[&"bouncer2"] as AuirelAmbientActor
+	var east := population.actors[&"bouncer"] as AuirelAmbientActor
+	_check(west.global_position.x < left.global_position.x and east.global_position.x > right.global_position.x,
+		"Indoor bouncers flank the doorway and leave its center clear")
+	for bouncer: AuirelAmbientActor in [west, east]:
+		var body := bouncer.persona.get_node("CollisionBody") as StaticBody3D
+		_check(bouncer.global_position.z < front.global_position.z - 0.3 and bouncer.collision_layer == 1
+			and body.collision_layer == 0 and bouncer.persona.get_node_or_null("DamageHitboxes") is HumanoidHitboxController,
+			"%s works indoors with an active capsule and fitted hitboxes" % bouncer.name)
 
 
 func _check_storefront(level: Node3D, player: CharacterBody3D) -> void:
@@ -797,20 +785,10 @@ func _check_shooting_glass(level: Node3D, player: CharacterBody3D) -> void:
 
 	var stile := left.get_node("LatchStileCollision") as CollisionShape3D
 	player.position = Vector3(stile.global_position.x, 0.184, front.global_position.z + 1.948)
-	# The courier uses the same doorway on his route. Suspend his body for
-	# this interaction so the ray and door swing both exercise the frame.
-	var population := level.get_node("Population")
-	var courier := population.actors.get(&"courier") as CharacterBody3D
-	var courier_mode := Node.PROCESS_MODE_INHERIT
-	if courier != null:
-		courier_mode = courier.process_mode
-		courier.process_mode = Node.PROCESS_MODE_DISABLED
 	await _frames(2)
 	_interact(player, left, stile.global_position)
 	await _frames(50)
 	_check(front.open_fraction == 1.0, "The solid frame still opens after its glass breaks")
-	if courier != null:
-		courier.process_mode = courier_mode
 	_check_front_handle_mounts(left, player)
 	_check_front_handle_mounts(right, player)
 

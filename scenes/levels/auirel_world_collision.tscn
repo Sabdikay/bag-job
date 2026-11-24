@@ -391,14 +391,6 @@ shape = SubResource("Box_25")
 position = Vector3(-57.888, 2.376, 15.84)
 shape = SubResource("Box_25")
 
-[node name="Bench" type="CollisionShape3D" parent="."]
-position = Vector3(-28.26, 0.66, -4.77)
-shape = SubResource("Box_26")
-
-[node name="Bench_001" type="CollisionShape3D" parent="."]
-position = Vector3(11.916, 0.66, 13.248)
-shape = SubResource("Box_26")
-
 [node name="Bollard" type="CollisionShape3D" parent="."]
 position = Vector3(-3.96, 0.636, -1.314)
 shape = SubResource("Box_27")
@@ -698,3 +690,17 @@ shape = SubResource("Box_66")
 [node name="Security_computer" type="CollisionShape3D" parent="."]
 position = Vector3(14.75, 0.4808, -27.16)
 shape = SubResource("SecurityComputer")
+
+[node name="WestBench" type="StaticBody3D" parent="."]
+position = Vector3(-28.26, 0.144, -4.77)
+
+[node name="Collision" type="CollisionShape3D" parent="WestBench"]
+position = Vector3(0, 0.516, 0)
+shape = SubResource("Box_26")
+
+[node name="SouthBench" type="StaticBody3D" parent="."]
+position = Vector3(11.916, 0.144, 13.248)
+
+[node name="Collision" type="CollisionShape3D" parent="SouthBench"]
+position = Vector3(0, 0.516, 0)
+shape = SubResource("Box_26")

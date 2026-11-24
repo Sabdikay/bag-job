@@ -33,6 +33,10 @@ func _run() -> void:
 
 	var kept_clear := true
 	var fed_birds := false
+	var courier_kept_east := true
+	var courier_stops: Dictionary = {}
+	var bench_users: Dictionary = {&"elderly_man": "WestBench", &"office_worker": "SouthBench"}
+	var used_original: Dictionary = {}
 	for frame: int in 9600:
 		await physics_frame
 		for role: StringName in ROLES:
@@ -42,9 +46,22 @@ func _run() -> void:
 			if kept_clear and (not actor.navigation.is_public(actor.global_position) or actor.global_position.y < -0.01):
 				kept_clear = false
 				print(role, " left the public surface at ", actor.global_position, " during ", actor.current_action)
+			if role == &"courier":
+				courier_kept_east = courier_kept_east and actor.can_route_through(actor.global_position)
+				if actor.current_action == &"CarryIdle":
+					courier_stops[actor._stop_index] = true
+			elif bench_users.has(role) and actor._seat.amount > 0.98 and actor.current_action in [&"ReadNewspaper", &"SitPhone"]:
+				var bench := current_scene.get_node("WorldCollision/" + bench_users[role]) as StaticBody3D
+				var anchor := bench.to_global(actor.profile.seated_root_offset)
+				used_original[role] = actor._seat.chair == bench and bench.find_children("*", "MeshInstance3D").is_empty() \
+					and actor.persona.global_position.distance_to(anchor) < 0.03
 		fed_birds = fed_birds or is_instance_valid(population._pigeons)
 	_check(kept_clear, "All four stay above the ground and on public routes")
 	_check(fed_birds, "The elderly man's feeding animation draws a flock")
+	_check(not population.has_node("StreetFurniture") and used_original.values().count(true) == 2,
+		"The elder and office worker sit on the two map benches with no duplicate furniture")
+	_check(courier_kept_east and courier_stops.size() == 5 and seen[&"courier"].has(&"CarryWalk"),
+		"The courier carries a parcel around the east side and stays away from the storefront")
 
 	for role: StringName in ROLES:
 		var actor := population.actors[role] as AuirelAmbientActor
@@ -76,7 +93,13 @@ func _run() -> void:
 		for clip: StringName in actor.persona.preview_clips:
 			if not seen[role].has(clip):
 				unused.append(String(clip))
-		_check(unused.is_empty(), "%s uses every imported clip (%s)" % [role, unused])
+		if role == &"courier":
+			var available := true
+			for clip: StringName in [&"Knock", &"HandOver", &"SitDown", &"SitCoffee", &"StandUp"]:
+				available = available and actor.persona.preview_clips.has(clip) and not seen[role].has(clip)
+			_check(available, "Courier's delivery and coffee clips remain available for previews")
+		else:
+			_check(unused.is_empty(), "%s uses every imported clip (%s)" % [role, unused])
 
 	var jogger := population.actors[&"jogger"] as AuirelAmbientActor
 	var window := current_scene.get_node("StorefrontWindows/WestSidelight") as StaticBody3D

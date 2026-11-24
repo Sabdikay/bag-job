@@ -79,17 +79,19 @@ func _ready() -> void:
 	_speech.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_speech.no_depth_test = false
 	_speech.hide()
-	add_child(_speech)
+	persona.add_child(_speech)
 	if role == &"boss":
 		var cigar := preload("res://scripts/presentation/npc_mouth_cigar.gd").new()
 		cigar.name = "MouthCigar"
 		persona.add_child(cigar)
-	var seat: PhysicsBody3D = director.boss_chair if role == &"boss" else profile.authored_seat
+	var seat: PhysicsBody3D = director.boss_chair if role == &"boss" else null
+	if not profile.authored_seat_path.is_empty():
+		seat = profile.get_node(profile.authored_seat_path) as PhysicsBody3D
 	if seat != null:
 		_seat = preload("res://scripts/presentation/npc_seated_pose.gd").new()
 		_seat.name = "SeatedPose"
 		add_child(_seat)
-		_seat.setup(self, persona, seat, collider)
+		_seat.setup(self, persona, seat, collider, profile.seated_root_offset)
 	_start_stop(0)
 
 
@@ -110,7 +112,7 @@ func _start_stop(index: int) -> void:
 
 func _go_to(point: Vector3) -> void:
 	destination = navigation.nearest(point, uses_public_routes())
-	_path = navigation.path(global_position, destination, uses_public_routes())
+	_path = route_to(destination)
 	_path_index = 0
 	_blocked = 0.0
 	_retries = 0
@@ -126,6 +128,21 @@ func _go_to(point: Vector3) -> void:
 		if _seat != null:
 			_seat.set_seated(false)
 		_play(_travel_clip)
+
+
+func route_to(point: Vector3, occupied := PackedVector3Array()) -> PackedVector3Array:
+	var route := navigation.path(global_position, point, uses_public_routes(), occupied)
+	if not profile.route_bounds.has_area():
+		return route
+	for step: Vector3 in route:
+		if not can_route_through(step):
+			return PackedVector3Array()
+	return route
+
+
+func can_route_through(point: Vector3) -> bool:
+	var bounds: Rect2 = profile.route_bounds
+	return not bounds.has_area() or bounds.has_point(Vector2(point.x, point.z))
 
 
 func _arrive() -> void:
@@ -158,7 +175,9 @@ func _play(clip: StringName) -> void:
 		if resolved.is_empty():
 			resolved = persona._resolve_animation(&"Idle")
 		_clips[clip] = persona._prepare_animation(resolved)
-	var resolved_clip: StringName = _seat.resolve(_clips[clip]) if _seat != null else _clips[clip]
+	var resolved_clip: StringName = _clips[clip]
+	if _seat != null and not profile.authored_seated_actions.has(clip):
+		resolved_clip = _seat.resolve(resolved_clip)
 	if clip == current_action and persona._animation_player.current_animation == resolved_clip and persona._animation_player.is_playing():
 		return
 	current_action = clip
@@ -298,7 +317,8 @@ func _walk(delta: float) -> void:
 		if direction.dot(player_away.normalized()) < -0.5:
 			separation += Vector3(direction.z, 0, -direction.x) * weight * 2.5
 	direction = (direction + separation * 1.4).normalized()
-	if uses_public_routes() and not navigation.is_public(global_position + direction * 0.5):
+	var next := global_position + direction * 0.5
+	if not can_route_through(next) or (uses_public_routes() and not navigation.is_public(next)):
 		direction = (_path[_path_index] - global_position).normalized()
 	var default_speed: float = profile.walk_speed * (2.4 if mode == &"flee" else 1.0)
 	var speed: float = profile.travel_speeds.get(_travel_clip, default_speed)
@@ -318,7 +338,7 @@ func _walk(delta: float) -> void:
 		for other: AuirelAmbientActor in director.actors.values():
 			if other != self and other.mode != &"dead" and global_position.distance_to(other.persona.global_position) < 3.0:
 				occupied.append(other.persona.global_position)
-		_path = navigation.path(global_position, destination, uses_public_routes(), occupied)
+		_path = route_to(destination, occupied)
 		_path_index = 0
 		if _retries > 3 or _path.is_empty():
 			# Never teleport through a moved cabinet or a blocking player.
@@ -331,7 +351,7 @@ func _walk(delta: float) -> void:
 
 
 func can_see_through_smoke(target: Node3D) -> bool:
-	var eye := global_position + Vector3.UP * 1.3
+	var eye := persona.global_position + Vector3.UP * 1.3
 	var target_eye := target.global_position + Vector3.UP * 1.3
 	return not persona.is_flash_blind() and not GrenadeBurst.blocks_sight(self, eye, target_eye)
 
@@ -348,7 +368,7 @@ func greet_player(player: CharacterBody3D) -> bool:
 	_pending_clip = &"Greet" if role == &"salesman" else &"Welcome"
 	_travel_clip = &"Walk"
 	if role == &"salesman":
-		_go_to(Vector3(-0.4, 0.16, -6.2))
+		_go_to(Vector3(-2.6, 0.16, -9.6))
 	else:
 		_arrive()
 	return true
@@ -395,7 +415,7 @@ func flee_from(threat: Vector3) -> void:
 	_pending_seconds = 0.0
 	_pending_line = ""
 	_travel_clip = &"Run" if role == &"dealer" else &"Flee"
-	var escape: Vector3 = director.escape_point(global_position, threat, uses_public_routes(), role == &"dealer")
+	var escape: Vector3 = director.escape_point(self, threat)
 	_go_to(escape)
 
 

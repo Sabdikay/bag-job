@@ -69,28 +69,35 @@ func _check_office() -> void:
 	var harold := actors[0]
 	var nina := actors[1]
 	var victor := actors[2]
-	var desk := level.get_node("AccountantWorkstation") as AccountantWorkstation
-	var screen := desk.get_node("Display") as MeshInstance3D
-	var toward_chair := screen.global_position.direction_to(desk.chair.global_position)
-	_check(screen.material_override != null and screen.global_basis.z.dot(toward_chair) > 0.65,
-		"The accounting display faces Nina's chair")
-	var started_seated := false
+	var nina_desk := level.get_node("Furniture/Office/WorkDesk") as PhysicsBody3D
+	var harold_desk := level.get_node("Furniture/Office/SecondWorkDesk") as PhysicsBody3D
+	var nina_chair := level.get_node("Furniture/Office/WorkChair") as PhysicsBody3D
+	var harold_chair := level.get_node("Furniture/Office/SecondWorkChair") as PhysicsBody3D
+	_check(not level.has_node("AccountantWorkstation") and nina.desk == nina_desk and harold.desk == harold_desk
+		and nina._seat.chair == nina_chair and harold._seat.chair == harold_chair,
+		"Nina and Harold use the two original computer desks and chairs")
+	var keyboard := nina_desk.get_node("Model/WorkKeyboard") as Node3D
 	var work_actions: Array[Dictionary] = [{}, {}, {}]
-	for frame: int in 2300:
+	var typing_contact := false
+	for frame: int in 2450:
 		await physics_frame
-		if nina.current_action == &"SitDown":
-			started_seated = started_seated or nina.global_position.distance_to(desk.chair.global_position) < 0.11
 		for index: int in actors.size():
 			work_actions[index][actors[index].current_action] = true
-	_check(started_seated, "Nina walks up to the pulled-out chair before the authored sit-down")
-	_check(work_actions[1].has_all([&"Type", &"SitIdle", &"Stamp"]) and nina.seat_phase == AuirelAccountant.SeatPhase.AT_DESK
-		and desk.chair.position.z >= -0.02, "Nina cycles typing, reviewing, and stamping with the chair pulled in")
-	_check(work_actions[0].has_all([&"CountCash", &"CheckBill", &"Calculator", &"LedgerWrite"])
-		and work_actions[2].has_all([&"CountCash", &"CheckBill", &"Calculator", &"LedgerWrite"]),
-		"Harold and Victor do their money work at the existing computer desks")
-	_check(harold.global_position.distance_to(Vector3(-2.15, 0.1608, -25.75)) < 2.4
-		and victor.global_position.distance_to(Vector3(1.12, 0.1608, -25.75)) < 2.4,
-		"The standing staff share the office while keeping the adjoining doorways clear")
+		if nina.current_action == &"Type" and nina._typing_hands[0].influence > 0.98:
+			typing_contact = typing_contact or nina._typing_hands.all(
+				func(hand: SkeletonIK3D) -> bool: return hand.target.origin.distance_to(keyboard.global_position) < 0.17)
+	_check(work_actions[1].has_all([&"SitDown", &"Type", &"SitIdle", &"LedgerWrite"]) and typing_contact
+		and nina.seat_phase == AuirelAccountant.SeatPhase.AT_DESK
+		and nina.persona.global_position.distance_to(nina_chair.global_position) < 0.5,
+		"Nina sits, types at the existing keyboard, and reviews her ledger")
+	_check(work_actions[0].has_all([&"SitDown", &"CountCash", &"CheckBill", &"Calculator", &"LedgerWrite"])
+		and harold.seat_phase == AuirelAccountant.SeatPhase.AT_DESK
+		and harold.persona.global_position.distance_to(harold_chair.global_position) < 0.5,
+		"Harold sits and cycles cash, calculator, and ledger work")
+	_check(work_actions[2].has_all([&"CountCash", &"CheckBill", &"Calculator", &"LedgerWrite"])
+		and victor.desk == null and victor.seat_phase == AuirelAccountant.SeatPhase.ON_FOOT
+		and victor.global_position.distance_to(harold_desk.global_position) < 2.4,
+		"Victor works on foot nearby")
 	var original := player.global_transform
 	player.global_position = Vector3(3.55, 0.185, -23.7)
 	var result := player.move_and_collide(Vector3.LEFT * 7.65)
@@ -99,17 +106,22 @@ func _check_office() -> void:
 
 	_check(nina.get_prompt() == "E — Talk to Nina" and nina.interact(player)
 		and nina.current_action == &"SitIdle", "Nina can speak while seated")
+	var chair_positions := [nina_chair.global_position, harold_chair.global_position]
 	population.react_to_explosion(Vector3(0.2, 0.1608, -23.9))
-	var response: Dictionary = {}
+	var response: Array[Dictionary] = [{}, {}]
 	for frame: int in 340:
 		await physics_frame
-		response[nina.current_action] = true
-	_check(response.has_all([&"StandUp", &"Shocked"]) and nina.seat_phase == AuirelAccountant.SeatPhase.ON_FOOT
-		and absf(desk.chair.position.z + AccountantWorkstation.CHAIR_TRAVEL) < 0.01,
-		"An office alarm pulls the chair back and plays StandUp before Nina reacts")
+		response[0][nina.current_action] = true
+		response[1][harold.current_action] = true
+	_check(response[0].has_all([&"StandUp", &"Shocked"]) and response[1].has_all([&"StandUp", &"Shocked"])
+		and nina.seat_phase == AuirelAccountant.SeatPhase.ON_FOOT and harold.seat_phase == AuirelAccountant.SeatPhase.ON_FOOT,
+		"Both seated accountants stand before reacting to an office alarm")
+	_check(nina_chair.global_position.distance_to(chair_positions[0]) < 0.04
+		and harold_chair.global_position.distance_to(chair_positions[1]) < 0.04,
+		"The two original chairs stay in place through the alarm")
 	await _frames(1250)
 	_check(actors.all(func(actor: AuirelAccountant) -> bool: return actor.mode == &"routine")
-		and nina.seat_phase == AuirelAccountant.SeatPhase.AT_DESK,
+		and nina.seat_phase == AuirelAccountant.SeatPhase.AT_DESK and harold.seat_phase == AuirelAccountant.SeatPhase.AT_DESK,
 		"All three resume work once the office is quiet")
 
 

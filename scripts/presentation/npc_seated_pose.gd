@@ -13,13 +13,16 @@ var _variants: Dictionary = {}
 var _height: float
 var _radius: float
 var _excluded: bool = false
+var _root_offset: Vector3
+var desk: PhysicsBody3D
 
 
-func setup(body: CharacterBody3D, model: Node3D, seat: PhysicsBody3D, shape: CollisionShape3D) -> void:
+func setup(body: CharacterBody3D, model: Node3D, seat: PhysicsBody3D, shape: CollisionShape3D, root_offset: Vector3) -> void:
 	actor = body
 	persona = model
 	chair = seat
 	collider = shape
+	_root_offset = root_offset
 	_skeleton = persona.find_child("Skeleton3D", true, false) as Skeleton3D
 	_player = persona._animation_player
 	_height = (collider.shape as CapsuleShape3D).height
@@ -28,8 +31,8 @@ func setup(body: CharacterBody3D, model: Node3D, seat: PhysicsBody3D, shape: Col
 	_player.animation_finished.connect(_on_animation_finished)
 
 
-func _on_animation_finished(_clip: StringName) -> void:
-	if seated and chair is CarryableLoot and not persona.is_dead() and not persona.is_knocked_out():
+func _on_animation_finished(clip: StringName) -> void:
+	if seated and String(clip).begins_with("_seated/") and not persona.is_dead() and not persona.is_knocked_out():
 		_player.play(resolve(persona._prepare_animation(persona._resolve_animation(&"Idle"))), 0.15)
 
 
@@ -40,6 +43,10 @@ func set_seated(value: bool) -> void:
 		actor.add_collision_exception_with(chair)
 		if chair is CarryableLoot:
 			chair.set_contact_exception(actor, true)
+		if desk != null:
+			actor.add_collision_exception_with(desk)
+			if desk is CarryableLoot:
+				desk.set_contact_exception(actor, true)
 
 
 func resolve(standing_clip: StringName) -> StringName:
@@ -85,7 +92,8 @@ func _process(delta: float) -> void:
 		return # Do not rebuild a walking body's shape/contact cache every frame.
 	amount = move_toward(amount, 1.0 if seated else 0.0, delta * 1.5)
 	var weight := smoothstep(0.0, 1.0, amount)
-	persona.position = actor.to_local(chair.global_position) * weight
+	var seat_position := chair.global_position + Basis(Vector3.UP, chair.global_rotation.y) * _root_offset
+	persona.position = actor.to_local(seat_position) * weight
 	persona.rotation.y = lerp_angle(0.0, chair.global_rotation.y - actor.global_rotation.y, weight)
 	var capsule := collider.shape as CapsuleShape3D
 	var height := lerpf(_height, _height - 0.197, weight)
@@ -101,3 +109,7 @@ func _process(delta: float) -> void:
 		actor.remove_collision_exception_with(chair)
 		if chair is CarryableLoot:
 			chair.set_contact_exception(actor, false)
+		if desk != null:
+			actor.remove_collision_exception_with(desk)
+			if desk is CarryableLoot:
+				desk.set_contact_exception(actor, false)

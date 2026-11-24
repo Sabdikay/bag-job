@@ -19,7 +19,6 @@ var _pair_clock: float = 0.0
 var _weapon: PistolWeapon
 var _pair_boss_next: bool = false
 var _boss_was_in_store: bool = false
-var _near_bouncer: bool = false
 var _customer_clock: float = 12.0
 var _customer_pair: Array[AuirelAmbientActor] = []
 var _customer_wait: float = 0.0
@@ -48,7 +47,7 @@ func _start() -> void:
 		actor.director = self
 		var public_only: bool = actor.uses_public_routes()
 		var spawn := navigation.nearest((profile.get_child(0) as Node3D).global_position, public_only)
-		assert(spawn.is_finite(), "Ambient role needs a clear authored spawn")
+		assert(spawn.is_finite() and actor.can_route_through(spawn), "Ambient role needs a clear authored spawn")
 		actor.position = to_local(spawn)
 		actor.rotation.y = (profile.get_child(0) as Node3D).rotation.y
 		actors[profile.role] = actor
@@ -73,16 +72,11 @@ func _make_actor(profile: Node3D) -> AuirelAmbientActor:
 func _physics_process(delta: float) -> void:
 	if not ready_to_live:
 		return
-	var inside := absf(player.global_position.x) < 10.2 and player.global_position.z < -5.0 and player.global_position.z > -13.0
+	var player_location := player.global_position
+	var inside := Rect2(-15.8, -19.4, 23.8, 12.05).has_point(Vector2(player_location.x, player_location.z))
 	if inside and not _was_inside:
 		actors[&"salesman"].greet_player(player)
-		actors[&"assistant"].greet_player(player)
 	_was_inside = inside
-	var bouncer := actors[&"bouncer"] as AuirelAmbientActor
-	var near_bouncer := not inside and bouncer.global_position.distance_to(player.global_position) < 3.2
-	if near_bouncer and not _near_bouncer and bouncer.mode == &"routine":
-		bouncer.interact(player)
-	_near_bouncer = near_bouncer
 	_update_customers(delta)
 	_update_pigeons()
 	# Hook real shots, not frame-based guesses from recoil or ammo.
@@ -165,15 +159,17 @@ func police_near(actor: AuirelAmbientActor, distance: float) -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
-func escape_point(from: Vector3, threat: Vector3, public_only: bool = false, alley_hideout: bool = false) -> Vector3:
+func escape_point(actor: AuirelAmbientActor, threat: Vector3) -> Vector3:
+	var from := actor.global_position
+	var alley_hideout := actor.role == &"dealer"
 	var best := from
 	var distance := -INF
 	var stops := $DealerHideouts if alley_hideout else $Escapes
 	for stop: Node3D in stops.get_children():
-		var point := navigation.nearest(stop.global_position, public_only)
-		if not point.is_finite():
+		var point := navigation.nearest(stop.global_position, actor.uses_public_routes())
+		if not point.is_finite() or not actor.can_route_through(point):
 			continue
-		var route := navigation.path(from, point, public_only)
+		var route := actor.route_to(point)
 		if route.is_empty():
 			continue
 		var clearance := from.distance_to(threat)

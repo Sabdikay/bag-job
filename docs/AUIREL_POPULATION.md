@@ -11,21 +11,21 @@ walkthrough; Test Room retains its existing animation preview interactions.
 | --- | --- |
 | Mafia Boss | Usually sits in the desk chair counting cash or smoking. After several minutes, briefly visits the showroom near the office, speaks with the salesman and returns to his chair. His lit cigar stays at his mouth. |
 | Security Guard | Watches the safe, walks around the office, and checks/reports on his radio. |
-| Bouncer | Stands close beside the entrance, checks the door area, and welcomes visitors in a relaxed Idle pose. StopGesture is reserved for gunshot alarms. |
-| Bouncer 2 | Guards the west approach to the entrance. Alternates between ArmsCrossed and GuardStance, walks a short pavement circuit, and checks his earpiece. E greets the player in Idle. StopGesture is reserved for gunshot alarms. |
+| Bouncer | Stands just inside the entrance, checks the door area, and welcomes visitors in a relaxed Idle pose. StopGesture is reserved for gunshot alarms. |
+| Bouncer 2 | Guards the west side of the entrance from inside. Alternates between ArmsCrossed and GuardStance, checks the vestibule, and checks his earpiece. E greets the player in Idle. StopGesture is reserved for gunshot alarms. |
 | Officer | Patrols the west/east streets, north/south branches and both shopping pavements. Returns past the shop but does not enter the rear or shady alleys. No cigar. |
 | Undercover Detective | Walks a public route between the east avenue, west district, and shopfront. E shows his badge. He checks nearby disturbances and draws only when he identifies the player as the shooter. |
-| Harold | Works beside the first computer in the staff office. Counts cash, checks bills, uses his calculator, and writes in his ledger. |
-| Nina | Takes the chair at the accounting workstation beside the manager's office. Types, reviews forms and stamps them, then stands before reacting to an alarm. |
-| Victor | Works beside the second computer in the staff office. Checks figures, updates his ledger, and counts cash. |
+| Harold | Sits at the second computer desk. Counts cash, checks bills, uses his calculator, and writes in his ledger. |
+| Nina | Sits at the first computer desk. Types and reviews the ledger, then stands before reacting to an alarm. |
+| Victor | Works on foot beside the two seated accountants. Checks figures, updates his ledger, and counts cash. |
 | Jewelry Salesman | Shows rings and necklaces, inspects pieces with his loupe, checks cases, and walks over to greet an entering player. |
-| Sales Assistant | Types behind the checkout, tidies her hair, visits the showroom and presents a ring box. Welcomes entering visitors and chats with the salesman. |
+| Sales Assistant | Types behind the checkout, tidies her hair, visits the showroom and presents a ring box. Welcomes visitors who speak to her and chats with the salesman. |
 | Regular Citizen | Walks across the public district, drinks coffee, browses windows and checks his phone. Avoids both alleys. |
 | Regular Citizen 2 | Walks and shop-walks across the public district, takes selfies and pauses to browse. Avoids both alleys. |
 | Elderly Man | Strolls with his cane, tips his cap, reads the newspaper and feeds pigeons at the west bench. |
 | Jogger | Stretches, jogs across the east side of the shopping street, checks her watch and pauses for water. |
-| Office Worker | Checks the time, takes calls, hails a taxi from the south pavement and takes a seated phone break. |
-| Courier | Carries a parcel to the storefront entrance, knocks, delivers it and takes a coffee break on the east bench. |
+| Office Worker | Checks the time, takes calls, hails a taxi from the south pavement and takes a seated phone break on the original south bench. |
+| Courier | Carries a parcel between the east pavement, side street and crossing. |
 | Street Dealer | Starts behind the rear doors, spends most of his routine in the back and shady alleys, and visits the street for customers. Approaches citizens, gestures and sometimes performs HandOff. Uses Psst near a player; E answers with HandOff. Seeing a close officer interrupts even a conversation: he runs to an alley hideout behind buildings and waits there before resuming. |
 
 All imported animation libraries remain on the original character prefabs.
@@ -62,8 +62,9 @@ antenna stays outside the fabric.
 
 - `ambient_profile.gd` defines a cast prefab, role, walking speed and body size.
   Pedestrian profiles may provide clip-specific speeds, a greeting, incident
-  reactions and a street bench. The bench sits at the 0.42 m height authored
-  for the imported sit, activity and stand-up clips.
+  reactions and a map seat reference. The original bench meshes are part of
+  the district GLB. Their existing collision bodies also provide anchors,
+  with per-character offsets that fit the imported seated clips.
   Its ordered `ambient_stop.gd` children define destination, facing (+Z), action,
   travel clip, dwell time, seated flag and optional line. Edit these markers in the population
   scene to tune routes without changing imported assets.
@@ -72,6 +73,8 @@ antenna stays outside the fabric.
   of horizontal clearance, rejects solid furniture and walls, and prefers
   pavement to the road. One grid is restricted to public streets; civilians and
   police use it for normal movement and fleeing. The dealer uses the full grid.
+  The two bouncers and the salesman have profile bounds on indoor routes.
+  The courier's route is limited to public streets on the east side.
   Both path shortcuts and replans preserve these boundaries. Discontinuous
   curb edges are blocked so routes cross at the authored ramps. Sampling is
   spread over physics frames at scene entry.
@@ -98,10 +101,10 @@ antenna stays outside the fabric.
   after losing the suspect. Gunfire he cannot see and nearby explosions
   prompt a public-street investigation.
 - The three accountants reuse fitted hitboxes, dialogue, and ambient reactions.
-  Harold and Victor use the existing computer desks as their work posts. Nina
-  uses the included workstation so her authored hand and seat poses align with
-  its keyboard, forms, and chair. The occupied chair slides back before
-  StandUp and the accountants resume work after the office is quiet.
+  Nina and Harold use the two existing computer desks and office chairs.
+  Nina uses the authored typing clip and Harold uses seated variants of his
+  cash and ledger work. Victor works nearby on foot. The seated accountants
+  play StandUp before reacting and resume work after the office is quiet.
 - `npc_mouth_cigar.gd` attaches the existing cigar/smoke asset to the boss's Head
   bone, using a lip offset fitted to that model's `M_MouthLine`, below the
   moustache, with the unlit end inserted about 9 mm into his lips. It leaves his

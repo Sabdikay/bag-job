@@ -1,27 +1,62 @@
 class_name AuirelAccountant
 extends AuirelAmbientActor
-## The authored chair transitions play before work or an alarm reaction.
+## Office staff use the map's movable office furniture and the boss's seating controller.
 
-enum SeatPhase { ON_FOOT, APPROACHING, SITTING, AT_DESK, PULLING_BACK, STANDING_UP }
+enum SeatPhase { ON_FOOT, SITTING, AT_DESK, STANDING_UP }
 
 const QUIET_TIME := 20.0
 
-var workstation: AccountantWorkstation
+var desk: PhysicsBody3D
 var seat_phase := SeatPhase.ON_FOOT
-var _chair_pullback := 1.0
 var _pending_alarm := Vector3.INF
 var _quiet_time := 0.0
-var _approach_time := 0.0
+var _keyboard: Node3D
+var _typing_hands: Array[SkeletonIK3D] = []
 
 
 func _ready() -> void:
 	var settings := profile as AccountantProfile
-	if not settings.workstation_path.is_empty():
-		workstation = settings.get_node(settings.workstation_path) as AccountantWorkstation
-		settings.authored_seat = workstation.chair
+	if not settings.desk_path.is_empty():
+		desk = settings.get_node(settings.desk_path) as PhysicsBody3D
 	super._ready()
-	if workstation != null:
+	if _seat != null:
 		persona._animation_player.animation_finished.connect(_on_seat_animation_finished)
+	if not settings.keyboard_path.is_empty():
+		_keyboard = desk.get_node(settings.keyboard_path) as Node3D
+		_setup_typing_hands()
+
+
+func _setup_typing_hands() -> void:
+	var skeleton := persona.find_child("Skeleton3D", true, false) as Skeleton3D
+	for side: String in ["Left", "Right"]:
+		var hand := SkeletonIK3D.new()
+		hand.root_bone = StringName(side + "UpperArm")
+		hand.tip_bone = StringName(side + "Hand")
+		hand.override_tip_basis = false
+		hand.use_magnet = true
+		hand.influence = 0.0
+		skeleton.add_child(hand)
+		_typing_hands.append(hand)
+		hand.start()
+
+
+func _process(delta: float) -> void:
+	if _typing_hands.is_empty():
+		return
+	var typing: bool = seat_phase == SeatPhase.AT_DESK and current_action == &"Type" \
+		and mode == &"routine" and not persona.is_knocked_out()
+	for index: int in _typing_hands.size():
+		var hand := _typing_hands[index]
+		hand.influence = move_toward(hand.influence, 1.0 if typing else 0.0, delta * 6.0)
+		if hand.influence == 0.0:
+			continue
+		var side := 1.0 if index == 0 else -1.0
+		var phase: float = persona._animation_player.current_animation_position * 13.0 + index * PI
+		var movement := Vector3(sin(phase) * 0.008, absf(sin(phase)) * 0.008, 0.0)
+		var wrist := _keyboard.to_global(Vector3(-side * 0.085, 0.051, 0.083) + movement)
+		hand.target = Transform3D(Basis.IDENTITY, wrist)
+		var skeleton := hand.get_parent() as Skeleton3D
+		hand.magnet = skeleton.to_local(persona.to_global(Vector3(side * 0.26, 0.65, 0.02)))
 
 
 func uses_public_routes() -> bool:
@@ -36,17 +71,31 @@ func _go_to(point: Vector3) -> void:
 
 
 func _arrive() -> void:
-	if workstation == null or mode != &"routine" or not _pending_seated or seat_phase != SeatPhase.ON_FOOT:
+	if _seat == null or mode != &"routine" or not _pending_seated:
+		super._arrive()
+		return
+	if seat_phase == SeatPhase.AT_DESK:
 		super._arrive()
 		return
 	_moving = false
 	velocity = Vector3.ZERO
-	_face = workstation.global_basis.z
-	add_collision_exception_with(workstation)
-	add_collision_exception_with(workstation.chair)
-	seat_phase = SeatPhase.APPROACHING
-	_approach_time = 2.8
-	_play(&"Walk")
+	if not _furniture_is_in_place():
+		_play(&"Idle")
+		_remaining = 3.0
+		return
+	_face = _seat.chair.global_basis.z
+	_seat.desk = desk
+	_seat.set_seated(true)
+	seat_phase = SeatPhase.SITTING
+	_play(&"SitDown")
+
+
+func _furniture_is_in_place() -> bool:
+	var chair := _seat.chair as CarryableLoot
+	return chair._holder == null and global_position.distance_to(chair.global_position) < 2.0 \
+		and chair.global_basis.y.dot(Vector3.UP) > 0.95 \
+		and chair.global_position.distance_to(desk.global_position) < 1.7 \
+		and chair.global_basis.z.dot(chair.global_position.direction_to(desk.global_position)) > 0.8
 
 
 func _physics_process(delta: float) -> void:
@@ -63,52 +112,12 @@ func _physics_process(delta: float) -> void:
 		_quiet_time = maxf(0.0, _quiet_time - delta)
 		if _quiet_time == 0.0 and mode in [&"fear", &"flee"]:
 			_start_stop(_stop_index)
-	match seat_phase:
-		SeatPhase.APPROACHING:
-			_approach_chair(delta)
-			return
-		SeatPhase.SITTING, SeatPhase.STANDING_UP:
-			return
-		SeatPhase.PULLING_BACK:
-			_update_chair(1.0, delta)
-			if _chair_pullback == 1.0:
-				seat_phase = SeatPhase.STANDING_UP
-				_play(&"StandUp")
-			return
-		SeatPhase.AT_DESK:
-			_update_chair(0.0, delta)
-	super._physics_process(delta)
-
-
-func _approach_chair(delta: float) -> void:
-	var offset := workstation.chair.global_position - global_position
-	offset.y = 0.0
-	var distance := offset.length()
-	var heading := offset.normalized() if distance > 0.05 else _face
-	var yaw := atan2(heading.x, heading.z)
-	rotation.y = lerp_angle(rotation.y, yaw, minf(1.0, 11.0 * delta))
-	if distance <= 0.05 and absf(angle_difference(rotation.y, yaw)) <= 0.08:
-		velocity = Vector3.ZERO
-		remove_collision_exception_with(workstation.chair)
-		_seat.set_seated(true)
-		seat_phase = SeatPhase.SITTING
-		_play(&"SitDown")
+	if seat_phase in [SeatPhase.SITTING, SeatPhase.STANDING_UP]:
 		return
-	var speed := minf(profile.walk_speed, distance / delta) if distance > 0.05 else 0.0
-	velocity = heading * speed + get_gravity() * delta
-	move_and_slide()
-	_approach_time -= delta
-	if _approach_time <= 0.0:
-		_release_seat()
-		_play(&"Idle")
-		_remaining = 2.0
-
-
-func _update_chair(goal: float, delta: float) -> void:
-	var amount := move_toward(_chair_pullback, goal, delta * 1.9)
-	if amount != _chair_pullback:
-		_chair_pullback = amount
-		workstation.set_chair_pullback(amount)
+	if seat_phase == SeatPhase.AT_DESK and not _furniture_is_in_place():
+		_stand_up()
+		return
+	super._physics_process(delta)
 
 
 func _on_seat_animation_finished(clip: StringName) -> void:
@@ -117,42 +126,42 @@ func _on_seat_animation_finished(clip: StringName) -> void:
 		return
 	if action == "SitDown" and seat_phase == SeatPhase.SITTING:
 		seat_phase = SeatPhase.AT_DESK
-		_play(_pending_clip)
-		_remaining = _pending_seconds
 		if _pending_alarm.is_finite():
-			seat_phase = SeatPhase.PULLING_BACK
+			_stand_up()
+		else:
+			_arrive()
 	elif action == "StandUp" and seat_phase == SeatPhase.STANDING_UP:
 		var alarm := _pending_alarm
 		_release_seat()
 		if alarm.is_finite():
 			super.react_to_shot(alarm)
+		else:
+			_play(&"Idle")
+			_remaining = 3.0
+
+
+func _stand_up() -> void:
+	seat_phase = SeatPhase.STANDING_UP
+	_play(&"StandUp")
 
 
 func _release_seat() -> void:
-	var was_approaching := seat_phase == SeatPhase.APPROACHING
 	seat_phase = SeatPhase.ON_FOOT
 	_pending_alarm = Vector3.INF
 	_seat.set_seated(false)
-	_chair_pullback = 1.0
-	workstation.set_chair_pullback(1.0)
-	remove_collision_exception_with(workstation)
-	if was_approaching:
-		remove_collision_exception_with(workstation.chair)
 
 
 func react_to_shot(origin: Vector3) -> void:
 	if mode == &"dead" or persona.is_knocked_out() or global_position.distance_to(origin) > 18.0:
 		return
 	_quiet_time = QUIET_TIME
-	if seat_phase == SeatPhase.APPROACHING:
-		_release_seat()
 	if seat_phase == SeatPhase.ON_FOOT:
 		super.react_to_shot(origin)
 		return
 	_stop_speaking()
 	_pending_alarm = origin
 	if seat_phase == SeatPhase.AT_DESK:
-		seat_phase = SeatPhase.PULLING_BACK
+		_stand_up()
 
 
 func interact(actor: CharacterBody3D) -> bool:
