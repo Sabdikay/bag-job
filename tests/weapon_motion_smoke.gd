@@ -24,6 +24,7 @@ func _run() -> void:
 		if not weapon is RevolverWeapon:
 			_check_framing(camera, aim, weapon)
 			_check_ads(camera, aim, weapon)
+		_check_ads_turns(camera, aim, weapon)
 		await _check_obstruction(aim, weapon)
 		aim.restore_weapon_shadows()
 		weapon.free()
@@ -188,6 +189,23 @@ func _check_ads(camera: Camera3D, aim: PistolAim, weapon: PistolWeapon) -> void:
 	_check(motion.get_recoil_translation().z > ads_kick * 1.1 and is_equal_approx(motion.get_camera_recoil_basis().get_euler().x, camera_pitch),
 		"%s has a stronger visual kick from the hip and the same camera pitch impulse" % label)
 	camera.basis = Basis.IDENTITY
+
+
+func _check_ads_turns(camera: Camera3D, aim: PistolAim, weapon: PistolWeapon) -> void:
+	aim.reset_aim()
+	aim.apply_look(Vector2(0.55, 0.12), false)
+	for frame: int in 30:
+		aim.update_pose(STEP, false)
+	var worst := 0.0
+	for frame: int in 90:
+		var turn := aim.apply_look(Vector2(0.09 if frame % 10 < 5 else -0.09, 0.03), true)
+		aim.record_camera_turn(turn)
+		aim.update_pose(STEP, true)
+		if frame >= 24:
+			var sight := camera.to_local(weapon.iron_sight.global_position)
+			worst = maxf(worst, Vector2(sight.x, sight.y).length())
+	_check(worst < 0.002 and aim.get_aim_offset().length() < 0.002,
+		"%s keeps the sights centered during fast aimed turns" % weapon.display_name)
 
 
 func _check_framing(camera: Camera3D, aim: PistolAim, weapon: PistolWeapon) -> void:

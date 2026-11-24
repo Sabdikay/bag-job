@@ -802,6 +802,7 @@ func _setup_hand_ik() -> void:
 	_right_hand_ik.root_bone = &"RightUpperArm"
 	_right_hand_ik.tip_bone = &"RightHand"
 	_right_hand_ik.use_magnet = true
+	_right_hand_ik.influence = 0.0
 	_skeleton.add_child(_right_hand_ik)
 	_right_hand_ik.target_node = NodePath("../RightHandTarget")
 
@@ -810,6 +811,9 @@ func _setup_hand_ik() -> void:
 	_left_hand_ik.root_bone = &"LeftUpperArm"
 	_left_hand_ik.tip_bone = &"LeftHand"
 	_left_hand_ik.use_magnet = true
+	# The carry and mask targets are populated on demand. A fresh rig
+	# must let the weapon modifiers pose both wrists from its first frame.
+	_left_hand_ik.influence = 0.0
 	_skeleton.add_child(_left_hand_ik)
 	_left_hand_ik.target_node = NodePath("../LeftHandTarget")
 	_right_hand_ik.start()

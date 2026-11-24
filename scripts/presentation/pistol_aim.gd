@@ -29,7 +29,6 @@ const WIDE_BARREL_RESPONSE := 48.0
 const HIP_SWAY_TIME := 0.03
 const ADS_SWAY_TIME := 0.048
 const HIP_SWAY_LIMIT := deg_to_rad(5.0)
-const ADS_SWAY_LIMIT := deg_to_rad(6.0)
 const SWAY_RESPONSE := 70.0
 const SWAY_RECOVERY := 14.0
 const ADS_GRIP_RESPONSE_BONUS := 6.0
@@ -228,8 +227,7 @@ func update_pose(
 	var blend := 1.0 - exp(-ADS_BLEND_SPEED * delta)
 	_ads_weight = lerpf(_ads_weight, 1.0 - reload_weight if aiming else 0.0, blend)
 	# Use the total mouse travel this frame to estimate turn speed.
-	var sway_limit := ADS_SWAY_LIMIT if aiming else HIP_SWAY_LIMIT
-	var sway_target := (_sway_motion / delta).limit_length(sway_limit)
+	var sway_target := (_sway_motion / delta).limit_length(HIP_SWAY_LIMIT)
 	_sway_motion = Vector2.ZERO
 	if aiming or sprint_weight > 0.0:
 		_aim_target = Vector2.ZERO
@@ -239,7 +237,9 @@ func update_pose(
 	var sway_rate := SWAY_RECOVERY if sway_target.is_zero_approx() else SWAY_RESPONSE
 	_turn_sway = _turn_sway.lerp(sway_target, 1.0 - exp(-sway_rate * delta))
 	var yaw_limit := _screen_yaw_limit()
-	var target := clamp_aim_offset(_aim_target + _turn_sway, yaw_limit)
+	# The optical line stays on the camera when ADS takes over from free aim.
+	# Recoil still moves both the weapon and the camera independently.
+	var target := clamp_aim_offset(_aim_target + _turn_sway, yaw_limit) * (1.0 - _ads_weight)
 	var barrel_response := lerpf(_barrel_response, WIDE_BARREL_RESPONSE, _wide_turn_weight(target.x, yaw_limit))
 	if not aiming:
 		var returning := not _steering_free_aim_yaw and absf(target.x) < absf(_free_aim_yaw_target)
@@ -330,7 +330,11 @@ func sample_obstruction() -> void:
 	# Sweep the unretracted pose so contact stays stable while standing still.
 	var muzzle := _extended_pose * _muzzle_point
 	var grip := _extended_pose * _grip_pivot
-	var reach := muzzle - TUCKED_MUZZLE
+	# In ADS sweep along the sight height. A diagonal sweep from the low hip
+	# endpoint can hit a counter or sink below a clear line of sight.
+	var sweep_start := TUCKED_MUZZLE
+	sweep_start.y = lerpf(sweep_start.y, muzzle.y, _ads_weight)
+	var reach := muzzle - sweep_start
 	if reach.z >= -0.001:
 		_required_pullback = 0.0
 		return
@@ -456,6 +460,8 @@ func _apply_pose(yaw_limit: float) -> void:
 	var aim_basis := _aim_basis(_barrel_aim)
 	var barrel_basis := aim_basis * roll
 	var origin := _aim_basis(_grip_aim) * grip_position - barrel_basis * _grip_pivot
+	var sight_origin := _ads_position - barrel_basis * _sight_point + _sight_point
+	origin = origin.lerp(sight_origin, _ads_weight * _ads_weight)
 	var wide_turn := _wide_turn_weight(_barrel_aim.x, yaw_limit)
 	# In a wide sweep, carry the muzzle around the camera while retaining the same two-hand grip.
 	var rest_muzzle := pose_position + roll * _muzzle_point

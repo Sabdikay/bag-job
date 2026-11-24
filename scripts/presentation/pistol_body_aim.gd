@@ -3,6 +3,7 @@ extends SkeletonModifier3D
 ## Steers the full-body grip after the authored locomotion pose is evaluated.
 
 const RevolverGrip := preload("res://scripts/presentation/revolver_grip.gd")
+const ReloadHandoff := preload("res://scripts/presentation/reload_handoff.gd")
 const MIN_PITCH := deg_to_rad(-52.0)
 const MAX_PITCH := deg_to_rad(65.0)
 const MAX_YAW := deg_to_rad(24.0)
@@ -35,6 +36,9 @@ var _revolver_mount: Node3D
 var _pistol: CartoonPistol
 var _pistol_rig: Skeleton3D
 var _magazine_bone := -1
+var _pistol_magazine: Node3D
+var _pistol_magazine_rest: Transform3D
+var _magazine_handoff := ReloadHandoff.new()
 var _support: Marker3D
 var _rifle_magazine: Node3D
 var _rifle_magazine_rest: Vector3
@@ -57,6 +61,8 @@ func setup(attachment: BoneAttachment3D, model: Node3D = null) -> void:
 		_support = _pistol.get_node("LeftHandGrip") as Marker3D
 		_pistol_rig = _pistol.find_child("Skeleton3D", true, false) as Skeleton3D
 		_magazine_bone = _pistol_rig.find_bone(&"Magazine")
+		_pistol_magazine = _pistol.find_child("PistolMagazine", true, false) as Node3D
+		_pistol_magazine_rest = _pistol_magazine.transform
 
 
 func setup_revolver(model: CartoonRevolver, mount: Node3D = null) -> void:
@@ -89,7 +95,8 @@ func sample_weapon(reload_elapsed: float, fire_elapsed: float) -> void:
 			_pistol.sample_pose(&"Idle", 0.0)
 	if _rifle_magazine != null:
 		_rifle_magazine.position = _rifle_magazine_rest + Vector3.DOWN * AR15Weapon.magazine_drop(reload_elapsed)
-		_rifle_magazine_visual.set_round_count(0 if reload_elapsed >= 0.30 and reload_elapsed < 0.48 else AR15Weapon.MAGAZINE_SIZE)
+		_rifle_magazine_visual.set_round_count(0 if reload_elapsed >= ReloadHandoff.RIFLE.x and reload_elapsed < ReloadHandoff.RIFLE.y
+			else AR15Weapon.MAGAZINE_SIZE)
 		if fired:
 			_rifle_flash.burst()
 
@@ -154,8 +161,10 @@ func _reload_weight() -> float:
 func _fit_support(skeleton: Skeleton3D, tuck: float, reload_weight: float) -> void:
 	var right := skeleton.get_bone_global_pose(_right_hand)
 	var support_in_model := _support.transform
+	var magazine := Transform3D.IDENTITY
 	if reload_weight > 0.0:
-		support_in_model = support_in_model.interpolate_with(_magazine_wrist(), reload_weight)
+		magazine = _magazine_wrist()
+		support_in_model = support_in_model.interpolate_with(magazine, reload_weight)
 		support_in_model.origin.x -= 0.16 * reload_weight * (1.0 - reload_weight)
 	var support := _weapon_in_hand * support_in_model
 	var correction := _support_reach_correction(skeleton, (right * support).origin)
@@ -163,7 +172,23 @@ func _fit_support(skeleton: Skeleton3D, tuck: float, reload_weight: float) -> vo
 		right.origin += correction
 		_fold_arm(skeleton, _right_hand, right, -1.0, tuck)
 		right = skeleton.get_bone_global_pose(_right_hand)
-	_fold_arm(skeleton, _left_hand, (right * support).orthonormalized(), 1.0, tuck)
+	var stages := ReloadHandoff.RIFLE if rifle else ReloadHandoff.PISTOL
+	var reach := ReloadHandoff.reach(reload_time, stages)
+	var shift := Vector3.ZERO
+	if reach > 0.0:
+		var weapon_pose := skeleton.global_transform * right * _weapon_in_hand
+		shift = (weapon_pose.affine_inverse() * ReloadHandoff.pocket(skeleton) - magazine.origin) * reach
+	var wrist := (right * support).orthonormalized()
+	wrist.origin += (right * _weapon_in_hand).basis * shift * reload_weight
+	_fold_arm(skeleton, _left_hand, wrist, 1.0, tuck)
+	if rifle:
+		_magazine_handoff.present(_rifle_magazine, _support.get_parent_node_3d(), _rifle_magazine.transform,
+			shift, reload_time, stages)
+	elif _pistol_magazine != null:
+		var attachment := _pistol_magazine.get_parent() as BoneAttachment3D
+		if attachment != null and reload_time >= 0.0:
+			attachment.on_skeleton_update()
+		_magazine_handoff.present(_pistol_magazine, _pistol, _pistol_magazine_rest, shift, reload_time, stages)
 	if rifle:
 		PistolHands.apply_rifle_fingers(skeleton, true)
 	else:
@@ -182,9 +207,11 @@ func _fit_support(skeleton: Skeleton3D, tuck: float, reload_weight: float) -> vo
 func _magazine_wrist() -> Transform3D:
 	if rifle:
 		var model := _support.get_parent_node_3d()
-		var position := model.to_local(_rifle_magazine.to_global(Vector3(-0.049, -0.070, 0.025)))
+		var anchor := _rifle_magazine_rest + Vector3.DOWN * AR15Weapon.magazine_drop(reload_time)
+		var magazine_grip := model.to_local(_rifle_magazine.get_parent_node_3d().to_global(anchor
+			+ _rifle_magazine.basis * Vector3(-0.049, -0.070, 0.025)))
 		var grip_basis := Basis(Vector3.RIGHT, PistolWeapon.MAGAZINE_GRIP_PITCH) * AR15Weapon.RELOAD_GRIP_BASIS
-		return Transform3D(grip_basis, position)
+		return Transform3D(grip_basis, magazine_grip)
 	var magazine := _pistol_rig.get_bone_global_pose(_magazine_bone)
 	var local := _pistol.global_transform.affine_inverse() * _pistol_rig.global_transform * magazine
 	var wrist_basis := Basis(Vector3.RIGHT, PistolWeapon.MAGAZINE_GRIP_PITCH) * _support.basis
@@ -203,6 +230,7 @@ func _fit_revolver(skeleton: Skeleton3D, tuck: float) -> void:
 	var right_grip := _revolver.wrist_in_model(false)
 	var weapon := right * _weapon_in_hand
 	var target := (weapon * right_grip).orthonormalized()
+	_revolver.fit_loader(Vector3.INF, Transform3D.IDENTITY)
 	var support := _revolver.support_wrist_in_model()
 	# Bring the gun toward the body when the reload takes the support wrist past its reach.
 	target.origin += _support_reach_correction(skeleton, (weapon * support).origin)
@@ -211,6 +239,8 @@ func _fit_revolver(skeleton: Skeleton3D, tuck: float) -> void:
 	# Mount to the solved wrist so recoil and reload keep contact with the palm.
 	_revolver_mount.transform = _revolver.held_transform(right_grip)
 	weapon = skeleton.get_bone_global_pose(_right_hand) * _revolver_mount.transform
+	_revolver.fit_loader(ReloadHandoff.pocket(skeleton), skeleton.global_transform * weapon)
+	support = _revolver.support_wrist_in_model()
 	_fold_arm(skeleton, _left_hand, (weapon * support).orthonormalized(), 1.0, tuck)
 	RevolverGrip.apply(skeleton, _revolver.elapsed, _revolver.reload_hand_weight())
 

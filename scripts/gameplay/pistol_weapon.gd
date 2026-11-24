@@ -49,6 +49,10 @@ var _active: bool = false
 var _grip_attachment: BoneAttachment3D
 var _reload_skeleton: Skeleton3D
 var _magazine_bone: int = -1
+var _magazine_mesh: MeshInstance3D
+var _magazine_mesh_rest: Transform3D
+var _magazine_handoff := ReloadHandoff.new()
+var _magazine_shift := Vector3.ZERO
 var _remote_reload_time := -1.0
 var _impact_pool: Array[MeshInstance3D] = []
 var _surface_impacts: Dictionary[MeshInstance3D, SurfaceImpact] = {}
@@ -81,6 +85,7 @@ const BULLET_TRAVEL_TIME := 0.045
 const CASING_LIFETIME := 12.0
 const RIFLE_MUZZLE_TO_CHAMBER := 0.57
 const MAGAZINE_GRIP_PITCH := deg_to_rad(10.0)
+const ReloadHandoff := preload("res://scripts/presentation/reload_handoff.gd")
 const BURST_KICK_MULTIPLIER := 1.75
 const BURST_RECOIL_STEP := Vector2(-0.0035, 0.028)
 const BURST_RECOIL_LIMIT := BURST_RECOIL_STEP * CartoonPistol.BURST_ROUNDS
@@ -100,6 +105,8 @@ func _ready() -> void:
 		_reload_skeleton = pistol.find_child("Skeleton3D", true, false) as Skeleton3D
 		if _reload_skeleton != null:
 			_magazine_bone = _reload_skeleton.find_bone("Magazine")
+			_magazine_mesh = pistol.find_child("PistolMagazine", true, false) as MeshInstance3D
+			_magazine_mesh_rest = _magazine_mesh.transform
 		# Keep the hand targets attached to the authored reload frame.
 		var frame := pistol.find_child("PistolFrame", true, false) as Node3D
 		if frame != null:
@@ -134,6 +141,9 @@ func deactivate() -> void:
 	_burst_recoil_hold = 0.0
 	if pistol != null:
 		pistol.reset_state()
+	_remote_reload_time = -1.0
+	if _magazine_mesh != null:
+		sync_hand_grips()
 	shot_audio.stop()
 	if _burst_shot_audio != null:
 		_burst_shot_audio.stop()
@@ -173,10 +183,21 @@ func clear_round_effects() -> void:
 	_tracer_pool.clear()
 
 
-func sync_hand_grips() -> void:
+func sync_hand_grips(pocket: Vector3 = Vector3.INF) -> void:
 	# IK samples the current animation before the deferred attachment update.
 	if _grip_attachment != null:
 		_grip_attachment.on_skeleton_update()
+	if _magazine_mesh == null:
+		return
+	var time := get_magazine_reload_time()
+	_magazine_shift = Vector3.ZERO
+	if pocket.is_finite() and time >= 0.0:
+		_magazine_shift = (pocket - _nominal_magazine_wrist().origin) * ReloadHandoff.reach(time, ReloadHandoff.PISTOL)
+		var attachment := _magazine_mesh.get_parent() as BoneAttachment3D
+		if attachment != null:
+			attachment.on_skeleton_update()
+	_magazine_handoff.present(_magazine_mesh, pistol, _magazine_mesh_rest,
+		pistol.global_basis.inverse() * _magazine_shift, time, ReloadHandoff.PISTOL)
 
 
 func get_right_hand_target() -> Transform3D:
@@ -215,6 +236,12 @@ static func magazine_hand_weight(time: float) -> float:
 
 
 func get_reload_hand_target() -> Transform3D:
+	var wrist := _nominal_magazine_wrist()
+	wrist.origin += _magazine_shift
+	return wrist
+
+
+func _nominal_magazine_wrist() -> Transform3D:
 	var support := left_hand_grip.global_transform.orthonormalized()
 	if _reload_skeleton == null or _magazine_bone < 0:
 		return support

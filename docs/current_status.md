@@ -149,8 +149,10 @@ document assumes is present.
   mouse, firing and reload effects, and character hitbox raycasts.
 - Hold C to crouch. Left click fires and right click aims while crouched.
   `crouch_fire_smoke.gd` checks the crouched trigger path.
-- Pistol and AR-15 reloads move the left hand with the animated magazine through
-  removal and insertion, then returns to the support grip. Reload cancellation
+- Pistol and AR-15 reloads show the left hand release the old magazine, draw a
+  replacement from the belt and seat it before returning to the support grip.
+  The revolver brings the loaded speedloader up from the same belt position.
+  Both the owner and observers see the handoff. Reload cancellation
   restores the grip; `pistol_reload_smoke.gd` and `ar15_reload_smoke.gd` cover
   the sequences. The rifle lifts during reload to keep the magazine in view.
   Its shared magazine has a hollow opening, feed lips and staggered brass rounds;

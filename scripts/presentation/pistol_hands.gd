@@ -5,6 +5,7 @@ extends Node3D
 const ArmMesh := preload("res://scripts/presentation/pistol_arm_mesh.gd")
 const RevolverGrip := preload("res://scripts/presentation/revolver_grip.gd")
 const SmokingGrip := preload("res://scripts/presentation/smoking_grip.gd")
+const ReloadHandoff := preload("res://scripts/presentation/reload_handoff.gd")
 const RIFLE_LOCOMOTION := preload("res://assets/characters/cool_guy/ar15_locomotion.tres")
 const RIFLE_GRIP_SOURCE := preload("res://assets/characters/cool_guy/character.glb")
 const PISTOL_RIGHT_ELBOW := Vector3(-0.37, 0.74, 0.15)
@@ -64,6 +65,7 @@ const FINGER_POSITION_OFFSETS := {
 }
 
 var _skeleton: Skeleton3D
+var _body_skeleton: Skeleton3D
 var _body_hands: MeshInstance3D
 var _body_sweater: MeshInstance3D
 var _sleeves: MeshInstance3D
@@ -79,6 +81,7 @@ static var _rifle_source_rest: Dictionary[StringName, Quaternion] = {}
 
 
 func setup(source: Skeleton3D, body_hands: MeshInstance3D, body_sweater: MeshInstance3D, tracksuit: bool = false) -> void:
+	_body_skeleton = source
 	_body_hands = body_hands
 	_body_sweater = body_sweater
 	_tracksuit = tracksuit
@@ -125,7 +128,7 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 		_set_grip(weapon.kind)
 	var camera := get_parent() as Camera3D
 	var center := camera.to_local(weapon.motion.global_position)
-	weapon.sync_hand_grips()
+	weapon.sync_hand_grips(ReloadHandoff.pocket(_body_skeleton) if weapon.get_reload_hand_weight() > 0.0 else Vector3.INF)
 	var right_target := weapon.get_right_hand_target()
 	var reload_weight := weapon.get_reload_hand_weight()
 	var left_target := weapon.get_left_hand_target()
@@ -175,7 +178,7 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 		_pose_magazine_fingers(reload_weight)
 
 
-func follow_smoking(prop_pose: Transform3D, stem_length: float, weight: float) -> void:
+func follow_smoking(prop_pose: Transform3D, stem_length: float, weight: float, elbow: Vector3) -> void:
 	SmokingGrip.apply_pinch(_skeleton, "Left", weight, true)
 	var wrist := SmokingGrip.wrist_pose(prop_pose, true, stem_length)
 	# Use this avatar's posed fingers. The view skeleton has different finger
@@ -186,7 +189,8 @@ func follow_smoking(prop_pose: Transform3D, stem_length: float, weight: float) -
 	var pinch := hand.affine_inverse() * index.lerp(middle, 0.5)
 	var contact := prop_pose * (Vector3.UP * minf(0.026, stem_length * 0.48))
 	wrist.origin = contact - wrist.basis * pinch
-	follow_support_hand(wrist, weight)
+	_left_ik.target = _left_ik.target.interpolate_with(wrist, weight)
+	_left_ik.magnet = _left_ik.magnet.lerp(_skeleton.to_local(elbow), weight)
 
 
 func follow_support_hand(wrist: Transform3D, weight: float) -> void:

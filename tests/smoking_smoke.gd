@@ -9,6 +9,12 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	var tilted := Basis(Vector3.RIGHT, 0.31).scaled(Vector3(1.0004, 0.998, 1.005))
+	tilted.z += tilted.x * 0.003
+	for step: int in 11:
+		var mixed := SmokingVisual._blend_prop_pose(Transform3D.IDENTITY, Transform3D(tilted, Vector3.UP), step / 10.0)
+		assert(mixed.basis.is_finite() and is_equal_approx(mixed.basis.determinant(), 1.0),
+			"Animated scale and shear are removed before smoking rotations are interpolated")
 	var world := (load("res://scenes/greybox_test_room.tscn") as PackedScene).instantiate() as NetworkWorld
 	root.add_child(world)
 	current_scene = world

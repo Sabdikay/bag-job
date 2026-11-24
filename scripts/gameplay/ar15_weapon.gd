@@ -30,7 +30,7 @@ var _held: bool = false
 var _shot_requested: bool = false
 var _cooldown: float = 0.0
 var _reload: Tween
-const RELOAD_DURATION := 0.77
+const RELOAD_DURATION := 1.16
 const RELOAD_GRIP_BASIS := Basis(
 	Vector3(0.9868067, 0.1360673, 0.0877395),
 	Vector3(0.0951608, -0.0490192, -0.9942543),
@@ -74,7 +74,7 @@ func deactivate() -> void:
 	if _reload != null:
 		_reload.kill()
 	_reload = null
-	_magazine.position = _magazine_rest
+	sync_hand_grips()
 	_flash.clear()
 
 
@@ -97,13 +97,9 @@ func reload() -> void:
 		return
 	_play_cocking()
 	_reload = create_tween()
-	_reload.tween_interval(0.10) # Reach the magazine before it leaves the well.
-	_reload.tween_property(_magazine, "position", _magazine_rest + Vector3.DOWN * 0.14, 0.20).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_reload.tween_interval(0.18)
+	_reload.tween_interval(ReloadHandoff.RIFLE.z)
 	_reload.tween_callback(loading_audio.play)
-	_reload.tween_callback(func() -> void: _magazine_detail.set_round_count(MAGAZINE_SIZE))
-	_reload.tween_property(_magazine, "position", _magazine_rest, 0.19).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_reload.tween_interval(0.10) # Release the seated magazine and recover support.
+	_reload.tween_interval(RELOAD_DURATION - ReloadHandoff.RIFLE.z)
 	_reload.tween_callback(_finish_reload)
 
 
@@ -119,24 +115,36 @@ func sample_remote_reload(time: float) -> void:
 	if _remote_reload_time < 0.0 and time < 0.0:
 		return
 	_remote_reload_time = time
+
+
+func sync_hand_grips(pocket: Vector3 = Vector3.INF) -> void:
+	var time := get_magazine_reload_time()
+	if time < 0.0 and _magazine_handoff._last_time < 0.0:
+		return
 	_magazine.position = _magazine_rest + Vector3.DOWN * magazine_drop(time)
+	_magazine_shift = Vector3.ZERO
+	if pocket.is_finite() and time >= 0.0:
+		_magazine_shift = (pocket - _nominal_magazine_wrist().origin) * ReloadHandoff.reach(time, ReloadHandoff.RIFLE)
+	_magazine_handoff.present(_magazine, _grips, _magazine.transform,
+		_grips.global_basis.inverse() * _magazine_shift, time, ReloadHandoff.RIFLE)
+	_magazine_detail.set_round_count(MAGAZINE_SIZE if time >= ReloadHandoff.RIFLE.y else ammo)
 
 
 static func rifle_magazine_hand_weight(time: float) -> float:
-	return smoothstep(0.0, 0.10, time) * (1.0 - smoothstep(0.67, RELOAD_DURATION, time))
+	return smoothstep(0.0, 0.10, time) * (1.0 - smoothstep(1.05, RELOAD_DURATION, time))
 
 
 static func magazine_drop(time: float) -> float:
-	# Match the two sine tweens on the actual weapon.
-	var out := clampf((time - 0.10) / 0.20, 0.0, 1.0)
-	var back := clampf((time - 0.48) / 0.19, 0.0, 1.0)
+	var out := clampf(inverse_lerp(0.10, ReloadHandoff.RIFLE.x, time), 0.0, 1.0)
+	var back := clampf(inverse_lerp(ReloadHandoff.RIFLE.z, 1.05, time), 0.0, 1.0)
 	return 0.14 * (cos(PI * back) - cos(PI * out)) * 0.5
 
 
-func get_reload_hand_target() -> Transform3D:
+func _nominal_magazine_wrist() -> Transform3D:
 	var grip_basis := Basis(Vector3.RIGHT, MAGAZINE_GRIP_PITCH) * RELOAD_GRIP_BASIS
 	return Transform3D((_grips.global_basis * grip_basis).orthonormalized(),
-		_magazine.global_transform * Vector3(-0.049, -0.070, 0.025))
+		_magazine.get_parent_node_3d().to_global(_magazine_rest + Vector3.DOWN * magazine_drop(get_magazine_reload_time())
+			+ _magazine.basis * Vector3(-0.049, -0.070, 0.025)))
 
 
 func toggle_fire_mode() -> String:

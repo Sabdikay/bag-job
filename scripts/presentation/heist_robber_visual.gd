@@ -86,9 +86,15 @@ static func _fit_headwear(source: ArrayMesh, rolling_mask: bool) -> ArrayMesh:
 			var neck_scale := lerpf(0.76, 1.0, smoothstep(1.18, 1.32, point.y))
 			point.x *= neck_scale
 			point.z *= neck_scale
-			if rolling_mask:
-				var ear_height := smoothstep(1.35, 1.40, point.y) * (1.0 - smoothstep(1.45, 1.51, point.y))
-				point.x *= 1.0 + 0.13 * ear_height * smoothstep(0.10, 0.125, absf(point.x))
+			if rolling_mask and absf(point.x) > 0.098:
+				# Fit the bulge to the imported ear instead of widening the whole side panel.
+				var ear := Vector2((point.y - 1.411) / 0.052, (point.z + 0.019) / 0.050)
+				var inset := 0.007 * (1.0 - smoothstep(0.62, 1.65, ear.length()))
+				var cloth_edge := absf(point.x) - inset
+				if ear.length_squared() < 1.0:
+					var ear_fit := 0.120 + 0.022 * sqrt(1.0 - ear.length_squared())
+					cloth_edge = lerpf(maxf(cloth_edge, ear_fit), cloth_edge, smoothstep(0.91, 1.0, ear.length()))
+				point.x = signf(point.x) * cloth_edge
 			vertices[index] = point
 		arrays[Mesh.ARRAY_VERTEX] = vertices
 		var blends: Array[Array] = []

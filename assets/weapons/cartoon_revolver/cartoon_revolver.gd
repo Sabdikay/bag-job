@@ -16,6 +16,7 @@ const SHOT_TIME := 7.0 / 60.0
 const EJECTOR_TIME := 40.0 / 60.0
 const CASE_RELEASE_TIME := 51.0 / 60.0
 const SEATED_TIME := 90.0 / 60.0
+const ReloadHandoff := preload("res://scripts/presentation/reload_handoff.gd")
 const CLIPS: Array[StringName] = [&"Idle", &"Shoot", &"DryFire", &"Cock", &"Reload"]
 const CYLINDER_TURNS := {
 	&"Shoot": Vector2(0.0, 6.0 / 60.0),
@@ -57,9 +58,18 @@ var _held_scale: Basis
 var _live_meshes: Array[MeshInstance3D] = []
 var _case_meshes: Array[MeshInstance3D] = []
 var _last_snapshot := Vector4i(-1, 0, 0, 0)
+var _loader: MeshInstance3D
+var _loader_rest: Vector3
+var _fresh_rounds: MeshInstance3D
+var _fresh_rounds_rest: Vector3
+var _loader_shift := Vector3.ZERO
 
 
 func _ready() -> void:
+	_loader = find_child("SpeedLoader", true, false) as MeshInstance3D
+	_loader_rest = _loader.position
+	_fresh_rounds = find_child("FreshRounds", true, false) as MeshInstance3D
+	_fresh_rounds_rest = _fresh_rounds.position
 	var source := anim.get_animation_library(&"")
 	var library := AnimationLibrary.new()
 	_cylinder_bone = rig.find_bone(&"Cylinder")
@@ -140,6 +150,7 @@ func wrist_in_model(left: bool) -> Transform3D:
 		wrist.origin.x -= 0.042 * opening + 0.017 * ejecting + 0.012 * loading + 0.035 * closing
 		wrist.origin.y += 0.009 * passing_cylinder + 0.014 * loading + 0.010 * lifting_loader
 		wrist.origin.z += 0.012 * loading
+		wrist.origin += _loader_shift
 	return wrist
 
 
@@ -154,6 +165,26 @@ func support_wrist_in_model() -> Transform3D:
 
 func _reload_phase(start: float, reach: float, release: float, finish: float) -> float:
 	return smoothstep(start, reach, elapsed) * (1.0 - smoothstep(release, finish, elapsed))
+
+
+func fit_loader(pocket: Vector3, model_pose: Transform3D) -> void:
+	_loader_shift = Vector3.ZERO
+	_loader.position = _loader_rest
+	_fresh_rounds.position = _fresh_rounds_rest
+	if not is_reloading() or not pocket.is_finite():
+		return
+	var stages := ReloadHandoff.REVOLVER
+	var reach := ReloadHandoff.reach(elapsed, stages)
+	if reach <= 0.0:
+		return
+	_loader_shift = (model_pose.affine_inverse() * pocket - wrist_in_model(true).origin) * reach
+	if elapsed >= stages.y:
+		var displacement := global_basis * _loader_shift
+		for part: MeshInstance3D in [_loader, _fresh_rounds]:
+			var attachment := part.get_parent() as BoneAttachment3D
+			if attachment != null:
+				attachment.on_skeleton_update()
+			part.position += part.get_parent_node_3d().global_basis.inverse() * displacement
 
 
 func held_transform(wrist: Transform3D) -> Transform3D:

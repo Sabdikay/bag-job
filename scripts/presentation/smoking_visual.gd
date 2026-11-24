@@ -41,9 +41,9 @@ var _predicted_exhale: bool = false
 var _exhale_delay: float = -1.0
 var _world_exhale: CPUParticles3D
 var _view_exhale: CPUParticles3D
-const VIEW_MOUTH := Vector3(0.025, -0.065, -0.07)
+const VIEW_MOUTH := Vector3(0.027, -0.071, -0.102)
 const VIEW_HAND := Vector3(0.24, -0.26, -0.43)
-const VIEW_SIDEARM_HAND := Vector3(-0.27, -0.27, -0.42)
+const VIEW_SIDEARM_HAND := Vector3(-0.245, -0.245, -0.42)
 const WORLD_LIPS := Vector3(0.012, 0.082, 0.109)
 
 
@@ -207,10 +207,12 @@ func _process(delta: float) -> void:
 	var weight := 1.0 if hands_busy else _mouth_weight
 	_prop_goal = _blend_prop_pose(hand_pose, mouth_pose, weight)
 	_prop_goal.origin += actor.global_basis * Vector3(-0.09, 0.0, -0.09) * (4.0 * weight * (1.0 - weight))
-	var rest := _skeleton.global_transform * _skeleton.get_bone_global_pose(_left_wrist)
+	var elbow := actor.to_global(Vector3(-0.36, 0.89 - drop, -0.08))
+	_prop_goal = _align_pinch(_prop_goal, elbow)
+	var rest := (_skeleton.global_transform * _skeleton.get_bone_global_pose(_left_wrist)).orthonormalized()
 	var wrist_at_prop := SmokingGrip.wrist_pose(_prop_goal, true, _hand._length)
 	_hand_target.global_transform = rest.interpolate_with(wrist_at_prop, _hand_weight)
-	_hand_ik.magnet = _skeleton.to_local(actor.to_global(Vector3(-0.34, 0.68 - drop, -0.10)))
+	_hand_ik.magnet = _skeleton.to_local(elbow)
 	_hand_ik.influence = 0.0 if hands_busy or _hand_weight <= 0.001 else 1.0
 	_grip.grip = 0.0 if hands_busy else _hand_weight
 	_mouth.global_transform = _prop_goal
@@ -221,7 +223,9 @@ func _process(delta: float) -> void:
 	var view_mouth := Transform3D(Basis.from_euler(Vector3(-1.75, -0.14, -0.14)), VIEW_MOUTH)
 	_view.transform = _blend_prop_pose(view_hand, view_mouth, weight)
 	if is_instance_valid(sidearm_hands) and not hands_busy and _hand_weight > 0.001:
-		sidearm_hands.follow_smoking(_view.global_transform, _view._length, _hand_weight)
+		var view_elbow := Vector3(-0.34, -0.44, -0.16)
+		_view.transform = _align_pinch(_view.transform, view_elbow)
+		sidearm_hands.follow_smoking(_view.global_transform, _view._length, _hand_weight, _camera.to_global(view_elbow))
 
 
 static func _held_basis() -> Basis:
@@ -232,11 +236,24 @@ static func _held_basis() -> Basis:
 
 
 static func _blend_prop_pose(held: Transform3D, lips: Transform3D, weight: float) -> Transform3D:
-	# Blend the stem direction explicitly so the wrist never rolls the ember back toward the face.
-	var basis_blend := held.basis.slerp(lips.basis, weight)
-	var stem := held.basis.y.slerp(lips.basis.y, weight).normalized()
+	# Animated bones can contain slight scale and shear. Extract rigid rotations
+	# before interpolating and keep the direction of the ember independent of roll.
+	var held_rotation := held.basis.get_rotation_quaternion().normalized()
+	var lip_rotation := lips.basis.get_rotation_quaternion().normalized()
+	var basis_blend := Basis(held_rotation.slerp(lip_rotation, weight))
+	var stem := (held_rotation * Vector3.UP).slerp(lip_rotation * Vector3.UP, weight).normalized()
 	var cross_axis := basis_blend.z.slide(stem).normalized()
 	return Transform3D(Basis(stem.cross(cross_axis), stem, cross_axis), held.origin.lerp(lips.origin, weight))
+
+
+static func _align_pinch(prop_pose: Transform3D, elbow: Vector3) -> Transform3D:
+	# Roll around the stem so the fingers follow the forearm without changing
+	# the position of the lip end or the direction the ember points.
+	var stem := prop_pose.basis.y
+	var fingers := (prop_pose.origin - elbow).slide(stem).normalized()
+	if not fingers.is_zero_approx():
+		prop_pose.basis = Basis(stem.cross(-fingers), stem, -fingers)
+	return prop_pose
 
 
 func _follow_rendered_hand() -> void:
@@ -244,7 +261,7 @@ func _follow_rendered_hand() -> void:
 			or not _skeleton.is_inside_tree() or not _hand.is_inside_tree():
 		return
 	var wrist := _skeleton.global_transform * _skeleton.get_bone_global_pose(_left_wrist)
-	var held := wrist * SmokingGrip.wrist_pose(Transform3D.IDENTITY, true, _hand._length).affine_inverse()
+	var held := wrist.orthonormalized() * SmokingGrip.wrist_pose(Transform3D.IDENTITY, true, _hand._length).affine_inverse()
 	var pose := held.interpolate_with(_prop_goal, smoothstep(0.88, 1.0, _mouth_weight))
 	_mouth.global_transform = pose
 	_hand.global_transform = pose

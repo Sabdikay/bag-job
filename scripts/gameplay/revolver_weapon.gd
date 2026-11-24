@@ -94,6 +94,10 @@ func get_right_hand_target() -> Transform3D:
 	return (revolver.global_transform * revolver.wrist_in_model(false)).orthonormalized()
 
 
+func sync_hand_grips(pocket: Vector3 = Vector3.INF) -> void:
+	revolver.fit_loader(pocket, revolver.global_transform)
+
+
 func get_left_hand_target() -> Transform3D:
 	return (revolver.global_transform * revolver.support_wrist_in_model()).orthonormalized()
 

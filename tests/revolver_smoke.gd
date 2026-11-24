@@ -155,6 +155,12 @@ func _run() -> void:
 		"The support hand follows a moving cylinder and speedloader target")
 	_check(loader != null and loader.global_basis.get_scale().length() > 0.5,
 		"Authored speedloader is visible while the support hand reaches for it")
+	var loader_rounds := rig.find_child("FreshRounds", true, false) as MeshInstance3D
+	var belt := preload("res://scripts/presentation/reload_handoff.gd").pocket(player._skeleton)
+	_check(rig._loader_shift.length() > 0.04 and
+		weapon.get_left_hand_target().origin.distance_to(belt) < 0.20 and
+		loader_rounds.global_position.distance_to(loader.global_position) < 0.09,
+		"The revolver draws the speedloader and its fresh cartridges together from the belt")
 	await _check_hand_fit(player, weapon, "speedloader pose")
 	player._handle_captured_fire_press()
 	await _frames(59)

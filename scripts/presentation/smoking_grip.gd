@@ -30,8 +30,8 @@ static func apply_pinch(skeleton: Skeleton3D, side: String, weight: float, from_
 			var base := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion() if from_rest else source
 			skeleton.set_bone_pose_rotation(bone, source.slerp(base * offset, weight))
 			if from_rest:
-				var position := skeleton.get_bone_pose_position(bone)
-				skeleton.set_bone_pose_position(bone, position.lerp(skeleton.get_bone_rest(bone).origin, weight))
+				var finger_origin := skeleton.get_bone_pose_position(bone)
+				skeleton.set_bone_pose_position(bone, finger_origin.lerp(skeleton.get_bone_rest(bone).origin, weight))
 
 
 static func wrist_pose(prop_pose: Transform3D, left: bool = false, stem_length: float = 0.10) -> Transform3D:
