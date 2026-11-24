@@ -15,11 +15,12 @@ func _run() -> void:
 	var population := world.get_node("Population")
 	var dispatch := world.get_node("PoliceDispatch") as AuirelPoliceDispatch
 	var player := world.get_node("TestPlayer") as CharacterBody3D
+	var inside := "--inside" in OS.get_cmdline_user_args()
 	player.set_physics_process(false)
 	player.set_process(false)
 	player.maximum_health = 500.0
 	player._health = player.maximum_health
-	player.global_position = Vector3(-3.8, 0.17, -4.7)
+	player.global_position = Vector3(-3.8, 0.17, -10.0 if inside else -4.7)
 	if not population.ready_to_live:
 		await population.population_ready
 	await physics_frame
@@ -53,7 +54,8 @@ func _run() -> void:
 	weapon.release_trigger()
 	await _frames(15)
 	var guard := population.actors[&"security"] as AuirelAmbientActor
-	_check(guard.current_action == &"RadioTalk" and guard._speech.text.contains("Dispatch"),
+	_check(guard.current_action == &"RadioTalk" and guard._speech.text.contains("Dispatch")
+		and guard._speech.text.contains("inside" if inside else "outside"),
 		"A real player shot prompts the security guard's radio report")
 	var emergency_on_route := false
 	for frame: int in 90:

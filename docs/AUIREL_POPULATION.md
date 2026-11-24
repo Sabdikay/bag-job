@@ -145,6 +145,23 @@ Only an `OfflineMultiplayerPeer` creates this population. There is no new client
 authority, multiplayer NPC replication or networked schedule state. Traveling
 away and returning constructs a fresh population with the scene.
 
+## Police patrols
+
+The patrol sedan carries Becker, Reyes, and Hale. The SUV carries Doyle,
+Novak, and Vargas. Each crew uses the district road loop, parks for short
+foot patrols, and uses the imported seating, walking, radio, and duty clips.
+
+A confirmed player shot can prompt the store guard to radio dispatch.
+An available cruiser answers with its lightbar and spatial siren. The
+officers open the vehicle doors, get out, and follow the walking grid
+toward the report. At the store they can open the front doors. They fire
+their revolvers when they have a clear line to the suspect, then holster,
+board, and return to patrol after the scene clears. The dispatch runs in
+Auirel's offline walkthrough.
+
+Run `tests/auirel_police_smoke.gd` headless at 60 fixed FPS. Add
+`-- --inside` to start the gunfire test inside the showroom.
+
 ## Validation
 
 Run these checks after headless import with Godot 4.7.2:

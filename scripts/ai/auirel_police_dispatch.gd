@@ -38,7 +38,8 @@ func _ready() -> void:
 		unit.navigation = _population.navigation
 		add_child(unit)
 		unit.setup(SEDAN if variant == 0 else SUV, variant == 1,
-			SEDAN_CREW if variant == 0 else SUV_CREW, 14.0 if variant == 0 else 74.0)
+			SEDAN_CREW if variant == 0 else SUV_CREW,
+			unit.lane.curve.get_baked_length() - 13.0 if variant == 0 else 74.0)
 		units.append(unit)
 	_population.gunfire_reported.connect(report)
 

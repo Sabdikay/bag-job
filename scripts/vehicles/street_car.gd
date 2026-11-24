@@ -15,6 +15,7 @@ const BRAKE_FORCE := 85.0
 @export var registration := "AU 100"
 @export var driving_bounds: Rect2
 @export var wheel_radius := WHEEL_RADIUS
+@export var wheelbase := WHEELBASE
 
 @onready var visuals: StreetCarVisuals = $Visuals
 @onready var audio: StreetCarAudio = $Audio
@@ -103,28 +104,30 @@ func set_transition(active: bool) -> void:
 	_player_transition = active
 
 
-func toggle_door(door: String, open: bool) -> void:
+func toggle_door(door: String, open: bool, actor: CollisionObject3D = null) -> void:
 	if open == visuals.is_door_open(door):
 		return
-	if open and not door_has_clearance(door):
+	if open and not door_has_clearance(door, actor):
 		return
 	visuals.move_door(door, open)
 	if open:
 		audio.play_latch()
 
 
-func door_has_clearance(door: String) -> bool:
+func door_has_clearance(door: String, actor: CollisionObject3D = null) -> bool:
 	# Test beyond the car's side at knee and elbow height. Skip query-only areas.
 	var hinge := visuals.model.get_node("Door_" + door) as Node3D
 	var side := 1.0 if door.ends_with("L") else -1.0
+	var exclusions: Array[RID] = [get_rid()]
+	if is_instance_valid(driver) and driver is CollisionObject3D:
+		exclusions.append((driver as CollisionObject3D).get_rid())
+	if is_instance_valid(actor):
+		exclusions.append(actor.get_rid())
 	for height: float in [0.05, 0.47]:
 		for depth: float in [0.40, 0.97]:
 			var start := hinge.global_position + global_basis * Vector3(side * 0.06, height, -depth)
 			var end := start + global_basis.x * side * 1.08
-			var cast := PhysicsRayQueryParameters3D.create(start, end, collision_mask, [get_rid()])
-			# The person opening the door stands close to the sill.
-			if is_instance_valid(driver) and driver is CollisionObject3D:
-				cast.exclude = [get_rid(), (driver as CollisionObject3D).get_rid()]
+			var cast := PhysicsRayQueryParameters3D.create(start, end, collision_mask, exclusions)
 			var hit := get_world_3d().direct_space_state.intersect_ray(cast)
 			if not hit.is_empty() and not hit.collider.has_method("begin_vehicle_drive"):
 				return false

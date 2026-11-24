@@ -35,6 +35,7 @@ func setup(model: PackedScene, suv: bool, roster: Array, offset: float) -> void:
 	car.player_accessible = false
 	car.paint_index = -1
 	car.wheel_radius = 0.38 if suv else 0.36
+	car.wheelbase = 3.06 if suv else 2.89
 	car.driving_bounds = Rect2(-72, -47, 145, 86.5)
 	var visuals := car.get_node("Visuals") as StreetCarVisuals
 	visuals.replacement_model = model

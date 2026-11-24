@@ -12,6 +12,7 @@ var officer_height: float
 var navigation: AuirelCrowdNavigation
 var persona: PolicePersona
 var car: StreetCar
+var assigned_vehicle: StreetCar
 var seat_index := -1
 var transitioning := false
 var destination := Vector3.INF
@@ -55,6 +56,7 @@ func available() -> bool:
 
 func place_in_car(vehicle: StreetCar, slot: int) -> void:
 	car = vehicle
+	assigned_vehicle = vehicle
 	seat_index = slot
 	collision_layer = 0
 	collision_mask = 0
@@ -102,7 +104,7 @@ func leave_car(parent_node: Node3D, point: Vector3) -> void:
 	transitioning = true
 	var vehicle := car
 	var door := DOORS[seat_index]
-	vehicle.toggle_door(door, true)
+	vehicle.toggle_door(door, true, self)
 	if _driver_pose != null:
 		_driver_pose.queue_free()
 		_driver_pose = null
@@ -135,7 +137,7 @@ func board(vehicle: StreetCar, slot: int) -> void:
 		return
 	transitioning = true
 	var door := DOORS[slot]
-	vehicle.toggle_door(door, true)
+	vehicle.toggle_door(door, true, self)
 	if not vehicle.visuals.is_door_open(door):
 		transitioning = false
 		return
@@ -162,7 +164,12 @@ func move_to(point: Vector3, clip: StringName, speed: float, arrival: StringName
 	_travel = clip
 	_arrival = arrival
 	_pace = speed
-	_route = navigation.path(global_position, point)
+	var occupants := PackedVector3Array()
+	if is_instance_valid(assigned_vehicle):
+		for across: float in [-0.53, 0.0, 0.53]:
+			for along: float in [-2.0, -1.0, 0.0, 1.0, 2.0]:
+				occupants.append(assigned_vehicle.to_global(Vector3(across, 0.0, along)))
+	_route = navigation.path(global_position, point, false, occupants)
 	_step = 0
 	persona.play_duty(clip if not _route.is_empty() else arrival)
 

@@ -40,11 +40,16 @@ static func drive_lane(
 	var near := lane_point(lane, progress + 3.0)
 	var far := lane_point(lane, progress + 7.0)
 	var bend := (near - here).angle_to(far - near)
-	var target_speed := lerpf(pace, CORNER_SPEED, clampf(bend / 0.56, 0.0, 1.0))
+	var bend_weight := clampf(bend / 0.56, 0.0, 1.0)
+	var long_chassis := clampf(inverse_lerp(StreetCar.WHEELBASE, 3.06, vehicle.wheelbase), 0.0, 1.0)
+	var corner_speed := lerpf(CORNER_SPEED, 2.2, long_chassis)
+	var target_speed := lerpf(pace, corner_speed, bend_weight)
 	target_speed = minf(target_speed, maxf(0.0, (remaining - 0.6) * 1.30))
-	var target := lane_point(lane, progress + 3.45 + speed * 0.32)
+	# Longer cruisers follow the centerline more closely in tight turns.
+	var lookahead := 3.45 + speed * 0.32 - 1.18 * bend_weight * long_chassis
+	var target := lane_point(lane, progress + lookahead)
 	var local := vehicle.to_local(target)
-	var turn := atan2(2.0 * StreetCar.WHEELBASE * local.x, Vector2(local.x, local.z).length_squared())
+	var turn := atan2(2.0 * vehicle.wheelbase * local.x, Vector2(local.x, local.z).length_squared())
 	var steer := clampf(turn / (StreetCar.MAX_STEERING * 0.86), -1.0, 1.0)
 	# Sweep the actual chassis ahead and brake with clearance for people or cars.
 	var probe_distance := 1.45 + speed * 1.02
