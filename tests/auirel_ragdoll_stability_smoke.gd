@@ -25,7 +25,7 @@ func _run() -> void:
 	_check(population.actors[&"elderly_man"]._seat.seated, "The elderly man starts on the street bench")
 	await _check_falls(population, [&"elderly_man", &"office_worker", &"courier", &"jogger"])
 	await _frames(660)
-	await _check_falls(population, [&"citizen", &"citizen2", &"bouncer2", &"dealer"])
+	await _check_falls(population, [&"citizen", &"citizen2", &"bouncer2", &"dealer", &"detective"])
 	var parked_bodies := 0
 	var total_bodies := 0
 	var sleeping_hitboxes := 0

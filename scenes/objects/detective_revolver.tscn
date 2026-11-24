@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/objects/revolver_weapon.tscn" id="1_revolver"]
+[ext_resource type="Script" path="res://scripts/gameplay/detective_revolver.gd" id="2_script"]
+
+[node name="DetectiveRevolver" instance=ExtResource("1_revolver")]
+script = ExtResource("2_script")

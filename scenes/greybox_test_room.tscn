@@ -38,6 +38,7 @@
 [ext_resource type="PackedScene" path="res://scenes/characters/regular_citizen_2.tscn" id="cast_citizen2"]
 
 [ext_resource type="PackedScene" path="res://scenes/characters/arms_dealer.tscn" id="cast_arms_dealer"]
+[ext_resource type="PackedScene" path="res://scenes/characters/undercover_detective.tscn" id="cast_detective"]
 [ext_resource type="PackedScene" path="res://scenes/characters/swat_operator.tscn" id="cast_swat"]
 [ext_resource type="Script" path="res://scripts/gameplay/grenade_supply.gd" id="grenade_supply"]
 [ext_resource type="PackedScene" path="res://scenes/objects/slot_machine.tscn" id="slot_machine"]
@@ -935,6 +936,10 @@ rotation = Vector3(0, 1.5707963, 0)
 [node name="SWATOperator" parent="." instance=ExtResource("cast_swat")]
 position = Vector3(10.4, 0, -8.35)
 rotation_degrees = Vector3(0, -60, 0)
+
+[node name="UndercoverDetective" parent="." instance=ExtResource("cast_detective")]
+position = Vector3(-3.9, 0, -8.2)
+rotation_degrees = Vector3(0, 20, 0)
 
 [node name="OverviewCamera" type="Camera3D" parent="." unique_id=1603000625]
 transform = Transform3D(0.73981565, -0.42305797, 0.5231584, 0, 0.7775727, 0.628793, -0.6728096, -0.46519092, 0.57526046, 20, 25, 22)

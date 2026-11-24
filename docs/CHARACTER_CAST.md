@@ -190,3 +190,22 @@ textures, 55-bone rig, and authored loops. Godot imports the animations at
 Run `tests/existing_cast_animations_smoke.gd`, `tests/cast_clearance_smoke.gd`,
 and `tests/auirel_population_smoke.gd` with Godot 4.7.2 in headless mode at a
 fixed 60 FPS.
+
+
+## Undercover Detective
+
+The supplied `Undercover_Detective_Godot.zip` provides the detective's GLB,
+embedded textures, and all 17 character clips. The reusable prefab at
+`scenes/characters/undercover_detective.tscn` uses the project's revolver,
+fitted hit surfaces, and ragdoll. The revolver moves from the shoulder
+holster to his hand at the authored draw cue. The shield moves between his
+belt and hand during ShowBadge. Damage can trigger HitReact or a ragdoll
+death. A knockout uses the authored fall, downed loop, and GetUp.
+
+He stands by the back wall, west of the safe, in Test Room. Aim at him
+and press E to cycle the 17 clips in order. In Auirel he starts on the east
+pavement and follows a public patrol. Pressing E during patrol shows his badge.
+See [Auirel population](AUIREL_POPULATION.md) for his response to disturbances.
+
+Run `tests/undercover_detective_smoke.gd` and `tests/cast_clearance_smoke.gd`
+with Godot 4.7.2 in headless mode at a fixed 60 FPS.

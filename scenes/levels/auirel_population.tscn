@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://scenes/characters/mafia_boss.tscn" id="char_boss"]
 [ext_resource type="PackedScene" path="res://scenes/characters/bouncer.tscn" id="char_bouncer"]
 [ext_resource type="PackedScene" path="res://scenes/characters/bouncer_2.tscn" id="char_bouncer2"]
+[ext_resource type="PackedScene" path="res://scenes/characters/undercover_detective.tscn" id="char_detective"]
 [ext_resource type="PackedScene" path="res://scenes/characters/officer.tscn" id="char_officer"]
 [ext_resource type="PackedScene" path="res://scenes/characters/security_guard.tscn" id="char_security"]
 [ext_resource type="PackedScene" path="res://scenes/characters/jewelry_salesman.tscn" id="char_salesman"]
@@ -980,6 +981,100 @@ seated = true
 [node name="CheckRoute" type="Marker3D" parent="Schedules/Courier"]
 position = Vector3(7.8, 0.144, -2.4)
 script = ExtResource("3_stop")
+seconds = 2.0
+
+[node name="UndercoverDetective" type="Node3D" parent="Schedules"]
+script = ExtResource("2_profile")
+character = ExtResource("char_detective")
+role = &"detective"
+display_name = "Undercover Detective"
+walk_speed = 1.35
+body_height = 1.67
+body_radius = 0.29
+travel_speeds = {&"Run": 3.1, &"ArmedWalk": 1.18}
+incident_actions = Array[StringName]([&"Grab"])
+
+[node name="EastPavement" type="Marker3D" parent="Schedules/UndercoverDetective"]
+position = Vector3(30.8, 0.144, -3.0)
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+seconds = 4.0
+
+[node name="EastNorth" type="Marker3D" parent="Schedules/UndercoverDetective"]
+position = Vector3(33.6, 0.144, -19.2)
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("3_stop")
+action = &"TurnLeft"
+seconds = 2.5
+
+[node name="EastCorner" type="Marker3D" parent="Schedules/UndercoverDetective"]
+position = Vector3(33.6, 0.144, -3.0)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+seconds = 2.0
+
+[node name="EastCrossing" type="Marker3D" parent="Schedules/UndercoverDetective"]
+position = Vector3(29.9, 0.0, 5.9)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("3_stop")
+action = &"TurnRight"
+seconds = 1.3
+
+[node name="SouthEast" type="Marker3D" parent="Schedules/UndercoverDetective"]
+position = Vector3(27.6, 0.144, 11.8)
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+seconds = 3.0
+
+[node name="SouthCenter" type="Marker3D" parent="Schedules/UndercoverDetective"]
+position = Vector3(3.6, 0, 8.7)
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+seconds = 3.0
+
+[node name="SouthWest" type="Marker3D" parent="Schedules/UndercoverDetective"]
+position = Vector3(-38.8, 0, 8.8)
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+seconds = 3.0
+
+[node name="WestCrossing" type="Marker3D" parent="Schedules/UndercoverDetective"]
+position = Vector3(-38.0, 0.0, 4.0)
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+seconds = 0.1
+
+[node name="WestPavement" type="Marker3D" parent="Schedules/UndercoverDetective"]
+position = Vector3(-38.2, 0.144, -3.5)
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("3_stop")
+action = &"TurnLeft"
+seconds = 1.5
+
+[node name="ShopFront" type="Marker3D" parent="Schedules/UndercoverDetective"]
+position = Vector3(-10.2, 0.144, -2.9)
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+seconds = 3.0
+
+[node name="StorefrontCrossing" type="Marker3D" parent="Schedules/UndercoverDetective"]
+position = Vector3(-6.6, 0.144, -2.9)
+rotation_degrees = Vector3(0, 90, 0)
+script = ExtResource("3_stop")
+seconds = 0.1
+
+[node name="EastPlaza" type="Marker3D" parent="Schedules/UndercoverDetective"]
+position = Vector3(11.5, 0.144, -2.8)
+rotation_degrees = Vector3(0, 90, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
 seconds = 2.0
 
 [node name="StreetFurniture" type="Node3D" parent="."]

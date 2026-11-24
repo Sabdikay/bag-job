@@ -3,6 +3,7 @@ extends Node3D
 
 signal population_ready
 const ACTOR_SCRIPT := preload("res://scripts/ai/auirel_ambient_actor.gd")
+const DETECTIVE_SCRIPT := preload("res://scripts/ai/auirel_detective.gd")
 const PIGEON_FLOCK := preload("res://scripts/presentation/street_pigeon_flock.gd")
 var navigation: AuirelCrowdNavigation
 var actors: Dictionary = {}
@@ -40,7 +41,8 @@ func _start() -> void:
 	await get_tree().physics_frame
 	await navigation.build(player)
 	for profile: Node3D in $Schedules.get_children():
-		var actor := ACTOR_SCRIPT.new() as AuirelAmbientActor
+		var behavior := DETECTIVE_SCRIPT if profile.role == &"detective" else ACTOR_SCRIPT
+		var actor := behavior.new() as AuirelAmbientActor
 		actor.name = profile.name
 		actor.profile = profile
 		actor.navigation = navigation
@@ -243,15 +245,24 @@ func start_customer_conversation(customer: AuirelAmbientActor) -> bool:
 
 
 func _on_shot(origin: Vector3) -> void:
+	report_shot(origin, player)
+
+
+func report_shot(origin: Vector3, source: Node3D) -> void:
 	if is_instance_valid(_pigeons) and _pigeons.global_position.distance_to(origin) < 18.0:
 		_pigeons.scatter(origin)
 		_pigeons = null
 	for actor: AuirelAmbientActor in actors.values():
-		actor.react_to_shot(origin)
+		if actor == source:
+			continue
+		if actor is AuirelDetective:
+			actor.notice_report(origin, source)
+		else:
+			actor.react_to_shot(origin)
 
 
 func react_to_explosion(origin: Vector3) -> void:
-	_on_shot(origin)
+	report_shot(origin, null)
 
 
 func _on_commotion(origin: Vector3) -> void:

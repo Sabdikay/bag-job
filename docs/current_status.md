@@ -53,7 +53,12 @@ document assumes is present.
   animations. In Auirel he guards the west approach to the jewelry-store
   entrance, checks his earpiece, and greets visitors. See `CHARACTER_CAST.md`.
 
-- Auirel has fourteen cast members with physical daily routines. The elder,
+- The Undercover Detective patrols public streets in Auirel and investigates
+  nearby disturbances. He shows his badge on E and can return fire with the
+  revolver after seeing the player shoot. Test Room previews all 17 supplied
+  clips. See `CHARACTER_CAST.md` and `AUIREL_POPULATION.md`.
+
+- Auirel has fifteen cast members with physical daily routines. The elder,
   jogger, office worker and courier follow street and pavement schedules with
   their imported props and activities. The cast also includes
   a seated cash-counting boss and security in the safe office, two bouncers
