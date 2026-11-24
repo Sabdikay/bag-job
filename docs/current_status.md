@@ -13,7 +13,7 @@ document assumes is present.
 
 - Esc → Персонаж (Character) lets the player choose CoolGuy or Heist Robber.
   Heist Robber uses the ten supplied clips, his own first-person sleeves and
-  gloves, and a balaclava that toggles with M. The choice saves locally and
+  gloves, and a balaclava that rolls down and up with M. The choice saves locally and
   works in Test Room and Auirel. See [Heist Robber](HEIST_ROBBER.md).
 
 - Test Room and Auirel display borderless equipment icons at the lower left.
@@ -174,7 +174,8 @@ document assumes is present.
   hand/mouth placement, subtle smoke, double-tap mouth pinning and first-person
   visibility while shooting. See `SMOKING_PROPS.md` for controls and checks.
   Smoking props now ease between hand and lips with the ember pointing outward;
-  the first-room officer periodically takes his cigar out and returns it using
+  the pistol and revolver use the left hand for the prop in both views,
+  while the first-room officer periodically takes his cigar out and returns it using
   right-arm IK and a finger pinch. Joint/cigar smoke uses pale/dark textured wisps.
   The owner sees one smoking prop; rifles keep it at the mouth and pistols
   allow the hand/mouth toggle. Looking down in HAND state reveals the actual

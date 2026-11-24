@@ -4,6 +4,7 @@ extends Node3D
 
 const ArmMesh := preload("res://scripts/presentation/pistol_arm_mesh.gd")
 const RevolverGrip := preload("res://scripts/presentation/revolver_grip.gd")
+const SmokingGrip := preload("res://scripts/presentation/smoking_grip.gd")
 const RIFLE_LOCOMOTION := preload("res://assets/characters/cool_guy/ar15_locomotion.tres")
 const RIFLE_GRIP_SOURCE := preload("res://assets/characters/cool_guy/character.glb")
 const PISTOL_RIGHT_ELBOW := Vector3(-0.37, 0.74, 0.15)
@@ -174,6 +175,26 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 		_pose_magazine_fingers(reload_weight)
 
 
+func follow_smoking(prop_pose: Transform3D, stem_length: float, weight: float) -> void:
+	SmokingGrip.apply_pinch(_skeleton, "Left", weight, true)
+	var wrist := SmokingGrip.wrist_pose(prop_pose, true, stem_length)
+	# Use this avatar's posed fingers. The view skeleton has different finger
+	# offsets from the animated body, even when both use the same prop pose.
+	var hand := _skeleton.get_bone_global_pose(_skeleton.find_bone(&"LeftHand"))
+	var index := _skeleton.get_bone_global_pose(_skeleton.find_bone(&"LeftIndexIntermediate")).origin
+	var middle := _skeleton.get_bone_global_pose(_skeleton.find_bone(&"LeftMiddleIntermediate")).origin
+	var pinch := hand.affine_inverse() * index.lerp(middle, 0.5)
+	var contact := prop_pose * (Vector3.UP * minf(0.026, stem_length * 0.48))
+	wrist.origin = contact - wrist.basis * pinch
+	follow_support_hand(wrist, weight)
+
+
+func follow_support_hand(wrist: Transform3D, weight: float) -> void:
+	_left_ik.target = _left_ik.target.interpolate_with(wrist, weight)
+	var elbow := _wrist_aligned_elbow(wrist, &"LeftHand", Vector3(0.39, 0.76, 0.15), 0.55)
+	_left_ik.magnet = _left_ik.magnet.lerp(elbow, weight)
+
+
 func _pose_magazine_fingers(weight: float) -> void:
 	var rifle := _weapon_kind == PistolWeapon.Kind.AR15
 	for joint: int in FINGER_JOINTS.size():
@@ -186,6 +207,10 @@ func _pose_magazine_fingers(weight: float) -> void:
 			magazine *= Quaternion(Vector3.RIGHT, deg_to_rad(8.0))
 		var grip_pose := _rifle_left_fingers[joint] if rifle else support
 		_skeleton.set_bone_pose_rotation(bone, grip_pose.slerp(magazine, weight))
+		if not rifle:
+			var bone_name := "Left" + FINGER_JOINTS[joint]
+			var rest := _skeleton.get_bone_rest(bone)
+			_skeleton.set_bone_pose_position(bone, rest * FINGER_POSITION_OFFSETS.get(bone_name, Vector3.ZERO))
 
 
 func _wrist_aligned_elbow(wrist: Transform3D, hand_bone: StringName, elbow_pole: Vector3, pole_weight: float) -> Vector3:

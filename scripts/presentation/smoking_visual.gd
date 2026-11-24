@@ -24,7 +24,6 @@ var _hand_target: Node3D
 var _hand_ik: SkeletonIK3D
 var _grip: SkeletonModifier3D
 var _hand_weight: float = 0.0
-var _motion: Tween
 var _mouth_weight: float = 0.0
 var _gesture_time := 1.0
 var _gesture_start_mouth := 0.0
@@ -33,6 +32,7 @@ var _left_wrist: int
 var _head_bone: int
 var _prop_goal: Transform3D
 var hands_busy := false
+var sidearm_hands: PistolHands
 var puffs_consumed: int = 0
 var exhale_count: int = 0
 var _puff_serial: int = 0
@@ -43,6 +43,7 @@ var _world_exhale: CPUParticles3D
 var _view_exhale: CPUParticles3D
 const VIEW_MOUTH := Vector3(0.025, -0.065, -0.07)
 const VIEW_HAND := Vector3(0.24, -0.26, -0.43)
+const VIEW_SIDEARM_HAND := Vector3(-0.27, -0.27, -0.42)
 const WORLD_LIPS := Vector3(0.012, 0.082, 0.109)
 
 
@@ -164,27 +165,12 @@ func show_state(kind: int, state: int, puffs: int = -1, puff_serial: int = -1, e
 	_mouth.visible = in_mouth
 	_hand.visible = state == HAND
 	_view.visible = _camera.current and state != OFF
-	var target_position := VIEW_MOUTH if in_mouth else VIEW_HAND
-	# Camera looks down -Z: the burning +Y end must point away from the face.
-	var target_rotation := Vector3(-100, -8, -8) if in_mouth else Vector3(-30, 0, -55)
 	if state == OFF:
-		if _motion != null and _motion.is_valid():
-			_motion.kill()
-		_view.position = VIEW_HAND
-		_view.rotation_degrees = Vector3(-30, 0, -55)
 		_hand_weight = 0.0
 	elif previous_state == OFF or in_mouth != (previous_state in [MOUTH, PINNED]):
-		if _motion != null and _motion.is_valid():
-			_motion.kill()
 		_gesture_time = 0.0
 		_gesture_start_mouth = _mouth_weight
 		_gesture_start_hand = _hand_weight
-		if previous_state == OFF:
-			_view.position = VIEW_HAND
-			_view.rotation_degrees = Vector3(-30, 0, -55)
-		_motion = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		_motion.tween_property(_view, "position", target_position, 0.48)
-		_motion.tween_property(_view, "rotation_degrees", target_rotation, 0.48)
 	_update_owner_layers()
 	_mouth.set_lit(in_mouth)
 	_hand.set_lit(state == HAND)
@@ -215,10 +201,11 @@ func _process(delta: float) -> void:
 	var head := _skeleton.global_transform * _skeleton.get_bone_global_pose(_head_bone)
 	var mouth_pose := head * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(100)), WORLD_LIPS)
 	var drop := 1.42 - _camera.position.y
-	var hand_pose := actor.global_transform * Transform3D(Basis.from_euler(Vector3(0.68, 0.05, -0.62)),
+	var hand_basis := _held_basis()
+	var hand_pose := actor.global_transform * Transform3D(hand_basis,
 		Vector3(-0.28, 1.06 - drop, -0.28))
 	var weight := 1.0 if hands_busy else _mouth_weight
-	_prop_goal = hand_pose.interpolate_with(mouth_pose, weight)
+	_prop_goal = _blend_prop_pose(hand_pose, mouth_pose, weight)
 	_prop_goal.origin += actor.global_basis * Vector3(-0.09, 0.0, -0.09) * (4.0 * weight * (1.0 - weight))
 	var rest := _skeleton.global_transform * _skeleton.get_bone_global_pose(_left_wrist)
 	var wrist_at_prop := SmokingGrip.wrist_pose(_prop_goal, true, _hand._length)
@@ -228,6 +215,28 @@ func _process(delta: float) -> void:
 	_grip.grip = 0.0 if hands_busy else _hand_weight
 	_mouth.global_transform = _prop_goal
 	_hand.global_transform = _prop_goal
+	var view_hand := Transform3D(hand_basis, VIEW_SIDEARM_HAND)
+	if not is_instance_valid(sidearm_hands):
+		view_hand = Transform3D(Basis.from_euler(Vector3(-0.60, 0.0, -0.95)), VIEW_HAND)
+	var view_mouth := Transform3D(Basis.from_euler(Vector3(-1.75, -0.14, -0.14)), VIEW_MOUTH)
+	_view.transform = _blend_prop_pose(view_hand, view_mouth, weight)
+	if is_instance_valid(sidearm_hands) and not hands_busy and _hand_weight > 0.001:
+		sidearm_hands.follow_smoking(_view.global_transform, _view._length, _hand_weight)
+
+
+static func _held_basis() -> Basis:
+	# Local +Y runs from the mouth end to the ember. -Z follows the fingers.
+	var finger_axis := Vector3(-0.14, 0.50, -0.85).normalized()
+	var stem := Vector3(-0.64, -0.37, -0.67).slide(finger_axis).normalized()
+	return Basis(stem.cross(-finger_axis), stem, -finger_axis)
+
+
+static func _blend_prop_pose(held: Transform3D, lips: Transform3D, weight: float) -> Transform3D:
+	# Blend the stem direction explicitly so the wrist never rolls the ember back toward the face.
+	var basis_blend := held.basis.slerp(lips.basis, weight)
+	var stem := held.basis.y.slerp(lips.basis.y, weight).normalized()
+	var cross_axis := basis_blend.z.slide(stem).normalized()
+	return Transform3D(Basis(stem.cross(cross_axis), stem, cross_axis), held.origin.lerp(lips.origin, weight))
 
 
 func _follow_rendered_hand() -> void:
@@ -278,7 +287,8 @@ func _update_owner_layers() -> void:
 	# Only the owning camera excludes this actor's external copies. Other
 	# players retain their normal layer and remain visible to that camera.
 	var local_view := _camera.current
-	var looking_at_hand := _state == HAND and not hands_busy and _camera.rotation.x < -0.45
+	var looking_at_hand := _state == HAND and not hands_busy and not is_instance_valid(sidearm_hands) \
+		and _camera.rotation.x < -0.45
 	_camera.cull_mask &= ~PlayerViewLayers.EXTERNAL_BODY
 	for prop: SmokingProp in [_mouth, _hand]:
 		for geometry: GeometryInstance3D in prop.find_children("*", "GeometryInstance3D", true, false):

@@ -146,8 +146,7 @@ var robber_mask_on: bool = false:
 			return
 		robber_mask_on = value
 		if is_instance_valid(_robber):
-			_robber.set_mask(value, not _is_pistol_drawn() and _can_use_grenade_hand()
-				and selected_weapon_slot != 3 and _smoke_state == SmokingVisual.OFF)
+			_robber.set_mask(value, true)
 			if _is_local_player:
 				show_interaction_message("Balaclava down" if value else "Balaclava up")
 var robber_fire_serial: int = 0:
@@ -479,6 +478,9 @@ func _setup_body() -> void:
 		_body_ar15_aim.rifle = true
 		_body_ar15_aim.setup_rifle_support(_body_ar15.get_child(0) as Node3D)
 		_update_body_pistol_shadows()
+	if _robber != null:
+		# The mask gesture takes over the left arm after the weapon grip.
+		_skeleton.move_child(_left_hand_ik, -1)
 
 
 func _on_game_settings_changed() -> void:
@@ -729,6 +731,15 @@ func _update_pistol_presentation(delta: float) -> void:
 			_pistol_hands.set_drawn(show_view_hands)
 		if show_hands:
 			_pistol_hands.follow(_pistol, pistol_mount.get_pullback())
+			var mask_weight := _mask_hand_weight()
+			if mask_weight > 0.0:
+				var hand_height := _robber.mask_grab_in_head().y - 0.17
+				var fingers := Vector3(0.46, 1.0, 0.0).normalized()
+				var wrist := Basis(Vector3.BACK, fingers, Vector3.BACK.cross(fingers))
+				_pistol_hands.follow_support_hand(camera.global_transform * Transform3D(wrist,
+					Vector3(-0.16, hand_height, -0.20)), mask_weight)
+	if _smoking_visual != null:
+		_smoking_visual.sidearm_hands = _pistol_hands if show_hands and not rifle else null
 	if _body_pistol_aim != null:
 		_body_pistol_aim.active = _body_pistol.visible
 		_body_ar15_aim.active = drawn and rifle
@@ -882,12 +893,17 @@ func _update_hand_ik(furniture: PhysicalFurniture, delta: float) -> void:
 	if not _safe_carrying or not is_instance_valid(_safe_handle):
 		_right_hand_ik.set_influence(0.0)
 		_left_hand_ik.set_influence(0.0)
-		if _robber != null and _robber.mask_hand_weight() > 0.0 and not _is_pistol_drawn() and not _is_dead:
+		var mask_weight := _mask_hand_weight()
+		if mask_weight > 0.0:
 			var head := _skeleton.get_bone_global_pose(_skeleton.find_bone(&"Head"))
-			var grab := _skeleton.global_transform * (head * _robber.mask_grab_in_head())
-			_left_hand_target.global_transform = _loot_wrist_pose(global_basis, grab, -1.0)
-			_left_hand_ik.set_magnet_position(_skeleton.to_local(grab - global_basis.x * 0.26 + Vector3.DOWN * 0.28))
-			_left_hand_ik.set_influence(_robber.mask_hand_weight())
+			var face := _skeleton.global_transform * head
+			var fingers := (face.basis.y - face.basis.x * 0.56).normalized()
+			var palm := -face.basis.z.normalized()
+			var grab := face * _robber.mask_grab_in_head()
+			_left_hand_target.global_transform = Transform3D(Basis(palm, fingers, palm.cross(fingers)),
+				grab - fingers * 0.075 + face.basis.z * 0.032)
+			_left_hand_ik.set_magnet_position(_skeleton.to_local(grab - global_basis.x * 0.28 + Vector3.DOWN * 0.30))
+			_left_hand_ik.set_influence(mask_weight)
 		return
 
 	var right_target_handle: Node3D = _safe_handle
@@ -901,6 +917,16 @@ func _update_hand_ik(furniture: PhysicalFurniture, delta: float) -> void:
 	_left_hand_ik.set_magnet_position(global_position - global_basis.x * 0.35 + Vector3.UP * 1.1)
 	_right_hand_ik.set_influence(1.0 if solo_safe_pull or safe_right_hand else 0.0)
 	_left_hand_ik.set_influence(1.0 if solo_safe_pull or safe_left_hand else 0.0)
+
+
+func _mask_hand_weight() -> float:
+	if _robber == null or not _can_use_grenade_hand() or selected_weapon_slot == QuickSlot.GRENADES \
+			or _smoke_state != SmokingVisual.OFF or _visual_reload_time >= 0.0:
+		return 0.0
+	if _body_revolver != null and _body_revolver.visible \
+			and (_body_revolver.get_child(0) as CartoonRevolver).is_reloading():
+		return 0.0
+	return _robber.mask_hand_weight()
 
 
 func _grenade_model_pose() -> Transform3D:

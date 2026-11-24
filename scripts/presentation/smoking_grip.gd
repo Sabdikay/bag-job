@@ -6,15 +6,18 @@ var hand_side: String = "Right"
 
 
 func _process_modification() -> void:
-	if grip <= 0.001:
+	apply_pinch(get_skeleton(), hand_side, grip)
+
+
+static func apply_pinch(skeleton: Skeleton3D, side: String, weight: float, from_rest: bool = false) -> void:
+	if weight <= 0.001:
 		return
-	var skeleton := get_skeleton()
 	for finger: String in ["Thumb", "Index", "Middle", "Ring", "Little"]:
 		var segments: Array[String] = ["Proximal", "Intermediate", "Distal"]
 		if finger == "Thumb":
 			segments = ["Metacarpal", "Proximal", "Distal"]
 		for segment: int in 3:
-			var bone := skeleton.find_bone("%s%s%s" % [hand_side, finger, segments[segment]])
+			var bone := skeleton.find_bone("%s%s%s" % [side, finger, segments[segment]])
 			if bone < 0:
 				continue
 			var curls := PackedFloat32Array([0.12, 0.42, 0.34]) if finger in ["Index", "Middle"] else PackedFloat32Array([0.55, 0.72, 0.58])
@@ -24,8 +27,11 @@ func _process_modification() -> void:
 			var spread: float = 0.04 if finger == "Index" else (-0.04 if finger == "Middle" else 0.0)
 			var source := skeleton.get_bone_pose_rotation(bone)
 			var offset := Quaternion.from_euler(Vector3(-curl, 0, spread if segment == 0 else 0.0))
-			var target := source * offset
-			skeleton.set_bone_pose_rotation(bone, source.slerp(target, grip))
+			var base := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion() if from_rest else source
+			skeleton.set_bone_pose_rotation(bone, source.slerp(base * offset, weight))
+			if from_rest:
+				var position := skeleton.get_bone_pose_position(bone)
+				skeleton.set_bone_pose_position(bone, position.lerp(skeleton.get_bone_rest(bone).origin, weight))
 
 
 static func wrist_pose(prop_pose: Transform3D, left: bool = false, stem_length: float = 0.10) -> Transform3D:

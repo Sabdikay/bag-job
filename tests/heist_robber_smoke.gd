@@ -67,10 +67,14 @@ func _check_offline(room: NetworkWorld) -> void:
 	_check(InputMap.event_is_action(mask_event, &"toggle_balaclava"), "M is bound to the mask action")
 	var captures_mouse := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	_toggle_mask(player, mask_event, captures_mouse)
-	await _frames(16)
+	await _frames(12)
 	_check(player.robber_mask_on and body.mask_hand_weight() > 0.9 and body._mask_up.visible,
-		"The hand reaches the mask before the meshes swap")
-	await _frames(26)
+		"The hand reaches the folded mask before the fabric moves")
+	await _frames(8)
+	var partial_roll := body._mask_down.get_blend_shape_value(0)
+	_check(body._mask_down.visible and partial_roll > 0.1 and partial_roll < 0.9,
+		"The knitted mask visibly unrolls over the face")
+	await _frames(22)
 	_check(body._mask_down.visible and not body._mask_up.visible and body.mask_hand_weight() == 0.0
 		and body._mask_down.layers == PlayerViewLayers.EXTERNAL_BODY, "Balaclava covers the face and stays out of the owner's camera")
 	_toggle_mask(player, mask_event, captures_mouse)
@@ -91,6 +95,17 @@ func _check_offline(room: NetworkWorld) -> void:
 	_check(is_instance_valid(player._pistol_hands) and player._pistol_hands._body_sweater.name == &"CH_TrackTop",
 		"First-person grips use the robber's gloves and tracksuit sleeves")
 	_check_sleeve_material(player._pistol_hands)
+	_toggle_mask(player, mask_event, captures_mouse)
+	await _frames(20)
+	var hands: PistolHands = player._pistol_hands
+	var sidearm: PistolWeapon = player._pistol
+	_check(player._left_hand_ik.influence > 0.9
+		and hands._left_ik.target.origin.distance_to(sidearm.get_left_hand_target().origin) > 0.11
+		and hands._right_ik.target.is_equal_approx(sidearm.get_right_hand_target()),
+		"Both views use the left hand to pull the mask while retaining the firing grip")
+	await _frames(22)
+	_toggle_mask(player, mask_event, captures_mouse)
+	await _frames(42)
 	Input.action_press(&"aim")
 	if not captures_mouse:
 		# The headless display backend cannot capture the pointer. Sample the

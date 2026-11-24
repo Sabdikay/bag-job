@@ -5,10 +5,11 @@ or **CoolGuy**. The choice applies immediately and is saved in the local
 profile. In Test Room and Auirel the player keeps their position, health,
 and equipment when the body changes.
 
-Press **M** to pull down or roll up the balaclava. With free hands, the
-left arm reaches the mask before the two skinned meshes swap. Holding a
-weapon or an item switches the mask immediately. The character's head and
-mask render in mirrors and from other players' views. A room restart rolls
+Press **M** to pull down or roll up the balaclava. The left hand reaches
+for the fold and follows it as the knit rolls over the face. With a weapon
+drawn, the right hand stays on its grip. During a reload or another
+hand action the fabric still rolls. The character's head and mask render
+in mirrors and from other players' views. A room restart rolls
 the mask up. The mask stays at its current setting when travelling offline
 between Test Room and Auirel.
 
@@ -27,7 +28,8 @@ views. The stripes are drawn on the cloth, so they follow it through elbow
 bends and reloads. The first-person grip solver aligns the elbows to the
 robber's wrists and keeps his finger lengths when posing the rifle grip.
 While aiming down sights, his shoulder rig lowers within reach of both
-weapon grips to keep the sleeves below the sightline.
+weapon grips to keep the sleeves below the sightline. The lower neck and
+mask hem are fitted inside the standing collar on the player model.
 
 ## Verification
 
