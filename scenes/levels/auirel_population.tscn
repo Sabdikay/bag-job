@@ -21,6 +21,11 @@
 [ext_resource type="PackedScene" path="res://scenes/characters/courier.tscn" id="char_courier"]
 [ext_resource type="PackedScene" path="res://scenes/objects/auirel_street_bench.tscn" id="4_bench"]
 
+[ext_resource type="Script" path="res://scripts/ai/accountant_profile.gd" id="accountant_profile"]
+[ext_resource type="PackedScene" path="res://scenes/characters/accountant_harold.tscn" id="char_harold"]
+[ext_resource type="PackedScene" path="res://scenes/characters/accountant_nina.tscn" id="char_nina"]
+[ext_resource type="PackedScene" path="res://scenes/characters/accountant_victor.tscn" id="char_victor"]
+
 [node name="Population" type="Node3D"]
 script = ExtResource("1_director")
 
@@ -1076,6 +1081,151 @@ rotation_degrees = Vector3(0, 90, 0)
 script = ExtResource("3_stop")
 action = &"Idle"
 seconds = 2.0
+
+[node name="Harold" type="Node3D" parent="Schedules"]
+script = ExtResource("accountant_profile")
+character = ExtResource("char_harold")
+role = &"accountant_harold"
+display_name = "Harold"
+walk_speed = 0.89
+body_height = 1.63
+body_radius = 0.25
+pedestrian = true
+greeting = &"Talk"
+travel_speeds = {&"Run": 3.09, &"Flee": 2.97}
+incident_actions = Array[StringName]([&"Watch", &"CallPolice", &"FilmIncident"])
+introduction = "One moment. I’m reconciling the ledger."
+
+[node name="CashDesk" type="Marker3D" parent="Schedules/Harold"]
+position = Vector3(-4.18, 0.1608, -25.42)
+rotation_degrees = Vector3(0, 90, 0)
+script = ExtResource("3_stop")
+action = &"CountCash"
+seconds = 8
+
+[node name="VerifyBill" type="Marker3D" parent="Schedules/Harold"]
+position = Vector3(-4.18, 0.1608, -25.42)
+rotation_degrees = Vector3(0, 90, 0)
+script = ExtResource("3_stop")
+action = &"CheckBill"
+seconds = 3
+
+[node name="Calculator" type="Marker3D" parent="Schedules/Harold"]
+position = Vector3(-4.18, 0.1608, -25.92)
+rotation_degrees = Vector3(0, 100, 0)
+script = ExtResource("3_stop")
+action = &"Calculator"
+seconds = 7
+
+[node name="Ledger" type="Marker3D" parent="Schedules/Harold"]
+position = Vector3(-4.18, 0.1608, -25.42)
+rotation_degrees = Vector3(0, 90, 0)
+script = ExtResource("3_stop")
+action = &"LedgerWrite"
+seconds = 9
+
+[node name="Pause" type="Marker3D" parent="Schedules/Harold"]
+position = Vector3(-4.12, 0.1608, -25.18)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+seconds = 3
+
+[node name="Nina" type="Node3D" parent="Schedules"]
+script = ExtResource("accountant_profile")
+character = ExtResource("char_nina")
+role = &"accountant_nina"
+display_name = "Nina"
+walk_speed = 0.82
+body_height = 1.68
+body_radius = 0.23
+pedestrian = true
+greeting = &"Talk"
+travel_speeds = {&"Run": 2.17, &"Flee": 2.13}
+incident_actions = Array[StringName]([&"Watch", &"CallPolice", &"FilmIncident"])
+introduction = "I’m finishing the accounts. Can this wait?"
+workstation_path = NodePath("../../../AccountantWorkstation")
+
+[node name="Typing" type="Marker3D" parent="Schedules/Nina"]
+position = Vector3(0.2, 0.1608, -21.55)
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("3_stop")
+action = &"Type"
+seconds = 10
+seated = true
+
+[node name="Review" type="Marker3D" parent="Schedules/Nina"]
+position = Vector3(0.2, 0.1608, -21.55)
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("3_stop")
+action = &"SitIdle"
+seconds = 5
+seated = true
+
+[node name="StampForms" type="Marker3D" parent="Schedules/Nina"]
+position = Vector3(0.2, 0.1608, -21.55)
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("3_stop")
+action = &"Stamp"
+seconds = 8
+seated = true
+
+[node name="TypingAgain" type="Marker3D" parent="Schedules/Nina"]
+position = Vector3(0.2, 0.1608, -21.55)
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("3_stop")
+action = &"Type"
+seconds = 8
+seated = true
+
+[node name="Victor" type="Node3D" parent="Schedules"]
+script = ExtResource("accountant_profile")
+character = ExtResource("char_victor")
+role = &"accountant_victor"
+display_name = "Victor"
+walk_speed = 1.08
+body_height = 1.68
+body_radius = 0.25
+pedestrian = true
+greeting = &"Talk"
+travel_speeds = {&"Run": 3.24, &"Flee": 3.12}
+incident_actions = Array[StringName]([&"Watch", &"CallPolice", &"FilmIncident"])
+introduction = "The manager is through the next door."
+
+[node name="Ledger" type="Marker3D" parent="Schedules/Victor"]
+position = Vector3(3.12, 0.1608, -25.48)
+rotation_degrees = Vector3(0, -90, 0)
+script = ExtResource("3_stop")
+action = &"LedgerWrite"
+seconds = 9
+
+[node name="Tally" type="Marker3D" parent="Schedules/Victor"]
+position = Vector3(3.12, 0.1608, -25.48)
+rotation_degrees = Vector3(0, -90, 0)
+script = ExtResource("3_stop")
+action = &"Calculator"
+seconds = 6
+
+[node name="CheckFigures" type="Marker3D" parent="Schedules/Victor"]
+position = Vector3(3.12, 0.1608, -25.04)
+rotation_degrees = Vector3(0, -90, 0)
+script = ExtResource("3_stop")
+action = &"CheckBill"
+seconds = 4
+
+[node name="Cash" type="Marker3D" parent="Schedules/Victor"]
+position = Vector3(3.12, 0.1608, -25.48)
+rotation_degrees = Vector3(0, -90, 0)
+script = ExtResource("3_stop")
+action = &"CountCash"
+seconds = 8
+
+[node name="Pause" type="Marker3D" parent="Schedules/Victor"]
+position = Vector3(3.12, 0.1608, -25.04)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("3_stop")
+action = &"Idle"
+seconds = 4
 
 [node name="StreetFurniture" type="Node3D" parent="."]
 

@@ -26,7 +26,7 @@ func _run() -> void:
 	if not _population.ready_to_live:
 		quit(1)
 		return
-	_check(_population.actors.size() == 15, "All fifteen cast members spawn in Auirel")
+	_check(_population.actors.size() == 18, "All eighteen cast members spawn in Auirel")
 	_check_authored_routines()
 	await _check_seating()
 	await _check_daily_life()

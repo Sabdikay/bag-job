@@ -26,6 +26,7 @@ func _run() -> void:
 	await _check_falls(population, [&"elderly_man", &"office_worker", &"courier", &"jogger"])
 	await _frames(660)
 	await _check_falls(population, [&"citizen", &"citizen2", &"bouncer2", &"dealer", &"detective"])
+	await _check_falls(population, [&"accountant_harold", &"accountant_nina", &"accountant_victor"])
 	var parked_bodies := 0
 	var total_bodies := 0
 	var sleeping_hitboxes := 0

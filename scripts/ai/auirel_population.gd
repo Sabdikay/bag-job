@@ -41,8 +41,7 @@ func _start() -> void:
 	await get_tree().physics_frame
 	await navigation.build(player)
 	for profile: Node3D in $Schedules.get_children():
-		var behavior := DETECTIVE_SCRIPT if profile.role == &"detective" else ACTOR_SCRIPT
-		var actor := behavior.new() as AuirelAmbientActor
+		var actor := _make_actor(profile)
 		actor.name = profile.name
 		actor.profile = profile
 		actor.navigation = navigation
@@ -61,6 +60,14 @@ func _start() -> void:
 	add_to_group(&"ambient_incident_listeners")
 	ready_to_live = true
 	population_ready.emit()
+
+
+func _make_actor(profile: Node3D) -> AuirelAmbientActor:
+	if profile is AccountantProfile:
+		return AuirelAccountant.new()
+	if profile.role == &"detective":
+		return DETECTIVE_SCRIPT.new() as AuirelAmbientActor
+	return ACTOR_SCRIPT.new() as AuirelAmbientActor
 
 
 func _physics_process(delta: float) -> void:

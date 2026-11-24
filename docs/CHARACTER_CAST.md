@@ -209,3 +209,21 @@ See [Auirel population](AUIREL_POPULATION.md) for his response to disturbances.
 
 Run `tests/undercover_detective_smoke.gd` and `tests/cast_clearance_smoke.gd`
 with Godot 4.7.2 in headless mode at a fixed 60 FPS.
+
+
+## Accountants
+
+Harold, Nina, and Victor use the supplied `Accountants_Godot.zip` models with
+their embedded textures, 21 animations each, and rigged work props. Press
+**E** on any of them along Test Room's back wall to preview their clips
+in place. The included handoff animation shows the cash stack leaving the
+hands at the authored cue.
+
+In Auirel, all three work in the computer office next to the manager's
+room. Their routines use the supplied calculators, ledgers, bills, cash,
+and stamp. Nina has the included desk and sliding chair for her authored
+sitting, typing, stamping, and standing animations. Use **E** to talk to any
+of them during office work. They share the cast's injuries and ragdolls.
+
+Run `tests/accountants_smoke.gd` and `tests/cast_clearance_smoke.gd` with
+Godot 4.7.2 in headless mode at a fixed 60 FPS.

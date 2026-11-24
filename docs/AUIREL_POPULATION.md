@@ -15,6 +15,9 @@ walkthrough; Test Room retains its existing animation preview interactions.
 | Bouncer 2 | Guards the west approach to the entrance. Alternates between ArmsCrossed and GuardStance, walks a short pavement circuit, and checks his earpiece. E greets the player in Idle. StopGesture is reserved for gunshot alarms. |
 | Officer | Patrols the west/east streets, north/south branches and both shopping pavements. Returns past the shop but does not enter the rear or shady alleys. No cigar. |
 | Undercover Detective | Walks a public route between the east avenue, west district, and shopfront. E shows his badge. He checks nearby disturbances and draws only when he identifies the player as the shooter. |
+| Harold | Works beside the first computer in the staff office. Counts cash, checks bills, uses his calculator, and writes in his ledger. |
+| Nina | Takes the chair at the accounting workstation beside the manager's office. Types, reviews forms and stamps them, then stands before reacting to an alarm. |
+| Victor | Works beside the second computer in the staff office. Checks figures, updates his ledger, and counts cash. |
 | Jewelry Salesman | Shows rings and necklaces, inspects pieces with his loupe, checks cases, and walks over to greet an entering player. |
 | Sales Assistant | Types behind the checkout, tidies her hair, visits the showroom and presents a ring box. Welcomes entering visitors and chats with the salesman. |
 | Regular Citizen | Walks across the public district, drinks coffee, browses windows and checks his phone. Avoids both alleys. |
@@ -94,6 +97,11 @@ antenna stays outside the fabric.
   smoke, and flash blindness prevent fire. He holsters and resumes patrol
   after losing the suspect. Gunfire he cannot see and nearby explosions
   prompt a public-street investigation.
+- The three accountants reuse fitted hitboxes, dialogue, and ambient reactions.
+  Harold and Victor use the existing computer desks as their work posts. Nina
+  uses the included workstation so her authored hand and seat poses align with
+  its keyboard, forms, and chair. The occupied chair slides back before
+  StandUp and the accountants resume work after the office is quiet.
 - `npc_mouth_cigar.gd` attaches the existing cigar/smoke asset to the boss's Head
   bone, using a lip offset fitted to that model's `M_MouthLine`, below the
   moustache, with the unlit end inserted about 9 mm into his lips. It leaves his
@@ -142,6 +150,7 @@ Run these checks after headless import with Godot 4.7.2:
 Godot --headless --fixed-fps 60 --path . --script res://tests/auirel_population_smoke.gd
 Godot --headless --fixed-fps 60 --path . --script res://tests/auirel_street_citizens_smoke.gd
 Godot --headless --fixed-fps 60 --path . --script res://tests/undercover_detective_smoke.gd
+Godot --headless --fixed-fps 60 --path . --script res://tests/accountants_smoke.gd
 Godot --headless --path . --script res://tests/auirel_smoke.gd
 Godot --headless --path . --script res://tests/auirel_weapon_travel_smoke.gd
 Godot --headless --fixed-fps 60 --path . --script res://tests/npc_ragdoll_smoke.gd

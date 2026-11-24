@@ -58,7 +58,13 @@ document assumes is present.
   revolver after seeing the player shoot. Test Room previews all 17 supplied
   clips. See `CHARACTER_CAST.md` and `AUIREL_POPULATION.md`.
 
-- Auirel has fifteen cast members with physical daily routines. The elder,
+- Harold, Nina, and Victor work in the computer office next to the manager.
+  They count and check cash, use their ledgers and calculators, type and
+  stamp forms. Nina uses the included workstation with its sliding chair.
+  Test Room previews all 21 supplied clips per accountant. See
+  `CHARACTER_CAST.md` and `AUIREL_POPULATION.md`.
+
+- Auirel has eighteen cast members with physical daily routines. The elder,
   jogger, office worker and courier follow street and pavement schedules with
   their imported props and activities. The cast also includes
   a seated cash-counting boss and security in the safe office, two bouncers

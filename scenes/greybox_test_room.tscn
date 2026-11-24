@@ -38,6 +38,9 @@
 [ext_resource type="PackedScene" path="res://scenes/characters/regular_citizen_2.tscn" id="cast_citizen2"]
 
 [ext_resource type="PackedScene" path="res://scenes/characters/arms_dealer.tscn" id="cast_arms_dealer"]
+[ext_resource type="PackedScene" path="res://scenes/characters/accountant_harold.tscn" id="cast_harold"]
+[ext_resource type="PackedScene" path="res://scenes/characters/accountant_nina.tscn" id="cast_nina"]
+[ext_resource type="PackedScene" path="res://scenes/characters/accountant_victor.tscn" id="cast_victor"]
 [ext_resource type="PackedScene" path="res://scenes/characters/undercover_detective.tscn" id="cast_detective"]
 [ext_resource type="PackedScene" path="res://scenes/characters/swat_operator.tscn" id="cast_swat"]
 [ext_resource type="Script" path="res://scripts/gameplay/grenade_supply.gd" id="grenade_supply"]
@@ -940,6 +943,18 @@ rotation_degrees = Vector3(0, -60, 0)
 [node name="UndercoverDetective" parent="." instance=ExtResource("cast_detective")]
 position = Vector3(-3.9, 0, -8.2)
 rotation_degrees = Vector3(0, 20, 0)
+
+[node name="Harold" parent="." instance=ExtResource("cast_harold")]
+position = Vector3(-1.35, 0, -8.53)
+rotation_degrees = Vector3(0, 18, 0)
+
+[node name="Nina" parent="." instance=ExtResource("cast_nina")]
+position = Vector3(0.9, 0, -8.53)
+rotation_degrees = Vector3(0, 12, 0)
+
+[node name="Victor" parent="." instance=ExtResource("cast_victor")]
+position = Vector3(3.2, 0, -8.53)
+rotation_degrees = Vector3(0, 0, 0)
 
 [node name="OverviewCamera" type="Camera3D" parent="." unique_id=1603000625]
 transform = Transform3D(0.73981565, -0.42305797, 0.5231584, 0, 0.7775727, 0.628793, -0.6728096, -0.46519092, 0.57526046, 20, 25, 22)
