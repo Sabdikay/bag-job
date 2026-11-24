@@ -28,6 +28,8 @@ signal ammo_changed(ammo: int, magazine_size: int)
 @export var gun_kick := true
 ## Make the flash glow (unshaded + additive, no shadows).
 @export var bright_flash := true
+## Body copies sample poses and never drive gameplay events.
+@export var display_only := false
 
 var ammo := 0
 var anim: AnimationPlayer
@@ -56,13 +58,18 @@ func _ready() -> void:
 	shell_eject = find_child("ShellEject", true, false)
 	assert(anim != null, "CartoonPistol: no AnimationPlayer found - add cartoon_pistol.glb as a child")
 	ammo = magazine_size
-	_add_event_tracks()
+	if display_only:
+		anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	else:
+		_add_event_tracks()
 	if not gun_kick:
 		_disable_tracks(":Recoil", ["Shoot", "ShootRapid", "DryFire"])
 	if bright_flash:
 		_setup_flash()
 	anim.animation_finished.connect(_on_animation_finished)
 	anim.play("Idle")
+	if display_only:
+		anim.seek(0.0, true, true)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if muzzle:
@@ -75,6 +82,12 @@ func get_aim_transform() -> Transform3D:
 	if _has_rest:
 		return global_transform * _muzzle_rest
 	return muzzle.global_transform if muzzle else global_transform
+
+
+func sample_pose(clip: StringName, time: float) -> void:
+	if anim.current_animation != clip:
+		anim.play(clip)
+	anim.seek(time, true, true)
 
 
 func _physics_process(delta: float) -> void:

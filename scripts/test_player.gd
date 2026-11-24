@@ -154,9 +154,14 @@ var robber_fire_serial: int = 0:
 	set(value):
 		if value != robber_fire_serial and value > 0:
 			_robber_fire_time = HeistRobberVisual.FIRE_FRAME
+			_body_shot_age = 0.0
 		robber_fire_serial = value
 var robber_aiming: bool = false
 var _robber_fire_time := -1.0
+var _body_shot_age := 1.0
+var weapon_reload_time := -1.0
+var _visual_reload_time := -1.0
+var _reload_after_smoking: Tween
 
 var _skeleton: Skeleton3D
 var _bone_right_upper: int = -1
@@ -458,6 +463,7 @@ func _setup_body() -> void:
 			_character_animation_player.add_animation_library(&"pistol", PISTOL_LOCOMOTION)
 			_character_animation_player.add_animation_library(&"ar15", RIFLE_LOCOMOTION)
 		_body_pistol = BODY_PISTOL.instantiate() as BoneAttachment3D
+		(_body_pistol.get_child(0) as CartoonPistol).display_only = true
 		_skeleton.add_child(_body_pistol)
 		_body_pistol.find_child("AnimationPlayer", true, false).name = "PistolAnimationPlayer"
 		_body_ar15 = BODY_AR15.instantiate() as BoneAttachment3D
@@ -471,8 +477,7 @@ func _setup_body() -> void:
 		_body_revolver_aim = _setup_body_weapon_aim(_body_revolver, &"BodyRevolverAim")
 		_body_revolver_aim.setup_revolver(revolver_model)
 		_body_ar15_aim.rifle = true
-		if _robber != null:
-			_body_ar15_aim.setup_rifle_support(_body_ar15.get_child(0) as Node3D)
+		_body_ar15_aim.setup_rifle_support(_body_ar15.get_child(0) as Node3D)
 		_update_body_pistol_shadows()
 
 
@@ -590,6 +595,12 @@ func _process(delta: float) -> void:
 		_pistol_hands.follow_grenade(_grenade_model_pose(), _held_grenade, _grenade_pin_weight(), _grenade_grip_weight(), not _is_grenade_recovering())
 	_update_hand_ik(furniture, delta)
 	_update_arm_animation(delta)
+	if _smoking_visual != null:
+		var reloading_revolver := _body_revolver != null and _body_revolver.visible \
+			and (_body_revolver.get_child(0) as CartoonRevolver).is_reloading()
+		_smoking_visual.hands_busy = not _can_use_grenade_hand() or selected_weapon_slot == QuickSlot.GRENADES \
+			or _visual_reload_time >= 0.0 or reloading_revolver \
+			or (_is_pistol_drawn() and equipped_weapon_kind == PistolWeapon.Kind.AR15)
 
 
 func _held_furniture() -> PhysicalFurniture:
@@ -627,11 +638,18 @@ func _update_pistol_presentation(delta: float) -> void:
 	var drawn := _is_pistol_drawn()
 	if multiplayer.is_server():
 		pistol_drawn = drawn
+		weapon_reload_time = _pistol.get_magazine_reload_time() if drawn else -1.0
 		if not drawn:
 			pistol_aim_offset = Vector2.ZERO
 			weapon_pullback = 0.0
 	var rifle := equipped_weapon_kind == PistolWeapon.Kind.AR15
 	var sidearm_revolver := equipped_weapon_kind == PistolWeapon.Kind.REVOLVER
+	_body_shot_age = minf(1.0, _body_shot_age + delta)
+	if multiplayer.is_server() or weapon_reload_time < 0.0 or _visual_reload_time < 0.0 \
+			or absf(_visual_reload_time - weapon_reload_time) > 0.10:
+		_visual_reload_time = weapon_reload_time
+	else:
+		_visual_reload_time = minf(_visual_reload_time + delta, weapon_reload_time + 0.035)
 	if drawn and rifle and _smoke_state == SmokingVisual.HAND:
 		if multiplayer.is_server():
 			server_taunt(_smoke_kind, SmokingVisual.MOUTH)
@@ -641,6 +659,10 @@ func _update_pistol_presentation(delta: float) -> void:
 		_body_pistol.visible = drawn and not rifle and not sidearm_revolver
 		_body_ar15.visible = drawn and rifle
 		_body_revolver.visible = drawn and sidearm_revolver
+		_body_pistol_aim.sample_weapon(_visual_reload_time if _body_pistol.visible else -1.0,
+			_body_shot_age if _body_pistol.visible else 1.0)
+		_body_ar15_aim.sample_weapon(_visual_reload_time if _body_ar15.visible else -1.0,
+			_body_shot_age if _body_ar15.visible else 1.0)
 		if _body_revolver.visible:
 			if multiplayer.is_server() and _pistol is RevolverWeapon:
 				revolver_pose = _pistol.revolver.presentation_snapshot()
@@ -658,8 +680,11 @@ func _update_pistol_presentation(delta: float) -> void:
 		_pistol = view_scene.instantiate() as PistolWeapon
 		pistol_mount.mount_weapon(_pistol, _weapon_raise)
 		_pistol.visible = true
-	if show_hands and not multiplayer.is_server() and _pistol is RevolverWeapon:
-		_pistol.revolver.apply_presentation_snapshot(revolver_pose)
+	if show_hands and not multiplayer.is_server():
+		if _pistol is RevolverWeapon:
+			_pistol.revolver.apply_presentation_snapshot(revolver_pose)
+		else:
+			_pistol.sample_remote_reload(_visual_reload_time)
 	var was_showing_hands := pistol_mount.visible
 	if not show_hands and was_showing_hands:
 		if _pistol != null:
@@ -675,8 +700,10 @@ func _update_pistol_presentation(delta: float) -> void:
 		interaction_crosshair.visible = not drawn and weapon_switch_phase == WeaponSwitch.READY
 	var ready_to_aim := weapon_switch_phase == WeaponSwitch.READY
 	var aiming := show_hands and ready_to_aim and _is_aiming_pistol()
-	var handling_weapon := is_instance_valid(_pistol) and _pistol.is_firing_or_reloading()
-	var sprint_carry := drawn and locomotion_animation == &"Run_loop" and not is_crouching and not aiming and not handling_weapon
+	var handling_weapon := _visual_reload_time >= 0.0 or _body_shot_age < 0.18 \
+		or (is_instance_valid(_pistol) and _pistol.is_firing_or_reloading())
+	var body_aiming := aiming if _is_local_player else robber_aiming
+	var sprint_carry := drawn and locomotion_animation == &"Run_loop" and not is_crouching and not body_aiming and not handling_weapon
 	if drawn:
 		var duration := SPRINT_CARRY_IN_TIME if sprint_carry else SPRINT_CARRY_OUT_TIME
 		_weapon_sprint_weight = move_toward(_weapon_sprint_weight, 1.0 if sprint_carry else 0.0, delta / duration)
@@ -715,6 +742,7 @@ func _update_pistol_presentation(delta: float) -> void:
 			body_aim.aim_direction = lowered.slerp(pistol_mount.get_aim_direction(offset), smoothstep(0.0, 1.0, _weapon_raise))
 			body_aim.pullback = pistol_mount.get_pullback() if show_hands else weapon_pullback
 			body_aim.sprint_weight = sprint_blend
+			body_aim.ads_weight = move_toward(body_aim.ads_weight, 1.0 if body_aiming else 0.0, delta * 8.0)
 
 
 func _setup_body_weapon_aim(attachment: BoneAttachment3D, node_name: StringName) -> PistolBodyAim:
@@ -802,7 +830,11 @@ func _update_hand_ik(furniture: PhysicalFurniture, delta: float) -> void:
 		_left_hand_ik.set_influence(_corpse_grip_weight)
 		return
 	if _held_grenade != null and (_is_grenade_ready() or _is_grenade_recovering()):
-		var model_pose := camera.global_transform * _grenade_body_pose()
+		var swing := smoothstep(0.65, 0.95, _grenade_pose_time / GRENADE_WINDUP) \
+			if grenade_throw_phase == GrenadeThrow.WINDUP else (1.0 if _is_grenade_recovering() else 0.0)
+		var pitch := lerpf(clampf(camera.rotation.x, -0.48, 0.48) * 0.62, camera.rotation.x, swing)
+		var frame := Transform3D(global_basis * Basis(Vector3.RIGHT, pitch), camera.global_position)
+		var model_pose := frame * _grenade_body_pose()
 		_right_hand_target.global_transform = model_pose * _held_grenade.wrist_pose(false)
 		var elbows := global_position + Vector3.UP * (camera.position.y - 0.49)
 		_right_hand_ik.set_magnet_position(_skeleton.to_local(elbows + global_basis.x * 0.43))
@@ -810,10 +842,6 @@ func _update_hand_ik(furniture: PhysicalFurniture, delta: float) -> void:
 		var hand_weight := 1.0
 		if _is_grenade_recovering() and grenade_count() == 0:
 			hand_weight -= smoothstep(0.16, GRENADE_FOLLOW_THROUGH, _grenade_pose_time)
-		if _robber != null and grenade_throw_phase == GrenadeThrow.WINDUP:
-			var phase := _grenade_pose_time / GRENADE_WINDUP
-			# Show the authored wind-up while keeping both pin and release contacts.
-			hand_weight *= 1.0 - smoothstep(0.0, 0.25, phase) * (1.0 - smoothstep(0.65, 1.0, phase))
 		_right_hand_ik.set_influence(hand_weight)
 		var pin_weight := _grenade_pin_weight()
 		if pin_weight > 0.0:
@@ -927,7 +955,7 @@ func _grenade_body_pose() -> Transform3D:
 		extension = smoothstep(GRENADE_WINDUP * 0.72, GRENADE_WINDUP, _grenade_pose_time)
 	elif _is_grenade_recovering():
 		extension = 1.0 - smoothstep(0.0, 0.18, _grenade_pose_time)
-	pose.origin += Vector3(0.0, -0.20, 0.23).lerp(Vector3(0.0, -0.12, 0.12), extension)
+	pose.origin += Vector3(0.0, -0.15, 0.23).lerp(Vector3(0.0, -0.12, 0.12), extension)
 	return pose
 
 
@@ -1340,7 +1368,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if weapon_switch_phase != WeaponSwitch.READY or selected_weapon_slot == 3:
 			return
 		if has_drawn_pistol:
-			_pistol.reload()
+			_request_weapon_reload()
 		else:
 			_request_reset()
 	elif event.is_action_pressed("interact") and not event.is_echo():
@@ -1354,7 +1382,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_pistol.release_trigger()
 	elif event.is_action_pressed("reload"):
 		if has_drawn_pistol:
-			_pistol.reload()
+			_request_weapon_reload()
 	elif has_drawn_pistol and _pistol is RevolverWeapon and event.is_action_pressed("toggle_fire_mode") and not event.is_echo():
 		_change_weapon_action()
 	elif event.is_action_pressed("taunt") and not event.is_echo():
@@ -1479,7 +1507,7 @@ func _collect_and_submit_input() -> void:
 	var pullback := pistol_mount.get_pullback() if pistol_mount != null and _is_pistol_drawn() else 0.0
 	var crouching: bool = Input.is_action_pressed("crouch")
 	var interacting: bool = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed("interact")
-	var aiming := _robber != null and _is_aiming_pistol()
+	var aiming := _is_aiming_pistol()
 	if network_world != null and _is_network_active():
 		network_world.submit_player_input(
 			movement, Input.is_action_pressed("sprint"), Input.is_action_pressed("jump"),
@@ -1509,7 +1537,7 @@ func set_server_input(
 	_apply_camera_pose(pitch)
 	pistol_aim_offset = pistol_mount.clamp_aim_offset(aim_offset) if pistol_mount != null and _is_pistol_drawn() else Vector2.ZERO
 	weapon_pullback = clampf(pullback, 0.0, 1.0) if _is_pistol_drawn() and is_finite(pullback) else 0.0
-	robber_aiming = aiming and _robber != null and _is_pistol_drawn()
+	robber_aiming = aiming and _is_pistol_drawn()
 
 
 func _simulate_server_movement(delta: float) -> void:
@@ -2012,6 +2040,9 @@ func equip_pistol(weapon: PistolWeapon, draw_animation: bool = false) -> void:
 
 
 func _holster_weapon() -> void:
+	if _reload_after_smoking != null:
+		_reload_after_smoking.kill()
+		_reload_after_smoking = null
 	if not is_instance_valid(_pistol):
 		return
 	pistol_mount.restore_weapon_shadows()
@@ -2019,6 +2050,9 @@ func _holster_weapon() -> void:
 	_pistol.hide()
 	_pistol = null
 	_robber_fire_time = -1.0
+	_body_shot_age = 1.0
+	weapon_reload_time = -1.0
+	_visual_reload_time = -1.0
 
 
 func _stop_weapon(weapon: PistolWeapon) -> void:
@@ -2247,8 +2281,34 @@ func _on_revolver_ammo_changed(rounds: int, _capacity: int) -> void:
 
 
 func _on_avatar_weapon_fired(_origin: Vector3) -> void:
-	if _robber != null:
-		robber_fire_serial += 1
+	robber_fire_serial += 1
+
+
+func _request_weapon_reload() -> void:
+	var world := _network_world()
+	if world != null and _is_network_active():
+		world.request_weapon_reload()
+	else:
+		server_reload_weapon()
+
+
+func server_reload_weapon() -> void:
+	if not multiplayer.is_server() or _restart_input_blocked or _interaction_menu_open or not _can_fire_weapon():
+		return
+	if _reload_after_smoking != null and _reload_after_smoking.is_running():
+		return
+	if _smoke_state == SmokingVisual.HAND:
+		var weapon := _pistol
+		server_taunt(_smoke_kind, SmokingVisual.MOUTH)
+		_reload_after_smoking = create_tween()
+		_reload_after_smoking.tween_interval(SmokingVisual.HANDOFF_TIME)
+		_reload_after_smoking.tween_callback(func() -> void:
+			_reload_after_smoking = null
+			if _pistol == weapon and not _restart_input_blocked and not _interaction_menu_open and _can_fire_weapon():
+				weapon.reload()
+		)
+	else:
+		_pistol.reload()
 
 
 func _on_pistol_hit(body_part: String) -> void:
@@ -2706,6 +2766,9 @@ func restart_for_round(spawn: Transform3D) -> void:
 	robber_mask_on = false
 	robber_fire_serial = 0
 	_robber_fire_time = -1.0
+	_body_shot_age = 1.0
+	weapon_reload_time = -1.0
+	_visual_reload_time = -1.0
 	if _robber != null:
 		_robber.set_mask(false)
 	pocket_cash = 0

@@ -255,30 +255,36 @@ func _set_grip(kind: PistolWeapon.Kind) -> void:
 		_right_ik.magnet = PISTOL_RIGHT_ELBOW
 		_left_ik.magnet = PISTOL_LEFT_ELBOW
 		return
-	var pose: Animation = RIFLE_LOCOMOTION.get_animation(&"Idle")
-	if _tracksuit and _rifle_source_rest.is_empty():
-		_cache_rifle_source_rest()
-	for side in ["Left", "Right"]:
-		for joint in FINGER_JOINTS:
-			var bone_name: String = side + joint
-			var index := _skeleton.find_bone(bone_name)
-			var path := NodePath("CoolGuy/Skeleton3D:" + bone_name)
-			var rotation_track := pose.find_track(path, Animation.TYPE_ROTATION_3D)
-			var position_track := pose.find_track(path, Animation.TYPE_POSITION_3D)
-			var rotation_key: Quaternion = pose.track_get_key_value(rotation_track, 0)
-			var position_key: Vector3 = pose.track_get_key_value(position_track, 0)
-			if _tracksuit:
-				# Transfer the authored curl to this rig's own joint proportions.
-				var rest := _skeleton.get_bone_rest(index)
-				rotation_key = rest.basis.get_rotation_quaternion() * _rifle_source_rest[StringName(bone_name)].inverse() * rotation_key
-				position_key = rest.origin
-			_skeleton.set_bone_pose_rotation(index, rotation_key)
-			_skeleton.set_bone_pose_position(index, position_key)
+	apply_rifle_fingers(_skeleton, _tracksuit)
 	_right_ik.magnet = RIFLE_RIGHT_ELBOW
 	_left_ik.magnet = RIFLE_LEFT_ELBOW
 	_rifle_left_fingers.clear()
 	for joint: String in FINGER_JOINTS:
 		_rifle_left_fingers.append(_skeleton.get_bone_pose_rotation(_skeleton.find_bone("Left" + joint)))
+
+
+static func apply_rifle_fingers(skeleton: Skeleton3D, retarget: bool) -> void:
+	var pose: Animation = RIFLE_LOCOMOTION.get_animation(&"Idle")
+	if retarget and _rifle_source_rest.is_empty():
+		_cache_rifle_source_rest()
+	for side in ["Left", "Right"]:
+		for joint in FINGER_JOINTS:
+			var bone_name: String = side + joint
+			var index := skeleton.find_bone(bone_name)
+			if index < 0:
+				continue
+			var path := NodePath("CoolGuy/Skeleton3D:" + bone_name)
+			var rotation_track := pose.find_track(path, Animation.TYPE_ROTATION_3D)
+			var position_track := pose.find_track(path, Animation.TYPE_POSITION_3D)
+			var rotation_key: Quaternion = pose.track_get_key_value(rotation_track, 0)
+			var position_key: Vector3 = pose.track_get_key_value(position_track, 0)
+			if retarget:
+				# Transfer the authored curl to this rig's own joint proportions.
+				var rest := skeleton.get_bone_rest(index)
+				rotation_key = rest.basis.get_rotation_quaternion() * _rifle_source_rest[StringName(bone_name)].inverse() * rotation_key
+				position_key = rest.origin
+			skeleton.set_bone_pose_rotation(index, rotation_key)
+			skeleton.set_bone_pose_position(index, position_key)
 
 
 static func _cache_rifle_source_rest() -> void:

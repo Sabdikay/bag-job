@@ -125,6 +125,7 @@ func _engage() -> void:
 	mode = &"combat"
 	_moving = false
 	_focus = _suspect
+	detective.aim_weapon((_suspect.global_position - global_position - Vector3.UP * 0.13).normalized())
 	if detective.is_action_playing():
 		return
 	if not detective.gun_drawn:
@@ -146,6 +147,7 @@ func _engage() -> void:
 
 
 func _disengage() -> void:
+	detective.aim_weapon(Vector3.ZERO)
 	_suspect = null
 	_search_time = 0.0
 	_focus = null

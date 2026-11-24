@@ -28,6 +28,8 @@ var gun_drawn := false
 var _hand: BoneAttachment3D
 var _holster: BoneAttachment3D
 var _badge_hand: MeshInstance3D
+var _weapon_pose: PistolBodyAim
+var _combat_aim := Vector3.ZERO
 var _last_clip: StringName
 var _last_time := 0.0
 var _shot_cued := false
@@ -49,12 +51,23 @@ func _ready() -> void:
 	_badge_hand.transform = BADGE_OFFSET
 	_hand.add_child(_badge_hand)
 	_badge_hand.hide()
+	_weapon_pose = PistolBodyAim.new()
+	_weapon_pose.name = "DetectiveWeaponPose"
+	_weapon_pose.active = false
+	rig.add_child(_weapon_pose)
+	_weapon_pose.setup(_hand, gun)
+	_weapon_pose.setup_revolver(gun.revolver, gun)
+	_place_revolver(false)
 
 
 func configure_revolver(actor: CharacterBody3D, aim: Callable) -> void:
 	gun.activate(actor)
 	gun.clear_aim = aim
 	gun.visible = gun_drawn
+
+
+func aim_weapon(direction: Vector3) -> void:
+	_combat_aim = direction
 
 
 func _process(delta: float) -> void:
@@ -66,8 +79,12 @@ func _process(delta: float) -> void:
 	_last_clip = clip
 	_last_time = position_in_clip
 	if _dead or _knocked_out or is_flash_blind():
+		_weapon_pose.active = false
 		return
 	_sync_props(clip, position_in_clip)
+	_weapon_pose.active = gun_drawn and (gun.revolver.is_reloading() or clip in [&"Aim", &"Fire", &"ArmedIdle", &"ArmedWalk"])
+	_weapon_pose.aim_direction = global_basis.z if _combat_aim.is_zero_approx() else _combat_aim
+	_weapon_pose.ads_weight = move_toward(_weapon_pose.ads_weight, 1.0 if clip in [&"Aim", &"Fire"] else 0.0, delta * 8.0)
 	if clip == &"Fire" and not _shot_cued and position_in_clip >= 4.0 / 30.0 - CartoonRevolver.SHOT_TIME:
 		_shot_cued = true
 		if _preview_active and gun.revolver.ammo == 0:
@@ -108,7 +125,7 @@ func _place_revolver(in_hand: bool) -> void:
 	if gun.get_parent() != mount:
 		gun.reparent(mount, false)
 	var offset := HAND_OFFSET if in_hand else HOLSTER_OFFSET
-	if not gun.transform.is_equal_approx(offset):
+	if (not in_hand or _weapon_pose == null or not _weapon_pose.active) and not gun.transform.is_equal_approx(offset):
 		gun.transform = offset
 	gun.visible = in_hand
 	gun_drawn = in_hand
@@ -211,6 +228,7 @@ func _die() -> void:
 
 func reset_for_round(authored_transform: Transform3D) -> void:
 	super.reset_for_round(authored_transform)
+	_combat_aim = Vector3.ZERO
 	_recover_when_down = false
 	gun.revolver.restore_load(CartoonRevolver.FULL_CYLINDER, 0)
 	_place_revolver(false)

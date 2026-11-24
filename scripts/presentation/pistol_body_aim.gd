@@ -19,35 +19,79 @@ var aim_direction := Vector3.FORWARD
 var pullback := 0.0
 var sprint_weight := 0.0
 var rifle := false
+var ads_weight := 0.0
+var reload_time := -1.0
+var shot_age := 1.0
 
 var _left_shoulder: int
 var _right_shoulder: int
 var _right_hand: int
 var _left_hand: int
 var _chest: int
+var _head: int
 var _weapon_in_hand: Transform3D
 var _revolver: CartoonRevolver
-var _rifle_support: Marker3D
+var _revolver_mount: Node3D
+var _pistol: CartoonPistol
+var _pistol_rig: Skeleton3D
+var _magazine_bone := -1
+var _support: Marker3D
+var _rifle_magazine: Node3D
+var _rifle_magazine_rest: Vector3
+var _rifle_magazine_visual: Node3D
+var _rifle_flash: AR15MuzzleFlash
 
 
-func setup(attachment: BoneAttachment3D) -> void:
+func setup(attachment: BoneAttachment3D, model: Node3D = null) -> void:
 	var skeleton := get_skeleton()
 	_left_shoulder = skeleton.find_bone(&"LeftShoulder")
 	_right_shoulder = skeleton.find_bone(&"RightShoulder")
 	_right_hand = skeleton.find_bone(attachment.bone_name)
 	_left_hand = skeleton.find_bone(&"LeftHand")
 	_chest = skeleton.find_bone(&"Chest")
-	_weapon_in_hand = (attachment.get_child(0) as Node3D).transform
+	_head = skeleton.find_bone(&"Head")
+	var weapon := model if model != null else attachment.get_child(0) as Node3D
+	_weapon_in_hand = weapon.transform
+	_pistol = weapon as CartoonPistol
+	if _pistol != null:
+		_support = _pistol.get_node("LeftHandGrip") as Marker3D
+		_pistol_rig = _pistol.find_child("Skeleton3D", true, false) as Skeleton3D
+		_magazine_bone = _pistol_rig.find_bone(&"Magazine")
 
 
-func setup_revolver(model: CartoonRevolver) -> void:
+func setup_revolver(model: CartoonRevolver, mount: Node3D = null) -> void:
 	_revolver = model
+	_revolver_mount = mount if mount != null else model
 	_weapon_in_hand = model.held_transform(model.right_grip.transform)
-	model.transform = _weapon_in_hand
+	_revolver_mount.transform = _weapon_in_hand
 
 
 func setup_rifle_support(model: Node3D) -> void:
-	_rifle_support = model.get_node("LeftHandGrip") as Marker3D
+	_support = model.get_node("LeftHandGrip") as Marker3D
+	_rifle_magazine = model.find_child("Magazine", true, false) as Node3D
+	_rifle_magazine_rest = _rifle_magazine.position
+	_rifle_magazine_visual = model.get_node("MagazineVisual") as Node3D
+	_rifle_flash = AR15MuzzleFlash.new()
+	_rifle_flash.light_enabled = false # The local weapon already lights its surroundings.
+	model.get_node("Muzzle").add_child(_rifle_flash)
+
+
+func sample_weapon(reload_elapsed: float, fire_elapsed: float) -> void:
+	var fired := fire_elapsed < shot_age
+	reload_time = reload_elapsed
+	shot_age = fire_elapsed
+	if _pistol != null and _pistol.display_only:
+		if reload_elapsed >= 0.0:
+			_pistol.sample_pose(&"Reload", reload_elapsed)
+		elif fire_elapsed < 0.13:
+			_pistol.sample_pose(&"Shoot", CartoonPistol.SHOT_TIME + fire_elapsed)
+		elif _pistol.anim.current_animation != &"Idle":
+			_pistol.sample_pose(&"Idle", 0.0)
+	if _rifle_magazine != null:
+		_rifle_magazine.position = _rifle_magazine_rest + Vector3.DOWN * AR15Weapon.magazine_drop(reload_elapsed)
+		_rifle_magazine_visual.set_round_count(0 if reload_elapsed >= 0.30 and reload_elapsed < 0.48 else AR15Weapon.MAGAZINE_SIZE)
+		if fired:
+			_rifle_flash.burst()
 
 
 func _process_modification_with_delta(_delta: float) -> void:
@@ -56,7 +100,17 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var right := skeleton.get_bone_global_pose(_right_shoulder)
 	var weapon := skeleton.get_bone_global_pose(_right_hand) * _weapon_in_hand
 	var target := (skeleton.global_basis.inverse() * aim_direction).normalized()
-	var turn := Basis(Quaternion(-weapon.basis.z.normalized(), _limit_direction(target)))
+	var bore_goal := _limit_direction(target)
+	var turn := Basis(Quaternion(-weapon.basis.z.normalized(), bore_goal))
+	var level := Vector3.UP.slide(bore_goal).normalized()
+	var actual_up := (turn * weapon.basis.y).slide(bore_goal).normalized()
+	var roll := clampf(actual_up.signed_angle_to(level, bore_goal), -0.40, 0.40)
+	turn = Basis(bore_goal, roll) * turn
+	var reload_weight := _reload_weight()
+	var kick := smoothstep(0.0, 0.045, shot_age) * (1.0 - smoothstep(0.045, 0.19, shot_age))
+	# Turn the side of the gun into view and keep the magazine above the belt.
+	turn = Basis(Vector3.UP, -0.54 * reload_weight) \
+		* Basis(Vector3.RIGHT, -0.18 * reload_weight - kick * (0.075 if rifle else 0.10)) * turn
 	var tuck := maxf(pullback, sprint_weight)
 	turn = turn.slerp(Basis.IDENTITY, tuck)
 	# A shared pivot preserves the relative transform of both hands and the pistol.
@@ -64,7 +118,8 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var shoulder_turn := Transform3D(turn, pivot - turn * pivot)
 	skeleton.set_bone_global_pose(_left_shoulder, shoulder_turn * left)
 	skeleton.set_bone_global_pose(_right_shoulder, shoulder_turn * right)
-	if tuck > 0.0001:
+	var aim_raise := ads_weight * (1.0 - tuck)
+	if tuck > 0.0001 or reload_weight > 0.0 or aim_raise > 0.0001:
 		var trigger := skeleton.get_bone_global_pose(_right_hand)
 		var support := skeleton.get_bone_global_pose(_left_hand)
 		var bore := -(trigger.basis * _weapon_in_hand.basis).z.normalized()
@@ -74,24 +129,73 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var fold := Basis(Quaternion.IDENTITY.slerp(Quaternion(bore, fold_bore), tuck))
 		var chest_target := skeleton.get_bone_global_pose(_chest).origin + CHEST_GRIP.lerp(carry_grip, sprint_weight)
 		var grip := trigger.origin.lerp(chest_target, tuck)
+		var sight_height := skeleton.get_bone_global_pose(_head).origin.y - (0.16 if rifle else 0.20)
+		grip.y = lerpf(grip.y, sight_height, aim_raise)
+		var reload_grip := Vector3(chest_target.x + 0.02, sight_height - 0.055, chest_target.z + 0.06)
+		grip = grip.lerp(reload_grip, reload_weight)
 		var grip_motion := Transform3D(fold, grip - fold * trigger.origin)
-		_fold_arm(skeleton, _right_hand, grip_motion * trigger, -1.0, tuck)
-		_fold_arm(skeleton, _left_hand, grip_motion * support, 1.0, tuck)
+		_fold_arm(skeleton, _right_hand, grip_motion * trigger, -1.0, maxf(tuck, reload_weight))
+		_fold_arm(skeleton, _left_hand, grip_motion * support, 1.0, maxf(tuck, reload_weight))
 	if _revolver != null:
 		_fit_revolver(skeleton, tuck)
-	elif _rifle_support != null:
-		_fit_rifle_support(skeleton, tuck)
+	elif _support != null:
+		_fit_support(skeleton, maxf(0.30, maxf(tuck, reload_weight)), reload_weight)
 
 
-func _fit_rifle_support(skeleton: Skeleton3D, tuck: float) -> void:
+func _reload_weight() -> float:
+	if _revolver != null:
+		return _revolver.reload_hand_weight()
+	if rifle:
+		return AR15Weapon.rifle_magazine_hand_weight(reload_time)
+	return PistolWeapon.magazine_hand_weight(_pistol.anim.current_animation_position
+		if _pistol != null and _pistol.is_reloading() else reload_time)
+
+
+func _fit_support(skeleton: Skeleton3D, tuck: float, reload_weight: float) -> void:
 	var right := skeleton.get_bone_global_pose(_right_hand)
-	var support := _weapon_in_hand * _rifle_support.transform
+	var support_in_model := _support.transform
+	if reload_weight > 0.0:
+		support_in_model = support_in_model.interpolate_with(_magazine_wrist(), reload_weight)
+		support_in_model.origin.x -= 0.16 * reload_weight * (1.0 - reload_weight)
+	var support := _weapon_in_hand * support_in_model
 	var correction := _support_reach_correction(skeleton, (right * support).origin)
 	if not correction.is_zero_approx():
 		right.origin += correction
 		_fold_arm(skeleton, _right_hand, right, -1.0, tuck)
 		right = skeleton.get_bone_global_pose(_right_hand)
 	_fold_arm(skeleton, _left_hand, (right * support).orthonormalized(), 1.0, tuck)
+	if rifle:
+		PistolHands.apply_rifle_fingers(skeleton, true)
+	else:
+		_pose_fingers(skeleton, "Right", PistolHands.RIGHT_FINGERS)
+		_pose_fingers(skeleton, "Left", PistolHands.LEFT_FINGERS)
+	if reload_weight > 0.0:
+		for index: int in 2:
+			var thumb := skeleton.find_bone("Left" + PistolHands.FINGER_JOINTS[index])
+			if thumb < 0:
+				continue
+			var curl := Quaternion(Vector3.BACK, deg_to_rad(20.0)) if index == 0 else Quaternion(Vector3.RIGHT, deg_to_rad(8.0))
+			var rest := skeleton.get_bone_pose_rotation(thumb)
+			skeleton.set_bone_pose_rotation(thumb, rest.slerp(rest * curl, reload_weight))
+
+
+func _magazine_wrist() -> Transform3D:
+	if rifle:
+		var model := _support.get_parent_node_3d()
+		var position := model.to_local(_rifle_magazine.to_global(Vector3(-0.049, -0.070, 0.025)))
+		var grip_basis := Basis(Vector3.RIGHT, PistolWeapon.MAGAZINE_GRIP_PITCH) * AR15Weapon.RELOAD_GRIP_BASIS
+		return Transform3D(grip_basis, position)
+	var magazine := _pistol_rig.get_bone_global_pose(_magazine_bone)
+	var local := _pistol.global_transform.affine_inverse() * _pistol_rig.global_transform * magazine
+	var wrist_basis := Basis(Vector3.RIGHT, PistolWeapon.MAGAZINE_GRIP_PITCH) * _support.basis
+	return Transform3D(wrist_basis, local.origin + Vector3(-0.036, -0.037, 0.015))
+
+
+func _pose_fingers(skeleton: Skeleton3D, side: String, offsets: Array[Quaternion]) -> void:
+	for index: int in PistolHands.FINGER_JOINTS.size():
+		var bone := skeleton.find_bone(side + PistolHands.FINGER_JOINTS[index])
+		if bone >= 0:
+			skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_rest(bone).basis.get_rotation_quaternion() * offsets[index])
 
 
 func _fit_revolver(skeleton: Skeleton3D, tuck: float) -> void:
@@ -105,8 +209,8 @@ func _fit_revolver(skeleton: Skeleton3D, tuck: float) -> void:
 	if not right.is_equal_approx(target):
 		_fold_arm(skeleton, _right_hand, target, -1.0, tuck)
 	# Mount to the solved wrist so recoil and reload keep contact with the palm.
-	_revolver.transform = _revolver.held_transform(right_grip)
-	weapon = skeleton.get_bone_global_pose(_right_hand) * _revolver.transform
+	_revolver_mount.transform = _revolver.held_transform(right_grip)
+	weapon = skeleton.get_bone_global_pose(_right_hand) * _revolver_mount.transform
 	_fold_arm(skeleton, _left_hand, (weapon * support).orthonormalized(), 1.0, tuck)
 	RevolverGrip.apply(skeleton, _revolver.elapsed, _revolver.reload_hand_weight())
 
@@ -130,12 +234,16 @@ func _fold_arm(skeleton: Skeleton3D, hand_idx: int, goal: Transform3D, side: flo
 	var a := upper_link.length()
 	var b := forearm.length()
 	var reach := goal.origin - upper.origin
+	if reach.length_squared() < 0.000001 or minf(a, b) < 0.001:
+		return
 	var axis := reach.normalized()
 	var distance := clampf(reach.length(), absf(a - b) + 0.001, a + b - 0.001)
 	var along := (a * a - b * b + distance * distance) / (2.0 * distance)
 	# Keep the elbow on the authored side while folding it down beside the ribs.
 	var ribs := Vector3(side * 0.18, -1.0, -0.12).slide(axis).normalized()
 	var bend := upper_link.slide(axis).normalized().lerp(ribs, tuck).normalized()
+	if bend.is_zero_approx():
+		bend = ribs
 	var elbow := upper.origin + along * axis + sqrt(maxf(0.0, a * a - along * along)) * bend
 	upper.basis = Basis(Quaternion(upper_link.normalized(), (elbow - upper.origin).normalized())) * upper.basis
 	skeleton.set_bone_global_pose(upper_idx, upper)

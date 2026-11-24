@@ -108,10 +108,29 @@ func reload() -> void:
 
 
 func get_reload_hand_weight() -> float:
-	if _reload == null:
-		return 0.0
-	var time := _reload.get_total_elapsed_time()
+	return rifle_magazine_hand_weight(get_magazine_reload_time())
+
+
+func get_magazine_reload_time() -> float:
+	return _reload.get_total_elapsed_time() if _reload != null else _remote_reload_time
+
+
+func sample_remote_reload(time: float) -> void:
+	if _remote_reload_time < 0.0 and time < 0.0:
+		return
+	_remote_reload_time = time
+	_magazine.position = _magazine_rest + Vector3.DOWN * magazine_drop(time)
+
+
+static func rifle_magazine_hand_weight(time: float) -> float:
 	return smoothstep(0.0, 0.10, time) * (1.0 - smoothstep(0.67, RELOAD_DURATION, time))
+
+
+static func magazine_drop(time: float) -> float:
+	# Match the two sine tweens on the actual weapon.
+	var out := clampf((time - 0.10) / 0.20, 0.0, 1.0)
+	var back := clampf((time - 0.48) / 0.19, 0.0, 1.0)
+	return 0.14 * (cos(PI * back) - cos(PI * out)) * 0.5
 
 
 func get_reload_hand_target() -> Transform3D:

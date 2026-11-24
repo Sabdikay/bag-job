@@ -246,6 +246,8 @@ func _physics_process(delta: float) -> void:
 		var direction := (last_known + Vector3.UP * 1.1 - anchor).normalized()
 		_smoothed_aim = _smoothed_aim.slerp(direction, 1.0 - exp(-10.0 * delta)).normalized()
 		_body_aim.aim_direction = _smoothed_aim
+		_body_aim.ads_weight = move_toward(_body_aim.ads_weight, 0.8 if state == State.COMBAT else 0.0, delta * 8.0)
+		_body_aim.shot_age = minf(_body_aim.shot_age + delta, 1.0)
 	if state == State.COMBAT and weapon_draw_weight >= 1.0 and _visible and _cooldown <= 0.0 and has_clear_shot(gun.global_position):
 		var aim := target.global_position + Vector3.UP * 1.1
 		if _body_aim == null:
@@ -287,6 +289,8 @@ func hear_noise(at: Vector3, radius: float) -> void:
 		_search_pause = 0.0
 
 func _fire(muzzle: Transform3D) -> void:
+	if _body_aim != null:
+		_body_aim.shot_age = 0.0
 	if state != State.COMBAT or weapon_draw_weight < 1.0 or not multiplayer.is_server() or not can_see_target() or not has_clear_shot(muzzle.origin):
 		return
 	shots_fired += 1

@@ -2,6 +2,7 @@ extends Node
 ## Cosmetic smoking cycle; the arm reaches the cigar before taking it away.
 
 const CIGAR := preload("res://scenes/objects/smoking_cigar.tscn")
+const SmokingGrip := preload("res://scripts/presentation/smoking_grip.gd")
 const LOWERED_POSITION := Vector3(-0.30, 1.18, 0.12)
 # Separate down/up arcs avoid the robotic look of playing one path backwards.
 # Both stay in front of the officer's right shoulder and clear his chest.
@@ -104,9 +105,7 @@ func _process(delta: float) -> void:
 	_prop.global_transform = _smoking_pose(_lower_weight, returning)
 	# Keep the cigar across the fingers and the wrist below the pinch.
 	# The right palm faces back toward the officer as he raises the cigar.
-	var hand_pose := _prop.global_transform * Transform3D(
-		Basis(Vector3.LEFT, Vector3.FORWARD, Vector3.DOWN), Vector3(-0.032, 0.060, 0.100)
-	)
+	var hand_pose := SmokingGrip.wrist_pose(_prop.global_transform)
 	if reach < 1.0 and _wrist_bone >= 0:
 		hand_pose = _free_hand_pose(hand_pose, reach)
 	# Let the upper arm start the reach and settle after the wrist on release.
@@ -150,8 +149,7 @@ func _smoking_pose(weight: float, returning: bool = false) -> Transform3D:
 
 
 func _ease_range(start: float, finish: float, value: float) -> float:
-	var t := clampf(inverse_lerp(start, finish, value), 0.0, 1.0)
-	return t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
+	return SmokingGrip.ease_range(start, finish, value)
 
 
 func _free_hand_pose(contact: Transform3D, reach: float) -> Transform3D:

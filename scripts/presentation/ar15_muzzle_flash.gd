@@ -3,6 +3,7 @@ extends Node3D
 
 const FLASH_DURATION := 0.052
 
+var light_enabled := true
 var _burst: Tween
 var _light := OmniLight3D.new()
 
@@ -20,7 +21,7 @@ func burst() -> void:
 	clear()
 	rotation.z += deg_to_rad(23.0)
 	scale = Vector3.ONE
-	_light.light_energy = 2.5
+	_light.light_energy = 2.5 if light_enabled else 0.0
 	show()
 	_burst = create_tween().set_parallel(true)
 	_burst.tween_property(self, "scale", Vector3(0.32, 0.32, 1.25), FLASH_DURATION)

@@ -49,6 +49,7 @@ var _active: bool = false
 var _grip_attachment: BoneAttachment3D
 var _reload_skeleton: Skeleton3D
 var _magazine_bone: int = -1
+var _remote_reload_time := -1.0
 var _impact_pool: Array[MeshInstance3D] = []
 var _surface_impacts: Dictionary[MeshInstance3D, SurfaceImpact] = {}
 var _impact_index: int = 0
@@ -194,9 +195,22 @@ func get_left_hand_target() -> Transform3D:
 
 
 func get_reload_hand_weight() -> float:
-	if kind != Kind.PISTOL or pistol == null or not pistol.is_reloading() or _magazine_bone < 0:
-		return 0.0
-	var time := pistol.anim.current_animation_position
+	return magazine_hand_weight(get_magazine_reload_time()) if _magazine_bone >= 0 else 0.0
+
+
+func get_magazine_reload_time() -> float:
+	return pistol.anim.current_animation_position if pistol != null and pistol.is_reloading() else _remote_reload_time
+
+
+func sample_remote_reload(time: float) -> void:
+	if _remote_reload_time < 0.0 and time < 0.0:
+		return
+	_remote_reload_time = time
+	if pistol != null:
+		pistol.sample_pose(&"Reload" if time >= 0.0 else &"Idle", maxf(0.0, time))
+
+
+static func magazine_hand_weight(time: float) -> float:
 	return smoothstep(0.0, 0.10, time) * (1.0 - smoothstep(0.80, 1.15, time))
 
 
@@ -454,6 +468,8 @@ func _is_penetrable_glass(collider: CollisionObject3D, shape_index: int) -> bool
 
 
 func _setup_presentation_resources() -> void:
+	if not is_inside_tree():
+		return
 	_tracer_mesh = SphereMesh.new()
 	_tracer_mesh.radius = 0.025
 	_tracer_mesh.height = 0.05

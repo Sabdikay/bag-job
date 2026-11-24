@@ -113,6 +113,11 @@ body-held prop and its left-hand IK/pinch pose. Looking forward keeps the
 existing camera presentation. Only one copy is visible at either angle. The
 left hand leaves the pistol hand available; the rifle mouth-only rule remains.
 
+On the world model, the wrist reaches the lips before taking the joint or
+cigar away. The prop follows the rendered pinch while the hand carries it.
+On return, it seats at the lips before the fingers open and the arm lowers.
+Both player avatars use this handoff in the mirror and in peer views.
+
 
 ## Joint visual effect
 

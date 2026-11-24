@@ -285,6 +285,25 @@ func _rpc_finish_grenade(generation: int, serial: int, kind: int, origin: Vector
 		GameGrenade.finish(self, serial, kind, origin)
 
 
+func request_weapon_reload() -> void:
+	if multiplayer.is_server():
+		_reload_player_weapon(multiplayer.get_unique_id())
+	else:
+		_request_weapon_reload.rpc_id(1, round_generation)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_weapon_reload(generation: int) -> void:
+	if multiplayer.is_server() and generation == round_generation:
+		_reload_player_weapon(multiplayer.get_remote_sender_id())
+
+
+func _reload_player_weapon(peer_id: int) -> void:
+	var player := _peer_players.get(peer_id) as CharacterBody3D
+	if is_instance_valid(player):
+		player.server_reload_weapon()
+
+
 func request_taunt(hand_mode: int = -1, smoke_state: int = 0) -> void:
 	if multiplayer.is_server():
 		_execute_taunt(multiplayer.get_unique_id(), hand_mode, smoke_state)
@@ -753,6 +772,7 @@ func _attach_transform_synchronizer(player: CharacterBody3D, _peer_id: int = 1) 
 		NodePath(".:pocket_cash"), NodePath(".:furniture_path"), NodePath(".:hand_loot_path"),
 		NodePath(".:weapon_inventory_mask"), NodePath(".:revolver_ammo"), NodePath(".:joint_stock"), NodePath(".:cigar_stock"),
 		NodePath(".:revolver_pose"),
+		NodePath(".:weapon_reload_time"),
 		NodePath(".:avatar_kind"), NodePath(".:robber_mask_on"),
 		NodePath(".:robber_aiming"), NodePath(".:robber_fire_serial"),
 		NodePath(".:preferred_smoke_kind"), NodePath(".:inventory_smoking"),

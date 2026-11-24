@@ -28,11 +28,16 @@ func _process_modification() -> void:
 			skeleton.set_bone_pose_rotation(bone, source.slerp(target, grip))
 
 
-static func wrist_pose(prop_pose: Transform3D, left: bool = false) -> Transform3D:
-	var fingers := -prop_pose.basis.z.normalized()
-	var palm := prop_pose.basis.y.normalized()
-	var across := fingers.cross(palm).normalized()
-	var wrist_basis := Basis(across, fingers, palm).orthonormalized()
+static func wrist_pose(prop_pose: Transform3D, left: bool = false, stem_length: float = 0.10) -> Transform3D:
+	var side := 1.0 if left else -1.0
+	var wrist := Basis(Vector3.RIGHT * side, Vector3.FORWARD, Vector3.UP * side)
+	var offset := Vector3(-0.032, 0.060, 0.100)
 	if left:
-		wrist_basis = wrist_basis.rotated(fingers, PI)
-	return Transform3D(wrist_basis, prop_pose * Vector3(0, 0.025, 0.045))
+		# Centre the stem between the posed index and middle fingers on both player rigs.
+		offset = Vector3(-0.017, minf(0.026, stem_length * 0.48) - 0.008, 0.098)
+	return prop_pose * Transform3D(wrist, offset)
+
+
+static func ease_range(start: float, finish: float, value: float) -> float:
+	var t := clampf(inverse_lerp(start, finish, value), 0.0, 1.0)
+	return t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
