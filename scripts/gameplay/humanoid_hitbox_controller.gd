@@ -155,8 +155,12 @@ func _resolve_bone_for_hitbox(hitbox: DamageHitbox) -> int:
 	return -1
 
 
+func _has_live_skeleton() -> bool:
+	return is_inside_tree() and is_instance_valid(_skeleton) and _skeleton.is_inside_tree()
+
+
 func sync_hitboxes() -> void:
-	if not is_instance_valid(_skeleton) or not _skeleton.is_inside_tree() or _hitboxes.is_empty():
+	if not _has_live_skeleton() or _hitboxes.is_empty():
 		return
 
 	_skeleton.force_update_transform()
@@ -172,6 +176,9 @@ func sync_hitboxes() -> void:
 
 
 func _update_rendered_pose() -> void:
+	# A queued skeleton update can arrive while a character model is detached.
+	if not _has_live_skeleton():
+		return
 	var ragdoll := get_parent().get_node_or_null("Ragdoll") as HumanoidRagdoll
 	if _wound_pool.is_empty() and (ragdoll == null or not ragdoll.is_active()):
 		_rendered_bone_poses.clear()
@@ -191,7 +198,8 @@ func _update_rendered_pose() -> void:
 		_posed_vertices.clear()
 		_posed_bounds.clear()
 	for mark: MeshInstance3D in _wound_pool:
-		_update_wound(mark, _wound_anchors[mark], pose_changed)
+		if is_instance_valid(mark):
+			_update_wound(mark, _wound_anchors[mark], pose_changed)
 
 
 func clear_injury_effects() -> void:
@@ -204,7 +212,7 @@ func clear_injury_effects() -> void:
 
 func spawn_injury_effect(impact_position: Vector3, normal: Vector3, hitbox: DamageHitbox,
 		surface_hit: Dictionary = {}) -> void:
-	if hitbox == null:
+	if not _has_live_skeleton() or not is_instance_valid(hitbox) or not hitbox.is_inside_tree():
 		return
 	if not surface_hit.has("face_index"):
 		surface_hit = intersect_shot(impact_position + normal * 0.12, impact_position - normal * 0.08)
@@ -272,8 +280,11 @@ func spawn_injury_effect(impact_position: Vector3, normal: Vector3, hitbox: Dama
 
 
 func _update_wound(mark: MeshInstance3D, anchor: Dictionary, pose_changed: bool = true) -> void:
+	if not mark.is_inside_tree():
+		anchor.erase("positions")
+		return
 	var skin_mesh: MeshInstance3D = anchor.skin_mesh
-	if not is_instance_valid(skin_mesh) or not skin_mesh.is_visible_in_tree():
+	if not is_instance_valid(skin_mesh) or not skin_mesh.is_inside_tree() or not skin_mesh.is_visible_in_tree():
 		mark.hide()
 		anchor.erase("positions")
 		return
@@ -323,7 +334,7 @@ func _skinned_vertex(source: Dictionary, index: int) -> Vector3:
 
 
 func intersect_shot(from: Vector3, to: Vector3) -> Dictionary:
-	if not active or _skeleton == null:
+	if not active or not _has_live_skeleton():
 		return {}
 	var ragdoll := get_parent().get_node_or_null("Ragdoll") as HumanoidRagdoll
 	var use_posed_skin := ragdoll != null and ragdoll.is_active() and not _rendered_bone_poses.is_empty()
@@ -375,7 +386,7 @@ func intersect_shot(from: Vector3, to: Vector3) -> Dictionary:
 func _intersect_posed_region(shape: Shape3D, from: Vector3, to: Vector3) -> Dictionary:
 	var chunks: Array = shape.get_meta("hit_skin_chunks")
 	if not _posed_bounds.has(shape):
-		var bounds: Array[AABB] = []
+		var chunk_bounds: Array[AABB] = []
 		for chunk: Dictionary in chunks:
 			var posed := AABB()
 			var first_bone := true
@@ -384,8 +395,8 @@ func _intersect_posed_region(shape: Shape3D, from: Vector3, to: Vector3) -> Dict
 				var box: AABB = _rendered_bone_poses[bone] * (chunk.bounds[bone] as AABB)
 				posed = box if first_bone else posed.merge(box)
 				first_bone = false
-			bounds.append(posed.grow(0.0001))
-		_posed_bounds[shape] = bounds
+			chunk_bounds.append(posed.grow(0.0001))
+		_posed_bounds[shape] = chunk_bounds
 	var bounds: Array = _posed_bounds[shape]
 	var faces: PackedInt32Array = shape.get_meta("hit_skin_faces")
 	var rest: PackedVector3Array = shape.get_meta("hit_faces")
@@ -446,9 +457,10 @@ func _intersect_faces(faces: PackedVector3Array, from: Vector3, to: Vector3, sha
 		if point == null:
 			continue
 		var candidate := from.distance_squared_to(point)
-		if candidate < distance and _face_is_visible(shape, index / 3):
+		var face_index := floori(index / 3.0)
+		if candidate < distance and _face_is_visible(shape, face_index):
 			distance = candidate
-			nearest = {"position": point, "face_index": index / 3,
+			nearest = {"position": point, "face_index": face_index,
 				"normal": (faces[index + 1] - faces[index]).cross(faces[index + 2] - faces[index]).normalized()}
 	return nearest
 

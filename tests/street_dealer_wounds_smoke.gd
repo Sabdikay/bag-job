@@ -55,4 +55,35 @@ func run() -> void:
 	rifle._on_fired(Transform3D(Basis.looking_at(standing - origin), origin))
 	passed = passed and controller._wound_pool.size() == 4
 	print("Street Dealer standing/fallen AR-15 wounds: ", "PASS" if passed else "FAIL")
-	quit(0 if passed else 1)
+	var detach_passed := _check_detached_skeleton_update()
+	print("Wound follows an attached rig and skips detached pose updates: ", "PASS" if detach_passed else "FAIL")
+	quit(0 if passed and detach_passed else 1)
+
+
+func _check_detached_skeleton_update() -> bool:
+	var actor := Node3D.new()
+	root.add_child(actor)
+	var skeleton := Skeleton3D.new()
+	skeleton.name = "Skeleton3D"
+	actor.add_child(skeleton)
+	# The skin may be a sibling and remain visible while the rig leaves the tree.
+	var skin := MeshInstance3D.new()
+	actor.add_child(skin)
+	var controller := HumanoidHitboxController.new()
+	actor.add_child(controller)
+	var mark := MeshInstance3D.new()
+	controller.add_child(mark)
+	controller._wound_pool.append(mark)
+	controller._wound_anchors[mark] = {"skin_mesh": skin, "positions": PackedVector3Array()}
+	skeleton.position.x = 2.0
+	skeleton.skeleton_updated.emit()
+	var attached := mark.global_position.is_equal_approx(Vector3.RIGHT * 2.0)
+	actor.remove_child(skeleton)
+	skeleton.skeleton_updated.emit()
+	var skipped := mark.global_position.is_equal_approx(Vector3.RIGHT * 2.0)
+	actor.add_child(skeleton)
+	skeleton.position.x = 3.0
+	skeleton.skeleton_updated.emit()
+	var resumed := mark.global_position.is_equal_approx(Vector3.RIGHT * 3.0)
+	actor.queue_free()
+	return attached and skipped and resumed
