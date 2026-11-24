@@ -184,8 +184,8 @@ func _pose_magazine_fingers(weight: float) -> void:
 			magazine *= Quaternion(Vector3.BACK, deg_to_rad(20.0))
 		elif joint == 1:
 			magazine *= Quaternion(Vector3.RIGHT, deg_to_rad(8.0))
-		var ready := _rifle_left_fingers[joint] if rifle else support
-		_skeleton.set_bone_pose_rotation(bone, ready.slerp(magazine, weight))
+		var grip_pose := _rifle_left_fingers[joint] if rifle else support
+		_skeleton.set_bone_pose_rotation(bone, grip_pose.slerp(magazine, weight))
 
 
 func _wrist_aligned_elbow(wrist: Transform3D, hand_bone: StringName, elbow_pole: Vector3, pole_weight: float) -> Vector3:

@@ -73,8 +73,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _update_response(delta: float) -> void:
-	var visible := _can_see(_suspect)
-	if visible:
+	if _can_see(_suspect):
 		_last_known = _suspect.global_position
 		_search_time = SEARCH_TIME
 		if global_position.distance_to(_last_known) <= FIRE_RANGE:

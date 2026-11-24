@@ -24,16 +24,16 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if angular.length_squared() > MAX_ANGULAR_SPEED * MAX_ANGULAR_SPEED:
 		state.angular_velocity = angular.limit_length(MAX_ANGULAR_SPEED)
 	var pose := state.transform
-	var rotation := pose.basis.orthonormalized().get_rotation_quaternion()
-	var turn := _last_rotation.angle_to(rotation)
+	var bone_rotation := pose.basis.orthonormalized().get_rotation_quaternion()
+	var turn := _last_rotation.angle_to(bone_rotation)
 	var allowed := MAX_TURN_RATE * state.step
 	if turn > allowed:
 		# Correct the actual body before skinning. Limiting velocity alone
 		# leaves a one-frame snap from the contact solver on small limbs.
-		rotation = _last_rotation.slerp(rotation, allowed / turn)
-		pose.basis = Basis(rotation).scaled_local(pose.basis.get_scale())
+		bone_rotation = _last_rotation.slerp(bone_rotation, allowed / turn)
+		pose.basis = Basis(bone_rotation).scaled_local(pose.basis.get_scale())
 		state.transform = pose
-	_last_rotation = rotation
+	_last_rotation = bone_rotation
 
 
 func get_prompt() -> String:
