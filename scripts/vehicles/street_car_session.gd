@@ -132,6 +132,7 @@ func _release(exit: Vector3) -> void:
 	_avatar.queue_free()
 	_avatar = null
 	car.driver = null
+	car.visuals.update_driver_mirrors(null)
 	car.stop_engine()
 	car.set_transition(false)
 	_transitioning = false

@@ -56,6 +56,7 @@ var _casing_shape: CylinderShape3D
 var _burst_recoil_hold := 0.0
 
 const EFFECT_COLLISION_MASK := 3 | CarryableLoot.PHYSICS_LAYER
+const GLASS_TRACE_STEP := 0.001
 const REGION_DAMAGE: Dictionary[String, float] = {
 	"head": 100.0,
 	"neck": 70.0,
@@ -325,19 +326,24 @@ func _on_fired(
 		target = null
 
 	var world_ray := PhysicsRayQueryParameters3D.create(start, ray_end, EFFECT_COLLISION_MASK, [_owner.get_rid()])
-	# Movement capsules are not visible skin and must not catch missed shots.
-	var world_hit := _trace_cover(world_ray)
+	var glass_hits: Array[Dictionary] = []
+	var world_hit := _trace_cover(world_ray, glass_hits)
 	if view_shot:
 		var depth := direction.dot((hitbox_hit.get("position", ray_end) as Vector3) - eye)
-		var obstruction := _trace_muzzle_cover(eye, bore_start, muzzle, direction, depth)
+		var obstruction := _trace_muzzle_cover(eye, bore_start, muzzle, direction, depth, glass_hits)
 		if not obstruction.is_empty() and (world_hit.is_empty() or
 				direction.dot((obstruction.position as Vector3) - eye) < direction.dot((world_hit.position as Vector3) - eye)):
 			world_hit = obstruction
 			hitbox = null
 
 	var endpoint := world_hit.get("position", ray_end) as Vector3
-	if hitbox != null and start.distance_squared_to(hitbox_hit["position"]) <= start.distance_squared_to(endpoint):
+	var hits_character := hitbox != null and start.distance_squared_to(hitbox_hit["position"]) <= start.distance_squared_to(endpoint)
+	if hits_character:
 		endpoint = hitbox_hit["position"] as Vector3
+	for impact: Dictionary in glass_hits:
+		if ((impact.position as Vector3) - endpoint).dot(direction) <= GLASS_TRACE_STEP:
+			(impact.collider as CollisionObject3D).break_glass()
+	if hits_character:
 		var normal := hitbox_hit["normal"] as Vector3
 		_spawn_character_impact_mark(endpoint, normal, hitbox)
 		hitbox.register_hit(endpoint, normal)
@@ -348,15 +354,7 @@ func _on_fired(
 			target.call("apply_weapon_damage", _damage_for_hitbox(hitbox), hitbox.body_part)
 		hit_confirmed.emit(hitbox.body_part)
 	elif not world_hit.is_empty():
-		var collider := world_hit["collider"] as Node
-		var display := collider as AuirelDisplayCase
-		var window := collider as AuirelBreakableWindow
-		var door := collider as AuirelFrontDoorLeaf
-		var shattered := (display != null and display.break_from_hit(world_hit["shape"])) \
-			or (window != null and window.break_glass()) \
-			or (door != null and door.break_from_hit(world_hit["shape"]))
-		if not shattered:
-			_spawn_impact_mark(endpoint, world_hit["normal"] as Vector3, collider)
+		_spawn_impact_mark(endpoint, world_hit["normal"] as Vector3, world_hit["collider"] as Node)
 
 	if not burst_round and (endpoint - muzzle).dot(direction) > 0.0:
 		_spawn_bullet_tracer(visual_origin if visual_origin.is_finite() else muzzle, endpoint)
@@ -367,7 +365,8 @@ func _damage_for_hitbox(hitbox: DamageHitbox) -> float:
 
 
 func _trace_muzzle_cover(
-	eye: Vector3, bore_start: Vector3, muzzle: Vector3, aim: Vector3, target_depth: float
+	eye: Vector3, bore_start: Vector3, muzzle: Vector3, aim: Vector3, target_depth: float,
+	glass_hits: Array[Dictionary]
 ) -> Dictionary:
 	# The sight ray handles targets closer than the muzzle. Check the actual
 	# barrel only up to the target depth, so cover behind a target cannot block it.
@@ -375,11 +374,11 @@ func _trace_muzzle_cover(
 	var barrel_depth := barrel.dot(aim)
 	var length := clampf((target_depth - (bore_start - eye).dot(aim)) / maxf(barrel_depth, 0.001), 0.0, 1.0)
 	var query := PhysicsRayQueryParameters3D.create(eye, bore_start, EFFECT_COLLISION_MASK, [_owner.get_rid()])
-	var cover := _trace_cover(query) if not eye.is_equal_approx(bore_start) else {}
+	var cover := _trace_cover(query, glass_hits) if not eye.is_equal_approx(bore_start) else {}
 	if cover.is_empty() and length > 0.0:
 		query.from = bore_start
 		query.to = bore_start + barrel * length
-		cover = _trace_cover(query)
+		cover = _trace_cover(query, glass_hits)
 	return cover
 
 
@@ -391,19 +390,35 @@ func _damage_target(node: Node) -> Node:
 	return null
 
 
-func _trace_cover(ray: PhysicsRayQueryParameters3D, only_ignore: Node = null) -> Dictionary:
+func _trace_cover(ray: PhysicsRayQueryParameters3D, glass_hits: Array[Dictionary]) -> Dictionary:
 	var space := get_world_3d().direct_space_state
 	var excludes := ray.exclude
+	var direction := ray.from.direction_to(ray.to)
 	var hit := space.intersect_ray(ray)
 	while not hit.is_empty():
-		var actor := _damage_target(hit["collider"] as Node)
-		# Character capsules are wider than their damage areas.
-		if actor == null or (only_ignore != null and actor != only_ignore):
-			break
-		excludes.append(hit["rid"] as RID)
-		ray.exclude = excludes
+		var collider := hit["collider"] as CollisionObject3D
+		if _damage_target(collider) != null:
+			# Movement capsules are wider than their damage areas.
+			excludes.append(hit["rid"] as RID)
+			ray.exclude = excludes
+		elif _is_penetrable_glass(collider, hit["shape"]):
+			glass_hits.append(hit)
+			# Start inside the convex pane so the next ray skips that shape.
+			# Keep the body in the query because its frame/base can still stop the shot.
+			ray.from = (hit.position as Vector3) + direction * GLASS_TRACE_STEP
+			if (ray.to - ray.from).dot(direction) <= 0.0:
+				return {}
+		else:
+			return hit
 		hit = space.intersect_ray(ray)
-	return hit
+	return {}
+
+
+func _is_penetrable_glass(collider: CollisionObject3D, shape_index: int) -> bool:
+	if not (collider is AuirelBreakableWindow or collider is AuirelFrontDoorLeaf or collider is AuirelDisplayCase):
+		return false
+	var shape_owner := collider.shape_find_owner(shape_index)
+	return collider.shape_owner_get_owner(shape_owner) == collider.get_glass_collision()
 
 
 func _setup_presentation_resources() -> void:

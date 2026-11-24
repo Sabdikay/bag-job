@@ -4,6 +4,7 @@ extends Node3D
 
 signal door_closed
 
+const SIDE_MIRROR := preload("res://scenes/vehicles/street_car_mirror.tscn")
 const DOORS := ["FL", "FR", "RL", "RR"]
 const COLORS := [
 	Color(0.58, 0.81, 0.90), Color(0.62, 0.11, 0.11), Color(0.86, 0.79, 0.64),
@@ -32,6 +33,7 @@ var _mats: Dictionary[StringName, StandardMaterial3D] = {}
 var _steering_basis: Basis
 var _steering_angle := 0.0
 var _blink := 0.0
+var _mirrors: Array[StreetCarMirror] = []
 
 
 func _ready() -> void:
@@ -52,11 +54,28 @@ func _ready() -> void:
 			if not _mats.has(key):
 				_mats[key] = material.duplicate()
 			mesh_node.set_surface_override_material(index, _mats[key])
+	for key: String in ["FL", "FR"]:
+		var side := 1.0 if key == "FL" else -1.0
+		var mirror := SIDE_MIRROR.instantiate() as StreetCarMirror
+		mirror.side = side
+		mirror.position = Vector3(side * 0.0987, 0.4161, -0.3155)
+		_doors[key].add_child(mirror)
+		_mirrors.append(mirror)
 	update_motion(0.0, false, false, false, 0.0)
 
 
 func set_paint(index: int) -> void:
 	_mats[&"paint"].albedo_color = COLORS[posmod(index, COLORS.size())]
+
+
+func set_registration(value: String) -> void:
+	$FrontPlate.text = value
+	$RearPlate.text = value
+
+
+func update_driver_mirrors(viewer: Camera3D) -> void:
+	for mirror: StreetCarMirror in _mirrors:
+		mirror.set_live(viewer != null and viewer.is_position_in_frustum(mirror.global_position))
 
 
 func move_door(door: String, open: bool) -> void:

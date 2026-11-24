@@ -23,6 +23,13 @@ func _run() -> void:
 	_check(traffic.driver != null and traffic.driver.get_parent() == traffic.visuals.seat, "Office worker occupies the traffic driver's seat")
 	_check(traffic.audio.engine.playing and traffic.audio.engine.bus == &"SFX"
 		and (traffic.audio.engine.stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD, "Traffic runs a spatial engine loop")
+	_check(parked.registration != traffic.registration, "The two Auirel cars have distinct registrations")
+	for car: StreetCar in [parked, traffic]:
+		var front := car.visuals.get_node("FrontPlate") as Label3D
+		var rear := car.visuals.get_node("RearPlate") as Label3D
+		_check(front.text == car.registration and rear.text == car.registration, "Both number plates display " + car.registration)
+		_check(car.visuals._mirrors.size() == 2 and car.visuals._mirrors[0].get_parent().name == &"Door_FL"
+			and car.visuals._mirrors[1].get_parent().name == &"Door_FR", "Both mirror faces follow their front-door hinges")
 	await _check_traffic(level, route, traffic)
 	await _check_player(level, actor, parked)
 	print("Auirel vehicle smoke: %d failures" % _failures)
@@ -137,8 +144,18 @@ func _check_driving(session: StreetCarSession, car: StreetCar) -> void:
 	camera.switch_view()
 	await _frames(2)
 	_check(camera.mode == StreetCarCamera.View.INTERIOR and car.to_local(camera.global_position).y < 1.5, "Interior camera rides inside the cabin")
+	var driver_mirror := car.visuals._mirrors[0]
+	var passenger_mirror := car.visuals._mirrors[1]
+	_check(driver_mirror.is_processing() and driver_mirror._camera.global_basis.z.dot(car.global_basis.z) > 0.8,
+		"Driver-side mirror refreshes a rear-facing view")
+	camera.orbit(Vector2(320.0, 0.0))
+	await _frames(2)
+	_check(passenger_mirror.is_processing() and passenger_mirror._camera.global_basis.z.dot(car.global_basis.z) > 0.8,
+		"Looking right activates the passenger-side mirror")
 	camera.switch_view()
 	await _frames(2)
+	_check(car.visuals._mirrors.all(func(mirror: StreetCarMirror) -> bool: return not mirror.is_processing()),
+		"Leaving the cabin view stops both live mirror updates")
 	_check(camera.mode == StreetCarCamera.View.BONNET and car.to_local(camera.global_position).z > 1.0, "Bonnet camera mounts over the hood")
 	camera.switch_view()
 	car.visuals.headlights_on = true

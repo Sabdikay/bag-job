@@ -1,0 +1,34 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/street_car_mirror.gd" id="1_mirror"]
+[ext_resource type="Shader" path="res://scripts/vehicles/street_car_mirror.gdshader" id="2_glass"]
+
+[sub_resource type="ShaderMaterial" id="MirrorGlass"]
+resource_local_to_scene = true
+shader = ExtResource("2_glass")
+
+[sub_resource type="QuadMesh" id="MirrorFace"]
+size = Vector2(0.136, 0.096)
+
+[node name="SideMirror" type="MeshInstance3D"]
+layers = 4
+cast_shadow = 0
+mesh = SubResource("MirrorFace")
+material_override = SubResource("MirrorGlass")
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("1_mirror")
+
+[node name="RearView" type="SubViewport" parent="."]
+size = Vector2i(160, 112)
+msaa_3d = 0
+screen_space_aa = 0
+positional_shadow_atlas_size = 0
+gui_disable_input = true
+render_target_update_mode = 0
+
+[node name="Camera3D" type="Camera3D" parent="RearView"]
+current = true
+cull_mask = 524291
+fov = 48.0
+near = 0.04
+far = 85.0

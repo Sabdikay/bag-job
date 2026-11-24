@@ -31,8 +31,10 @@ Engine, ignition, tire, horn, and latch audio were created for the integration
 and use the game's SFX volume setting.
 
 The reusable car lives in `scenes/vehicles/street_car.tscn`. Auirel's lane and
-paint assignments live in `scenes/levels/auirel_vehicles.tscn`. The feature is
-available in the offline district.
+paint assignments live in `scenes/levels/auirel_vehicles.tscn`. Set a car's
+`registration` to label both plates. The side mirrors move with the front
+doors. Look to either side in the driver's-eye view to see the live view of
+the road behind the car. The feature is available in the offline district.
 
 Run the driving regression with the project Godot binary.
 

@@ -53,6 +53,24 @@ script = ExtResource("2_visuals")
 
 [node name="StreetCar" parent="Visuals" instance=ExtResource("3_model")]
 
+[node name="FrontPlate" type="Label3D" parent="Visuals"]
+position = Vector3(0, 0.375, 2.3175)
+rotation_degrees = Vector3(15, 0, 0)
+pixel_size = 0.00072
+shaded = true
+outline_size = 0
+font_size = 88
+modulate = Color(0.063, 0.085, 0.11, 1)
+
+[node name="RearPlate" type="Label3D" parent="Visuals"]
+position = Vector3(0, 0.689, -2.2525)
+rotation_degrees = Vector3(-2, 180, 0)
+pixel_size = 0.00072
+shaded = true
+outline_size = 0
+font_size = 88
+modulate = Color(0.063, 0.085, 0.11, 1)
+
 [node name="Headlights" type="Node3D" parent="Visuals"]
 visible = false
 

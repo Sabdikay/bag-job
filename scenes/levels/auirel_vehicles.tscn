@@ -17,6 +17,7 @@ point_count = 16
 position = Vector3(-13.6, 0.055, 0.76)
 rotation_degrees = Vector3(0, -90, 0)
 paint_index = 1
+registration = "AU 271"
 driving_bounds = Rect2(-72, -47, 145, 86.5)
 
 [node name="DistrictLane" type="Path3D" parent="."]
@@ -27,4 +28,5 @@ start_offset = 4.0
 [node name="TrafficCar" parent="DistrictLane" instance=ExtResource("1_car")]
 player_accessible = false
 paint_index = 3
+registration = "AU 482"
 driving_bounds = Rect2(-72, -47, 145, 86.5)

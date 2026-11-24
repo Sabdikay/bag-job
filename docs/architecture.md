@@ -59,8 +59,9 @@ The settings overlay loads the destination asynchronously and
 offers a return trip. Quick-bar weapons, magazine or cylinder ammo, fire
 modes, and unused smoke stock carry over in both directions. Both entrances
 start closed. Aim at a leaf and press E
-to open or close it. A shot can shatter the glass in either front leaf. The
-brass frames stay solid and still swing. Aim at a storefront pane or display
+to open or close it. A single shot shatters any breakable glazing along its
+path and can still hit a character behind it. The brass frames, case bases,
+and other solid cover still stop shots. Aim at a storefront pane or display
 case and press E or shoot to break its glass. Aim at a revealed ring tray and
 press E to bag all its rings. The district spawns one physical duffel on clear
 floor near the player and records that tray's ring count in the bag. If there

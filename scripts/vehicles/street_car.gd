@@ -12,6 +12,7 @@ const BRAKE_FORCE := 85.0
 
 @export var player_accessible := true
 @export var paint_index := 0
+@export var registration := "AU 100"
 @export var driving_bounds: Rect2
 
 @onready var visuals: StreetCarVisuals = $Visuals
@@ -37,6 +38,7 @@ func _ready() -> void:
 	_home = global_transform
 	can_sleep = false
 	visuals.set_paint(paint_index)
+	visuals.set_registration(registration)
 	visuals.door_closed.connect(audio.play_latch)
 	if not player_accessible:
 		for child: Node in get_children():

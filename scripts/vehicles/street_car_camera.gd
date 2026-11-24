@@ -57,6 +57,7 @@ func follow(car: StreetCar, delta: float) -> void:
 		View.BONNET:
 			fov = 73.0
 			_mount(car, Vector3(0, 1.18, 1.31), Vector3(-0.06, PI, 0))
+	car.visuals.update_driver_mirrors(self if mode == View.INTERIOR else null)
 
 
 func _mount(car: StreetCar, point: Vector3, angles: Vector3) -> void:
