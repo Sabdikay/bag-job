@@ -360,11 +360,16 @@ func _restore_cleared_collisions() -> void:
 	if _ignored_bodies.is_empty():
 		return
 	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = _collision.shape
-	query.transform = _collision.global_transform
 	query.collision_mask = collision_mask
 	query.exclude = [get_rid()]
-	var overlaps: Array[Dictionary] = get_world_3d().direct_space_state.intersect_shape(query, 32)
+	var overlaps: Array[Dictionary] = []
+	for child: Node in get_children():
+		var shape := child as CollisionShape3D
+		if shape == null or shape.disabled or shape.shape == null:
+			continue
+		query.shape = shape.shape
+		query.transform = shape.global_transform
+		overlaps.append_array(get_world_3d().direct_space_state.intersect_shape(query, 32))
 	for index: int in range(_ignored_bodies.size() - 1, -1, -1):
 		var body: CharacterBody3D = _ignored_bodies[index]
 		if not is_instance_valid(body):

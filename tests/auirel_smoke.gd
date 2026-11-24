@@ -7,6 +7,31 @@ const THROW_POINT := Vector3(-7.4, 0.184, -2.475)
 var _failures: int = 0
 
 
+func _check_city_graphics(level: Node3D) -> void:
+	var settings := root.get_node("GameSettings")
+	var old_quality: int = settings.shadow_quality
+	var old_secondary: bool = settings.secondary_shadows_enabled
+	var sun := level.get_node("AfternoonSun") as DirectionalLight3D
+	var light := level.get_node("InteriorLights/PendantWestEntry") as Light3D
+	var unshadowed_light := level.get_node("InteriorLights/WestWindow") as Light3D
+	var probe := level.get_node("ShowroomReflections") as ReflectionProbe
+	settings.shadow_quality = 1
+	settings.secondary_shadows_enabled = false
+	settings.graphics_settings_changed.emit()
+	_check(sun.shadow_enabled and sun.directional_shadow_max_distance < 126.0
+		and light.visible and not light.shadow_enabled and not probe.enable_shadows,
+		"Low graphics reduces Auirel shadow passes while keeping the interior lit")
+	settings.shadow_quality = 3
+	settings.secondary_shadows_enabled = true
+	settings.graphics_settings_changed.emit()
+	_check(is_equal_approx(sun.directional_shadow_max_distance, 126.0)
+		and light.shadow_enabled and not unshadowed_light.shadow_enabled and probe.enable_shadows,
+		"High graphics restores the authored Auirel shadows")
+	settings.shadow_quality = old_quality
+	settings.secondary_shadows_enabled = old_secondary
+	settings.graphics_settings_changed.emit()
+
+
 func _initialize() -> void:
 	call_deferred("_run")
 
@@ -31,6 +56,7 @@ func _run() -> void:
 	var player := level.get_node("TestPlayer") as CharacterBody3D
 	player.set_physics_process(false)
 	await _frames(3)
+	_check_city_graphics(level)
 
 	var music := level.get_node("BackgroundMusic") as AudioStreamPlayer
 	_check(music.playing and music.stream is AudioStreamOggVorbis and music.stream.loop
@@ -581,6 +607,9 @@ func _check_furniture_contact(level: Node3D, player: CharacterBody3D) -> void:
 
 func _check_surveillance(level: Node3D, player: CharacterBody3D) -> void:
 	var surveillance := level.get_node("Surveillance")
+	var ceiling_light := level.get_node("InteriorLights/SecurityLight") as SpotLight3D
+	_check(ceiling_light != null and (-ceiling_light.global_basis.z).dot(Vector3.DOWN) > 0.99,
+		"The security ceiling fixture directs light down into the room")
 	var left := surveillance.get_node("ShowroomMonitor") as Node3D
 	var right := surveillance.get_node("RearExitMonitor") as Node3D
 	var housing := left.get_node("Housing") as MeshInstance3D
@@ -609,14 +638,24 @@ func _check_surveillance(level: Node3D, player: CharacterBody3D) -> void:
 		"The security computer tower has solid collision")
 
 	var timer := surveillance.get_node("RefreshTimer") as Timer
+	var showroom_feed := surveillance.get_node("ShowroomView") as SubViewport
+	var rear_feed := surveillance.get_node("RearExitView") as SubViewport
+	var mobile := RenderingServer.get_current_rendering_method() == "mobile"
 	_check(timer.is_stopped(), "Security monitors wait for the player to enter")
 	var start := player.position
-	player.position = Vector3(12.5, 0.185, -24.9)
+	player.position = Vector3(7.2 if mobile else 12.5, 0.185, -24.9)
 	await _frames(4)
-	_check(not timer.is_stopped(), "Entering the security room enables both camera feeds")
+	if mobile:
+		_check(timer.is_stopped() and showroom_feed.render_target_update_mode == SubViewport.UPDATE_ALWAYS
+			and rear_feed.render_target_update_mode == SubViewport.UPDATE_ALWAYS,
+			"Mobile keeps both feeds continuous before the security doorway")
+	else:
+		_check(not timer.is_stopped(), "Entering the security room enables both camera feeds")
 	player.position = start
 	await _frames(4)
-	_check(timer.is_stopped(), "The camera feeds stop refreshing after the player leaves")
+	_check(timer.is_stopped() and showroom_feed.render_target_update_mode == SubViewport.UPDATE_DISABLED
+		and rear_feed.render_target_update_mode == SubViewport.UPDATE_DISABLED,
+		"The camera feeds stop refreshing after the player leaves")
 
 
 func _check_case_row(showroom: Node3D, names: Array[String], axis: Vector3.Axis) -> void:
@@ -758,9 +797,20 @@ func _check_shooting_glass(level: Node3D, player: CharacterBody3D) -> void:
 
 	var stile := left.get_node("LatchStileCollision") as CollisionShape3D
 	player.position = Vector3(stile.global_position.x, 0.184, front.global_position.z + 1.948)
+	# The courier uses the same doorway on his route. Suspend his body for
+	# this interaction so the ray and door swing both exercise the frame.
+	var population := level.get_node("Population")
+	var courier := population.actors.get(&"courier") as CharacterBody3D
+	var courier_mode := Node.PROCESS_MODE_INHERIT
+	if courier != null:
+		courier_mode = courier.process_mode
+		courier.process_mode = Node.PROCESS_MODE_DISABLED
+	await _frames(2)
 	_interact(player, left, stile.global_position)
 	await _frames(50)
 	_check(front.open_fraction == 1.0, "The solid frame still opens after its glass breaks")
+	if courier != null:
+		courier.process_mode = courier_mode
 	_check_front_handle_mounts(left, player)
 	_check_front_handle_mounts(right, player)
 

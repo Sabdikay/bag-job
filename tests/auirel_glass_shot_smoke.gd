@@ -74,15 +74,25 @@ func _check_door(blocked: bool) -> void:
 	_fixture.add_child(doors)
 	var left := doors.get_node("LeftHinge") as AuirelFrontDoorLeaf
 	doors.global_position += head + Vector3.BACK - left.get_glass_collision().global_position
+	var solid_surface: MeshInstance3D
 	if blocked:
 		# Another shape in the same physics body must still stop the shot.
-		_add_block(left, head + Vector3.BACK * 0.55)
+		var block := _add_block(left, head + Vector3.BACK * 0.55)
+		var box := BoxMesh.new()
+		box.size = (block.shape as BoxShape3D).size
+		solid_surface = MeshInstance3D.new()
+		solid_surface.mesh = box
+		block.add_child(solid_surface)
 	await _frames()
 	var shot := Transform3D(Basis.IDENTITY, head + Vector3.BACK * 2.75)
 	weapon._on_fired(shot)
 	_check(left.glass_broken, "The shot shatters the door pane")
 	if blocked:
 		_check(not officer.is_dead(), "A solid shape on the same door body still stops that shot")
+		var mark := weapon._impact_pool[0]
+		var impact := weapon._surface_impacts.get(mark) as PistolWeapon.SurfaceImpact
+		_check(mark.visible and impact != null and impact.visual == solid_surface,
+			"The shot leaves its mark on the solid surface behind the broken pane")
 	else:
 		_check(officer.is_dead(), "A shot without aim input hits the officer through the door pane")
 	await _release_fixture()

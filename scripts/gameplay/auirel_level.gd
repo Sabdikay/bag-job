@@ -1,20 +1,53 @@
 extends Node3D
 
 const DUFFEL_SCENE := preload("res://scenes/objects/jewelry_duffel.tscn")
+const ImpactSurface := preload("res://scripts/presentation/bullet_impact_surface.gd")
 const SPAWN_CLEARANCE := 0.065
+const SHADOW_DISTANCE_BY_QUALITY := [0.0, 45.0, 75.0, 126.0]
 
 @onready var _furniture: AuirelFurnitureLayout = $Furniture
 @onready var _tally: Label = $HUD/JewelryCount
 @onready var _bags: Node3D = $JewelryBags
 @onready var _world_collision: StaticBody3D = $WorldCollision
+@onready var _world_environment: WorldEnvironment = $WorldEnvironment
+@onready var _sun: DirectionalLight3D = $AfternoonSun
+@onready var _reflections: ReflectionProbe = $ShowroomReflections
 
 var rings: int = 0
 var necklaces: int = 0
+var _shadowed_interior_lights: Array[Light3D] = []
 
 
 func _ready() -> void:
+	_world_collision.set_meta(&"bullet_impact_visual_root", $Architecture)
+	ImpactSurface.prepare($Architecture)
 	_furniture.jewelry_collection_requested.connect(_collect_jewelry)
 	_update_tally()
+	_world_environment.environment = _world_environment.environment.duplicate()
+	for child: Node in $InteriorLights.get_children():
+		if child is Light3D and child.shadow_enabled:
+			_shadowed_interior_lights.append(child)
+	GameSettings.graphics_settings_changed.connect(_apply_graphics_settings)
+	_apply_graphics_settings()
+
+
+func _apply_graphics_settings() -> void:
+	var environment := _world_environment.environment
+	var renderer := RenderingServer.get_current_rendering_method()
+	environment.ssao_enabled = GameSettings.ssao_enabled and renderer != "mobile"
+	environment.ssil_enabled = GameSettings.ssil_enabled and renderer == "forward_plus"
+	environment.glow_enabled = GameSettings.glow_enabled
+
+	var quality := GameSettings.shadow_quality
+	_sun.shadow_enabled = quality != GameSettings.ShadowQuality.OFF
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS \
+		if quality <= GameSettings.ShadowQuality.LOW else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	if _sun.shadow_enabled:
+		_sun.directional_shadow_max_distance = SHADOW_DISTANCE_BY_QUALITY[quality]
+	var secondary_shadows := _sun.shadow_enabled and GameSettings.secondary_shadows_enabled
+	for light: Light3D in _shadowed_interior_lights:
+		light.shadow_enabled = secondary_shadows
+	_reflections.enable_shadows = secondary_shadows
 
 
 func _collect_jewelry(pickup: AuirelJewelryPickup, actor: CharacterBody3D) -> void:

@@ -1,6 +1,8 @@
 extends SceneTree
 ## Godot --headless --path . --script res://tests/physical_furniture_smoke.gd
 
+const ImpactSurface := preload("res://scripts/presentation/bullet_impact_surface.gd")
+
 var _failures: int = 0
 
 
@@ -28,8 +30,63 @@ func _run() -> void:
 	player.set("furniture_grip_strength", 36.0)
 	await _check_chair(world, player, chair)
 	await _check_drag(player, table, cabinet)
+	await _check_fitted_contacts(table, cabinet)
+	await _check_player_contact(player, props.get_node("../MoneyBag") as CarryableLoot)
 	print("Physical furniture smoke: %d failures" % _failures)
 	quit(0 if _failures == 0 else 1)
+
+
+func _check_player_contact(player: CharacterBody3D, bag: CarryableLoot) -> void:
+	var floor := StaticBody3D.new()
+	var floor_collision := CollisionShape3D.new()
+	var floor_shape := BoxShape3D.new()
+	floor_shape.size = Vector3(8, 0.2, 8)
+	floor_collision.shape = floor_shape
+	floor.add_child(floor_collision)
+	current_scene.add_child(floor)
+	floor.position = Vector3(40, -0.1, -65)
+	bag.global_transform = Transform3D(Basis.IDENTITY, Vector3(40, 0.28, -65))
+	bag.linear_velocity = Vector3.ZERO
+	bag.angular_velocity = Vector3.ZERO
+	bag.sleeping = false
+	player.global_position = Vector3(40.22, 0.01, -62.8)
+	player.velocity = Vector3.ZERO
+	await _frames(85)
+	var resting := bag.global_transform
+	var contacts := 0
+	player.call("set_server_input", Vector2(0, -1), false, false, 0.0, 0.0)
+	for i in 96:
+		await physics_frame
+		player.call("_simulate_server_movement", 1.0 / 60.0)
+		for index in player.get_slide_collision_count():
+			if player.get_slide_collision(index).get_collider() == bag:
+				contacts += 1
+				break
+	player.call("set_server_input", Vector2.ZERO, false, false, 0.0, 0.0)
+	_check(contacts > 30 and player.global_position.z > bag.global_position.z,
+		"The player capsule stops at physical loot instead of passing into it")
+	_check(bag.global_position.distance_to(resting.origin) < 0.025
+		and bag.global_basis.get_rotation_quaternion().angle_to(resting.basis.get_rotation_quaternion()) < 0.04,
+		"Sustained player contact keeps the grounded loot steady")
+
+
+func _check_fitted_contacts(table: PhysicalFurniture, cabinet: PhysicalFurniture) -> void:
+	var gap_start := table.to_global(Vector3(-0.5, 0.35, -0.75))
+	var gap_end := table.to_global(Vector3(-0.5, 0.35, 0.25))
+	_check(ImpactSurface.intersect(table, gap_start, gap_end).is_empty(), "Shots cannot leave marks in the desk opening")
+	var rail_start := cabinet.to_global(Vector3(1.0, 1.0, 0.0))
+	var rail_end := cabinet.to_global(Vector3(0.75, 1.0, 0.0))
+	var impact := ImpactSurface.intersect(cabinet, rail_start, rail_end)
+	_check(not impact.is_empty() and absf(cabinet.to_local(impact["position"]).x - 0.8505) < 0.003,
+		"The case hit resolves to the glass surface inside the frame")
+	table.global_transform = Transform3D(Basis(Vector3.FORWARD, 0.65), Vector3(3, 0.90, 5))
+	table.linear_velocity = Vector3.ZERO
+	table.angular_velocity = Vector3.ZERO
+	table.sleeping = false
+	await _frames(220)
+	_check(table.sleeping and absf(table.global_basis.y.dot(Vector3.UP)) > 0.98,
+		"A desk dropped onto one side settles on its feet or top")
+	_check(cabinet.sleeping, "The released display case settles against the floor")
 
 
 func _check_chair(world: NetworkWorld, player: CharacterBody3D, chair: PhysicalFurniture) -> void:
@@ -40,7 +97,7 @@ func _check_chair(world: NetworkWorld, player: CharacterBody3D, chair: PhysicalF
 	await _frames(45)
 	_check(chair.hold_mode == PhysicalFurniture.Mode.CARRY and chair.global_position.y > 0.25,
 		"The chair lifts into carry (height %.3f, mode %d)" % [chair.global_position.y, chair.hold_mode])
-	var skeleton := player.find_child("Skeleton3D", true, false) as Skeleton3D
+	var skeleton := player.get("_skeleton") as Skeleton3D
 	var right := skeleton.get_node("RightHandTarget") as Node3D
 	var left := skeleton.get_node("LeftHandTarget") as Node3D
 	_check(right.global_position.distance_to(chair.hand_grip(true).global_position) < 0.015
@@ -149,7 +206,7 @@ func _check_drag(player: CharacterBody3D, table: PhysicalFurniture, cabinet: Phy
 
 
 func _check_table_grip(player: CharacterBody3D, table: PhysicalFurniture) -> void:
-	var skeleton := player.find_child("Skeleton3D", true, false) as Skeleton3D
+	var skeleton := player.get("_skeleton") as Skeleton3D
 	var reach_errors: Array[float] = []
 	var palm_angles: Array[float] = []
 	skeleton.skeleton_updated.connect(func() -> void:

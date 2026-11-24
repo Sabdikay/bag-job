@@ -15,6 +15,9 @@ const BODY_BOTTOM: Array[float] = [-0.0315, -0.0604, -0.06]
 const GAMEPLAY_SCALE := 1.27
 const PIN_PULL_TIME := 0.6
 const PIN_CLEARS_TIME := 0.4
+const PIN_STOW_TIME := 0.48
+# Start the scrape ahead of the click recorded 70 ms into the clip.
+const PIN_SOUND_START_TIME := PIN_CLEARS_TIME - 0.07
 const LEVER_RELEASE_TIME := 0.1
 const PIN_PULL_SOUND := preload("res://assets/audio/grenades/pin_pull.wav")
 const LEVER_RELEASE_SOUND := preload("res://assets/audio/grenades/lever_release.wav")
@@ -88,7 +91,7 @@ func sample(clip: StringName, seconds: float) -> void:
 		if switching:
 			animator.play(clip)
 		animator.seek(minf(seconds, animator.current_animation_length), true)
-	var show_pin := clip == &"Idle" or (clip == &"PullPin" and seconds < PIN_PULL_TIME)
+	var show_pin := clip == &"Idle" or (clip == &"PullPin" and seconds < PIN_STOW_TIME)
 	pin.visible = show_pin
 	ring.visible = show_pin
 	lever.visible = clip != &"Release" or seconds < LEVER_RELEASE_TIME

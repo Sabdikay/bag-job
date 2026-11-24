@@ -8,8 +8,12 @@ extends Node3D
 var _skeleton: Skeleton3D
 var _hitboxes: Array[DamageHitbox] = []
 var _bone_indices: Dictionary = {} # DamageHitbox -> int
+var _rendered_bone_poses: Array[Transform3D] = []
+var _posed_vertices: Dictionary[int, Dictionary] = {}
+var _posed_bounds: Dictionary[Shape3D, Array] = {}
 var _wound_pool: Array[MeshInstance3D] = []
-static var _wound_mesh: QuadMesh
+var _wound_anchors: Dictionary[MeshInstance3D, Dictionary] = {}
+static var _wound_material: ShaderMaterial
 
 const MAX_WOUNDS_PER_CHARACTER := 16
 
@@ -40,9 +44,14 @@ func _ready() -> void:
 
 
 func bind_skeleton(skeleton: Skeleton3D) -> void:
-	if is_instance_valid(_skeleton) and _skeleton.skeleton_updated.is_connected(sync_hitboxes):
-		_skeleton.skeleton_updated.disconnect(sync_hitboxes)
+	if is_instance_valid(_skeleton) and _skeleton.skeleton_updated.is_connected(_update_rendered_pose):
+		_skeleton.skeleton_updated.disconnect(_update_rendered_pose)
+	if _skeleton != skeleton:
+		clear_injury_effects()
 	_skeleton = skeleton
+	_rendered_bone_poses.clear()
+	_posed_vertices.clear()
+	_posed_bounds.clear()
 	_refresh_hitboxes()
 	var profile: Dictionary = HumanoidMeshProfile.build(_skeleton, _hitboxes) if _skeleton != null else {}
 	for hitbox: DamageHitbox in _hitboxes:
@@ -51,7 +60,7 @@ func bind_skeleton(skeleton: Skeleton3D) -> void:
 			shape.transform = Transform3D.IDENTITY
 			shape.shape = profile[hitbox.bone_name]
 	if _skeleton != null:
-		_skeleton.skeleton_updated.connect(sync_hitboxes)
+		_skeleton.skeleton_updated.connect(_update_rendered_pose)
 	sync_hitboxes()
 
 
@@ -70,22 +79,13 @@ func set_pose_updates_enabled(enabled: bool) -> void:
 		return
 	set_process(enabled)
 	set_physics_process(enabled)
-	var connected := _skeleton.skeleton_updated.is_connected(sync_hitboxes)
-	if enabled and not connected:
-		_skeleton.skeleton_updated.connect(sync_hitboxes)
-	elif not enabled and connected:
-		_skeleton.skeleton_updated.disconnect(sync_hitboxes)
 	sync_hitboxes()
 
 
 func _init_resources() -> void:
-	if _wound_mesh != null:
-		return
-	_wound_mesh = QuadMesh.new()
-	_wound_mesh.size = Vector2(0.051, 0.051)
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://scripts/presentation/bullet_impact.gdshader")
-	_wound_mesh.material = material
+	if _wound_material == null:
+		_wound_material = ShaderMaterial.new()
+		_wound_material.shader = preload("res://scripts/presentation/bullet_impact.gdshader")
 
 
 func _find_skeleton() -> Skeleton3D:
@@ -171,38 +171,162 @@ func sync_hitboxes() -> void:
 			hb.global_transform = pose
 
 
+func _update_rendered_pose() -> void:
+	var ragdoll := get_parent().get_node_or_null("Ragdoll") as HumanoidRagdoll
+	if _wound_pool.is_empty() and (ragdoll == null or not ragdoll.is_active()):
+		_rendered_bone_poses.clear()
+		_posed_vertices.clear()
+		_posed_bounds.clear()
+		return
+	# Godot restores the animation pose after this signal. Read the very
+	# same modified transforms that will be uploaded for skinning.
+	var pose_changed := _rendered_bone_poses.size() != _skeleton.get_bone_count()
+	_rendered_bone_poses.resize(_skeleton.get_bone_count())
+	for bone in _rendered_bone_poses.size():
+		var pose := _skeleton.get_bone_global_pose(bone)
+		if _rendered_bone_poses[bone] != pose:
+			pose_changed = true
+			_rendered_bone_poses[bone] = pose
+	if pose_changed:
+		_posed_vertices.clear()
+		_posed_bounds.clear()
+	for mark: MeshInstance3D in _wound_pool:
+		_update_wound(mark, _wound_anchors[mark], pose_changed)
+
+
 func clear_injury_effects() -> void:
 	for mark: MeshInstance3D in _wound_pool:
 		if is_instance_valid(mark):
-			mark.get_parent().remove_child(mark)
 			mark.queue_free()
 	_wound_pool.clear()
+	_wound_anchors.clear()
 
 
-func spawn_injury_effect(impact_position: Vector3, normal: Vector3, hitbox: DamageHitbox) -> void:
+func spawn_injury_effect(impact_position: Vector3, normal: Vector3, hitbox: DamageHitbox,
+		surface_hit: Dictionary = {}) -> void:
 	if hitbox == null:
 		return
-
-	sync_hitboxes()
-	var mark: MeshInstance3D
-	if _wound_pool.size() >= MAX_WOUNDS_PER_CHARACTER:
-		mark = _wound_pool.pop_front()
-		if mark.get_parent() != null:
-			mark.get_parent().remove_child(mark)
-	else:
-		mark = MeshInstance3D.new()
-		mark.mesh = _wound_mesh
-		mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var skin := hitbox.body_part in ["head", "neck"]
-	# Cloth can move slightly across the fitted triangle at joints.
-	hitbox.attach_impact_mark(mark, impact_position, normal, 0.004 if skin else 0.009)
-	mark.scale = Vector3.ONE * (0.82 if skin else 1.0)
+	if not surface_hit.has("face_index"):
+		surface_hit = intersect_shot(impact_position + normal * 0.12, impact_position - normal * 0.08)
+	if not surface_hit.has("face_index") or surface_hit.collider != hitbox:
+		return
+	var shape := (hitbox.get_node("Shape") as CollisionShape3D).shape
+	var face_index: int = surface_hit.face_index
+	var triangle: PackedVector3Array = shape.get_meta("hit_faces")
+	var skin_faces: PackedInt32Array = shape.get_meta("hit_skin_faces")
+	var sources: Array[Dictionary] = shape.get_meta("hit_skin_sources")
+	if face_index < 0 or face_index * 4 + 3 >= skin_faces.size():
+		return
+	var first := face_index * 3
+	var center: Vector3 = surface_hit.local_position
+	var a := triangle[first]
+	var b := triangle[first + 1]
+	var c := triangle[first + 2]
+	var u := (b - a).normalized()
+	var face_normal := (b - a).cross(c - a).normalized()
+	if face_normal.is_zero_approx():
+		return
+	var v := face_normal.cross(u)
+	var source_offset := face_index * 4
+	var source := sources[skin_faces[source_offset]]
+	var skin_mesh := _skeleton.get_node_or_null(source.path) as MeshInstance3D
+	if skin_mesh == null:
+		return
+	var vertices := PackedInt32Array()
+	var uvs := PackedVector2Array()
+	var diameter := 0.042 if hitbox.body_part in ["head", "neck"] else 0.051
+	var radius := diameter * 0.5
+	for chunk: Dictionary in shape.get_meta("hit_skin_chunks"):
+		if not (chunk.rest_bounds as AABB).grow(radius).has_point(center):
+			continue
+		for index: int in chunk.faces:
+			if skin_faces[index] != skin_faces[source_offset]:
+				continue
+			var start := (index >> 2) * 3
+			var p := triangle[start]
+			var q := triangle[start + 1]
+			var r := triangle[start + 2]
+			var candidate_normal := (q - p).cross(r - p).normalized()
+			if face_normal.dot(candidate_normal) < 0.65:
+				continue
+			var bounds := AABB(p, Vector3.ZERO).expand(q).expand(r)
+			if not bounds.grow(radius).has_point(center):
+				continue
+			for corner in 3:
+				var offset := triangle[start + corner] - center
+				uvs.append(Vector2(0.5, 0.5) + Vector2(offset.dot(u), offset.dot(v)) / diameter)
+				vertices.append(skin_faces[index + 1 + corner])
+	if vertices.is_empty():
+		return
+	var anchor := {"source": source, "source_index": skin_faces[source_offset], "skin_mesh": skin_mesh, "vertices": vertices, "uvs": uvs}
+	var mark := _wound_pool.pop_front() as MeshInstance3D if _wound_pool.size() >= MAX_WOUNDS_PER_CHARACTER else MeshInstance3D.new()
+	if mark.get_parent() == null:
+		hitbox.add_child(mark)
+	elif mark.get_parent() != hitbox:
+		mark.reparent(hitbox, false)
+	mark.mesh = ImmediateMesh.new()
+	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_wound_pool.append(mark)
+	_wound_anchors[mark] = anchor
+	_update_wound(mark, anchor)
+
+
+func _update_wound(mark: MeshInstance3D, anchor: Dictionary, pose_changed: bool = true) -> void:
+	var skin_mesh: MeshInstance3D = anchor.skin_mesh
+	if not is_instance_valid(skin_mesh) or not skin_mesh.is_visible_in_tree():
+		mark.hide()
+		anchor.erase("positions")
+		return
+	mark.show()
+	mark.layers = skin_mesh.layers
+	mark.global_transform = _skeleton.global_transform
+	if not pose_changed and anchor.has("positions"):
+		return
+	var mesh := mark.mesh as ImmediateMesh
+	var source: Dictionary = anchor.source
+	var vertices: PackedInt32Array = anchor.vertices
+	var uvs: PackedVector2Array = anchor.uvs
+	var positions := PackedVector3Array()
+	for vertex in vertices:
+		positions.append(_cached_skinned_vertex(anchor.source_index, source, vertex))
+	if positions == anchor.get("positions"):
+		return
+	anchor["positions"] = positions
+	mesh.clear_surfaces()
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _wound_material)
+	for index in range(0, positions.size(), 3):
+		var a := positions[index]
+		# Godot uses clockwise front faces. Bias toward the rendered exterior.
+		var normal := (positions[index + 2] - a).cross(positions[index + 1] - a).normalized()
+		for corner in 3:
+			mesh.surface_set_uv(uvs[index + corner])
+			mesh.surface_add_vertex(positions[index + corner] + normal * 0.0008)
+	mesh.surface_end()
+
+
+func _skinned_vertex(source: Dictionary, index: int) -> Vector3:
+	var vertices: PackedVector3Array = source.vertices
+	var bones: PackedInt32Array = source.bones
+	var weights: PackedFloat32Array = source.weights
+	var bind_bones: PackedInt32Array = source.bind_bones
+	var bind_poses: Array[Transform3D] = source.bind_poses
+	var stride: int = source.stride
+	var result := Vector3.ZERO
+	for offset: int in range(index * stride, (index + 1) * stride):
+		var bind := bones[offset]
+		var bone := bind_bones[bind]
+		if bone >= 0 and weights[offset] > 0.0:
+			var vertex := bind_poses[bind] * vertices[index]
+			var pose := _rendered_bone_poses[bone] if not _rendered_bone_poses.is_empty() else _skeleton.get_bone_global_pose(bone)
+			result += (pose * vertex) * weights[offset]
+	return result
 
 
 func intersect_shot(from: Vector3, to: Vector3) -> Dictionary:
 	if not active or _skeleton == null:
 		return {}
+	var ragdoll := get_parent().get_node_or_null("Ragdoll") as HumanoidRagdoll
+	var use_posed_skin := ragdoll != null and ragdoll.is_active() and not _rendered_bone_poses.is_empty()
 	var nearest: Dictionary = {}
 	var distance: float = INF
 	for hitbox: DamageHitbox in _hitboxes:
@@ -221,13 +345,19 @@ func intersect_shot(from: Vector3, to: Vector3) -> Dictionary:
 		var local_to := inverse * to
 		if shape.has_meta("hit_bounds"):
 			var bounds: AABB = shape.get_meta("hit_bounds")
-			if not bounds.intersects_segment(local_from, local_to):
+			if not bounds.grow(0.18 if use_posed_skin else 0.0).intersects_segment(local_from, local_to):
 				continue
 		var hit: Dictionary = {}
-		if surface.has_method("intersect_segment"):
+		if use_posed_skin:
+			var skin_inverse := _skeleton.global_transform.affine_inverse()
+			hit = _intersect_posed_region(shape, skin_inverse * from, skin_inverse * to)
+			pose = _skeleton.global_transform
+		elif surface.has_method("intersect_segment"):
 			hit = surface.call("intersect_segment", local_from, local_to)
 		else:
-			hit = _intersect_faces(shape.get_meta("hit_faces", PackedVector3Array()), local_from, local_to)
+			hit = _intersect_faces(shape.get_meta("hit_faces", PackedVector3Array()), local_from, local_to, shape)
+		if not use_posed_skin and not hit.is_empty() and not _face_is_visible(shape, int(hit.get("face_index", -1))):
+			hit = _intersect_faces(shape.get_meta("hit_faces"), local_from, local_to, shape)
 		if hit.is_empty():
 			continue
 		var point: Vector3 = pose * (hit.position as Vector3)
@@ -237,11 +367,78 @@ func intersect_shot(from: Vector3, to: Vector3) -> Dictionary:
 			var normal: Vector3 = (pose.basis.inverse().transposed() * (hit.normal as Vector3)).normalized()
 			if normal.dot(to - from) > 0.0:
 				normal = -normal
-			nearest = {"collider": hitbox, "position": point, "normal": normal}
+			nearest = {"collider": hitbox, "position": point, "normal": normal,
+				"face_index": hit.get("face_index", -1), "local_position": hit.get("rest_position", hit.position)}
 	return nearest
 
 
-func _intersect_faces(faces: PackedVector3Array, from: Vector3, to: Vector3) -> Dictionary:
+func _intersect_posed_region(shape: Shape3D, from: Vector3, to: Vector3) -> Dictionary:
+	var chunks: Array = shape.get_meta("hit_skin_chunks")
+	if not _posed_bounds.has(shape):
+		var bounds: Array[AABB] = []
+		for chunk: Dictionary in chunks:
+			var posed := AABB()
+			var first_bone := true
+			# A weighted vertex lies inside the union AABB of its transformed bind points.
+			for bone: int in chunk.bounds:
+				var box: AABB = _rendered_bone_poses[bone] * (chunk.bounds[bone] as AABB)
+				posed = box if first_bone else posed.merge(box)
+				first_bone = false
+			bounds.append(posed.grow(0.0001))
+		_posed_bounds[shape] = bounds
+	var bounds: Array = _posed_bounds[shape]
+	var faces: PackedInt32Array = shape.get_meta("hit_skin_faces")
+	var rest: PackedVector3Array = shape.get_meta("hit_faces")
+	var sources: Array[Dictionary] = shape.get_meta("hit_skin_sources")
+	var nearest: Dictionary = {}
+	var best := INF
+	for chunk_index in chunks.size():
+		if not (bounds[chunk_index] as AABB).intersects_segment(from, to):
+			continue
+		for face: int in chunks[chunk_index].faces:
+			var source_index := faces[face]
+			var source := sources[source_index]
+			var a := _cached_skinned_vertex(source_index, source, faces[face + 1])
+			var b := _cached_skinned_vertex(source_index, source, faces[face + 2])
+			var c := _cached_skinned_vertex(source_index, source, faces[face + 3])
+			var point: Variant = Geometry3D.segment_intersects_triangle(from, to, a, b, c)
+			if point == null:
+				continue
+			var distance := from.distance_squared_to(point)
+			var index := face >> 2
+			if distance >= best or not _face_is_visible(shape, index):
+				continue
+			var normal := (b - a).cross(c - a).normalized()
+			var coordinates := Basis(b - a, c - a, normal).inverse() * ((point as Vector3) - a)
+			var first := index * 3
+			var rest_position := rest[first] + (rest[first + 1] - rest[first]) * coordinates.x \
+				+ (rest[first + 2] - rest[first]) * coordinates.y
+			best = distance
+			nearest = {"position": point, "normal": normal, "face_index": index, "rest_position": rest_position}
+	return nearest
+
+
+func _cached_skinned_vertex(source_index: int, source: Dictionary, vertex: int) -> Vector3:
+	if _rendered_bone_poses.is_empty():
+		return _skinned_vertex(source, vertex)
+	if not _posed_vertices.has(source_index):
+		_posed_vertices[source_index] = {}
+	var vertices := _posed_vertices[source_index]
+	if not vertices.has(vertex):
+		vertices[vertex] = _skinned_vertex(source, vertex)
+	return vertices[vertex]
+
+
+func _face_is_visible(shape: Shape3D, face_index: int) -> bool:
+	var faces: PackedInt32Array = shape.get_meta("hit_skin_faces")
+	if face_index < 0 or face_index * 4 >= faces.size():
+		return false
+	var sources: Array[Dictionary] = shape.get_meta("hit_skin_sources")
+	var mesh := _skeleton.get_node_or_null(sources[faces[face_index * 4]].path) as MeshInstance3D
+	return mesh != null and mesh.is_visible_in_tree()
+
+
+func _intersect_faces(faces: PackedVector3Array, from: Vector3, to: Vector3, shape: Shape3D) -> Dictionary:
 	var nearest: Dictionary = {}
 	var distance: float = INF
 	for index in range(0, faces.size() - 2, 3):
@@ -249,9 +446,10 @@ func _intersect_faces(faces: PackedVector3Array, from: Vector3, to: Vector3) -> 
 		if point == null:
 			continue
 		var candidate := from.distance_squared_to(point)
-		if candidate < distance:
+		if candidate < distance and _face_is_visible(shape, index / 3):
 			distance = candidate
-			nearest = {"position": point, "normal": (faces[index + 1] - faces[index]).cross(faces[index + 2] - faces[index]).normalized()}
+			nearest = {"position": point, "face_index": index / 3,
+				"normal": (faces[index + 1] - faces[index]).cross(faces[index + 2] - faces[index]).normalized()}
 	return nearest
 
 

@@ -67,6 +67,8 @@ func _practice() -> void:
 		and (player._held_grenade.find_child("GrenadeBody", true, false) as MeshInstance3D).layers == PlayerViewLayers.EXTERNAL_BODY,
 		"First-person and external grips match the larger model and pin animation")
 	var view_rig := player._pistol_hands._skeleton as Skeleton3D
+	var release_wrist: Basis = player._grenade_release_pose().basis * view.wrist_pose(false).basis
+	_check(release_wrist.x.dot(Vector3.UP) > 0.7, "The throwing hand rolls knuckles-up at release")
 	await view_rig.skeleton_updated
 	_check(_wrist_bend(view_rig, "Right") < 30.0 and _wrist_bend(view_rig, "Left") < 45.0,
 		"Both first-person wrists follow their forearms while the off hand grips the ring")
@@ -79,6 +81,14 @@ func _practice() -> void:
 	player._process(0.016)
 	_check(player._grenade_hand.find_children("*", "AudioStreamPlayer3D", false, false).size() == 1,
 		"Sampling the same pin pose does not replay the sound")
+	player._advance_grenade_throw(GrenadeModel.PIN_STOW_TIME - GrenadeModel.PIN_CLEARS_TIME - 0.015)
+	player._process(0.016)
+	_check(view.ring.visible and is_equal_approx(player._grenade_pin_weight(), 1.0),
+		"The off hand stays on the visible ring until it is stowed")
+	player._advance_grenade_throw(0.025)
+	player._process(0.016)
+	_check(not view.ring.visible and not view.pin.visible and player._grenade_pin_weight() < 1.0,
+		"The pin and ring are stowed before the off hand leaves them")
 	player._advance_grenade_throw(GrenadeModel.PIN_PULL_TIME)
 	player._advance_grenade_throw(1.0)
 	player._process(0.016)
@@ -361,6 +371,16 @@ func _shop_and_glass() -> void:
 	]
 	_burst(level, GrenadeModel.Kind.SMOKE, doorway + Vector3(0, 0.75, 0.6))
 	_check(not left.glass_broken and not near_panes[0].broken, "Smoke leaves door and window glass intact")
+	# A flying grenade can bounce away from the entrance. Keep a fresh copy
+	# of the storefront for assertions tied to a fixed detonation point.
+	var control := Node3D.new()
+	level.add_child(control)
+	control.position.x = 100.0
+	var control_doors := level.get_node("FrontDoors").duplicate() as Node3D
+	var control_windows := level.get_node("StorefrontWindows").duplicate() as Node3D
+	control.add_child(control_doors)
+	control.add_child(control_windows)
+
 	await _aim_at(player, doorway + Vector3(0.0, 0.02, 2.8), doorway + Vector3(0.0, 1.1, 0.0))
 	player.server_select_quick_slot(3)
 	player._advance_weapon_switch(0.30)
@@ -375,15 +395,21 @@ func _shop_and_glass() -> void:
 			break
 		await physics_frame
 	_check(not is_instance_valid(thrown), "The thrown frag detonates on the normal fuse")
-	_burst(level, GrenadeModel.Kind.FRAG, doorway + Vector3(0.0, 0.8, 0.55))
-	_check(left.glass_broken and right.glass_broken, "A frag at the entrance shatters both nearby door leaves")
-	_check(not near_panes[0].broken and not near_panes[3].broken and not level.get_node("StorefrontWindows/WestOuter").broken,
+	var control_left := control_doors.get_node("LeftHinge") as AuirelFrontDoorLeaf
+	var control_right := control_doors.get_node("RightHinge") as AuirelFrontDoorLeaf
+	_burst(level, GrenadeModel.Kind.FRAG, control_doors.global_position + Vector3(0.0, 0.8, 0.55))
+	_check(control_left.glass_broken and control_right.glass_broken, "A frag at the entrance shatters both nearby door leaves")
+	_check(control_windows.get_node("WestSidelight").broken and control_windows.get_node("EastSidelight").broken,
+		"A doorway blast shatters the adjacent sidelights")
+	_check(not control_windows.get_node("WestInner").broken and not control_windows.get_node("EastInner").broken
+		and not control_windows.get_node("WestOuter").broken,
 		"A doorway blast leaves the windows farther down the storefront intact")
 	await _frames(2)
-	if left.glass_broken:
-		_check(left.get_glass_collision().disabled and right.get_glass_collision().disabled
-			and not left.get_node("LatchStileCollision").disabled and not right.get_node("LatchStileCollision").disabled,
-			"Both door panes lose collision while their frames remain solid")
+	_check(control_left.get_glass_collision().disabled and control_right.get_glass_collision().disabled
+		and not control_left.get_node("LatchStileCollision").disabled and not control_right.get_node("LatchStileCollision").disabled,
+		"Both door panes lose collision while their frames remain solid")
+	control.queue_free()
+
 	var display: AuirelDisplayCase
 	for pane_node: Node in get_nodes_in_group("blast_glass"):
 		if pane_node is AuirelDisplayCase and not pane_node.broken:

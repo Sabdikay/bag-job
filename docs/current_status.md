@@ -202,8 +202,9 @@ document assumes is present.
   Both weapons deal 27 HP to the chest, 20 HP to the lower torso and 70 HP
   immediately on a neck hit.
 - Player and all NPC personas have bounded bullet wound/bleeding effects. Neck
-  hits cause fatal bleeding after 10–15 seconds instead of immediate death;
-  reset clears the clock and wounds. Player hit regions now follow the skeleton,
+  hits start a 10–15 second fatal bleed and leave the victim alive on the
+  first hit. Follow-up neck hits can kill immediately. Reset clears the clock
+  and wounds. Player hit regions now follow the skeleton,
   and guard shots classify actual skin hits. Local hits produce a strong red screen-edge flash with a clear center,
   refreshed by repeat hits and cleared immediately on restart.
   See `NPC_PHYSICS.md` for host/online limits and verification.

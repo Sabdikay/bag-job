@@ -18,7 +18,10 @@ in-hand size in flight. It leaves the visible release point, sheds its lever,
 and follows a longer arc in the aimed direction. Standing throws travel farther
 than crouched throws, and both inherit player movement. The recorded pin sound
 uses a short metal scrape and click from the supplied reload recording. The
-lever makes a separate snap on release.
+scrape leads into the click as the pin clears. The off hand keeps hold of
+the ring until it is stowed, then lowers out of view. The throwing hand
+rolls palm-down into release and follows through across the view. The lever makes a
+separate snap on release.
 The throw consumes one grenade and starts the 1.8-second fuse.
 Frags roll on a rounded shell, while the smoke and flash canisters
 tumble and land on their sides or ends. The spent canisters keep moving and vent

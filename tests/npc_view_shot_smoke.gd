@@ -114,11 +114,17 @@ func _shoot(player: CharacterBody3D, actor: Node3D, controller: HumanoidHitboxCo
 		actor._injuries.stop_bleeding()
 	if not controller._wound_pool.is_empty():
 		var mark := controller._wound_pool[-1]
-		var normal: Vector3 = surface.normal
-		var impact: Vector3 = surface.point
-		var offset := (mark.global_position - impact).dot(normal)
-		_check(mark.get_parent() == hitbox and offset > 0.003 and offset < 0.015,
-			"%s mark sits outside the fitted surface and follows its bone" % label)
+		var anchor: Dictionary = controller._wound_anchors[mark]
+		var vertices: PackedInt32Array = anchor.vertices
+		var patch: PackedVector3Array = mark.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var rig := controller.get_skeleton()
+		var max_gap := 0.0
+		for index in mini(vertices.size(), patch.size()):
+			var skin_point := rig.to_global(controller._skinned_vertex(anchor.source, vertices[index]))
+			max_gap = maxf(max_gap, mark.to_global(patch[index]).distance_to(skin_point))
+		_check(mark.get_parent() == hitbox and mark.is_visible_in_tree() and patch.size() >= 3
+			and patch.size() == vertices.size() and max_gap < 0.004,
+			"%s mark is visible and its vertices follow the struck skin" % label)
 	# Keep the same frozen pose for every comparison without accumulating damage.
 	actor._health = actor.maximum_health
 

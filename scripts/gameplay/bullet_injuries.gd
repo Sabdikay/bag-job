@@ -48,12 +48,17 @@ func damage_health(health: float, damage: float, part: String) -> float:
 				if hitbox != null and (hitbox.body_part == part or (part == "torso" and hitbox.body_part == "upper_torso")):
 					var shape := hitbox.get_node("Shape") as CollisionShape3D
 					var bounds := shape.shape.get_debug_mesh().get_aabb()
-					_add_wound(hitbox, shape.global_transform * (bounds.get_center() + Vector3(0, 0, bounds.size.z * 0.5)), shape.global_basis.z.normalized(), part == "neck")
+					var point := shape.global_transform * (bounds.get_center() + Vector3(0, 0, bounds.size.z * 0.5))
+					var normal := shape.global_basis.z.normalized()
+					var controller := hitboxes as HumanoidHitboxController
+					if controller != null:
+						controller.spawn_injury_effect(point, normal, hitbox)
+					_add_wound(hitbox, point, normal, part == "neck", controller == null)
 					break
 	_recorded_hit = false
-	if part == "neck" and damage > 0.0:
-		if remaining <= 0.0:
-			remaining = randf_range(MIN_BLEED_TIME, MAX_BLEED_TIME)
+	if part == "neck" and damage > 0.0 and remaining <= 0.0:
+		remaining = randf_range(MIN_BLEED_TIME, MAX_BLEED_TIME)
+		# Only the hit that starts bleeding is guaranteed to leave the victim alive.
 		return maxf(health - damage, 1.0)
 	return maxf(health - damage, 0.0)
 

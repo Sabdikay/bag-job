@@ -303,7 +303,7 @@ func _fire(muzzle: Transform3D) -> void:
 		var surface := controller.intersect_shot(query.from, query.to)
 		if not surface.is_empty():
 			var region := surface.collider as DamageHitbox
-			controller.spawn_injury_effect(surface.position, surface.normal, region)
+			controller.spawn_injury_effect(surface.position, surface.normal, region, surface)
 			region.register_hit(surface.position, surface.normal)
 			target.call("apply_weapon_damage", 12.0 * region.get_damage_multiplier(), region.body_part)
 

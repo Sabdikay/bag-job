@@ -1,5 +1,7 @@
 extends SceneTree
 
+const PlayerSettings := preload("res://scripts/game_settings.gd")
+
 var _failures: int = 0
 
 
@@ -9,10 +11,15 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var room := (load("res://scenes/greybox_test_room.tscn") as PackedScene).instantiate() as NetworkWorld
+	# The body animation assertions below use the authored CoolGuy rifle rig.
+	var settings := root.get_node("GameSettings") as PlayerSettings
+	var preferred_avatar := settings.player_avatar
+	settings.player_avatar = PlayerSettings.Avatar.COOL_GUY
 	root.add_child(room)
 	current_scene = room
 	await process_frame
 	room.play_offline()
+	settings.player_avatar = preferred_avatar
 	var player := room.get_node("TestPlayer") as CharacterBody3D
 	player.set_physics_process(false)
 	player.set_process_unhandled_input(false)
@@ -39,7 +46,7 @@ func _run() -> void:
 	player.server_select_quick_slot(1)
 	await create_timer(0.52).timeout
 	_check(rifle.is_active() and rifle.ammo == AR15Weapon.MAGAZINE_SIZE, "The equipped rifle has a full magazine")
-	var animator := player.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	var animator: AnimationPlayer = player._character_animation_player
 	await process_frame
 	await process_frame
 	_check(animator.current_animation == &"ar15/Idle", "Equipping uses the authored rifle stance")
@@ -129,6 +136,11 @@ func _run() -> void:
 	slab.size = Vector3(0.8, 0.8, 0.10)
 	collision.shape = slab
 	wall.add_child(collision)
+	var visible_wall := MeshInstance3D.new()
+	var surface := BoxMesh.new()
+	surface.size = slab.size
+	visible_wall.mesh = surface
+	wall.add_child(visible_wall)
 	room.add_child(wall)
 	wall.global_position = muzzle.global_position + muzzle.global_basis.z * 0.23
 	await physics_frame
@@ -193,6 +205,11 @@ func _check_spray(room: NetworkWorld, player: CharacterBody3D, camera: Camera3D,
 	slab.size = Vector3(2.2, 2.4, 0.10)
 	collision.shape = slab
 	wall.add_child(collision)
+	var visible_wall := MeshInstance3D.new()
+	var surface := BoxMesh.new()
+	surface.size = slab.size
+	visible_wall.mesh = surface
+	wall.add_child(visible_wall)
 	room.add_child(wall)
 	wall.global_position = camera.to_global(Vector3(0.0, 0.15, -2.1))
 	await physics_frame

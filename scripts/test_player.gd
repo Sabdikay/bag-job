@@ -896,7 +896,8 @@ func _grenade_model_pose() -> Transform3D:
 			return primed.interpolate_with(draw, smoothstep(0.0, 0.65, windup_progress))
 		var forward_swing := clampf(inverse_lerp(0.65, 1.0, windup_progress), 0.0, 1.0)
 		return draw.interpolate_with(release, forward_swing * forward_swing)
-	var finish := Transform3D(Basis.from_euler(Vector3(-1.25, -0.54, -0.30)), Vector3(-0.035, -0.26, -0.40))
+	var finish := Transform3D(_grenade_knuckles_up(Basis.from_euler(Vector3(-1.25, -0.54, -0.30))),
+		Vector3(-0.035, -0.26, -0.40))
 	var follow_through_progress := _grenade_pose_time / GRENADE_FOLLOW_THROUGH
 	if follow_through_progress < 0.38:
 		return release.interpolate_with(finish, 1.0 - pow(1.0 - follow_through_progress / 0.38, 2.0))
@@ -904,7 +905,18 @@ func _grenade_model_pose() -> Transform3D:
 
 
 func _grenade_release_pose() -> Transform3D:
-	return Transform3D(Basis.from_euler(Vector3(0.50, -1.03, -0.24)), GRENADE_RELEASE)
+	return Transform3D(_grenade_knuckles_up(Basis.from_euler(Vector3(0.50, -1.03, -0.24))), GRENADE_RELEASE)
+
+
+func _grenade_knuckles_up(orientation: Basis) -> Basis:
+	if not is_instance_valid(_held_grenade):
+		return orientation
+	# Rotate the grip and prop together around the wrist's finger axis.
+	var wrist := orientation * _held_grenade.wrist_pose(false).basis
+	var up := Vector3.UP.slide(wrist.y)
+	if up.is_zero_approx():
+		return orientation
+	return orientation.rotated(wrist.y, wrist.x.signed_angle_to(up.normalized(), wrist.y))
 
 
 func _grenade_body_pose() -> Transform3D:
@@ -922,12 +934,16 @@ func _grenade_body_pose() -> Transform3D:
 func _grenade_pin_weight() -> float:
 	if grenade_throw_phase != GrenadeThrow.PULLING_PIN:
 		return 0.0
-	return smoothstep(0.0, 0.13, _grenade_pose_time) * (1.0 - smoothstep(0.47, GrenadeModel.PIN_PULL_TIME, _grenade_pose_time))
+	return smoothstep(0.0, 0.13, _grenade_pose_time) * (1.0 - smoothstep(
+		GrenadeModel.PIN_STOW_TIME, GrenadeModel.PIN_PULL_TIME, _grenade_pose_time))
 
 
 func _grenade_grip_weight() -> float:
+	const RELEASE_GRIP := 0.20
+	if grenade_throw_phase == GrenadeThrow.WINDUP:
+		return lerpf(1.0, RELEASE_GRIP, smoothstep(GRENADE_WINDUP - 0.075, GRENADE_WINDUP, _grenade_pose_time))
 	if _is_grenade_recovering():
-		var releasing := 1.0 - smoothstep(0.0, 0.08, _grenade_pose_time)
+		var releasing := RELEASE_GRIP * (1.0 - smoothstep(0.0, 0.055, _grenade_pose_time))
 		var next_grip := smoothstep(0.22, GRENADE_FOLLOW_THROUGH, _grenade_pose_time) if grenade_count() > 0 else 0.0
 		return maxf(releasing, next_grip)
 	return 1.0 if _is_grenade_ready() else 0.0
@@ -2407,7 +2423,7 @@ func _update_grenade_hand() -> void:
 			pin_time = GrenadeModel.PIN_PULL_TIME
 	var clip := &"Idle" if grenade_throw_phase == GrenadeThrow.IDLE else &"PullPin"
 	_held_grenade.sample(clip, pin_time)
-	if not _grenade_pin_sound_played and pin_time >= GrenadeModel.PIN_CLEARS_TIME:
+	if not _grenade_pin_sound_played and pin_time >= GrenadeModel.PIN_SOUND_START_TIME:
 		_grenade_pin_sound_played = true
 		GrenadeModel.play_foley(_grenade_hand, GrenadeModel.PIN_PULL_SOUND, -3.0)
 	_grenade_hand.show()

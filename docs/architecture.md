@@ -97,8 +97,11 @@ the staff corridor, office, manager's office, security room, restrooms, or
 individual restroom stalls. The manager's safe is reached through the office.
 A seated guard watches two live monitors showing the showroom and rear corridor.
 The mirror above the restroom sinks reflects the room and the player's animated
-body from the viewing position. Both CCTV and the mirror exclude first-person
-hands and equipment. The central showroom islands open toward each other, with
+body from the viewing position. The CCTV feeds update while the player is in
+the security room. Mobile draws both feeds continuously from the corridor
+approach until the player leaves the area, keeping the render passes stable
+across the doorway. The ceiling fixture uses a downward spotlight. Both CCTV
+and the mirror exclude first-person hands and equipment. The central showroom islands open toward each other, with
 ring cases along the front and rear and necklace cases joining the outer ends.
 The occupied chair is fixed at the workstation. Intact storefront and display
 glass blocks player movement until it breaks.
@@ -147,6 +150,8 @@ intent and renders the resulting contextual prompt.
 Held loot stays in the world as a rigid body; a bounded spring runs through
 `_integrate_forces()` so collision response remains active. The carrier is
 temporarily excluded from collision until the released item clears its capsule.
+Player movement checks the physical loot layer so unheld items stop the
+capsule at contact before its motion can overlap their rigid bodies.
 Reset releases the item before moving the player.
 
 Loot transitions and simulation require host authority. Guests receive the

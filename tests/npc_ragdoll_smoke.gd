@@ -1,6 +1,8 @@
 extends SceneTree
 ## --headless --fixed-fps 60 --path . --script res://tests/npc_ragdoll_smoke.gd
 
+const PlayerSettings := preload("res://scripts/game_settings.gd")
+
 var failures: int = 0
 
 
@@ -21,12 +23,20 @@ func _run() -> void:
 	floor_body.position.y = -0.1
 	world.add_child(floor_body)
 	var player := (load("res://scenes/player/test_player.tscn") as PackedScene).instantiate() as CharacterBody3D
+	# The fallback belongs to CoolGuy. A saved Heist Robber preference
+	# otherwise selects a different animator and a native run clip.
+	var settings := root.get_node("GameSettings") as PlayerSettings
+	var preferred_avatar := settings.player_avatar
+	settings.player_avatar = PlayerSettings.Avatar.COOL_GUY
 	world.add_child(player)
+	settings.player_avatar = preferred_avatar
 	player.set_physics_process(false)
 	player.set_process(false)
 	player.position = Vector3(0, 0, 5)
 	# Exercise a rig without the dedicated sprint clip.
-	player._character_animation_player.remove_animation_library(&"sprint")
+	var animator: AnimationPlayer = player._character_animation_player
+	if animator.has_animation_library(&"sprint"):
+		animator.remove_animation_library(&"sprint")
 	player.locomotion_animation = &"Run_loop"
 	player._update_locomotion_animation()
 	_check(player._character_animation_player.current_animation == player._resolve_animation_name(&"Walk_loop"), "Missing run clip falls back to the real walk clip")
@@ -56,7 +66,8 @@ func _run() -> void:
 		_check(miss.is_empty(), persona + " near-head empty space is not a hit")
 		if not hit.is_empty():
 			controller.spawn_injury_effect(hit.position, hit.normal, head)
-			_check(controller._wound_pool[0].global_position.distance_to(hit.position) < 0.005, persona + " wound sits on the queried surface")
+			_check(not controller._wound_pool.is_empty() and controller._wound_pool[0].visible,
+				persona + " wound is visible on the queried mesh")
 		npc.apply_weapon_damage(1000.0, "head")
 		for frame: int in 240:
 			await physics_frame

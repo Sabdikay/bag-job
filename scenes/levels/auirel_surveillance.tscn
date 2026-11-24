@@ -27,6 +27,9 @@ size = Vector2(1.6, 0.9)
 [sub_resource type="BoxShape3D" id="SecurityRoom"]
 size = Vector3(8.2, 4, 7.8)
 
+[sub_resource type="BoxShape3D" id="MobileApproach"]
+size = Vector3(3.8, 4, 7.8)
+
 [node name="Surveillance" type="Area3D"]
 collision_layer = 0
 monitorable = false
@@ -35,6 +38,11 @@ script = ExtResource("1")
 [node name="SecurityRoom" type="CollisionShape3D" parent="."]
 position = Vector3(12.1, 2, -24.08)
 shape = SubResource("SecurityRoom")
+
+[node name="MobileApproach" type="CollisionShape3D" parent="."]
+position = Vector3(6.3, 2, -24.08)
+shape = SubResource("MobileApproach")
+disabled = true
 
 [node name="RefreshTimer" type="Timer" parent="."]
 wait_time = 0.0833333

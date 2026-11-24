@@ -20,6 +20,13 @@ class TravelState extends RefCounted:
 		ammo = rounds
 		alternate_fire = fire_mode
 
+class SurfaceImpact extends RefCounted:
+	var collider: CollisionObject3D
+	var shape_owner: int
+	var visual: MeshInstance3D
+	var mesh: Mesh
+	var local_transform: Transform3D
+
 @onready var motion: WeaponMotionController = $Recoil
 @onready var _grips: Node3D = get_node(grip_root) as Node3D
 @onready var pistol: CartoonPistol = _grips.get_node_or_null("CartoonPistol") as CartoonPistol
@@ -43,6 +50,7 @@ var _grip_attachment: BoneAttachment3D
 var _reload_skeleton: Skeleton3D
 var _magazine_bone: int = -1
 var _impact_pool: Array[MeshInstance3D] = []
+var _surface_impacts: Dictionary[MeshInstance3D, SurfaceImpact] = {}
 var _impact_index: int = 0
 var _active_casings: Array[int] = []
 var _tracer_pool: Array[MeshInstance3D] = []
@@ -66,6 +74,8 @@ const REGION_DAMAGE: Dictionary[String, float] = {
 const MAX_ACTIVE_CASINGS := 8
 const TRACER_POOL_SIZE := 8
 const IMPACT_MARK_POOL_SIZE := 24
+const ImpactSurface := preload("res://scripts/presentation/bullet_impact_surface.gd")
+const IMPACT_RADIUS := 0.018
 const BULLET_TRAVEL_TIME := 0.045
 const CASING_LIFETIME := 12.0
 const RIFLE_MUZZLE_TO_CHAMBER := 0.57
@@ -158,6 +168,7 @@ func clear_round_effects() -> void:
 	for casing_id: int in _active_casings.duplicate():
 		_remove_casing(casing_id)
 	_impact_pool.clear()
+	_surface_impacts.clear()
 	_tracer_pool.clear()
 
 
@@ -235,6 +246,17 @@ func toggle_fire_mode() -> String:
 
 
 func _process(delta: float) -> void:
+	for mark: MeshInstance3D in _surface_impacts.keys():
+		var impact := _surface_impacts[mark]
+		if not is_instance_valid(impact.collider) or not impact.collider.is_inside_tree() \
+				or not impact.collider.get_shape_owners().has(impact.shape_owner) \
+				or impact.collider.is_shape_owner_disabled(impact.shape_owner) \
+				or not is_instance_valid(impact.visual) or not ImpactSurface.is_drawn(impact.visual) \
+				or impact.visual.mesh != impact.mesh:
+			mark.hide()
+			_surface_impacts.erase(mark)
+			continue
+		mark.global_transform = impact.visual.global_transform * impact.local_transform
 	if pistol == null or motion.aim_recoil.is_zero_approx():
 		return
 	_burst_recoil_hold = maxf(0.0, _burst_recoil_hold - delta)
@@ -345,7 +367,7 @@ func _on_fired(
 			(impact.collider as CollisionObject3D).break_glass()
 	if hits_character:
 		var normal := hitbox_hit["normal"] as Vector3
-		_spawn_character_impact_mark(endpoint, normal, hitbox)
+		_spawn_character_impact_mark(endpoint, normal, hitbox, hitbox_hit)
 		hitbox.register_hit(endpoint, normal)
 		if target != null:
 			var ragdoll := target.get_node_or_null("Ragdoll") as HumanoidRagdoll
@@ -354,7 +376,16 @@ func _on_fired(
 			target.call("apply_weapon_damage", _damage_for_hitbox(hitbox), hitbox.body_part)
 		hit_confirmed.emit(hitbox.body_part)
 	elif not world_hit.is_empty():
-		_spawn_impact_mark(endpoint, world_hit["normal"] as Vector3, world_hit["collider"] as Node)
+		var collider := world_hit["collider"] as CollisionObject3D
+		var shape_index := int(world_hit["shape"])
+		var visual_root := collider.get_meta(&"bullet_impact_visual_root", collider) as Node
+		var impact_direction: Vector3 = world_hit["ray_direction"]
+		# Some loot proxies are sunk into the floor or cover only the base.
+		var look_back := 0.25 if collider is CarryableLoot else 0.06
+		var mark_hit := ImpactSurface.intersect(visual_root, endpoint - impact_direction * look_back,
+			endpoint + impact_direction * 0.12)
+		if not mark_hit.is_empty():
+			_spawn_impact_mark(mark_hit, collider, shape_index)
 
 	if not burst_round and (endpoint - muzzle).dot(direction) > 0.0:
 		_spawn_bullet_tracer(visual_origin if visual_origin.is_finite() else muzzle, endpoint)
@@ -409,6 +440,7 @@ func _trace_cover(ray: PhysicsRayQueryParameters3D, glass_hits: Array[Dictionary
 			if (ray.to - ray.from).dot(direction) <= 0.0:
 				return {}
 		else:
+			hit["ray_direction"] = direction
 			return hit
 		hit = space.intersect_ray(ray)
 	return {}
@@ -462,6 +494,7 @@ func _setup_presentation_resources() -> void:
 	for _index in IMPACT_MARK_POOL_SIZE:
 		var mark := MeshInstance3D.new()
 		mark.mesh = _impact_mesh
+		mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mark.visible = false
 		_presentation_parent().add_child(mark)
 		_impact_pool.append(mark)
@@ -484,31 +517,45 @@ func _hide_tracer(tracer: MeshInstance3D) -> void:
 		tracer.visible = false
 
 
-func _spawn_character_impact_mark(impact_position: Vector3, normal: Vector3, hitbox: DamageHitbox) -> void:
+func _spawn_character_impact_mark(impact_position: Vector3, normal: Vector3, hitbox: DamageHitbox,
+		surface_hit: Dictionary) -> void:
 	var controller := hitbox.get_parent() as HumanoidHitboxController
 	if controller != null:
-		controller.spawn_injury_effect(impact_position, normal, hitbox)
+		controller.spawn_injury_effect(impact_position, normal, hitbox, surface_hit)
 		return
 	if _impact_pool.is_empty():
 		return
 	var mark := _impact_pool[_impact_index]
 	_impact_index = (_impact_index + 1) % _impact_pool.size()
+	_surface_impacts.erase(mark)
 	mark.visible = true
 	hitbox.attach_impact_mark(mark, impact_position, normal)
 
 
-func _spawn_impact_mark(impact_position: Vector3, normal: Vector3, collider: Node) -> void:
-	if collider is DamageHitbox:
-		return
+func _spawn_impact_mark(hit: Dictionary, collider: CollisionObject3D, shape_index: int) -> void:
 	if _impact_pool.is_empty():
+		return
+	var normal: Vector3 = hit.normal
+	var up := Vector3.RIGHT if absf(normal.dot(Vector3.UP)) > 0.95 else Vector3.UP
+	var tangent := Basis.looking_at(normal, up)
+	var radius := ImpactSurface.supported_radius(hit, tangent, IMPACT_RADIUS)
+	if radius <= 0.0:
 		return
 	var mark := _impact_pool[_impact_index]
 	_impact_index = (_impact_index + 1) % _impact_pool.size()
+	if mark.get_parent() != _presentation_parent():
+		mark.reparent(_presentation_parent(), false)
 	mark.visible = true
-	mark.global_position = impact_position + normal * 0.006
-	var up := Vector3.RIGHT if absf(normal.dot(Vector3.UP)) > 0.95 else Vector3.UP
-	mark.global_basis = Basis.looking_at(normal, up)
-	mark.scale = Vector3(1.0, 1.0, 0.08)
+	mark.global_position = (hit.position as Vector3) + normal * 0.0015
+	var scale_ratio := radius / _impact_mesh.radius
+	mark.global_basis = tangent.scaled_local(Vector3(scale_ratio, scale_ratio, 0.025))
+	var impact := SurfaceImpact.new()
+	impact.collider = collider
+	impact.shape_owner = collider.shape_find_owner(shape_index)
+	impact.visual = hit.mesh
+	impact.mesh = impact.visual.mesh
+	impact.local_transform = impact.visual.global_transform.affine_inverse() * mark.global_transform
+	_surface_impacts[mark] = impact
 
 
 func _on_shell_ejected(eject_transform: Transform3D) -> void:

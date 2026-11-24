@@ -252,6 +252,11 @@ func _check_burst() -> void:
 	box.size = Vector3(4.0, 3.0, 0.1)
 	collision.shape = box
 	wall.add_child(collision)
+	var visual := MeshInstance3D.new()
+	var surface := BoxMesh.new()
+	surface.size = Vector3(3.8, 3.0, 0.04)
+	visual.mesh = surface
+	wall.add_child(visual)
 	arena.add_child(wall)
 	var player := (load("res://scenes/player/test_player.tscn") as PackedScene).instantiate() as CharacterBody3D
 	arena.add_child(player)
@@ -344,6 +349,48 @@ func _check_burst() -> void:
 	_check(weapon.pistol.ammo == 3 and recoil_kicks.size() == 10, "Semi fires one round for a held trigger")
 	_check(recoil_kicks.size() == 10 and recoil_kicks[0] >= recoil_kicks.back() * 1.70,
 		"Burst mode kicks substantially harder than a semi shot")
+	if not marks.is_empty():
+		var mark := weapon._impact_pool[0]
+		var local_impact := visual.to_local(mark.global_position)
+		_check(absf(local_impact.z - 0.0215) < 0.003,
+			"A mark lands on the visible wall behind its oversized collision")
+		wall.position += Vector3(0.7, 0.2, -0.4)
+		wall.rotate_y(0.5)
+		collision.position.y += 0.3
+		visual.position.y += 0.3
+		await process_frame
+		await process_frame
+		_check(mark.visible and mark.global_position.is_equal_approx(visual.to_global(local_impact)),
+			"Bullet marks follow the visible surface when the object moves and rotates")
+		collision.disabled = true
+		await process_frame
+		await process_frame
+		_check(not mark.visible, "Bullet marks disappear when the struck shape is disabled")
+		collision.disabled = false
+		await physics_frame
+		await physics_frame
+		var impact_index := weapon._impact_index
+		var muzzle := Transform3D(collision.global_basis, collision.global_position + collision.global_basis.z * 2.0)
+		weapon._on_fired(muzzle)
+		mark = weapon._impact_pool[impact_index]
+		_check(mark.visible, "A new shot marks the re-enabled shape")
+		visual.hide()
+		await process_frame
+		await process_frame
+		_check(not mark.visible, "Existing marks disappear when the visible surface is hidden")
+		impact_index = weapon._impact_index
+		weapon._on_fired(muzzle)
+		_check(weapon._impact_index == impact_index, "Invisible collision leaves no mark")
+		visual.show()
+		var edge := visual.to_global(Vector3(1.894, 0, 2.0))
+		weapon._on_fired(Transform3D(visual.global_basis, edge))
+		mark = weapon._impact_pool[impact_index]
+		_check(mark.visible and mark.global_basis.x.length() < 0.45,
+			"Marks shrink at the edge so the disk cannot hang over empty space")
+		wall.queue_free()
+		await process_frame
+		await process_frame
+		_check(not mark.visible, "Bullet marks disappear when the object is freed")
 	arena.queue_free()
 	await process_frame
 

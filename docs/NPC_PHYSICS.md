@@ -35,13 +35,16 @@ The player's pistol and AR-15 share these values for each registered hit.
 
 Player and NPC damage now share `BulletInjuries`. A damaging neck hit starts a
 host-owned random 10–15 second bleed clock, keeps health at least 1 for that
-hit, and causes death at expiry. Repeat neck hits do not extend the clock.
+hit, and causes death at expiry. While bleeding, follow-up neck hits apply
+normal damage and can kill immediately without restarting the clock.
 Other lethal hits still kill immediately. Death stops droplet emission; round
 restart clears all wound nodes and the clock. NPC recovery also clears them.
 This is a game rule, not a physiological simulation or a treatment mechanic.
 
-`BulletWound` adds a small irregular surface stain and short gravity-driven
-blood droplets at the actual impact. Neck wounds pulse until death. Each actor
+`BulletWound` emits short gravity-driven blood droplets at the impact.
+On fitted humanoids the persistent stain clips to the struck skin triangle
+and follows its vertex weights through animation and ragdoll motion.
+Neck wounds pulse until death. Each actor
 keeps at most 16 wounds. The local player receives a red screen-edge hit flash lasting about 1.3 seconds;
 repeat shots strengthen/refresh it, the aiming center stays clear, and restart
 clears it immediately. `damage_feedback_smoke.gd` checks its lifecycle.
