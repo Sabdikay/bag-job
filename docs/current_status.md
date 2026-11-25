@@ -246,9 +246,10 @@ document assumes is present.
   Ten paint colors, four hinged doors, three driving views, lights, and
   spatial car audio are available. See [Auirel driving](AUIREL_DRIVING.md).
 - Six uniformed officers travel in a patrol sedan and SUV. Nearby gunfire
-  can prompt a security radio call. A responding cruiser uses its siren and
-  lightbar en route, then its crew walks to the report and uses the shared
-  sidearm effects when engaging a visible suspect.
+  can prompt a security radio call. Both cruisers approach in formation with
+  lights and sirens, then their crews continue on foot. Empty police cars
+  can be driven. Cars carry two rear-seat duffels, have breakable glass, and
+  take body damage. Vehicle impacts can cause injury and a physical tumble.
 - Smoke checks exist for the greybox, diamond, safe, displays and asset lab.
 - A four-peer Steam friends-lobby/listen-server shell is present. Player input,
   interactions and throws route through the host; Steam two-machine behavior

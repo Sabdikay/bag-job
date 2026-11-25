@@ -53,7 +53,8 @@ func follow(car: StreetCar, delta: float) -> void:
 			look_at(anchor + heading * 1.8 - Vector3.UP * 0.15)
 		View.INTERIOR:
 			fov = 79.0
-			_mount(car, Vector3(0.405, 1.34, -0.06), Vector3(_height - 0.19, PI + _orbit, 0))
+			var seat := car.visuals.seat.position
+			_mount(car, seat + Vector3(0, 1.07, -0.24), Vector3(_height - 0.19, PI + _orbit, 0))
 		View.BONNET:
 			fov = 73.0
 			_mount(car, Vector3(0, 1.18, 1.31), Vector3(-0.06, PI, 0))

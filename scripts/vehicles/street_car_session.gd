@@ -22,14 +22,21 @@ func _ready() -> void:
 
 
 func enter(actor: CharacterBody3D) -> bool:
-	if occupant != null or is_instance_valid(car.driver) or not car.player_accessible or not car.is_stopped():
+	if occupant != null or is_instance_valid(car.driver) or car.has_seated_crew() \
+			or not car.player_accessible or not car.is_stopped() or car.damage.health <= 0.0:
 		return false
 	if not actor.has_method("begin_vehicle_drive") or not car.door_has_clearance("FL"):
 		return false
+	var carrier: LootCarrier = actor.loot_carrier
+	if carrier != null and carrier.worn_duffel != null and not car.cargo.has_space():
+		actor.show_interaction_message("Both rear seats already have bags")
+		return false
 	if not actor.begin_vehicle_drive(self):
 		return false
+	car.cargo.stow_for_driver(carrier)
 	occupant = actor
 	car.driver = actor
+	car.claim_for_player()
 	car.set_transition(true)
 	_transitioning = true
 	for door: String in ["FR", "RL", "RR"]:
@@ -37,6 +44,7 @@ func enter(actor: CharacterBody3D) -> bool:
 	car.toggle_door("FL", true)
 	_avatar = actor.make_vehicle_avatar()
 	_avatar_pose = StreetCarDriverPose.attach(car, _avatar)
+	actor.bind_vehicle_hitboxes(_avatar_pose.get_skeleton())
 	PlayerViewLayers.set_head_layer(_avatar, PlayerViewLayers.EXTERNAL_BODY)
 	if _avatar is HeistRobberVisual:
 		_avatar.set_mask(actor.robber_mask_on)
@@ -173,7 +181,7 @@ func handle_input(event: InputEvent) -> void:
 			if car.is_stopped():
 				car.toggle_door("FL", not car.visuals.is_door_open("FL"))
 		KEY_P:
-			if car.is_stopped():
+			if car.is_stopped() and car.paint_index >= 0:
 				car.paint_index = (car.paint_index + 1) % StreetCarVisuals.COLORS.size()
 				car.visuals.set_paint(car.paint_index)
 				_show_notice(StreetCarVisuals.COLOR_NAMES[car.paint_index])
@@ -192,8 +200,11 @@ func _physics_process(delta: float) -> void:
 		car.set_drive(0.0, 0.0, true)
 	driving_camera.follow(car, delta)
 	_notice_time = maxf(0.0, _notice_time - delta)
-	var status := "%d km/h   •   WASD Drive   •   Space Brake   •   C View   •   E Exit" % roundi(absf(car.forward_speed()) * 3.6)
-	var secondary := "H Horn   ·   L Lights   ·   Q/R Signals   ·   X Hazards   ·   F Door   ·   P Paint"
+	var status := "%d km/h   •   Engine %d%%   •   WASD Drive   •   Space Brake   •   C View   •   E Exit" % [
+		roundi(absf(car.forward_speed()) * 3.6), roundi(car.damage.health)]
+	var secondary := "H Horn   ·   L Lights   ·   Q/R Signals   ·   X Hazards   ·   F Door"
+	if car.paint_index >= 0:
+		secondary += "   ·   P Paint"
 	if _notice_time > 0.0:
 		secondary = _notice
 	_readout.text = status + "\n" + secondary

@@ -97,8 +97,21 @@ func is_active() -> bool:
 	return _active
 
 
+func can_drag_body() -> bool:
+	return _active and (_actor.get("_is_dead") if _actor is CharacterBody3D else _actor.get("_dead"))
+
+
 func start() -> void:
-	if _active or not multiplayer.is_server() or not _actor.get("_dead"):
+	if _actor.get("_dead"):
+		_start_physics()
+
+
+func tumble(launch: Vector3) -> void:
+	_start_physics(launch)
+
+
+func _start_physics(launch := Vector3.ZERO) -> void:
+	if _active or _bodies.is_empty() or not multiplayer.is_server():
 		return
 	_active = true
 	_rest_timer = -1.0
@@ -137,9 +150,48 @@ func start() -> void:
 		body.track_orientation()
 	_remote_pose.preserve_lengths = true
 	set_physics_process(true)
-	# Gravity owns the fall. A low horizontal nudge only tips the torso.
-	var fall_direction := -_actor.global_basis.z.slide(Vector3.UP).normalized()
-	_bodies[0].apply_central_impulse(fall_direction * 1.5)
+	if launch.is_zero_approx():
+		# Gravity owns an ordinary fall. A low horizontal nudge tips the torso.
+		var fall_direction := -_actor.global_basis.z.slide(Vector3.UP).normalized()
+		_bodies[0].apply_central_impulse(fall_direction * 1.5)
+	else:
+		# Give the whole pose the same capped motion so the joints do not whip.
+		for body: CorpseBone in _bodies:
+			body.linear_velocity = launch.limit_length(6.2)
+
+
+func tumble_center() -> Vector3:
+	return _bodies[0].global_position
+
+
+func recovery_position(standing_root: Node3D) -> Vector3:
+	var center := tumble_center()
+	var space := get_world_3d().direct_space_state
+	var excluded: Array[RID] = []
+	if standing_root is CollisionObject3D:
+		excluded.append(standing_root.get_rid())
+	var standing := _actor.get_node_or_null("CollisionBody") as CollisionObject3D
+	if standing != null:
+		excluded.append(standing.get_rid())
+	var capsule := CapsuleShape3D.new()
+	capsule.height = 1.8
+	capsule.radius = 0.34
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = capsule
+	query.collision_mask = CONTACT_MASK
+	query.exclude = excluded
+	for offset: Vector3 in [Vector3.ZERO, Vector3.LEFT * 0.6, Vector3.RIGHT * 0.6,
+			Vector3.FORWARD * 0.6, Vector3.BACK * 0.6, Vector3.LEFT * 1.1, Vector3.RIGHT * 1.1]:
+		var origin := center + offset
+		var floor_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(
+			origin + Vector3.UP * 0.55, origin - Vector3.UP * 2.4, WORLD_LAYER, excluded))
+		if floor_hit.is_empty() or (floor_hit.normal as Vector3).y < 0.65 or floor_hit.collider is StreetCar:
+			continue
+		var feet: Vector3 = floor_hit.position + Vector3.UP * 0.035
+		query.transform.origin = feet + Vector3.UP * 0.9
+		if space.intersect_shape(query, 1).is_empty():
+			return feet
+	return Vector3.INF
 
 
 func _clear_start_overlaps() -> void:
@@ -237,7 +289,7 @@ func apply_shot_impulse(bone_index: int, impulse: Vector3) -> void:
 
 
 func try_drag(actor: CharacterBody3D, body: PhysicalBone3D) -> bool:
-	if not multiplayer.is_server() or not _active or is_instance_valid(_drag_actor):
+	if not multiplayer.is_server() or not can_drag_body() or is_instance_valid(_drag_actor):
 		return false
 	if actor.get("_is_dead") == true or actor.get("_dragged_corpse") != null:
 		return false

@@ -5,6 +5,12 @@ const BREAK_SOUND := preload("res://assets/audio/glass/glass_break.mp3")
 
 
 static func burst(parent: Node3D, volume: CollisionShape3D, amount: int, blast_origin: Vector3 = Vector3.INF) -> void:
+	var glass_box := volume.shape as BoxShape3D
+	burst_at(parent, volume.global_transform, glass_box.size, amount, blast_origin)
+
+
+static func burst_at(parent: Node3D, pose: Transform3D, size: Vector3, amount: int,
+		blast_origin: Vector3 = Vector3.INF) -> void:
 	var blast := blast_origin.is_finite()
 	var sound := AudioStreamPlayer3D.new()
 	sound.name = "GlassBreakSound"
@@ -13,7 +19,7 @@ static func burst(parent: Node3D, volume: CollisionShape3D, amount: int, blast_o
 	sound.volume_db = -10.0 if blast else -4.0
 	sound.unit_size = 7.0
 	sound.max_distance = 35.0
-	sound.position = parent.to_local(volume.global_position)
+	sound.position = parent.to_local(pose.origin)
 	parent.add_child(sound)
 	sound.finished.connect(sound.queue_free)
 	sound.play()
@@ -26,9 +32,8 @@ static func burst(parent: Node3D, volume: CollisionShape3D, amount: int, blast_o
 	shards.emitting = false
 	shards.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	shards.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	var glass_box := volume.shape as BoxShape3D
-	shards.emission_box_extents = glass_box.size * 0.46
-	var pose := volume.global_transform.orthonormalized()
+	shards.emission_box_extents = size * 0.46
+	pose = pose.orthonormalized()
 	shards.top_level = true
 	shards.direction = Vector3.UP
 	if blast:

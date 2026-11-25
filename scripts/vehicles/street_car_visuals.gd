@@ -46,8 +46,7 @@ func _ready() -> void:
 		var imported := replacement_model.instantiate() as Node3D
 		add_child(imported)
 		model = imported.get_child(0) as Node3D
-		$FrontPlate.hide()
-		$RearPlate.hide()
+		_place_police_plates()
 	steering_wheel = model.get_node("SteeringWheel")
 	seat = model.get_node("Seat_Driver")
 	_steering_basis = steering_wheel.basis
@@ -67,14 +66,41 @@ func _ready() -> void:
 			if not _mats.has(key):
 				_mats[key] = material.duplicate()
 			mesh_node.set_surface_override_material(index, _mats[key])
-	for key: String in ["FL", "FR"] if replacement_model == null else []:
+	for key: String in ["FL", "FR"]:
 		var side := 1.0 if key == "FL" else -1.0
 		var mirror := SIDE_MIRROR.instantiate() as StreetCarMirror
 		mirror.side = side
-		mirror.position = Vector3(side * 0.0987, 0.4161, -0.3155)
+		if replacement_model == null:
+			mirror.position = Vector3(side * 0.0987, 0.4161, -0.3155)
+		else:
+			var face := mirror.mesh.duplicate() as QuadMesh
+			face.size = Vector2(0.078, 0.091)
+			mirror.mesh = face
+			mirror.position = Vector3(side * 0.146, 0.491 if seat.position.y > 0.35 else 0.512, -0.242)
 		_doors[key].add_child(mirror)
 		_mirrors.append(mirror)
 	update_motion(0.0, false, false, false, 0.0)
+
+
+func _place_police_plates() -> void:
+	# The push bar covers the imported front plate, so mount the front plate to it.
+	var driver_mount := model.get_node("Seat_Driver") as Node3D
+	var suv := driver_mount.position.y > 0.35
+	var bracket := MeshInstance3D.new()
+	bracket.name = "FrontPlateBracket"
+	var plate := BoxMesh.new()
+	plate.size = Vector3(0.33, 0.11, 0.018)
+	var enamel := StandardMaterial3D.new()
+	enamel.albedo_color = Color(0.88, 0.87, 0.78)
+	enamel.roughness = 0.55
+	plate.material = enamel
+	bracket.mesh = plate
+	bracket.position = Vector3(0, 0.565 if suv else 0.485, 2.614 if suv else 2.569)
+	add_child(bracket)
+	$FrontPlate.position = bracket.position + Vector3.BACK * 0.0105
+	$RearPlate.position = Vector3(0, 0.985 if suv else 0.820, -2.486 if suv else -2.437)
+	$FrontPlate.rotation_degrees.x = 0.0
+	$RearPlate.rotation_degrees.x = 0.0
 
 
 func set_paint(index: int) -> void:

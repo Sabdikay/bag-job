@@ -80,6 +80,22 @@ func release_worn_duffel() -> void:
 	cancel_duffel_throw()
 
 
+func stow_worn_duffel(mount: Node3D) -> JewelryDuffel:
+	var bag := worn_duffel
+	if bag == null or not bag.stow_in(_actor, mount):
+		return null
+	_duffel = null
+	cancel_duffel_throw()
+	return bag
+
+
+func take_stowed_duffel(bag: JewelryDuffel, mount: Node3D) -> bool:
+	if has_load() or not bag.take_from_cargo(_actor, mount):
+		return false
+	_duffel = bag
+	return true
+
+
 func update_duffel_throw(delta: float, pressed: bool, can_charge: bool) -> void:
 	var started := pressed and not _throw_key_held
 	_throw_key_held = pressed

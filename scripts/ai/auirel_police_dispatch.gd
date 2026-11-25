@@ -22,6 +22,7 @@ var _population: Node3D
 var _report_at := Vector3.INF
 var _suspect: CharacterBody3D
 var _radio_delay := 0.0
+var _lead_stop := INF
 
 
 func _ready() -> void:
@@ -39,8 +40,14 @@ func _ready() -> void:
 		add_child(unit)
 		unit.setup(SEDAN if variant == 0 else SUV, variant == 1,
 			SEDAN_CREW if variant == 0 else SUV_CREW,
-			unit.lane.curve.get_baked_length() - 13.0 if variant == 0 else 157.0)
+			unit.lane.curve.get_baked_length() - (13.0 if variant == 0 else 24.0))
 		units.append(unit)
+	units[0].following_unit = units[1]
+	var officers: Array[AuirelPoliceOfficer] = []
+	for unit: AuirelPoliceUnit in units:
+		officers.append_array(unit.crew)
+	for officer: AuirelPoliceOfficer in officers:
+		officer.set_squadmates(officers)
 	_population.gunfire_reported.connect(report)
 
 
@@ -61,6 +68,7 @@ func report(point: Vector3, suspect: CharacterBody3D) -> void:
 				# A city report still reaches patrol when the shop guard is unavailable.
 				_radio_request(_population.actors.get(&"detective"), point, 24.0)
 		_radio_delay = 1.25
+		_lead_stop = INF
 		_pending_units.assign(units)
 		calls_sent += 1
 	_report_at = point
@@ -94,11 +102,16 @@ func _physics_process(delta: float) -> void:
 			reserved.append(unit.target_progress if unit.state == AuirelPoliceUnit.State.DRIVE_TO_CALL else unit.progress)
 	for unit: AuirelPoliceUnit in _pending_units.duplicate():
 		if unit.can_dispatch():
-			var route := unit.plan_stop(_report_at, reserved)
+			var route := unit.plan_followup_stop(_lead_stop, _report_at) if is_finite(_lead_stop) else unit.plan_stop(_report_at, reserved)
 			if not is_finite(route.y):
 				continue
 			unit.answer_call(_report_at, _suspect, route.x)
+			if not is_finite(_lead_stop):
+				_lead_stop = route.x
 			reserved.append(route.x)
+			_pending_units.erase(unit)
+		elif unit.can_answer_on_foot():
+			unit.respond_on_foot(_report_at, _suspect)
 			_pending_units.erase(unit)
 		elif unit.crew[0].available():
 			unit.recall_from_break()

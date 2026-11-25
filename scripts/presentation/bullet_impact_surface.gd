@@ -19,6 +19,10 @@ static func intersect(visual_root: Node, from: Vector3, to: Vector3) -> Dictiona
 	var parts := visual_root.find_children("*", "MeshInstance3D", true, false)
 	if visual_root is MeshInstance3D:
 		parts.push_front(visual_root)
+	return intersect_parts(parts, from, to)
+
+
+static func intersect_parts(parts: Array, from: Vector3, to: Vector3) -> Dictionary:
 	var nearest: Dictionary = {}
 	var distance := INF
 	for part: MeshInstance3D in parts:

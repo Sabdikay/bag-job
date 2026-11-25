@@ -1,0 +1,138 @@
+class_name StreetCarDamage
+extends Node3D
+## Imported panels are queried separately from the chassis used for driving.
+
+const Surface := preload("res://scripts/presentation/bullet_impact_surface.gd")
+const Plume := preload("res://scripts/presentation/smoking_plume.gd")
+const MAX_HEALTH := 100.0
+const GLASS := &"M_Glass"
+
+var health := MAX_HEALTH
+var panes: Dictionary[StringName, MeshInstance3D] = {}
+var _car: StreetCar
+var _shell: Array[MeshInstance3D] = []
+
+
+func setup(vehicle: StreetCar) -> void:
+	_car = vehicle
+	for part: MeshInstance3D in vehicle.visuals.model.find_children("*", "MeshInstance3D", true, false):
+		if part.mesh == null or part is StreetCarMirror:
+			continue
+		_split_glass(part)
+		part.mesh.generate_triangle_mesh()
+		_shell.append(part)
+
+
+func _split_glass(part: MeshInstance3D) -> void:
+	var source := part.mesh as ArrayMesh
+	if source == null:
+		return
+	var glass_index := -1
+	for index: int in source.get_surface_count():
+		var material := source.surface_get_material(index)
+		if material != null and material.resource_name == GLASS:
+			glass_index = index
+			break
+	if glass_index < 0:
+		return
+	var solid := ArrayMesh.new()
+	for index: int in source.get_surface_count():
+		if index == glass_index:
+			continue
+		solid.add_surface_from_arrays(source.surface_get_primitive_type(index), source.surface_get_arrays(index))
+		solid.surface_set_material(solid.get_surface_count() - 1, part.get_active_material(index))
+	var glass_material := part.get_active_material(glass_index)
+	var arrays := source.surface_get_arrays(glass_index)
+	if part.name == &"Body":
+		_add_pane(part, &"Windshield", arrays, glass_material, 1)
+		_add_pane(part, &"RearGlass", arrays, glass_material, -1)
+	else:
+		_add_pane(part, StringName(String(part.name).trim_prefix("Door_")), arrays, glass_material)
+	part.mesh = solid
+	for index: int in solid.get_surface_count():
+		part.set_surface_override_material(index, null)
+
+
+func _add_pane(parent_mesh: MeshInstance3D, label: StringName, arrays: Array,
+		material: Material, end: int = 0) -> void:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null \
+		else PackedInt32Array(range(vertices.size()))
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_material(material)
+	for triangle: int in range(0, indices.size(), 3):
+		var z := vertices[indices[triangle]].z + vertices[indices[triangle + 1]].z + vertices[indices[triangle + 2]].z
+		if end != 0 and z * end < 0.0:
+			continue
+		# The front-door glass surface also contains the imported cruiser
+		# mirror face. The live mirror meshes replace those outward triangles.
+		var side := 1.0 if label == &"FL" else -1.0
+		if label in [&"FL", &"FR"] and side * vertices[indices[triangle]].x > 0.07:
+			continue
+		for corner: int in range(triangle, triangle + 3):
+			var vertex := indices[corner]
+			surface.set_normal(normals[vertex])
+			surface.add_vertex(vertices[vertex])
+	var pane := MeshInstance3D.new()
+	pane.name = label
+	pane.mesh = surface.commit()
+	pane.mesh.generate_triangle_mesh()
+	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent_mesh.add_child(pane)
+	panes[label] = pane
+
+
+func trace(from: Vector3, to: Vector3, glass_hits: Array[Dictionary]) -> Dictionary:
+	if not AABB(Vector3(-1.35, -0.15, -2.7), Vector3(2.7, 2.5, 5.4)).intersects_segment(_car.to_local(from), _car.to_local(to)):
+		return {}
+	for pane: MeshInstance3D in panes.values():
+		if not pane.visible:
+			continue
+		var glass := Surface.intersect_parts([pane], from, to)
+		if not glass.is_empty():
+			glass["collider"] = _car
+			glass["vehicle_pane"] = pane
+			glass_hits.append(glass)
+	var hit := Surface.intersect_parts(_shell, from, to)
+	if not hit.is_empty():
+		hit["collider"] = _car
+	return hit
+
+
+func break_pane(pane: MeshInstance3D) -> void:
+	if not pane.visible or not multiplayer.is_server():
+		return
+	pane.hide()
+	var bounds := pane.get_aabb()
+	var pose := pane.global_transform
+	pose.origin = pane.to_global(bounds.get_center())
+	AuirelGlassShards.burst_at(self, pose, bounds.size, 25)
+
+
+func take_damage(amount: float) -> void:
+	if health <= 0.0 or not multiplayer.is_server():
+		return
+	var before := health
+	health = maxf(0.0, health - amount)
+	if before > 40.0 and health <= 40.0:
+		_start_smoke()
+	if health <= 0.0:
+		_car.stop_engine()
+
+
+func _start_smoke() -> void:
+	var smoke := Plume.new()
+	var noise := NoiseTexture2D.new()
+	noise.width = 64
+	noise.height = 64
+	noise.noise = FastNoiseLite.new()
+	smoke.configure(1, noise)
+	smoke.position = Vector3(0, 0.95, 1.45)
+	smoke.scale_amount_min = 2.0
+	smoke.scale_amount_max = 4.6
+	smoke.initial_velocity_min = 0.14
+	smoke.initial_velocity_max = 0.52
+	add_child(smoke)
+	smoke.emitting = true

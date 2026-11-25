@@ -71,6 +71,7 @@ func _run() -> void:
 	var crew_fire_effects: Dictionary = {}
 	var emergency_on_route: Dictionary = {}
 	var deployed: Dictionary = {}
+	var close_approach := false
 	var punched: Dictionary = {}
 	var active_bouncers: Array[AuirelResponder] = [bouncer as AuirelResponder, west_bouncer]
 	for actor: AuirelResponder in active_bouncers:
@@ -83,6 +84,12 @@ func _run() -> void:
 					crew_fire_effects[unit] = true)
 	for frame: int in 4650:
 		await physics_frame
+		var lead := dispatch.units[0]
+		var follow := dispatch.units[1]
+		if lead.state == AuirelPoliceUnit.State.DRIVE_TO_CALL and follow.state == AuirelPoliceUnit.State.DRIVE_TO_CALL:
+			var gap := lead.car.global_position.distance_to(follow.car.global_position)
+			close_approach = close_approach or (gap > 4.9 and gap < 15.0
+				and lead.car.global_basis.z.dot(follow.car.global_basis.z) > 0.88)
 		for unit: AuirelPoliceUnit in dispatch.units:
 			if unit.state == AuirelPoliceUnit.State.DRIVE_TO_CALL and unit.emergency.lights_on \
 					and unit.emergency.siren.playing and unit.emergency.siren.bus == &"SFX":
@@ -96,6 +103,7 @@ func _run() -> void:
 			break
 	_check(dispatch.calls_sent == 1 and emergency_on_route.size() == 2,
 		"One player shot sends both cruisers with spatial sirens and flashing lightbars")
+	_check(close_approach, "Both cruisers respond close together in the same direction")
 	for unit: AuirelPoliceUnit in dispatch.units:
 		_check(deployed.has(unit), "%s unloads all three officers before pursuing on foot" % unit.name)
 		_check(crew_fire_effects.has(unit), "%s officers engage with audible gunfire and muzzle smoke" % unit.name)

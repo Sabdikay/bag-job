@@ -37,7 +37,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 
 
 func get_prompt() -> String:
-	return "E — Drag body" if ragdoll != null and ragdoll.is_active() else ""
+	return "E — Drag body" if ragdoll != null and ragdoll.can_drag_body() else ""
 
 
 func interact(actor: CharacterBody3D) -> bool:

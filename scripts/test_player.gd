@@ -51,6 +51,8 @@ const TAUNT_BLEND_SPEED_OUT: float = 5.5
 const MAX_LOOK_PITCH := deg_to_rad(85.0)
 var _corpse_push_query := PhysicsShapeQueryParameters3D.new()
 var _vehicle_session: StreetCarSession
+var _impact_ragdoll: HumanoidRagdoll
+var _vehicle_fall_time := 0.0
 
 const SPRINT_LOCOMOTION := preload("res://assets/characters/cool_guy/sprint_locomotion.tres")
 const COOL_GUY_MODEL := preload("res://assets/characters/cool_guy/character.glb")
@@ -332,6 +334,9 @@ func _bind_body_animator() -> void:
 
 
 func _replace_body() -> void:
+	if is_instance_valid(_impact_ragdoll):
+		_impact_ragdoll.queue_free()
+		_impact_ragdoll = null
 	if is_instance_valid(_body_model):
 		remove_child(_body_model)
 		_body_model.queue_free()
@@ -515,7 +520,7 @@ func configure_network_owner(peer_id: int) -> void:
 
 
 func _request_avatar(avatar: int) -> void:
-	if not _is_local_player:
+	if not _is_local_player or _vehicle_tumbling():
 		return
 	var world := _network_world()
 	if world != null and _is_network_active():
@@ -563,7 +568,7 @@ func show_interaction_message(message: String) -> void:
 
 
 func _process(delta: float) -> void:
-	if is_instance_valid(_vehicle_session):
+	if is_instance_valid(_vehicle_session) or _vehicle_tumbling():
 		return
 	_advance_weapon_switch(delta)
 	_interaction_message_time = maxf(0.0, _interaction_message_time - delta)
@@ -1363,7 +1368,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			settings_menu.toggle_settings()
 		else:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif _is_dead or _restart_input_blocked:
+	elif _is_dead or _restart_input_blocked or _vehicle_tumbling():
 		return
 	elif is_instance_valid(_vehicle_session):
 		_vehicle_session.handle_input(event)
@@ -1502,6 +1507,9 @@ func _change_weapon_action() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _vehicle_tumbling():
+		_update_vehicle_tumble(delta)
+		return
 	if _is_dead or is_instance_valid(_vehicle_session):
 		return
 	if _is_local_player:
@@ -1784,8 +1792,8 @@ func _update_interaction_prompt() -> void:
 		if prompt.is_empty():
 			prompt = loot_carrier.get_prompt(target, _held_furniture())
 	if prompt.is_empty() and target != null and target.has_method("get_prompt"):
-		prompt = target.call("get_prompt") as String
-	if prompt.is_empty() and target != null and target.has_method("interact"):
+		prompt = target.get_prompt(self) if target is StreetCarDoor else target.call("get_prompt") as String
+	if prompt.is_empty() and target != null and not target is StreetCarDoor and target.has_method("interact"):
 		prompt = "Press E to interact"
 	interaction_prompt.text = prompt
 	interaction_prompt.visible = not prompt.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
@@ -1954,6 +1962,11 @@ func make_vehicle_avatar() -> Node3D:
 	return model_scene.instantiate() as Node3D
 
 
+func bind_vehicle_hitboxes(seated_skeleton: Skeleton3D) -> void:
+	_damage_hitboxes.bind_skeleton(seated_skeleton)
+	_damage_hitboxes.set_hitboxes_active(true)
+
+
 func end_vehicle_drive(feet: Vector3, yaw: float) -> void:
 	_vehicle_session = null
 	global_position = feet
@@ -1965,6 +1978,7 @@ func end_vehicle_drive(feet: Vector3, yaw: float) -> void:
 	_apply_camera_pose(_look_pitch)
 	camera.make_current()
 	_collision_shape().set_deferred(&"disabled", false)
+	_damage_hitboxes.bind_skeleton(_skeleton)
 	_damage_hitboxes.set_hitboxes_active(true)
 	interaction_ray.enabled = true
 	_body_model.show()
@@ -2355,6 +2369,70 @@ func apply_weapon_damage(damage: float, body_part: String) -> void:
 			_rpc_blast_health.rpc(world.round_generation, _health)
 
 
+func apply_vehicle_impact(damage: float, launch: Vector3) -> void:
+	if not multiplayer.is_server() or _is_dead or is_instance_valid(_vehicle_session):
+		return
+	apply_weapon_damage(damage, "collision")
+	if _vehicle_tumbling():
+		return
+	if _death_tween != null:
+		_death_tween.kill()
+		_death_tween = null
+	if not _is_dead and loot_carrier != null:
+		loot_carrier.drop()
+		loot_carrier.release_worn_duffel()
+	if is_instance_valid(_safe_carrier):
+		_safe_carrier.release_carrier(self)
+	if is_instance_valid(_dragged_corpse):
+		_dragged_corpse.stop_drag()
+	if _impact_ragdoll == null:
+		_impact_ragdoll = HumanoidRagdoll.new()
+		_impact_ragdoll.name = "Ragdoll"
+		add_child(_impact_ragdoll)
+	_handle_fire_release()
+	_holster_weapon()
+	if _character_animation_player != null:
+		_character_animation_player.pause()
+	for aim: PistolBodyAim in [_body_pistol_aim, _body_ar15_aim, _body_revolver_aim]:
+		if is_instance_valid(aim):
+			aim.active = false
+	_collision_shape().set_deferred(&"disabled", true)
+	interaction_ray.enabled = false
+	interaction_prompt.hide()
+	_impact_ragdoll.tumble(launch)
+	_vehicle_fall_time = 2.1
+
+
+func _vehicle_tumbling() -> bool:
+	return is_instance_valid(_impact_ragdoll) and _impact_ragdoll.is_active()
+
+
+func _update_vehicle_tumble(delta: float) -> void:
+	if _is_local_player:
+		var target := _impact_ragdoll.tumble_center() + Vector3.UP * 0.50
+		camera.global_position = camera.global_position.lerp(target, minf(delta * 14.0, 1.0))
+	if _is_dead:
+		return
+	_vehicle_fall_time -= delta
+	if _vehicle_fall_time > 0.0:
+		return
+	var feet := _impact_ragdoll.recovery_position(self)
+	if not feet.is_finite():
+		_vehicle_fall_time = 0.35
+		return
+	_impact_ragdoll.stop()
+	global_position = feet
+	velocity = Vector3.ZERO
+	_set_crouching(false)
+	camera.position = _standing_camera_position
+	_collision_shape().set_deferred(&"disabled", false)
+	_damage_hitboxes.set_hitboxes_active(true)
+	interaction_ray.enabled = true
+	_draw_selected_weapon(false)
+	reset_physics_interpolation()
+	_restart_input_blocked = true
+
+
 @rpc("authority", "call_remote", "reliable")
 func _rpc_blast_health(generation: int, health: float) -> void:
 	var world := _network_world()
@@ -2402,7 +2480,7 @@ func _die() -> void:
 	_collision_shape().set_deferred("disabled", true)
 	for hitbox: Node in get_node("DamageHitboxes").get_children():
 		(hitbox as CollisionObject3D).set_deferred("collision_layer", 0)
-	if _body_model != null:
+	if _body_model != null and not _vehicle_tumbling():
 		_death_tween = create_tween()
 		_death_tween.set_parallel()
 		_death_tween.tween_property(_body_model, "rotation_degrees:x", -78.0, 0.45)

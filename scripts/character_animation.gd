@@ -178,6 +178,48 @@ func apply_weapon_damage(damage: float, body_part: String) -> void:
 		_die()
 
 
+func apply_vehicle_impact(damage: float, launch: Vector3) -> void:
+	if not multiplayer.is_server() or _dead:
+		return
+	apply_weapon_damage(damage, "collision")
+	if _dead:
+		_ragdoll.tumble(launch)
+		return
+	if _knocked_out:
+		return
+	_knocked_out = true
+	if _eye_motion != null:
+		_eye_motion.overlay_enabled = false
+	_animation_player.pause()
+	_disable_standing_collision()
+	var wrapper := get_parent() as CharacterBody3D
+	if wrapper != null:
+		wrapper.collision_layer = 0
+		wrapper.collision_mask = 0
+	_ragdoll.tumble(launch)
+	_recover_vehicle_fall(_reset_generation, 2.1)
+
+
+func _recover_vehicle_fall(generation: int, delay: float) -> void:
+	await get_tree().create_timer(delay, false).timeout
+	if not is_inside_tree() or generation != _reset_generation or _dead or not _ragdoll.is_active():
+		return
+	var wrapper := get_parent() as CharacterBody3D
+	var standing_root: Node3D = wrapper if wrapper != null else self
+	var feet := _ragdoll.recovery_position(standing_root)
+	if not feet.is_finite():
+		_recover_vehicle_fall(generation, 0.4)
+		return
+	var remaining_health := _health
+	recover()
+	_health = remaining_health
+	standing_root.global_position = feet
+	standing_root.reset_physics_interpolation()
+	if wrapper != null:
+		wrapper.collision_layer = 1
+		wrapper.collision_mask = 13
+
+
 func _die() -> void:
 	if _dead:
 		return

@@ -405,7 +405,10 @@ func _on_fired(
 		endpoint = hitbox_hit["position"] as Vector3
 	for impact: Dictionary in glass_hits:
 		if ((impact.position as Vector3) - endpoint).dot(direction) <= GLASS_TRACE_STEP:
-			(impact.collider as CollisionObject3D).break_glass()
+			if impact.has("vehicle_pane"):
+				(impact.collider as StreetCar).damage.break_pane(impact.vehicle_pane)
+			else:
+				(impact.collider as CollisionObject3D).break_glass()
 	if hits_character:
 		var normal := hitbox_hit["normal"] as Vector3
 		_spawn_character_impact_mark(endpoint, normal, hitbox, hitbox_hit)
@@ -418,15 +421,19 @@ func _on_fired(
 		hit_confirmed.emit(hitbox.body_part)
 	elif not world_hit.is_empty():
 		var collider := world_hit["collider"] as CollisionObject3D
-		var shape_index := int(world_hit["shape"])
-		var visual_root := collider.get_meta(&"bullet_impact_visual_root", collider) as Node
-		var impact_direction: Vector3 = world_hit["ray_direction"]
-		# Some loot proxies are sunk into the floor or cover only the base.
-		var look_back := 0.25 if collider is CarryableLoot else 0.06
-		var mark_hit := ImpactSurface.intersect(visual_root, endpoint - impact_direction * look_back,
-			endpoint + impact_direction * 0.12)
-		if not mark_hit.is_empty():
-			_spawn_impact_mark(mark_hit, collider, shape_index)
+		if collider is StreetCar:
+			collider.damage.take_damage(10.0 if kind == Kind.PISTOL else 15.0)
+			_spawn_impact_mark(world_hit, collider, 0)
+		else:
+			var shape_index := int(world_hit["shape"])
+			var visual_root := collider.get_meta(&"bullet_impact_visual_root", collider) as Node
+			var impact_direction: Vector3 = world_hit["ray_direction"]
+			# Some loot proxies are sunk into the floor or cover only the base.
+			var look_back := 0.25 if collider is CarryableLoot else 0.06
+			var mark_hit := ImpactSurface.intersect(visual_root, endpoint - impact_direction * look_back,
+				endpoint + impact_direction * 0.12)
+			if not mark_hit.is_empty():
+				_spawn_impact_mark(mark_hit, collider, shape_index)
 
 	if not burst_round and (endpoint - muzzle).dot(direction) > 0.0:
 		_spawn_bullet_tracer(visual_origin if visual_origin.is_finite() else muzzle, endpoint)
@@ -463,14 +470,30 @@ func _damage_target(node: Node) -> Node:
 
 
 func _trace_cover(ray: PhysicsRayQueryParameters3D, glass_hits: Array[Dictionary]) -> Dictionary:
-	var space := get_world_3d().direct_space_state
+	var world := get_world_3d()
+	var space := world.direct_space_state
 	var excludes := ray.exclude
 	var direction := ray.from.direction_to(ray.to)
+	var vehicle_hit: Dictionary = {}
+	var vehicle_distance := INF
+	for car: StreetCar in get_tree().get_nodes_in_group(StreetCar.VEHICLE_GROUP):
+		if car.get_world_3d() != world or car.damage == null:
+			continue
+		var candidate := car.damage.trace(ray.from, ray.to, glass_hits)
+		if candidate.is_empty():
+			continue
+		var distance := ray.from.distance_squared_to(candidate.position)
+		if distance < vehicle_distance:
+			vehicle_hit = candidate
+			vehicle_distance = distance
+	var origin := ray.from
 	var hit := space.intersect_ray(ray)
 	while not hit.is_empty():
+		if not vehicle_hit.is_empty() and origin.distance_squared_to(hit.position) > vehicle_distance:
+			return vehicle_hit
 		var collider := hit["collider"] as CollisionObject3D
-		if _damage_target(collider) != null:
-			# Movement capsules are wider than their damage areas.
+		if collider is StreetCar or _damage_target(collider) != null:
+			# Vehicle panels and humanoid hit areas are queried independently of movement proxies.
 			excludes.append(hit["rid"] as RID)
 			ray.exclude = excludes
 		elif _is_penetrable_glass(collider, hit["shape"]):
@@ -484,7 +507,7 @@ func _trace_cover(ray: PhysicsRayQueryParameters3D, glass_hits: Array[Dictionary
 			hit["ray_direction"] = direction
 			return hit
 		hit = space.intersect_ray(ray)
-	return {}
+	return vehicle_hit
 
 
 func _is_penetrable_glass(collider: CollisionObject3D, shape_index: int) -> bool:

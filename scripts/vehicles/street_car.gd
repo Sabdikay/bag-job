@@ -10,6 +10,8 @@ const FORWARD_LIMIT := 14.0
 const REVERSE_LIMIT := 4.5
 const BRAKE_FORCE := 85.0
 
+signal claimed_by_player
+
 @export var player_accessible := true
 @export var paint_index := 0
 @export var registration := "AU 100"
@@ -21,6 +23,10 @@ const BRAKE_FORCE := 85.0
 @onready var audio: StreetCarAudio = $Audio
 
 var driver: Node3D
+var damage: StreetCarDamage
+var cargo: StreetCarCargo
+var player_claimed := false
+var boarding_crew := 0
 var powered := false
 var braking := false
 var reversing := false
@@ -33,6 +39,8 @@ var _home: Transform3D
 var _idle_time := 0.0
 var _rollover_time := 0.0
 var _wheels: Array[VehicleWheel3D] = []
+var _incoming_velocity := Vector3.ZERO
+var _contacts: Dictionary[int, bool] = {}
 
 
 func _ready() -> void:
@@ -42,6 +50,15 @@ func _ready() -> void:
 	visuals.set_paint(paint_index)
 	visuals.set_registration(registration)
 	visuals.door_closed.connect(audio.play_latch)
+	max_contacts_reported = 8
+	damage = StreetCarDamage.new()
+	damage.name = "Damage"
+	add_child(damage)
+	damage.setup(self)
+	cargo = StreetCarCargo.new()
+	cargo.name = "Cargo"
+	add_child(cargo)
+	cargo.setup(visuals)
 	if not player_accessible:
 		for child: Node in get_children():
 			if child is Area3D:
@@ -77,6 +94,16 @@ func is_stopped() -> bool:
 	return linear_velocity.length_squared() < 0.49 and angular_velocity.length_squared() < 0.36
 
 
+func has_seated_crew() -> bool:
+	if boarding_crew > 0:
+		return true
+	for seat: String in ["Seat_Driver", "Seat_Passenger", "Seat_RearL", "Seat_RearR"]:
+		for child: Node in visuals.model.get_node(seat).get_children():
+			if child is CharacterBody3D:
+				return true
+	return false
+
+
 func set_drive(direction: float, steer_input: float, hard_brake: bool = false) -> void:
 	_target_direction = clampf(direction, -1.0, 1.0)
 	_steer_request = clampf(steer_input, -1.0, 1.0)
@@ -84,7 +111,7 @@ func set_drive(direction: float, steer_input: float, hard_brake: bool = false) -
 
 
 func start_engine() -> void:
-	if powered:
+	if powered or damage.health <= 0.0:
 		return
 	powered = true
 	freeze = false
@@ -102,6 +129,59 @@ func stop_engine() -> void:
 
 func set_transition(active: bool) -> void:
 	_player_transition = active
+
+
+func claim_for_player() -> void:
+	if not player_claimed:
+		player_claimed = true
+		claimed_by_player.emit()
+
+
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	if not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		return
+	var contacts: Dictionary[int, bool] = {}
+	var velocity_before_contact := _incoming_velocity.slide(Vector3.UP)
+	for index: int in state.get_contact_count():
+		var collider := state.get_contact_collider_object(index) as Node3D
+		if collider == null:
+			continue
+		var normal := (state.transform.basis * state.get_contact_local_normal(index)).normalized()
+		if absf(normal.y) > 0.65:
+			continue
+		var id := collider.get_instance_id()
+		if contacts.has(id) or _contacts.has(id):
+			contacts[id] = true
+			continue
+		contacts[id] = true
+		var other_speed := state.get_contact_collider_velocity_at_position(index).slide(Vector3.UP)
+		var closing := (velocity_before_contact - other_speed).dot(-normal.slide(Vector3.UP).normalized())
+		if closing >= 3.1:
+			_apply_impact.call_deferred(collider, closing, velocity_before_contact)
+	_contacts = contacts
+	_incoming_velocity = state.linear_velocity
+
+
+func _apply_impact(collider: Node3D, speed: float, motion: Vector3) -> void:
+	if not is_instance_valid(collider) or not is_inside_tree():
+		return
+	var target: Node = collider
+	while target != null and target != get_tree().current_scene:
+		if target.has_method("apply_vehicle_impact"):
+			var direction := motion.normalized()
+			if direction.is_zero_approx():
+				direction = global_position.direction_to(collider.global_position).slide(Vector3.UP).normalized()
+			var launch := direction * minf((speed - 2.0) * 0.65, 5.8) + Vector3.UP * minf(speed * 0.19, 2.1)
+			target.apply_vehicle_impact(clampf((speed - 2.4) * 12.0, 5.0, 160.0), launch)
+			damage.take_damage(speed * 0.65)
+			return
+		if target is StreetCar:
+			break
+		target = target.get_parent()
+	if speed >= 5.0:
+		damage.take_damage(speed * 2.4)
+		if is_instance_valid(driver) and driver.has_method("apply_weapon_damage"):
+			driver.apply_weapon_damage((speed - 4.0) * 4.0, "crash")
 
 
 func toggle_door(door: String, open: bool, actor: CollisionObject3D = null) -> void:
@@ -180,6 +260,8 @@ func recover() -> void:
 	freeze = false
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
+	_incoming_velocity = Vector3.ZERO
+	_contacts.clear()
 	global_transform = _home
 	reset_physics_interpolation()
 	_rollover_time = 0.0

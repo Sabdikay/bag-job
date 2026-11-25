@@ -89,7 +89,11 @@ chassis sweeps to yield to pedestrians and other solid obstacles. The offline
 seat session takes over the camera and the input while preserving the player's
 inventory. It checks ground and body clearance before handing control back.
 Paint and lamp materials are local to each car, and spatial audio uses the
-existing SFX bus. See [Auirel driving](AUIREL_DRIVING.md) for controls and tests.
+existing SFX bus. Bullets query imported solid panels and independent panes
+while driving uses the chassis colliders. Rear-seat slots attach the original
+jewelry duffels and release them through the rear doors. Chassis contacts
+determine collision damage and pass bounded momentum to the shared ragdoll
+simulation. See [Auirel driving](AUIREL_DRIVING.md) for controls and tests.
 
 Auirel's district is 149.4 × 90 m, with a 32.4 × 21.6 m shop. The front
 entrance opens into the showroom. Aim at a door and press E to open or close
@@ -121,7 +125,7 @@ pipeline. The population reports the event source so he can distinguish a
 witnessed player shot from an unwitnessed disturbance.
 The police dispatch controller listens for real player shots. A nearby
 security guard or officer radios the report, and both cruisers follow the
-shared road lane to separate stops. Each unit checks its crew's exits before
+same approach at a safe gap to separate stops. Each unit checks its crew's exits before
 deploying. Crews use the walking grid and shared world revolver. Four ambient
 responders preserve their normal schedules outside an incident. The street
 officer and security guard use the shared pistol pipeline while both bouncers

@@ -6,6 +6,7 @@ const RELEASE_MARGIN := 0.025
 
 var ring_count: int
 var _worn := false
+var _cargo_mount: Node3D
 var _ground_layer: int
 var _ground_mask: int
 
@@ -38,6 +39,9 @@ func try_pick_up(actor: CharacterBody3D, view: Camera3D, _hand_anchor: Node3D) -
 
 
 func _physics_process(delta: float) -> void:
+	if is_instance_valid(_cargo_mount):
+		global_transform = _cargo_mount.global_transform
+		return
 	if not _worn:
 		super._physics_process(delta)
 		return
@@ -69,9 +73,38 @@ func release(actor: CharacterBody3D, throw_direction: Vector3 = Vector3.ZERO) ->
 
 
 func reset_to_spawn() -> void:
-	if _worn and _has_authority():
+	if (_worn or is_instance_valid(_cargo_mount)) and _has_authority():
+		_cargo_mount = null
 		_restore_physics()
 	super.reset_to_spawn()
+
+
+func stow_in(actor: CharacterBody3D, mount: Node3D) -> bool:
+	if not _has_authority() or not _worn or not is_held_by(actor):
+		return false
+	_stop_carry()
+	_worn = false
+	_cargo_mount = mount
+	global_transform = mount.global_transform
+	reset_physics_interpolation()
+	show()
+	return true
+
+
+func take_from_cargo(actor: CharacterBody3D, mount: Node3D) -> bool:
+	if not _has_authority() or _cargo_mount != mount:
+		return false
+	var back_mount := actor.get_node_or_null("DuffelBackMount") as Marker3D
+	if back_mount == null:
+		return false
+	_cargo_mount = null
+	_worn = true
+	_holder = actor
+	_anchor = back_mount
+	gravity_scale = 0.0
+	global_transform = back_mount.global_transform
+	reset_physics_interpolation()
+	return true
 
 
 func _restore_physics() -> void:

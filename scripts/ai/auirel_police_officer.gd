@@ -33,6 +33,7 @@ var _blocked_time := 0.0
 var _blocked_steps := PackedVector3Array()
 var _blocked_near := Vector3.INF
 var _step_landing := KinematicCollision3D.new()
+var _squadmates: Array[AuirelPoliceOfficer] = []
 var _drawn := false
 var _fired := false
 
@@ -57,6 +58,16 @@ func _ready() -> void:
 
 func available() -> bool:
 	return not persona.is_dead() and not persona.is_knocked_out()
+
+
+func set_squadmates(officers: Array[AuirelPoliceOfficer]) -> void:
+	for other: AuirelPoliceOfficer in officers:
+		if other == self:
+			continue
+		_squadmates.append(other)
+		# Avoid doorway deadlocks between the two units. Steering still gives
+		# squadmates room, and their capsules still block players and cars.
+		add_collision_exception_with(other)
 
 
 func place_in_car(vehicle: StreetCar, slot: int) -> void:
@@ -103,12 +114,12 @@ func exit_spot(vehicle: StreetCar, slot: int) -> Vector3:
 	return Vector3.INF
 
 
-func leave_car(parent_node: Node3D, point: Vector3) -> void:
+func leave_car(parent_node: Node3D, point: Vector3, exit_door: int = -1) -> void:
 	if transitioning or seat_index < 0 or not available():
 		return
 	transitioning = true
 	var vehicle := car
-	var door := DOORS[seat_index]
+	var door := DOORS[exit_door if exit_door >= 0 else seat_index]
 	vehicle.toggle_door(door, true, self)
 	if _driver_pose != null:
 		_driver_pose.queue_free()
@@ -138,7 +149,7 @@ func leave_car(parent_node: Node3D, point: Vector3) -> void:
 
 
 func board(vehicle: StreetCar, slot: int) -> void:
-	if transitioning or seat_index >= 0 or not available():
+	if transitioning or seat_index >= 0 or not available() or vehicle.player_claimed:
 		return
 	transitioning = true
 	var door := DOORS[slot]
@@ -146,6 +157,7 @@ func board(vehicle: StreetCar, slot: int) -> void:
 	if not vehicle.visuals.is_door_open(door):
 		transitioning = false
 		return
+	vehicle.boarding_crew += 1
 	_route.clear()
 	set_physics_process(false)
 	collision_layer = 0
@@ -161,6 +173,7 @@ func board(vehicle: StreetCar, slot: int) -> void:
 		if available():
 			place_in_car(vehicle, slot)
 	vehicle.toggle_door(door, false)
+	vehicle.boarding_crew -= 1
 	transitioning = false
 
 
@@ -239,7 +252,7 @@ func _physics_process(delta: float) -> void:
 		var direction := _route[_step] - global_position
 		direction.y = 0.0
 		_face = direction
-		var stride := direction.normalized() * _pace
+		var stride := _spaced_heading(direction.normalized()) * _pace
 		velocity.x = stride.x
 		velocity.z = stride.z
 	elif was_moving:
@@ -278,6 +291,21 @@ func _step_over_threshold() -> bool:
 	global_position = over_step.origin + _step_landing.get_travel()
 	apply_floor_snap()
 	return true
+
+
+func _spaced_heading(heading: Vector3) -> Vector3:
+	if global_position.distance_squared_to(destination) < 0.65:
+		return heading
+	var across := Vector3(heading.z, 0.0, -heading.x)
+	var spacing := 0.0
+	for other: AuirelPoliceOfficer in _squadmates:
+		if not is_instance_valid(other) or other.collision_layer == 0:
+			continue
+		var away := (global_position - other.global_position).slide(Vector3.UP)
+		var distance := away.length()
+		if distance > 0.02 and distance < 0.7:
+			spacing += across.dot(away / distance) * (0.7 - distance)
+	return (heading + across * clampf(spacing, -0.22, 0.22)).normalized()
 
 
 func _reroute_around_collision() -> void:
@@ -397,7 +425,24 @@ func apply_weapon_damage(damage: float, part: String) -> void:
 	persona.apply_weapon_damage(damage, part)
 
 
+func apply_vehicle_impact(damage: float, launch: Vector3) -> void:
+	persona.apply_vehicle_impact(damage, launch)
+
+
 func _on_death() -> void:
+	if is_instance_valid(car) and seat_index >= 0:
+		if car.driver == self:
+			car.driver = null
+			car.stop_engine()
+		if is_instance_valid(_driver_pose):
+			_driver_pose.active = false
+			_driver_pose.queue_free()
+			_driver_pose = null
+		var unit := car.get_parent()
+		if is_inside_tree() and get_parent() != unit:
+			reparent(unit, true)
+		seat_index = -1
+		car = null
 	collision_layer = 0
 	collision_mask = 0
 	set_physics_process(false)
