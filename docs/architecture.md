@@ -226,7 +226,9 @@ players without destroying the `NetworkWorld` session root. `NetworkWorld`
 owns the authority-only reliable restart and round generation. Gameplay intent
 is tagged with that generation to reject stale input after restart. Settings
 UI requests the operation after confirmation and enables it only for the host.
-Personal settings persist. See `ROUND_RESTART.md` for the reset contract.
+In offline Auirel the same menu action uses the existing asynchronous scene
+loader to instantiate a fresh district with its authored inventory and cash.
+Personal settings persist in either location. See `ROUND_RESTART.md` for the reset contract.
 
 `CashPackingStation` owns held cash-packing checkpoints and exclusive host
 work. `PackedCashBag` unlocks its pre-existing physical body only after

@@ -1,6 +1,6 @@
 # Starting the room again
 
-Open Esc / Settings, find the Game section and choose **Начать заново**.
+Open **Esc → Игра и Звук → Начать раунд заново**.
 Confirm to reset the whole room. Cancel keeps the current attempt intact.
 The separate settings-defaults button still resets preferences only. In the
 loaded offline room, restart also works while the connection overlay remains
@@ -11,6 +11,21 @@ everyone; guests see a disabled button and an explanation. Restart keeps the
 same network connection, lobby and peer identities. It is available during a
 running session, including when the player is dead. Audio preferences and key
 bindings survive.
+
+## Auirel
+
+The same menu action reloads the offline district and returns to its spawn,
+including after player death. It restores $1,000 in pocket cash, fresh weapon
+stands, uncollected jewelry, intact glass, closed doors, NPCs, and traffic.
+The restart clears carried inventory and any active police response. Personal
+settings and the return destination for Test Room travel are preserved.
+
+```sh
+godot --headless --path . --fixed-fps 60 --script res://tests/auirel_restart_smoke.gd
+```
+
+The test checks menu cancellation and repeated confirmed restarts with a dead
+player, a damaged district, and a pending police report.
 
 ## Reset contract
 
