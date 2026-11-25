@@ -116,29 +116,29 @@ display_name = "Bouncer 2"
 walk_speed = 0.75
 body_height = 1.82
 body_radius = 0.34
-route_bounds = Rect2(-8.3, -10.0, 9.0, 2.65)
+route_bounds = Rect2(-8.3, -6.85, 3.15, 2.65)
 
 [node name="Entrance" type="Marker3D" parent="Schedules/Bouncer2"]
-position = Vector3(-6.6, 0.1608, -8.4)
+position = Vector3(-6.05, 0.1608, -5.85)
 script = ExtResource("3_stop")
 action = &"ArmsCrossed"
 seconds = 19.0
 
-[node name="VestibuleCheck" type="Marker3D" parent="Schedules/Bouncer2"]
-position = Vector3(-7, 0.1608, -8.8)
+[node name="DoorCheck" type="Marker3D" parent="Schedules/Bouncer2"]
+position = Vector3(-7.15, 0.1608, -5.2)
 rotation_degrees = Vector3(0, -35, 0)
 script = ExtResource("3_stop")
 action = &"Idle"
 seconds = 4.0
 
 [node name="RadioCheck" type="Marker3D" parent="Schedules/Bouncer2"]
-position = Vector3(-6.6, 0.1608, -8.4)
+position = Vector3(-6.05, 0.1608, -5.85)
 script = ExtResource("3_stop")
 action = &"Earpiece"
 seconds = 0.0
 
 [node name="EntranceWatch" type="Marker3D" parent="Schedules/Bouncer2"]
-position = Vector3(-6.6, 0.1608, -8.4)
+position = Vector3(-6.05, 0.1608, -5.85)
 script = ExtResource("3_stop")
 action = &"GuardStance"
 seconds = 12.0

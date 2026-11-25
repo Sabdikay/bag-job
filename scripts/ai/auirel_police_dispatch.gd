@@ -1,6 +1,6 @@
 class_name AuirelPoliceDispatch
 extends Node3D
-## Converts a player gunfire report into one radio call and assigns a cruiser.
+## Coordinates both patrol crews and the responders already on foot.
 
 const SEDAN := preload("res://assets/vehicles/police/police_sedan.glb")
 const SUV := preload("res://assets/vehicles/police/police_suv.glb")
@@ -16,8 +16,8 @@ const SUV_CREW := [
 ]
 
 var units: Array[AuirelPoliceUnit] = []
-var assignment: AuirelPoliceUnit
 var calls_sent := 0
+var _pending_units: Array[AuirelPoliceUnit] = []
 var _population: Node3D
 var _report_at := Vector3.INF
 var _suspect: CharacterBody3D
@@ -39,7 +39,7 @@ func _ready() -> void:
 		add_child(unit)
 		unit.setup(SEDAN if variant == 0 else SUV, variant == 1,
 			SEDAN_CREW if variant == 0 else SUV_CREW,
-			unit.lane.curve.get_baked_length() - 13.0 if variant == 0 else 74.0)
+			unit.lane.curve.get_baked_length() - 13.0 if variant == 0 else 157.0)
 		units.append(unit)
 	_population.gunfire_reported.connect(report)
 
@@ -47,13 +47,13 @@ func _ready() -> void:
 func report(point: Vector3, suspect: CharacterBody3D) -> void:
 	if not point.is_finite() or not is_instance_valid(suspect) or suspect._is_dead:
 		return
-	if is_instance_valid(assignment):
-		if assignment.state in [AuirelPoliceUnit.State.DRIVE_TO_CALL, AuirelPoliceUnit.State.EXITING, AuirelPoliceUnit.State.ON_SCENE]:
-			assignment.report_update(point, suspect)
-			return
-		assignment = null
 	_suspect = suspect
-	if not _report_at.is_finite():
+	var active_call := not _pending_units.is_empty()
+	for unit: AuirelPoliceUnit in units:
+		if unit.is_responding():
+			unit.report_update(point, suspect)
+			active_call = true
+	if not active_call:
 		var security := _population.actors.get(&"security") as AuirelAmbientActor
 		if not _radio_request(security, point, 48.0):
 			var officer := _population.actors.get(&"officer") as AuirelAmbientActor
@@ -61,7 +61,13 @@ func report(point: Vector3, suspect: CharacterBody3D) -> void:
 				# A city report still reaches patrol when the shop guard is unavailable.
 				_radio_request(_population.actors.get(&"detective"), point, 24.0)
 		_radio_delay = 1.25
+		_pending_units.assign(units)
+		calls_sent += 1
 	_report_at = point
+	for role: StringName in [&"officer", &"security", &"bouncer", &"bouncer2"]:
+		var actor := _population.actors.get(role) as AuirelResponder
+		if is_instance_valid(actor):
+			actor.respond(point, suspect)
 
 
 func _radio_request(actor: AuirelAmbientActor, point: Vector3, radius: float) -> bool:
@@ -74,23 +80,28 @@ func _radio_request(actor: AuirelAmbientActor, point: Vector3, radius: float) ->
 
 
 func _physics_process(delta: float) -> void:
-	if not _report_at.is_finite():
+	if _pending_units.is_empty():
+		return
+	if not is_instance_valid(_suspect) or _suspect._is_dead:
+		_pending_units.clear()
 		return
 	_radio_delay = maxf(0.0, _radio_delay - delta)
 	if _radio_delay > 0.0:
 		return
-	var candidate: AuirelPoliceUnit
-	var plan := Vector2(0.0, INF)
+	var reserved := PackedFloat32Array()
 	for unit: AuirelPoliceUnit in units:
+		if unit.is_responding():
+			reserved.append(unit.target_progress if unit.state == AuirelPoliceUnit.State.DRIVE_TO_CALL else unit.progress)
+	for unit: AuirelPoliceUnit in _pending_units.duplicate():
 		if unit.can_dispatch():
-			var route := unit.plan_stop(_report_at)
-			if route.y < plan.y:
-				candidate = unit
-				plan = route
-	if candidate == null:
-		_radio_delay = 1.0
-		return
-	assignment = candidate
-	calls_sent += 1
-	assignment.answer_call(_report_at, _suspect, plan.x)
-	_report_at = Vector3.INF
+			var route := unit.plan_stop(_report_at, reserved)
+			if not is_finite(route.y):
+				continue
+			unit.answer_call(_report_at, _suspect, route.x)
+			reserved.append(route.x)
+			_pending_units.erase(unit)
+		elif unit.crew[0].available():
+			unit.recall_from_break()
+		else:
+			_pending_units.erase(unit)
+	_radio_delay = 0.5

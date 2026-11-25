@@ -79,18 +79,34 @@ func can_dispatch() -> bool:
 	return state in [State.PATROL, State.DRIVE_TO_BREAK] and is_instance_valid(car.driver) and car.driver.available()
 
 
-func plan_stop(point: Vector3) -> Vector2:
+func is_responding() -> bool:
+	return _incident.is_finite()
+
+
+func recall_from_break() -> void:
+	if state == State.BREAK:
+		_head_back()
+
+
+func plan_stop(point: Vector3, reserved := PackedFloat32Array()) -> Vector2:
 	var length := lane.curve.get_baked_length()
 	var best := Vector2(0.0, INF)
 	for distance: int in range(3, int(length), 3):
 		var candidate := fposmod(progress + float(distance), length)
 		var road := Traffic.lane_point(lane, candidate)
-		if not navigation.nearest(road).is_finite():
+		if not navigation.nearest(road).is_finite() or _reserved_has_stop(road, reserved):
 			continue
 		var score := road.distance_to(point) + float(distance) * 0.32
 		if score < best.y:
 			best = Vector2(candidate, score)
 	return best
+
+
+func _reserved_has_stop(road: Vector3, reserved: PackedFloat32Array) -> bool:
+	for stop: float in reserved:
+		if road.distance_squared_to(Traffic.lane_point(lane, stop)) < 144.0:
+			return true
+	return false
 
 
 func answer_call(point: Vector3, suspect: CharacterBody3D, stop: float) -> void:
@@ -160,19 +176,28 @@ func _approach() -> void:
 	var remaining := wrapf(target_progress - progress, -2.5, length - 2.5)
 	var responding := state == State.DRIVE_TO_CALL
 	Traffic.drive_lane(car, lane, progress, 11.3 if responding else 6.0, _obstacle, remaining)
-	if remaining > 2.2 and not (_clock > 6.0 and remaining < 8.0 and car.is_stopped()):
+	var stopped_early := _clock > 6.0 and car.is_stopped() and remaining < 8.0
+	if responding and _clock > 6.0 and car.is_stopped() and remaining < 22.0:
+		# Park behind a stopped vehicle if it occupies the approach to our stop.
+		if car.test_move(car.global_transform, car.global_basis.z * 2.2, _obstacle, 0.02):
+			var blocker := _obstacle.get_collider() as StreetCar
+			stopped_early = stopped_early or (blocker != null and blocker.is_stopped())
+	if remaining > 2.2 and not stopped_early:
 		return
 	car.set_drive(0, 0, true)
 	if not car.is_stopped():
 		return
 	_seat_spots.clear()
+	var unavailable_exit := false
 	for officer: AuirelPoliceOfficer in crew:
 		if not officer.available() or officer.seat_index < 0:
 			continue
 		var point := officer.exit_spot(car, officer.seat_index)
 		if point.is_finite():
 			_seat_spots[officer] = point
-	if _seat_spots.is_empty():
+		else:
+			unavailable_exit = true
+	if _seat_spots.is_empty() or (responding and unavailable_exit):
 		target_progress = fposmod(progress + 5.0, length)
 		_clock = 0.0
 		if responding:

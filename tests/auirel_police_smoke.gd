@@ -18,8 +18,10 @@ func _run() -> void:
 	var inside := "--inside" in OS.get_cmdline_user_args()
 	player.set_physics_process(false)
 	player.set_process(false)
-	player.maximum_health = 500.0
+	player.maximum_health = 2000.0
 	player._health = player.maximum_health
+	# Keep the stationary target alive through the later-arriving cruiser.
+	player.health_changed.connect(func(_hp: float, _maximum: float) -> void: player._injuries.stop_bleeding())
 	player.global_position = Vector3(-3.8, 0.17, -10.0 if inside else -4.7)
 	if not population.ready_to_live:
 		await population.population_ready
@@ -32,6 +34,10 @@ func _run() -> void:
 	_check(bouncer.global_position.z > world.get_node("FrontDoors").global_position.z
 		and bouncer.global_position.distance_to(Vector3(-1.5, 0.17, -5.85)) < 0.65,
 		"The main bouncer stands outside beside the entrance")
+	var west_bouncer := population.actors[&"bouncer2"] as AuirelResponder
+	_check(west_bouncer.global_position.z > world.get_node("FrontDoors").global_position.z
+		and west_bouncer.global_position.distance_to(Vector3(-6.05, 0.17, -5.85)) < 0.65,
+		"The second bouncer stands outside on the west side of the entrance")
 	var imports_ok := true
 	var starts: Array[Vector3] = []
 	var officers := 0
@@ -53,51 +59,67 @@ func _run() -> void:
 	weapon.pull_trigger()
 	weapon.release_trigger()
 	await _frames(15)
-	var guard := population.actors[&"security"] as AuirelAmbientActor
+	var guard := population.actors[&"security"] as AuirelResponder
 	_check(guard.current_action == &"RadioTalk" and guard._speech.text.contains("Dispatch")
 		and guard._speech.text.contains("inside" if inside else "outside"),
 		"A real player shot prompts the security guard's radio report")
-	var emergency_on_route := false
-	for frame: int in 90:
+	var street_officer := population.actors[&"officer"] as AuirelResponder
+	var on_foot_shots: Dictionary[StringName, int] = {&"officer": 0, &"security": 0}
+	for responder: AuirelResponder in [street_officer, guard]:
+		_check(responder.sidearm.pistol != null, "%s carries the shared Glock model" % responder.name)
+		responder.sidearm.shot_fired.connect(func(_point: Vector3) -> void: on_foot_shots[responder.role] += 1)
+	var crew_fire_effects: Dictionary = {}
+	var emergency_on_route: Dictionary = {}
+	var deployed: Dictionary = {}
+	var punched: Dictionary = {}
+	var active_bouncers: Array[AuirelResponder] = [bouncer as AuirelResponder, west_bouncer]
+	for actor: AuirelResponder in active_bouncers:
+		actor.punch_landed.connect(func() -> void: punched[actor] = true)
+	for unit: AuirelPoliceUnit in dispatch.units:
+		for officer: AuirelPoliceOfficer in unit.crew:
+			var sidearm := officer.persona.gun
+			sidearm.shot_fired.connect(func(_point: Vector3) -> void:
+				if sidearm.shot_audio.playing and sidearm.muzzle_smoke.emitting:
+					crew_fire_effects[unit] = true)
+	for frame: int in 4650:
 		await physics_frame
-		var responding := dispatch.assignment
-		if is_instance_valid(responding) and responding.state == AuirelPoliceUnit.State.DRIVE_TO_CALL:
-			emergency_on_route = emergency_on_route or (responding.emergency.lights_on
-				and responding.emergency.siren.playing and responding.emergency.siren.bus == &"SFX")
-	var assigned := dispatch.assignment
-	_check(is_instance_valid(assigned) and dispatch.calls_sent == 1 and emergency_on_route,
-		"One patrol answers with an audible spatial siren and flashing lightbar")
-	if not is_instance_valid(assigned):
-		quit(1)
-		return
-	var shots := [0]
-	var sound := [false]
-	var smoke := [false]
-	for officer: AuirelPoliceOfficer in assigned.crew:
-		var sidearm := officer.persona.gun
-		sidearm.shot_fired.connect(func(_point: Vector3) -> void:
-			shots[0] += 1
-			sound[0] = sound[0] or sidearm.shot_audio.playing
-			smoke[0] = smoke[0] or sidearm.muzzle_smoke.emitting
-		)
-	for frame: int in 2200:
-		await physics_frame
-		if assigned.arrival_count > 0 and shots[0] > 0:
+		for unit: AuirelPoliceUnit in dispatch.units:
+			if unit.state == AuirelPoliceUnit.State.DRIVE_TO_CALL and unit.emergency.lights_on \
+					and unit.emergency.siren.playing and unit.emergency.siren.bus == &"SFX":
+				emergency_on_route[unit] = true
+			if unit.state == AuirelPoliceUnit.State.ON_SCENE and unit.arrival_count == 1 and unit.emergency.lights_on \
+					and not unit.emergency.siren.playing and unit.crew.all(
+						func(officer: AuirelPoliceOfficer) -> bool: return officer.seat_index < 0 and officer.collision_layer == 1):
+				deployed[unit] = true
+		if deployed.size() == 2 and crew_fire_effects.size() == 2 and punched.size() == 2 \
+				and on_foot_shots[&"officer"] > 0 and on_foot_shots[&"security"] > 0:
 			break
-	_check(assigned.arrival_count == 1 and not assigned.emergency.siren.playing and assigned.emergency.lights_on,
-		"The unit reaches the call and keeps its beacons on after stopping the siren")
-	_check(assigned.crew.filter(func(officer: AuirelPoliceOfficer) -> bool: return officer.seat_index < 0).size() >= 2,
-		"The crew disembarks with collision enabled on foot")
-	_check(shots[0] > 0 and sound[0] and smoke[0] and player._health < player.maximum_health,
-		"An officer fires with shared sound, muzzle smoke and player damage")
+	_check(dispatch.calls_sent == 1 and emergency_on_route.size() == 2,
+		"One player shot sends both cruisers with spatial sirens and flashing lightbars")
+	for unit: AuirelPoliceUnit in dispatch.units:
+		_check(deployed.has(unit), "%s unloads all three officers before pursuing on foot" % unit.name)
+		_check(crew_fire_effects.has(unit), "%s officers engage with audible gunfire and muzzle smoke" % unit.name)
+	_check(on_foot_shots[&"officer"] > 0, "The street officer joins the response and fires his Glock")
+	_check(on_foot_shots[&"security"] > 0, "Store security draws and fires after radioing dispatch")
+	_check(punched.size() == 2 and player._health < player.maximum_health,
+		"Both bouncers close in and land a punch on the player")
 	player.global_position = Vector3(-29.0, 0.17, 13.0)
-	for frame: int in 4600:
+	var back_on_patrol: Dictionary = {}
+	for frame: int in 5000:
 		await physics_frame
-		if assigned.state == AuirelPoliceUnit.State.PATROL:
+		for unit: AuirelPoliceUnit in dispatch.units:
+			if unit.state == AuirelPoliceUnit.State.PATROL and not unit.emergency.lights_on and unit.crew.all(
+					func(officer: AuirelPoliceOfficer) -> bool: return officer.car == unit.car):
+				back_on_patrol[unit] = true
+		if back_on_patrol.size() == 2:
 			break
-	_check(assigned.state == AuirelPoliceUnit.State.PATROL and not assigned.emergency.lights_on
-		and assigned.crew.all(func(officer: AuirelPoliceOfficer) -> bool: return officer.car == assigned.car),
-		"After the scene clears, the crew boards and the cruiser resumes patrol")
+	for unit: AuirelPoliceUnit in dispatch.units:
+		if back_on_patrol.has(unit):
+			continue
+		for officer: AuirelPoliceOfficer in unit.crew:
+			if officer.car != unit.car:
+				print("Still on foot: %s at %s, heading to %s" % [officer.name, officer.global_position, officer.destination])
+	_check(back_on_patrol.size() == 2, "Both crews board and return to patrol after the scene clears")
 	print("Auirel police smoke: %d failures" % _failures)
 	quit(0 if _failures == 0 else 1)
 

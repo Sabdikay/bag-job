@@ -10,10 +10,10 @@ walkthrough; Test Room retains its existing animation preview interactions.
 | Character | Routine |
 | --- | --- |
 | Mafia Boss | Usually sits in the desk chair counting cash or smoking. After several minutes, briefly visits the showroom near the office, speaks with the salesman and returns to his chair. His lit cigar stays at his mouth. |
-| Security Guard | Watches the safe, walks around the office, and checks/reports on his radio. |
-| Bouncer | Stands outside beside the front doors, checks the plaza, and welcomes visitors in a relaxed Idle pose. StopGesture is reserved for gunshot alarms. |
-| Bouncer 2 | Guards the west side of the entrance from inside. Alternates between ArmsCrossed and GuardStance, checks the vestibule, and checks his earpiece. E greets the player in Idle. StopGesture is reserved for gunshot alarms. |
-| Officer | Patrols the west/east streets, north/south branches and both shopping pavements. Returns past the shop but does not enter the rear or shady alleys. No cigar. |
+| Security Guard | Watches the safe, walks around the office, and checks his radio. Reports player gunfire before drawing his pistol. |
+| Bouncer | Stands outside on the east side of the front doors, checks the plaza, and welcomes visitors in a relaxed Idle pose. Tries to stop a reported shooter with punches. |
+| Bouncer 2 | Guards the west side of the front doors from outside. Alternates between ArmsCrossed and GuardStance and checks his earpiece. E greets the player in Idle. Joins the other bouncer when dispatch identifies the shooter. |
+| Officer | Patrols the west/east streets, north/south branches and both shopping pavements. He carries a Glock and joins the response to player gunfire. |
 | Undercover Detective | Walks a public route between the east avenue, west district, and shopfront. E shows his badge. He checks nearby disturbances and draws only when he identifies the player as the shooter. |
 | Harold | Sits at the second computer desk. Counts cash, checks bills, uses his calculator, and writes in his ledger. |
 | Nina | Sits at the first computer desk. Types and reviews the ledger, then stands before reacting to an alarm. |
@@ -44,9 +44,9 @@ after the line ends or is replaced. Fleeing, knockout and death cancel speech;
 dead or unconscious actors cannot start another line. This is text-timed
 animation, not audio-driven lip sync or new voice recordings.
 
-Gunshots and frag explosions interrupt nearby routines. Citizens react with shock, raised hands or
-cowering, then flee; the dealer runs; security reports by radio and the bouncer
-signals to stop. These are ambient reactions, not new armed combat AI.
+Gunshots and frag explosions interrupt nearby routines. Citizens react with
+shock, raised hands or cowering, then flee; the dealer runs. Actual player
+gunfire also starts the coordinated response below.
 When the player breaks a storefront pane by hand, nearby Street Citizens with
 a clear view can watch, film, mime a call for help or shake a cane. Their next
 routine resumes after the reaction. The elder's pigeons scatter during alarms.
@@ -73,7 +73,8 @@ antenna stays outside the fabric.
   of horizontal clearance, rejects solid furniture and walls, and prefers
   pavement to the road. One grid is restricted to public streets; civilians and
   police use it for normal movement and fleeing. The dealer uses the full grid.
-  The two bouncers and the salesman have profile bounds on indoor routes.
+  The salesman stays inside during routine duties. Both bouncers have short
+  outdoor routes beside the front doors and can leave them to pursue a shooter.
   The courier's route is limited to public streets on the east side.
   Both path shortcuts and replans preserve these boundaries. Discontinuous
   curb edges are blocked so routes cross at the authored ramps. Sampling is
@@ -152,12 +153,16 @@ Novak, and Vargas. Each crew uses the district road loop, parks for short
 foot patrols, and uses the imported seating, walking, radio, and duty clips.
 
 A confirmed player shot can prompt the store guard to radio dispatch.
-An available cruiser answers with its lightbar and spatial siren. The
-officers open the vehicle doors, get out, and follow the walking grid
-toward the report. At the store they can open the front doors. They fire
-their revolvers when they have a clear line to the suspect, then holster,
-board, and return to patrol after the scene clears. The dispatch runs in
-Auirel's offline walkthrough.
+Both cruisers answer with their lightbars and spatial sirens. They reserve
+separate stops and check room for all available crew to disembark. Crews
+follow the walking grid toward the report, can open the store's front doors,
+and fire their revolvers when they have a clear line to the suspect. They
+holster, board, and resume patrol after the scene clears.
+
+The street officer and security guard join on foot with the shared Glock
+model, sounds, reload, and hit tracing. Both bouncers converge on the shooter
+near the store and punch within reach. Cover and smoke can break contact.
+These responses run in Auirel's offline walkthrough.
 
 Run `tests/auirel_police_smoke.gd` headless at 60 fixed FPS. Add
 `-- --inside` to start the gunfire test inside the showroom.

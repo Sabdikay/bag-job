@@ -50,9 +50,13 @@ document assumes is present.
   nine imported animations, with the supplied carbine following his hand
   and playing its matching visual effects during Fire and Reload.
 - Bouncer 2 stands in Test Room's west aisle. E previews all six imported
-  animations. In Auirel he guards the west side inside the jewelry-store
-  entrance, checks his earpiece, and greets visitors. See `CHARACTER_CAST.md`.
-  The main bouncer watches the front doors from the outside plaza.
+  animations. In Auirel he guards the west side outside the jewelry-store
+  entrance, checks his earpiece, and greets visitors. The main bouncer guards
+  the east side. Both pursue and punch a reported shooter near the store.
+  See `CHARACTER_CAST.md`.
+- Both Auirel cruisers answer player gunfire and deploy their full crews. The
+  street officer and store security join with the shared Glock-style pistol.
+  See `AUIREL_POPULATION.md`.
 
 - The Undercover Detective patrols public streets in Auirel and investigates
   nearby disturbances. He shows his badge on E and can return fire with the

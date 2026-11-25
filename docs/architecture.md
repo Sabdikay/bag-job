@@ -120,11 +120,14 @@ The detective reuses the public navigation grid and the shared revolver's shot
 pipeline. The population reports the event source so he can distinguish a
 witnessed player shot from an unwitnessed disturbance.
 The police dispatch controller listens for real player shots. A nearby
-security guard or officer radios the report, and a cruiser follows the
-shared road lane to a clear stop. Crews use the walking grid after they
-leave the car and the shared world sidearm for confirmed shots. NPC shots
-do not create additional dispatch calls. The patrol sedan, SUV, six rigs,
-and spatial sirens come from the supplied Police Pack.
+security guard or officer radios the report, and both cruisers follow the
+shared road lane to separate stops. Each unit checks its crew's exits before
+deploying. Crews use the walking grid and shared world revolver. Four ambient
+responders preserve their normal schedules outside an incident. The street
+officer and security guard use the shared pistol pipeline while both bouncers
+use close-range punches. NPC shots do not create additional dispatch calls.
+The patrol sedan, SUV, six rigs, and spatial sirens come from the supplied
+Police Pack.
 This population is not replicated and does not change Test Room's cast previews.
 Private seated animation variants let the boss keep his authored cash-counting
 and facial animation while sitting in the office chair. The accountants and

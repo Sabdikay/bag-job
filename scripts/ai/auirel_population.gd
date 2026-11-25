@@ -67,6 +67,8 @@ func _make_actor(profile: Node3D) -> AuirelAmbientActor:
 		return AuirelAccountant.new()
 	if profile.role == &"detective":
 		return DETECTIVE_SCRIPT.new() as AuirelAmbientActor
+	if profile.role in [&"officer", &"security", &"bouncer", &"bouncer2"]:
+		return AuirelResponder.new()
 	return ACTOR_SCRIPT.new() as AuirelAmbientActor
 
 

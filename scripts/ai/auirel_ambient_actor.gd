@@ -320,8 +320,7 @@ func _walk(delta: float) -> void:
 	var next := global_position + direction * 0.5
 	if not can_route_through(next) or (uses_public_routes() and not navigation.is_public(next)):
 		direction = (_path[_path_index] - global_position).normalized()
-	var default_speed: float = profile.walk_speed * (2.4 if mode == &"flee" else 1.0)
-	var speed: float = profile.travel_speeds.get(_travel_clip, default_speed)
+	var speed := _travel_speed()
 	speed *= clampf(global_position.distance_to(destination) * 2.0, 0.25, 1.0)
 	velocity.x = move_toward(velocity.x, direction.x * speed, delta * 4)
 	velocity.z = move_toward(velocity.z, direction.z * speed, delta * 4)
@@ -348,6 +347,11 @@ func _walk(delta: float) -> void:
 				cancel_social()
 			else:
 				_start_stop(_stop_index + 1)
+
+
+func _travel_speed() -> float:
+	var default_speed: float = profile.walk_speed * (2.4 if mode == &"flee" else 1.0)
+	return profile.travel_speeds.get(_travel_clip, default_speed)
 
 
 func can_see_through_smoke(target: Node3D) -> bool:

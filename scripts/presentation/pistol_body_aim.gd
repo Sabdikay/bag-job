@@ -44,6 +44,7 @@ var _rifle_magazine: Node3D
 var _rifle_magazine_rest: Vector3
 var _rifle_magazine_visual: Node3D
 var _rifle_flash: AR15MuzzleFlash
+var _use_world_grip := false
 
 
 func setup(attachment: BoneAttachment3D, model: Node3D = null) -> void:
@@ -55,7 +56,7 @@ func setup(attachment: BoneAttachment3D, model: Node3D = null) -> void:
 	_chest = skeleton.find_bone(&"Chest")
 	_head = skeleton.find_bone(&"Head")
 	var weapon := model if model != null else attachment.get_child(0) as Node3D
-	_weapon_in_hand = weapon.transform
+	_weapon_in_hand = weapon.transform if weapon.get_parent() == attachment else attachment.global_transform.affine_inverse() * weapon.global_transform
 	_pistol = weapon as CartoonPistol
 	if _pistol != null:
 		_support = _pistol.get_node("LeftHandGrip") as Marker3D
@@ -63,6 +64,11 @@ func setup(attachment: BoneAttachment3D, model: Node3D = null) -> void:
 		_magazine_bone = _pistol_rig.find_bone(&"Magazine")
 		_pistol_magazine = _pistol.find_child("PistolMagazine", true, false) as Node3D
 		_pistol_magazine_rest = _pistol_magazine.transform
+
+
+func setup_world_pistol(attachment: BoneAttachment3D, model: CartoonPistol) -> void:
+	setup(attachment, model)
+	_use_world_grip = true
 
 
 func setup_revolver(model: CartoonRevolver, mount: Node3D = null) -> void:
@@ -103,6 +109,9 @@ func sample_weapon(reload_elapsed: float, fire_elapsed: float) -> void:
 
 func _process_modification_with_delta(_delta: float) -> void:
 	var skeleton := get_skeleton()
+	if _use_world_grip:
+		_fit_world_grip(skeleton)
+		return
 	var left := skeleton.get_bone_global_pose(_left_shoulder)
 	var right := skeleton.get_bone_global_pose(_right_shoulder)
 	var weapon := skeleton.get_bone_global_pose(_right_hand) * _weapon_in_hand
@@ -147,6 +156,28 @@ func _process_modification_with_delta(_delta: float) -> void:
 		_fit_revolver(skeleton, tuck)
 	elif _support != null:
 		_fit_support(skeleton, maxf(0.30, maxf(tuck, reload_weight)), reload_weight)
+
+
+func _fit_world_grip(skeleton: Skeleton3D) -> void:
+	# Fit the gun to this character's arm length and shoulder line. Their
+	# ambient clips have no weapon pose and their proportions differ from the player.
+	var lower := skeleton.get_bone_parent(_right_hand)
+	var upper := skeleton.get_bone_parent(lower)
+	var shoulder := skeleton.get_bone_global_pose(upper).origin
+	var elbow := skeleton.get_bone_global_pose(lower).origin
+	var hand := skeleton.get_bone_global_pose(_right_hand).origin
+	var arm_length := shoulder.distance_to(elbow) + elbow.distance_to(hand)
+	var reload_weight := _reload_weight()
+	var kick := smoothstep(0.0, 0.045, shot_age) * (1.0 - smoothstep(0.045, 0.19, shot_age))
+	var target := (skeleton.global_basis.inverse() * aim_direction).normalized()
+	var bore := _limit_direction(target).lerp(Vector3(0.40, -0.27, 0.87), pullback).normalized()
+	bore = Basis(Vector3.UP, -0.48 * reload_weight) * Basis(Vector3.RIGHT, -0.15 * reload_weight - 0.09 * kick) * bore
+	var wrist_basis := Basis.looking_at(bore) * _weapon_in_hand.basis.inverse().orthonormalized()
+	var forward := lerpf(0.63, 0.85, ads_weight) * (1.0 - 0.34 * reload_weight)
+	var wrist_offset := Vector3(0.21, lerpf(-0.22, 0.05, ads_weight), forward)
+	wrist_offset.y += bore.y * 0.34 + reload_weight * 0.06
+	_fold_arm(skeleton, _right_hand, Transform3D(wrist_basis, shoulder + wrist_offset * arm_length), -1.0, 0.85)
+	_fit_support(skeleton, 0.85, reload_weight)
 
 
 func _reload_weight() -> float:

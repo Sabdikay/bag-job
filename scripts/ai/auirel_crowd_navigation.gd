@@ -121,7 +121,8 @@ func _world_point(cell: Vector2i) -> Vector3:
 	return Vector3(point.x, float(_heights.get(cell, 0.16)) + 0.005, point.y)
 
 
-func path(from: Vector3, to: Vector3, public_only: bool = false, occupied: PackedVector3Array = PackedVector3Array()) -> PackedVector3Array:
+func path(from: Vector3, to: Vector3, public_only: bool = false, occupied := PackedVector3Array(),
+		blocked_steps := PackedVector3Array()) -> PackedVector3Array:
 	var walking_grid := public_grid if public_only else grid
 	var temporary: Dictionary = {}
 	# On a blocked replan, reserve nearby bodies as temporary obstacles. They
@@ -137,6 +138,11 @@ func path(from: Vector3, to: Vector3, public_only: bool = false, occupied: Packe
 				if point.distance_to(occupant) < 0.85 and point.distance_to(from) > 0.35:
 					temporary[cell] = true
 					walking_grid.set_point_solid(cell, true)
+	for step: Vector3 in blocked_steps:
+		var cell := Vector2i(roundi((step.x - ORIGIN.x) / CELL), roundi((step.z - ORIGIN.y) / CELL))
+		if walking_grid.is_in_boundsv(cell) and not walking_grid.is_point_solid(cell):
+			temporary[cell] = true
+			walking_grid.set_point_solid(cell, true)
 	var start := nearest(from, public_only)
 	var end := nearest(to, public_only)
 	var points := PackedVector3Array()

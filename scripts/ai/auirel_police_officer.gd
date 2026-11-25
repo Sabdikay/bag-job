@@ -5,6 +5,7 @@ extends CharacterBody3D
 const PERSONA := preload("res://scenes/characters/police_persona.tscn")
 const DOORS: Array[String] = ["FL", "FR", "RL", "RR"]
 const SEATS: Array[String] = ["Driver", "Passenger", "RearL", "RearR"]
+const STEP_HEIGHT := 0.18
 
 var officer_model: PackedScene
 var seat_offset: float
@@ -28,6 +29,10 @@ var _target: CharacterBody3D
 var _contact := Vector3.INF
 var _action_time := 0.0
 var _repath := 0.0
+var _blocked_time := 0.0
+var _blocked_steps := PackedVector3Array()
+var _blocked_near := Vector3.INF
+var _step_landing := KinematicCollision3D.new()
 var _drawn := false
 var _fired := false
 
@@ -159,17 +164,22 @@ func board(vehicle: StreetCar, slot: int) -> void:
 	transitioning = false
 
 
-func move_to(point: Vector3, clip: StringName, speed: float, arrival: StringName = &"Idle") -> void:
+func move_to(point: Vector3, clip: StringName, speed: float, arrival: StringName = &"Idle",
+		occupants := PackedVector3Array()) -> void:
+	if not destination.is_equal_approx(point) or global_position.distance_squared_to(_blocked_near) > 1.0:
+		_blocked_steps.clear()
 	destination = point
 	_travel = clip
 	_arrival = arrival
 	_pace = speed
-	var occupants := PackedVector3Array()
 	if is_instance_valid(assigned_vehicle):
 		for across: float in [-0.53, 0.0, 0.53]:
 			for along: float in [-2.0, -1.0, 0.0, 1.0, 2.0]:
 				occupants.append(assigned_vehicle.to_global(Vector3(across, 0.0, along)))
-	_route = navigation.path(global_position, point, false, occupants)
+	_route = navigation.path(global_position, point, false, occupants, _blocked_steps)
+	if _route.is_empty() and not _blocked_steps.is_empty():
+		_blocked_steps.clear()
+		_route = navigation.path(global_position, point, false, occupants)
 	_step = 0
 	persona.play_duty(clip if not _route.is_empty() else arrival)
 
@@ -223,7 +233,7 @@ func _physics_process(delta: float) -> void:
 	velocity.x = 0.0
 	velocity.z = 0.0
 	var was_moving := moving()
-	while moving() and Vector2(_route[_step].x - global_position.x, _route[_step].z - global_position.z).length_squared() < 0.075:
+	while moving() and Vector2(_route[_step].x - global_position.x, _route[_step].z - global_position.z).length_squared() < 0.0324:
 		_step += 1
 	if moving():
 		var direction := _route[_step] - global_position
@@ -236,9 +246,59 @@ func _physics_process(delta: float) -> void:
 		persona.play_duty(_arrival)
 	if not is_on_floor():
 		velocity += get_gravity() * delta
+	var before := global_position
 	move_and_slide()
+	if moving() and global_position.distance_squared_to(before) < 0.000009:
+		_blocked_time += delta
+		if _blocked_time > 0.45:
+			if _step_over_threshold():
+				_blocked_time = 0.0
+			else:
+				_reroute_around_collision()
+	else:
+		_blocked_time = 0.0
 	if Vector2(_face.x, _face.z).length_squared() > 0.01:
 		rotation.y = lerp_angle(rotation.y, atan2(_face.x, _face.z), minf(delta * 8.0, 1.0))
+
+
+func _step_over_threshold() -> bool:
+	if not is_on_floor() or _face.is_zero_approx():
+		return false
+	var rise := Vector3.UP * STEP_HEIGHT
+	var advance := _face.normalized() * 0.19
+	var raised := global_transform.translated(rise)
+	if test_move(global_transform, rise) or test_move(raised, advance):
+		return false
+	var over_step := raised.translated(advance)
+	if not test_move(over_step, -rise, _step_landing) or _step_landing.get_normal().y < 0.7:
+		return false
+	var height := STEP_HEIGHT + _step_landing.get_travel().y
+	if height < 0.012:
+		return false
+	global_position = over_step.origin + _step_landing.get_travel()
+	apply_floor_snap()
+	return true
+
+
+func _reroute_around_collision() -> void:
+	_blocked_time = 0.0
+	if global_position.distance_squared_to(_blocked_near) > 1.0:
+		_blocked_steps.clear()
+		_blocked_near = global_position
+		navigation.refresh_near(global_position)
+	var occupants := PackedVector3Array()
+	for index: int in get_slide_collision_count():
+		var collision := get_slide_collision(index)
+		var blocker := collision.get_collider() as Node3D
+		if blocker is CharacterBody3D or blocker is StreetCar:
+			occupants.append(blocker.global_position)
+		elif absf(collision.get_normal().y) < 0.65 and not _blocked_steps.has(_route[_step]):
+			# The real capsule can catch an edge between two sampled cells.
+			# Exclude that waypoint for this officer's replan only.
+			if _blocked_steps.size() == 3:
+				_blocked_steps.remove_at(0)
+			_blocked_steps.append(_route[_step])
+	move_to(destination, _travel, _pace, _arrival, occupants)
 
 
 func _update_response() -> void:
@@ -279,16 +339,36 @@ func _engage() -> void:
 		persona.gun.reload()
 		return
 	if not persona.duty_clip in [&"Aim", &"AimShout", &"CoverAim", &"Shoot"]:
+		if moving() and persona.duty_clip == &"AimWalk" and _repath > 0.0:
+			return
 		watch(_contact, &"AimShout" if not _fired else &"Aim")
 		_action_time = 0.55
 		return
 	var muzzle := persona.gun.revolver.get_aim_transform()
-	if persona.gun.revolver.is_busy() or _clear_shot(muzzle).is_zero_approx():
-		watch(_contact, &"CoverAim")
+	if persona.gun.revolver.is_busy():
+		return
+	if _clear_shot(muzzle).is_zero_approx():
+		if _repath <= 0.0:
+			_find_firing_angle()
 		return
 	watch(_contact, &"Shoot")
 	_fired = true
 	_action_time = 1.45 + float(get_index() % 3) * 0.21
+
+
+func _find_firing_angle() -> void:
+	_repath = 0.9
+	var across := global_basis.x * (-1.0 if get_index() % 2 == 0 else 1.0)
+	# A clear view at head height can still leave the muzzle behind a counter
+	# or another responder. Try a short step to either side before firing.
+	for offset: float in [1.2, -1.2, 2.0, -2.0]:
+		var candidate := navigation.nearest(global_position + across * offset)
+		if not candidate.is_finite() or candidate.distance_to(global_position) < 0.5:
+			continue
+		if _visible_from(candidate + Vector3.UP * 1.22) and navigation.segment_clear(global_position, candidate):
+			move_to(candidate, &"AimWalk", 1.45, &"CoverAim")
+			return
+	watch(_contact, &"CoverAim")
 
 
 func _aim_point() -> Vector3:

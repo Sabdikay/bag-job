@@ -178,9 +178,9 @@ in place. Earpiece and StopGesture play once and return to Idle. A room restart
 restores his spawn and GuardStance. He uses the shared collision, fitted hit
 surfaces, injuries, and ragdoll.
 
-At Auirel he guards the west side from inside the entrance. His routine uses both guard
-poses, short walks, and the earpiece check. He greets the player in Idle and
-uses StopGesture during a gunshot alarm.
+In Auirel he guards the west side from outside the entrance. His routine uses
+both guard poses, short walks, and the earpiece check. He greets the player in
+Idle and can pursue and punch a reported shooter near the store.
 
 The [GLB and asset reference](../assets/characters/bouncer_2/) came from the
 user-supplied `Bouncer2_Godot_Character.zip`. The GLB retains its embedded PBR

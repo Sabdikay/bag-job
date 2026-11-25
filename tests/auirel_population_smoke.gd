@@ -62,8 +62,8 @@ func _check_authored_routines() -> void:
 		"Boss and security guard start in the safe office")
 	_check(_actor(&"bouncer").global_position.distance_to(Vector3(-1.5, 0.1608, -5.85)) < 0.55,
 		"Bouncer starts outside beside the main entrance")
-	_check(_actor(&"bouncer2").global_position.distance_to(Vector3(-6.6, 0.1608, -8.4)) < 0.5,
-		"Bouncer 2 starts just inside the west side of the entrance")
+	_check(_actor(&"bouncer2").global_position.distance_to(Vector3(-6.05, 0.1608, -5.85)) < 0.5,
+		"Bouncer 2 starts outside on the west side of the entrance")
 	_check(_actor(&"assistant").current_action == &"CheckoutTyping", "Assistant starts working the checkout")
 	_check(boss.persona.has_node("MouthCigar") and officer.persona.find_child("CigarMouth", true, false) == null,
 		"Only the boss smokes a cigar; the patrolling officer has none")
