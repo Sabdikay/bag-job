@@ -205,7 +205,9 @@ func _recover_vehicle_fall(generation: int, delay: float) -> void:
 	if not is_inside_tree() or generation != _reset_generation or _dead or not _ragdoll.is_active():
 		return
 	var wrapper := get_parent() as CharacterBody3D
-	var standing_root: Node3D = wrapper if wrapper != null else self
+	var standing_root: Node3D = self
+	if wrapper != null:
+		standing_root = wrapper
 	var feet := _ragdoll.recovery_position(standing_root)
 	if not feet.is_finite():
 		_recover_vehicle_fall(generation, 0.4)
