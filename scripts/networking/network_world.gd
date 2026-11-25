@@ -92,7 +92,9 @@ func is_round_active() -> bool:
 
 
 func is_waiting_for_session_choice() -> bool:
-	return _menu.visible and multiplayer.multiplayer_peer is OfflineMultiplayerPeer
+	# Player input can arrive while children are becoming ready, before _menu is bound.
+	return is_inside_tree() and is_instance_valid(_menu) and _menu.visible \
+		and multiplayer.multiplayer_peer is OfflineMultiplayerPeer
 
 
 func restart_round() -> bool:
