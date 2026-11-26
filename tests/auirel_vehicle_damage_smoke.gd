@@ -11,6 +11,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	seed(418)
 	change_scene_to_file("res://scenes/levels/auirel.tscn")
 	await scene_changed
 	var level := current_scene
@@ -29,7 +30,11 @@ func _run() -> void:
 	for unit: AuirelPoliceUnit in dispatch.units:
 		unit.set_physics_process(false)
 		unit.car.set_drive(0, 0, true)
+	parked.place_on_road(Transform3D(Basis.IDENTITY, Vector3(-15, 0.03, 14)))
+	await _frames(80)
+	_check_wheels(parked)
 	await _check_cargo(level, actor, parked)
+	parked.place_on_road(Transform3D(Basis.IDENTITY, Vector3(-7, 0.14, 14)))
 
 	var weapon := PISTOL.instantiate() as PistolWeapon
 	actor.equip_pistol(weapon)
@@ -43,6 +48,7 @@ func _run() -> void:
 		"A shot shatters only the windshield it passes through")
 	_check(driver.is_dead() and traffic.driver == null and not traffic.powered,
 		"The same shot kills the civilian at the wheel and the car stops taking throttle")
+	traffic.queue_free()
 
 	for unit: AuirelPoliceUnit in dispatch.units:
 		await _check_cruiser(actor, unit, weapon)
@@ -50,7 +56,7 @@ func _run() -> void:
 	await _check_collisions(level, actor, parked)
 	parked.place_on_road(Transform3D(Basis.IDENTITY, Vector3(-15, 0.03, 14)))
 	actor.global_position = Vector3(-24, 0.0, 14)
-	await _frames(3)
+	await _frames(80)
 	var bumper := parked.to_global(Vector3(0.0, 0.66, 2.15))
 	var muzzle := parked.to_global(Vector3(0.0, 0.66, 4.5))
 	for index: int in 10:
@@ -59,6 +65,7 @@ func _run() -> void:
 	_check(parked.get_node("Damage").get_child_count() > 0, "Heavy engine damage emits visible smoke")
 	parked.start_engine()
 	_check(not parked.powered, "A disabled engine cannot be restarted")
+	await _check_cabin_blast(level, actor, parked)
 	level.queue_free()
 	await process_frame
 	print("Auirel vehicle damage smoke: %d failures" % _failures)
@@ -98,9 +105,10 @@ func _check_cargo(level: Node, actor: CharacterBody3D, car: StreetCar) -> void:
 
 func _check_cruiser(actor: CharacterBody3D, unit: AuirelPoliceUnit, weapon: PistolWeapon) -> void:
 	var car := unit.car
-	var x := -16.0 if car.name == &"PoliceSedan" else -27.0
-	car.place_on_road(Transform3D(Basis.IDENTITY, Vector3(x, 0.03, 12)))
-	await _frames(25)
+	var road := Vector3(-16.0, 0.03, 12.0) if car.name == &"PoliceSedan" else Vector3(-31.0, 0.03, 13.0)
+	car.place_on_road(Transform3D(Basis.IDENTITY, road))
+	await _frames(80)
+	_check_wheels(car)
 	for label_name: String in ["FrontPlate", "RearPlate"]:
 		var plate := car.visuals.get_node(label_name) as Label3D
 		_check(plate.visible and plate.text == car.registration, "%s has its own %s" % [car.name, label_name])
@@ -154,12 +162,14 @@ func _check_player_driver_hit(actor: CharacterBody3D, car: StreetCar) -> void:
 func _check_collisions(level: Node, actor: CharacterBody3D, car: StreetCar) -> void:
 	var npc := level.get_node("Population").actors[&"officer"] as AuirelAmbientActor
 	npc.set_physics_process(false)
-	var start := Vector3(-21, 0.03, 8)
-	car.place_on_road(Transform3D(Basis.IDENTITY, start))
-	actor.global_position = start + Vector3(0.0, 0.04, 3.3)
+	var start := Vector3(-23, 0.14, 14)
+	var pose := Transform3D(Basis(Vector3.UP, PI * 0.5), start)
+	var target := start + Vector3(3.0, 0.04, 0.0)
+	car.place_on_road(pose)
+	actor.global_position = target
 	await _frames(3)
 	car.start_engine()
-	car.linear_velocity = Vector3.BACK * 7.0
+	car.linear_velocity = Vector3.RIGHT * 7.0
 	await _frames(20)
 	_check(actor._health < actor.maximum_health and actor._vehicle_tumbling(), "A moving chassis can damage and tumble the on-foot player")
 	actor.set_physics_process(true)
@@ -167,14 +177,81 @@ func _check_collisions(level: Node, actor: CharacterBody3D, car: StreetCar) -> v
 	_check(not actor._vehicle_tumbling() and not actor._is_dead and actor._health < actor.maximum_health,
 		"The player gets back up with the damage retained")
 	actor.set_physics_process(false)
-	actor.global_position = start + Vector3(-4, 0, 0)
-	car.place_on_road(Transform3D(Basis.IDENTITY, start))
-	npc.global_position = start + Vector3(0.0, 0.04, 3.3)
+	actor.global_position = start + Vector3(-5, 0, 0)
+	car.place_on_road(pose)
+	npc.global_position = target
 	await _frames(3)
-	car.linear_velocity = Vector3.BACK * 13.0
+	car.linear_velocity = Vector3.RIGHT * 6.0
+	var ragdoll := npc.persona.get_node("Ragdoll") as HumanoidRagdoll
+	var peak_height := 0.0
+	for frame: int in 45:
+		await physics_frame
+		if ragdoll.is_active():
+			peak_height = maxf(peak_height, ragdoll.tumble_center().y)
+	_check(ragdoll.is_active() and not npc.persona.is_dead() and peak_height < 1.45,
+		"A survivable hit makes the NPC tumble below the roof (peak %.2f m)" % peak_height)
+	await _frames(150)
+	_check(not ragdoll.is_active() and not npc.persona.is_dead() and absf(npc.global_position.y) < 0.3
+		and npc.persona._health < 100.0, "The surviving NPC gets up on the road and retains damage")
+	car.place_on_road(pose)
+	npc.global_position = target
+	await _frames(3)
+	car.linear_velocity = Vector3.RIGHT * 13.0
 	await _frames(20)
 	_check(npc.persona.is_dead() and npc.persona.get_node("Ragdoll").is_active(),
 		"A heavy collision can kill an NPC and release their physical ragdoll")
+
+
+func _check_wheels(car: StreetCar) -> void:
+	var worst := 0.0
+	var grounded := true
+	var clearances: Array[float] = []
+	var space := car.get_world_3d().direct_space_state
+	for wheel: VehicleWheel3D in car._wheels:
+		var tire := wheel.get_child(0) as MeshInstance3D
+		var radius := tire.get_aabb().size.y * 0.5
+		var position := tire.global_position
+		var cast := PhysicsRayQueryParameters3D.create(position, position + Vector3.DOWN, 1, [car.get_rid()])
+		var road := space.intersect_ray(cast)
+		grounded = grounded and wheel.is_in_contact() and not road.is_empty() and is_equal_approx(wheel.wheel_radius, radius)
+		if not road.is_empty():
+			var gap: float = position.y - road.position.y - radius
+			worst = maxf(worst, absf(gap))
+			clearances.append(gap)
+	_check(grounded and worst < 0.025, "%s tires meet the road surface (clearances %s m)" % [car.name, clearances])
+
+
+func _check_cabin_blast(level: Node3D, actor: CharacterBody3D, car: StreetCar) -> void:
+	var release := Transform3D(Basis.IDENTITY, car.to_global(Vector3(-1.45, 1.28, -0.20)))
+	var launch := car.global_basis.x * 3.5 + Vector3.UP * 0.55
+	var exterior := GameGrenade.spawn(level, 103, GrenadeModel.Kind.FRAG, release, Vector3.ZERO, actor)
+	exterior.detonate()
+	_check(not car.damage.destroyed, "An exterior blast does not count as a cabin explosion")
+	var grenade := GameGrenade.spawn(level, 104, GrenadeModel.Kind.SMOKE, release, launch, actor)
+	var entered := false
+	for frame: int in 41:
+		await physics_frame
+		entered = entered or car.damage.contains_cabin(grenade.global_position)
+	_check(not entered, "Closed passenger glass and doors stop a grenade at the exterior")
+	grenade.queue_free()
+	car.toggle_door("FR", true)
+	await _frames(34)
+	_check(car.visuals.is_door_open("FR"), "The passenger door opens for the throw")
+	grenade = GameGrenade.spawn(level, 105, GrenadeModel.Kind.FRAG, release, launch, actor)
+	entered = false
+	var last_position := Vector3.ZERO
+	for frame: int in 125:
+		await physics_frame
+		if not is_instance_valid(grenade):
+			break
+		last_position = car.to_local(grenade.global_position)
+		entered = entered or car.damage.contains_cabin(grenade.global_position)
+	_check(entered and car.damage.destroyed and not car.powered and car.damage.health == 0.0,
+		"A live frag through the open door wrecks the car when its fuse ends inside (%s)" % last_position)
+	_check(car.damage.panes.values().all(func(pane: MeshInstance3D) -> bool: return not pane.visible),
+		"The cabin explosion shatters every remaining pane")
+	_check(level.get_children().any(func(node: Node) -> bool: return node is GrenadeBurst and node.vehicle_blast),
+		"The wreck has a dedicated cabin blast effect")
 
 
 func _shoot_driver(weapon: PistolWeapon, car: StreetCar, driver: Node3D) -> void:

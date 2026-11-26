@@ -12,6 +12,7 @@ const AUDIO: Array[String] = [
 	"res://assets/audio/grenades/flash.wav",
 ]
 var kind: int
+var vehicle_blast := false
 var _age := 0.0
 
 
@@ -22,10 +23,15 @@ func _ready() -> void:
 	sound.bus = &"SFX"
 	sound.unit_size = 5.0 if frag else 3.5
 	sound.max_distance = 60.0 if frag else 45.0
+	if vehicle_blast:
+		sound.pitch_scale = 0.80
+		sound.unit_size = 8.0
 	add_child(sound)
 	sound.play()
 	if frag:
-		add_child(FragVisual.new())
+		var visual := FragVisual.new()
+		visual.vehicle_blast = vehicle_blast
+		add_child(visual)
 	elif kind == GrenadeModel.Kind.SMOKE:
 		add_to_group("grenade_smoke")
 		_cloud(Color(0.64, 0.66, 0.65), true)

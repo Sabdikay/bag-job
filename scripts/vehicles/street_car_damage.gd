@@ -6,11 +6,14 @@ const Surface := preload("res://scripts/presentation/bullet_impact_surface.gd")
 const Plume := preload("res://scripts/presentation/smoking_plume.gd")
 const MAX_HEALTH := 100.0
 const GLASS := &"M_Glass"
+const GRENADE_LAYER := 1 << 4
 
 var health := MAX_HEALTH
+var destroyed := false
 var panes: Dictionary[StringName, MeshInstance3D] = {}
 var _car: StreetCar
 var _shell: Array[MeshInstance3D] = []
+var _pane_shapes: Dictionary[MeshInstance3D, CollisionShape3D] = {}
 
 
 func setup(vehicle: StreetCar) -> void:
@@ -21,6 +24,24 @@ func setup(vehicle: StreetCar) -> void:
 		_split_glass(part)
 		part.mesh.generate_triangle_mesh()
 		_shell.append(part)
+		if part.name in [&"Body", &"Interior"] or part.name.begins_with("Door_"):
+			_add_grenade_collision(part)
+	for pane: MeshInstance3D in panes.values():
+		_pane_shapes[pane] = _add_grenade_collision(pane)
+
+
+func _add_grenade_collision(part: MeshInstance3D) -> CollisionShape3D:
+	var collider := AnimatableBody3D.new()
+	collider.collision_layer = GRENADE_LAYER
+	collider.collision_mask = 0
+	collider.sync_to_physics = false
+	var collision := CollisionShape3D.new()
+	var surface := part.mesh.create_trimesh_shape()
+	surface.backface_collision = true
+	collision.shape = surface
+	collider.add_child(collision)
+	part.add_child(collider)
+	return collision
 
 
 func _split_glass(part: MeshInstance3D) -> void:
@@ -101,14 +122,48 @@ func trace(from: Vector3, to: Vector3, glass_hits: Array[Dictionary]) -> Diction
 	return hit
 
 
-func break_pane(pane: MeshInstance3D) -> void:
+func break_pane(pane: MeshInstance3D, blast_origin := Vector3.INF, play_sound := true) -> void:
 	if not pane.visible or not multiplayer.is_server():
 		return
 	pane.hide()
+	if _pane_shapes.has(pane):
+		_pane_shapes[pane].set_deferred(&"disabled", true)
 	var bounds := pane.get_aabb()
 	var pose := pane.global_transform
 	pose.origin = pane.to_global(bounds.get_center())
-	AuirelGlassShards.burst_at(self, pose, bounds.size, 25)
+	AuirelGlassShards.burst_at(self, pose, bounds.size, 15 if blast_origin.is_finite() else 25, blast_origin, play_sound)
+
+
+func contains_cabin(point: Vector3) -> bool:
+	var cabin := _car.get_node("Cabin") as CollisionShape3D
+	var size := (cabin.shape as BoxShape3D).size
+	var local := cabin.to_local(point)
+	return absf(local.x) <= size.x * 0.5 + 0.05 and absf(local.z) <= size.z * 0.5 + 0.09 \
+		and local.y >= 0.18 - cabin.position.y and local.y < size.y * 0.5 - 0.04
+
+
+func destroy_from_frag(origin: Vector3) -> void:
+	if destroyed or not multiplayer.is_server():
+		return
+	destroyed = true
+	take_damage(MAX_HEALTH)
+	var play_glass_sound := true
+	for pane: MeshInstance3D in panes.values():
+		if pane.visible:
+			break_pane(pane, origin, play_glass_sound)
+			play_glass_sound = false
+	for part: MeshInstance3D in _shell:
+		if part.name != &"Body" and not part.name.begins_with("Door_"):
+			continue
+		for index: int in part.mesh.get_surface_count():
+			var original := part.get_active_material(index) as BaseMaterial3D
+			if original == null:
+				continue
+			var charred := original.duplicate() as BaseMaterial3D
+			charred.albedo_color *= Color(0.35, 0.31, 0.29)
+			charred.roughness = 0.90
+			charred.emission_enabled = false
+			part.set_surface_override_material(index, charred)
 
 
 func take_damage(amount: float) -> void:

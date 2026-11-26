@@ -103,20 +103,20 @@ func leave() -> void:
 		_transition.tween_method(_sit, 1.0, 0.0, 0.37)
 	else:
 		_transition.tween_interval(0.35)
-	_transition.tween_callback(_finish_exit.bind(door, exit_point))
+	_transition.tween_callback(_finish_exit.bind(door))
 
 
-func _finish_exit(door: String, exit_point: Vector3) -> void:
-	var verified := _find_exit()
+func _finish_exit(door: String) -> void:
+	var stopped := car.is_stopped()
+	var verified := _find_exit() if stopped else Vector3.INF
 	if not verified.is_finite():
 		_sit(1.0)
 		car.toggle_door(door, false)
 		car.set_transition(false)
 		_transitioning = false
-		_show_notice("No room to get out here")
+		_show_notice("No room to get out here" if stopped else "Stop the car before getting out")
 		return
-	var exit := exit_point if exit_point.distance_to(verified) < 0.15 else verified
-	_release(exit)
+	_release(verified)
 	car.toggle_door(door, false)
 
 
@@ -135,6 +135,7 @@ func _release(exit: Vector3) -> void:
 	if _transition != null and _transition.is_running():
 		_transition.kill()
 	var player := occupant
+	car.protect_exit(player)
 	occupant = null
 	_avatar.hide()
 	_avatar.queue_free()
@@ -146,6 +147,7 @@ func _release(exit: Vector3) -> void:
 	_transitioning = false
 	set_physics_process(false)
 	_hud.hide()
+	player.velocity = Vector3.ZERO
 	player.end_vehicle_drive(exit, atan2(-car.global_basis.z.x, -car.global_basis.z.z))
 
 
@@ -227,7 +229,7 @@ func _find_exit() -> Vector3:
 		point += car.global_basis.x * (0.35 if door == "FL" else -0.35)
 		var cast := PhysicsRayQueryParameters3D.create(point + Vector3.UP * 1.0, point - Vector3.UP * 0.65, 1, [car.get_rid(), occupant.get_rid()])
 		var ground := space.intersect_ray(cast)
-		if ground.is_empty() or ground.normal.dot(Vector3.UP) < 0.65:
+		if ground.is_empty() or ground.collider is StreetCar or ground.normal.dot(Vector3.UP) < 0.65:
 			continue
 		var feet: Vector3 = ground.position + Vector3.UP * 0.04
 		query.transform = Transform3D(Basis.IDENTITY, feet + Vector3.UP * 0.91)

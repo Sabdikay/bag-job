@@ -10,19 +10,20 @@ static func burst(parent: Node3D, volume: CollisionShape3D, amount: int, blast_o
 
 
 static func burst_at(parent: Node3D, pose: Transform3D, size: Vector3, amount: int,
-		blast_origin: Vector3 = Vector3.INF) -> void:
+		blast_origin: Vector3 = Vector3.INF, play_sound := true) -> void:
 	var blast := blast_origin.is_finite()
-	var sound := AudioStreamPlayer3D.new()
-	sound.name = "GlassBreakSound"
-	sound.stream = BREAK_SOUND
-	sound.bus = &"SFX"
-	sound.volume_db = -10.0 if blast else -4.0
-	sound.unit_size = 7.0
-	sound.max_distance = 35.0
-	sound.position = parent.to_local(pose.origin)
-	parent.add_child(sound)
-	sound.finished.connect(sound.queue_free)
-	sound.play()
+	if play_sound:
+		var sound := AudioStreamPlayer3D.new()
+		sound.name = "GlassBreakSound"
+		sound.stream = BREAK_SOUND
+		sound.bus = &"SFX"
+		sound.volume_db = -10.0 if blast else -4.0
+		sound.unit_size = 7.0
+		sound.max_distance = 35.0
+		sound.position = parent.to_local(pose.origin)
+		parent.add_child(sound)
+		sound.finished.connect(sound.queue_free)
+		sound.play()
 	var shards := CPUParticles3D.new()
 	shards.amount = amount
 	shards.name = "GlassShards"

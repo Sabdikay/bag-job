@@ -22,7 +22,9 @@ cars stop. Their registrations are AU 901 and AU 902.
 
 From outside the parked sedan, look at any passenger door and press E to swing
 it open or shut. The car holds the brake while any door is open. If the
-driver's side is blocked on exit, the seat session checks the passenger side.
+driver's side is blocked on exit, the seat session checks the passenger side
+for level, clear ground. A stopped car cannot register its own driver's exit
+as a pedestrian impact.
 Use E at an open rear door to stow a worn jewelry bag or take the bag from that
 seat. The two seats hold one bag each. Entering the driver's seat with a bag
 automatically uses a free spot. Stored bags remain visible, move with the car,
@@ -30,7 +32,8 @@ and retain their contents when taken out.
 
 The user-supplied Street Car GLB contains the body, interior, wheels, steering
 wheel, lamps, and four door pivots. Its moving parts animate through suspension,
-wheel steering, door hinges, and light state at runtime. The rig poses both
+wheel steering, door hinges, and light state at runtime. Each suspension uses
+the fitted tire mesh's radius, including the police sedan and SUV. The rig poses both
 player avatars and uses the office worker's authored seated pose for traffic.
 Engine, ignition, tire, horn, and latch audio were created for the integration
 and use the game's SFX volume setting.
@@ -45,7 +48,10 @@ Shots shatter the pane they cross and can reach an occupant behind it. Solid
 body panels take hits and hide occupants behind them. Heavily damaged cars
 emit engine smoke, and a disabled engine stops taking throttle. Pedestrians
 and the player take damage from sufficiently fast impacts. They tumble with
-bounded physics and can get back up if they survive. The two police vehicles
+bounded physics and can get back up on nearby clear ground if they survive.
+A frag can enter through an open door or a shattered window. If it detonates
+inside a cabin, it shatters the remaining glass and leaves the car as a
+charred, smoking wreck. The two police vehicles
 approach a report in the same direction, follow at a safe gap, and stop apart
 to leave space for their crews to exit.
 
@@ -58,7 +64,7 @@ godot --headless --fixed-fps 60 --path . --script res://tests/auirel_vehicle_dam
 
 The driving test covers a full traffic lap, stopping for an obstacle, paint isolation,
 door motion and sound resources, both player avatars, camera mounts, and the
-drive, brake, reverse, and exit sequence.
+drive, brake, reverse, and damage-free exit sequence.
 The damage test covers both bags, civilian and police windshield hits, player
-entry into cleared cruisers, engine failure, and physical collisions with
-the player and an on-foot NPC.
+entry into cleared cruisers, tire contact, engine failure, ground-level
+recovery from a collision, and a live grenade entering through an open door.

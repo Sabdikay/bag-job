@@ -7,17 +7,20 @@ const SMOKE_TEXTURE := preload("res://assets/weapons/cartoon_grenades/fx/smoke_p
 const SCORCH_TEXTURE := preload("res://assets/weapons/cartoon_grenades/fx/scorch.png")
 const SPARK_TEXTURE := preload("res://assets/weapons/cartoon_grenades/fx/spark.png")
 
+var vehicle_blast := false
+
 
 func _ready() -> void:
 	var light := OmniLight3D.new()
 	light.position.y = 0.23
 	light.light_color = Color(1.0, 0.72, 0.43)
-	light.light_energy = 12.5
-	light.omni_range = 13.0
+	light.light_energy = 19.0 if vehicle_blast else 12.5
+	light.omni_range = 17.0 if vehicle_blast else 13.0
 	add_child(light)
 	create_tween().tween_property(light, "light_energy", 0.0, 0.19).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	_plume(&"Fireball", Vector3.UP * 0.28, 25, 0.42, 2.35, 5.8, 1.0)
-	_plume(&"RisingSmoke", Vector3.UP * 0.38, 40, 2.5, 2.45, 3.3, 0.0)
+	var size := 1.45 if vehicle_blast else 1.0
+	_plume(&"Fireball", Vector3.UP * 0.28, 25, 0.42, 2.35 * size, 5.8 * size, 1.0)
+	_plume(&"RisingSmoke", Vector3.UP * 0.38, 40, 2.5, 2.45 * size, 3.3 * size, 0.0)
 	_embers()
 	var surface := _floor_below()
 	if surface.is_finite():

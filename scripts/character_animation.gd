@@ -178,12 +178,12 @@ func apply_weapon_damage(damage: float, body_part: String) -> void:
 		_die()
 
 
-func apply_vehicle_impact(damage: float, launch: Vector3) -> void:
+func apply_vehicle_impact(damage: float, launch: Vector3, source: StreetCar = null) -> void:
 	if not multiplayer.is_server() or _dead:
 		return
 	apply_weapon_damage(damage, "collision")
 	if _dead:
-		_ragdoll.tumble(launch)
+		_ragdoll.tumble(launch, source)
 		return
 	if _knocked_out:
 		return
@@ -196,7 +196,7 @@ func apply_vehicle_impact(damage: float, launch: Vector3) -> void:
 	if wrapper != null:
 		wrapper.collision_layer = 0
 		wrapper.collision_mask = 0
-	_ragdoll.tumble(launch)
+	_ragdoll.tumble(launch, source)
 	_recover_vehicle_fall(_reset_generation, 2.1)
 
 
@@ -218,6 +218,7 @@ func _recover_vehicle_fall(generation: int, delay: float) -> void:
 	standing_root.global_position = feet
 	standing_root.reset_physics_interpolation()
 	if wrapper != null:
+		wrapper.velocity = Vector3.ZERO
 		wrapper.collision_layer = 1
 		wrapper.collision_mask = 13
 

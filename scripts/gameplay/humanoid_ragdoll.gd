@@ -11,6 +11,7 @@ const MAX_SETTLE_TIME := 5.0
 const REST_SAMPLE_INTERVAL := 0.25
 const REST_LINEAR_SPEED_SQUARED := 0.16 * 0.16
 const REST_ANGULAR_SPEED_SQUARED := 2.5 * 2.5
+const RECOVERY_MAX_RISE := 0.55
 var _actor: Node3D
 var _controller: HumanoidHitboxController
 var _skeleton: Skeleton3D
@@ -23,6 +24,8 @@ var _bodies: Array[CorpseBone] = []
 var _active: bool = false
 var _player_exceptions: Array[RID] = []
 var _start_exceptions: Array[RID] = []
+var _impact_vehicle := RID()
+var _tumble_start_height := 0.0
 var _drag_actor: CharacterBody3D
 var _drag_body: PhysicalBone3D
 var _drag_facing := Vector3.FORWARD
@@ -106,11 +109,14 @@ func start() -> void:
 		_start_physics()
 
 
-func tumble(launch: Vector3) -> void:
-	_start_physics(launch)
+func tumble(launch: Vector3, source: StreetCar = null) -> void:
+	if _active:
+		return
+	_tumble_start_height = _actor.global_position.y
+	_start_physics(launch, source)
 
 
-func _start_physics(launch := Vector3.ZERO) -> void:
+func _start_physics(launch := Vector3.ZERO, source: StreetCar = null) -> void:
 	if _active or _bodies.is_empty() or not multiplayer.is_server():
 		return
 	_active = true
@@ -126,6 +132,9 @@ func _start_physics(launch := Vector3.ZERO) -> void:
 		if _skeleton.get_bone_parent(index) >= 0 and _skeleton.get_bone_name(index) != "Hips":
 			_skeleton.set_bone_pose_position(index, _skeleton.get_bone_rest(index).origin)
 	_start_exceptions = _overlapping_movers(true)
+	_impact_vehicle = source.get_rid() if is_instance_valid(source) else RID()
+	if _impact_vehicle.is_valid() and _impact_vehicle not in _start_exceptions:
+		_start_exceptions.append(_impact_vehicle)
 	_clear_start_overlaps()
 	# Build joints from the posed chain. Rest-pose anchors can pull a bent
 	# elbow or knee back through the furniture as soon as simulation starts.
@@ -180,17 +189,20 @@ func recovery_position(standing_root: Node3D) -> Vector3:
 	query.shape = capsule
 	query.collision_mask = CONTACT_MASK
 	query.exclude = excluded
-	for offset: Vector3 in [Vector3.ZERO, Vector3.LEFT * 0.6, Vector3.RIGHT * 0.6,
-			Vector3.FORWARD * 0.6, Vector3.BACK * 0.6, Vector3.LEFT * 1.1, Vector3.RIGHT * 1.1]:
-		var origin := center + offset
-		var floor_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(
-			origin + Vector3.UP * 0.55, origin - Vector3.UP * 2.4, WORLD_LAYER, excluded))
-		if floor_hit.is_empty() or (floor_hit.normal as Vector3).y < 0.65 or floor_hit.collider is StreetCar:
-			continue
-		var feet: Vector3 = floor_hit.position + Vector3.UP * 0.035
-		query.transform.origin = feet + Vector3.UP * 0.9
-		if space.intersect_shape(query, 1).is_empty():
-			return feet
+	var probe_height := minf(center.y + 0.55, _tumble_start_height + RECOVERY_MAX_RISE)
+	for radius: float in [0.0, 0.6, 1.2, 1.8, 2.4]:
+		var samples := 1 if radius == 0.0 else 8
+		for sample: int in samples:
+			var offset := Vector3.RIGHT.rotated(Vector3.UP, TAU * float(sample) / float(samples)) * radius
+			var origin := Vector3(center.x, probe_height, center.z) + offset
+			var floor_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(
+				origin, origin + Vector3.DOWN * 2.8, WORLD_LAYER, excluded))
+			if floor_hit.is_empty() or not floor_hit.collider is StaticBody3D or (floor_hit.normal as Vector3).y < 0.65:
+				continue
+			var feet: Vector3 = floor_hit.position + Vector3.UP * 0.035
+			query.transform.origin = feet + Vector3.UP * 0.9
+			if space.intersect_shape(query, 1).is_empty():
+				return feet
 	return Vector3.INF
 
 
@@ -262,6 +274,7 @@ func stop() -> void:
 		_simulator.physical_bones_remove_collision_exception(rid)
 	_player_exceptions.clear()
 	_start_exceptions.clear()
+	_impact_vehicle = RID()
 	_player_contact_time = 0.0
 	_active = false
 	_parked = false
@@ -477,7 +490,7 @@ func _check_rest(delta: float) -> void:
 	if not _start_exceptions.is_empty():
 		var overlaps := _overlapping_movers()
 		for rid: RID in _start_exceptions.duplicate():
-			if rid not in overlaps:
+			if rid != _impact_vehicle and rid not in overlaps:
 				if rid not in _player_exceptions:
 					_simulator.physical_bones_remove_collision_exception(rid)
 				_start_exceptions.erase(rid)

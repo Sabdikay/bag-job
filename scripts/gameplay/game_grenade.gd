@@ -12,6 +12,7 @@ const THROW_SPEED := 15.5
 const CROUCHED_THROW_SPEED := 13.3
 const THROW_LIFT := 0.21
 const COVER_MASK := 1 | CarryableLoot.PHYSICS_LAYER
+const FLIGHT_MASK := COVER_MASK | StreetCarDamage.GRENADE_LAYER
 const CLEARANCE_RADIUS := 0.078 * GrenadeModel.GAMEPLAY_SCALE
 const THROWER_CLEARANCE_TIME := 0.18
 
@@ -50,7 +51,9 @@ static func spawn(level: Node3D, serial: int, grenade_kind: int, release: Transf
 func _ready() -> void:
 	_authoritative = multiplayer.is_server()
 	collision_layer = 0
-	collision_mask = COVER_MASK
+	collision_mask = FLIGHT_MASK
+	for chassis: RID in vehicle_chassis(self):
+		PhysicsServer3D.body_add_collision_exception(get_rid(), chassis)
 	continuous_cd = true
 	max_contacts_reported = 4
 	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
@@ -82,6 +85,14 @@ func _ready() -> void:
 	_model.scale = Vector3.ONE * GrenadeModel.GAMEPLAY_SCALE
 	add_child(_model)
 	_model.sample(&"Release", 0.0)
+
+
+static func vehicle_chassis(observer: Node3D) -> Array[RID]:
+	var chassis: Array[RID] = []
+	for car: StreetCar in observer.get_tree().get_nodes_in_group(StreetCar.VEHICLE_GROUP):
+		if car.damage != null and car.get_world_3d() == observer.get_world_3d():
+			chassis.append(car.get_rid())
+	return chassis
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
@@ -143,8 +154,10 @@ func detonate() -> void:
 		return
 	_spent = true
 	var center := global_position
+	var wreck: StreetCar
 	if kind == GrenadeModel.Kind.FRAG:
-		_damage_actors(center)
+		wreck = _wreck_at(center)
+		_damage_actors(center, wreck)
 		_break_glass(center, FRAG_GLASS_RADIUS)
 		_push_loose_props(center)
 		get_tree().call_group(&"ambient_incident_listeners", &"react_to_explosion", center)
@@ -152,12 +165,12 @@ func detonate() -> void:
 		_flash_actors(center)
 		_break_glass(center, FLASH_GLASS_RADIUS)
 	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer or not _level.has_method("finish_grenade"):
-		finish(_level, _serial, kind, center)
+		finish(_level, _serial, kind, center, wreck != null)
 	else:
 		_level.finish_grenade(_serial, kind, center)
 
 
-static func finish(level: Node3D, serial: int, grenade_kind: int, origin: Vector3) -> void:
+static func finish(level: Node3D, serial: int, grenade_kind: int, origin: Vector3, vehicle_blast := false) -> void:
 	var parent := level.get_node_or_null("Props") as Node3D
 	if parent == null:
 		parent = level
@@ -174,6 +187,7 @@ static func finish(level: Node3D, serial: int, grenade_kind: int, origin: Vector
 			GrenadeBurst.add_canister_vapor(grenade, grenade_kind == GrenadeModel.Kind.SMOKE)
 	var effect := preload("res://scripts/presentation/grenade_burst.gd").new() as Node3D
 	effect.kind = grenade_kind
+	effect.vehicle_blast = vehicle_blast
 	effect.position = parent.to_local(origin)
 	parent.add_child(effect)
 
@@ -183,12 +197,25 @@ static func frag_damage(distance: float) -> float:
 	return 100.0 * (1.0 - smoothstep(0.35, FRAG_RADIUS, distance))
 
 
-func _damage_actors(center: Vector3) -> void:
+func _wreck_at(center: Vector3) -> StreetCar:
+	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		for car: StreetCar in get_tree().get_nodes_in_group(StreetCar.VEHICLE_GROUP):
+			if car.get_world_3d() == get_world_3d() and not car.damage.destroyed and car.damage.contains_cabin(center):
+				car.damage.destroy_from_frag(center)
+				return car
+	return null
+
+
+func _damage_actors(center: Vector3, wreck: StreetCar) -> void:
+	var driver: Node3D = wreck.driver if wreck != null else null
 	for controller: HumanoidHitboxController in get_tree().get_nodes_in_group("humanoid_hit_surfaces"):
 		if controller.get_world_3d() != get_world_3d():
 			continue
 		var actor := controller.get_parent() as Node3D
 		if not actor.has_method("apply_weapon_damage"):
+			continue
+		if wreck != null and (actor == driver or wreck.is_ancestor_of(actor)):
+			actor.apply_weapon_damage(frag_damage(0.0), "blast")
 			continue
 		var feet := actor.global_position
 		var nearest := Geometry3D.get_closest_point_to_segment(center, feet, feet + Vector3.UP * 1.3)

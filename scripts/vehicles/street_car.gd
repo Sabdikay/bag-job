@@ -4,11 +4,11 @@ extends VehicleBody3D
 
 const VEHICLE_GROUP := &"street_vehicles"
 const WHEELBASE := 2.8
-const WHEEL_RADIUS := 0.355
 const MAX_STEERING := deg_to_rad(38.0)
 const FORWARD_LIMIT := 14.0
 const REVERSE_LIMIT := 4.5
 const BRAKE_FORCE := 85.0
+const EXIT_CLEARANCE_TIME := 0.45
 
 signal claimed_by_player
 
@@ -16,7 +16,6 @@ signal claimed_by_player
 @export var paint_index := 0
 @export var registration := "AU 100"
 @export var driving_bounds: Rect2
-@export var wheel_radius := WHEEL_RADIUS
 @export var wheelbase := WHEELBASE
 
 @onready var visuals: StreetCarVisuals = $Visuals
@@ -41,6 +40,8 @@ var _rollover_time := 0.0
 var _wheels: Array[VehicleWheel3D] = []
 var _incoming_velocity := Vector3.ZERO
 var _contacts: Dictionary[int, bool] = {}
+var _exiting_actor_id := 0
+var _exit_clearance := 0.0
 
 
 func _ready() -> void:
@@ -64,11 +65,11 @@ func _ready() -> void:
 			if child is Area3D:
 				child.collision_layer = 0
 	for suffix: String in StreetCarVisuals.DOORS:
-		var mesh := visuals.model.get_node("Wheel_" + suffix) as Node3D
+		var mesh := visuals.model.get_node("Wheel_" + suffix) as MeshInstance3D
 		var wheel := VehicleWheel3D.new()
 		wheel.name = "Suspension_" + suffix
 		wheel.position = mesh.position + Vector3(0, 0.10, 0)
-		wheel.wheel_radius = wheel_radius
+		wheel.wheel_radius = mesh.get_aabb().size.y * 0.5
 		wheel.wheel_rest_length = 0.16
 		wheel.suspension_travel = 0.19
 		wheel.suspension_stiffness = 42.0
@@ -131,6 +132,11 @@ func set_transition(active: bool) -> void:
 	_player_transition = active
 
 
+func protect_exit(actor: CharacterBody3D) -> void:
+	_exiting_actor_id = actor.get_instance_id()
+	_exit_clearance = EXIT_CLEARANCE_TIME
+
+
 func claim_for_player() -> void:
 	if not player_claimed:
 		player_claimed = true
@@ -146,7 +152,8 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		var collider := state.get_contact_collider_object(index) as Node3D
 		if collider == null:
 			continue
-		var normal := (state.transform.basis * state.get_contact_local_normal(index)).normalized()
+		# The physics server reports this normal in world axes.
+		var normal := state.get_contact_local_normal(index).normalized()
 		if absf(normal.y) > 0.65:
 			continue
 		var id := collider.get_instance_id()
@@ -154,34 +161,50 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 			contacts[id] = true
 			continue
 		contacts[id] = true
-		var other_speed := state.get_contact_collider_velocity_at_position(index).slide(Vector3.UP)
-		var closing := (velocity_before_contact - other_speed).dot(-normal.slide(Vector3.UP).normalized())
-		if closing >= 3.1:
-			_apply_impact.call_deferred(collider, closing, velocity_before_contact)
+		var target := _impact_actor(collider)
+		var approach := -normal.slide(Vector3.UP).normalized()
+		if target != null:
+			# Character pose changes during exit can register as high collider velocity.
+			var closing := velocity_before_contact.dot(approach)
+			if closing >= 3.1:
+				_hit_actor.call_deferred(target, closing, approach, velocity_before_contact)
+		else:
+			var other_speed := state.get_contact_collider_velocity_at_position(index).slide(Vector3.UP)
+			var closing := (velocity_before_contact - other_speed).dot(approach)
+			if closing >= 5.0:
+				_crash.call_deferred(closing)
 	_contacts = contacts
 	_incoming_velocity = state.linear_velocity
 
 
-func _apply_impact(collider: Node3D, speed: float, motion: Vector3) -> void:
-	if not is_instance_valid(collider) or not is_inside_tree():
-		return
+func _impact_actor(collider: Node3D) -> Node:
 	var target: Node = collider
 	while target != null and target != get_tree().current_scene:
 		if target.has_method("apply_vehicle_impact"):
-			var direction := motion.normalized()
-			if direction.is_zero_approx():
-				direction = global_position.direction_to(collider.global_position).slide(Vector3.UP).normalized()
-			var launch := direction * minf((speed - 2.0) * 0.65, 5.8) + Vector3.UP * minf(speed * 0.19, 2.1)
-			target.apply_vehicle_impact(clampf((speed - 2.4) * 12.0, 5.0, 160.0), launch)
-			damage.take_damage(speed * 0.65)
-			return
+			return target
 		if target is StreetCar:
 			break
 		target = target.get_parent()
-	if speed >= 5.0:
-		damage.take_damage(speed * 2.4)
-		if is_instance_valid(driver) and driver.has_method("apply_weapon_damage"):
-			driver.apply_weapon_damage((speed - 4.0) * 4.0, "crash")
+	return null
+
+
+func _hit_actor(target: Node, speed: float, approach: Vector3, motion: Vector3) -> void:
+	if not is_instance_valid(target) or not is_inside_tree():
+		return
+	if target == driver or (_exit_clearance > 0.0 and target.get_instance_id() == _exiting_actor_id):
+		return
+	var direction := (approach + motion.normalized()).normalized()
+	var launch := direction * minf((speed - 2.0) * 0.65, 5.4) + Vector3.UP * minf(speed * 0.045, 0.45)
+	target.apply_vehicle_impact(clampf((speed - 2.4) * 12.0, 5.0, 160.0), launch, self)
+	damage.take_damage(speed * 0.65)
+
+
+func _crash(speed: float) -> void:
+	if not is_inside_tree():
+		return
+	damage.take_damage(speed * 2.4)
+	if is_instance_valid(driver) and driver.has_method("apply_weapon_damage"):
+		driver.apply_weapon_damage((speed - 4.0) * 4.0, "crash")
 
 
 func toggle_door(door: String, open: bool, actor: CollisionObject3D = null) -> void:
@@ -215,6 +238,7 @@ func door_has_clearance(door: String, actor: CollisionObject3D = null) -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	_exit_clearance = maxf(0.0, _exit_clearance - delta)
 	var speed := forward_speed()
 	var max_steer := MAX_STEERING * lerpf(1.0, 0.46, clampf(absf(speed) / FORWARD_LIMIT, 0.0, 1.0))
 	steering = move_toward(steering, _steer_request * max_steer, delta * 2.5)
@@ -229,10 +253,11 @@ func _physics_process(delta: float) -> void:
 	braking = powered and brake > 20.0
 	for index: int in range(2, 4):
 		_wheels[index].wheel_friction_slip = 1.15 if _hard_brake and not parked and player_accessible else 3.0
+	_fit_tires_to_road()
 	visuals.update_motion(steering, braking, reversing, powered, delta)
 	audio.update_motion(absf(speed), traction_request, absf(steering), _hard_brake, delta)
 	_rollover_time = _rollover_time + delta if global_basis.y.y < 0.31 else 0.0
-	if global_position.y < -2.5 or _rollover_time > 2.0:
+	if global_position.y < -2.5 or (_rollover_time > 2.0 and not damage.destroyed):
 		recover()
 	if powered or not is_stopped():
 		_idle_time = 0.0
@@ -240,6 +265,20 @@ func _physics_process(delta: float) -> void:
 		_idle_time += delta
 		if _idle_time > 1.2 and _wheels.all(func(wheel: VehicleWheel3D) -> bool: return wheel.is_in_contact()):
 			freeze = true
+
+
+func _fit_tires_to_road() -> void:
+	# Godot's suspension can put the mesh center below its contact radius.
+	for wheel: VehicleWheel3D in _wheels:
+		var tire := wheel.get_child(0) as MeshInstance3D
+		if not wheel.is_in_contact():
+			tire.position = Vector3.ZERO
+			continue
+		var normal := wheel.get_contact_normal()
+		var axle := wheel.global_basis.x
+		var contact_radius := wheel.wheel_radius * axle.cross(normal).length()
+		var clearance := (wheel.global_position - wheel.get_contact_point()).dot(normal)
+		tire.global_position = wheel.global_position + normal * clampf(contact_radius - clearance, 0.0, 0.12)
 
 
 func _has_room_in_bounds() -> bool:

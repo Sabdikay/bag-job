@@ -2369,7 +2369,7 @@ func apply_weapon_damage(damage: float, body_part: String) -> void:
 			_rpc_blast_health.rpc(world.round_generation, _health)
 
 
-func apply_vehicle_impact(damage: float, launch: Vector3) -> void:
+func apply_vehicle_impact(damage: float, launch: Vector3, source: StreetCar = null) -> void:
 	if not multiplayer.is_server() or _is_dead or is_instance_valid(_vehicle_session):
 		return
 	apply_weapon_damage(damage, "collision")
@@ -2399,7 +2399,7 @@ func apply_vehicle_impact(damage: float, launch: Vector3) -> void:
 	_collision_shape().set_deferred(&"disabled", true)
 	interaction_ray.enabled = false
 	interaction_prompt.hide()
-	_impact_ragdoll.tumble(launch)
+	_impact_ragdoll.tumble(launch, source)
 	_vehicle_fall_time = 2.1
 
 
@@ -2624,8 +2624,10 @@ func _advance_grenade_throw(delta: float) -> void:
 	var cast := PhysicsShapeQueryParameters3D.new()
 	cast.shape = clearance
 	cast.transform.origin = eye
-	cast.collision_mask = GameGrenade.COVER_MASK
-	cast.exclude = [get_rid()]
+	cast.collision_mask = GameGrenade.FLIGHT_MASK
+	var exclusions := GameGrenade.vehicle_chassis(self)
+	exclusions.append(get_rid())
+	cast.exclude = exclusions
 	var space := get_world_3d().direct_space_state
 	if not space.intersect_shape(cast, 1).is_empty():
 		grenade_throw_phase = GrenadeThrow.IDLE

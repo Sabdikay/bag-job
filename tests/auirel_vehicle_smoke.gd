@@ -116,10 +116,19 @@ func _check_player(level: Node3D, actor: CharacterBody3D, car: StreetCar) -> voi
 		if avatar == 1:
 			await _check_driving(session, car)
 			await _check_blocked_exit(level, session, car)
+		actor._health = 70.0
 		session.leave()
-		await _frames(75)
+		for frame: int in 75:
+			await physics_frame
+			if session.occupant == null:
+				break
+		if session.occupant == null:
+			car._hit_actor(actor, 9.0, Vector3.BACK, Vector3.BACK * 9.0)
+		await _frames(30)
 		_check(session.occupant == null and actor.camera.current and not actor._collision_shape().disabled
 			and actor._pistol == weapon and actor._body_model.visible, "Avatar %d exits and regains on-foot controls with the same weapon" % avatar)
+		_check(actor._health == 70.0 and not actor._vehicle_tumbling() and not actor._is_dead,
+			"Avatar %d exits without damage or a delayed impact from the same car" % avatar)
 
 
 func _enter(actor: CharacterBody3D, car: StreetCar) -> bool:
