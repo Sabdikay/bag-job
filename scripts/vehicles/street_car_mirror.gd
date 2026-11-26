@@ -5,6 +5,7 @@ extends MeshInstance3D
 const REFRESH_INTERVAL := 1.0 / 20.0
 
 var side: float = 1.0
+var horizontal_face := false
 var _refresh := 0.0
 
 @onready var _view: SubViewport = $RearView
@@ -14,6 +15,9 @@ var _refresh := 0.0
 
 func _ready() -> void:
 	set_process(false)
+	if horizontal_face:
+		_glass.set_shader_parameter(&"horizontal_face", true)
+		_view.size = Vector2i(192, roundi(192.0 * mesh.get_aabb().size.y / mesh.get_aabb().size.x))
 
 
 func set_live(enabled: bool) -> void:

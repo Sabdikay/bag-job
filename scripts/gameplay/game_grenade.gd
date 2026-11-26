@@ -6,6 +6,7 @@ const FUSE := 1.8
 const FRAG_RADIUS := 8.0
 const FLASH_RADIUS := 14.0
 const FRAG_GLASS_RADIUS := 2.6
+const FRAG_VEHICLE_RADIUS := 3.0
 const FLASH_GLASS_RADIUS := 1.35
 const FLASH_TARGETS := &"grenade_flash_targets"
 const THROW_SPEED := 15.5
@@ -156,7 +157,7 @@ func detonate() -> void:
 	var center := global_position
 	var wreck: StreetCar
 	if kind == GrenadeModel.Kind.FRAG:
-		wreck = _wreck_at(center)
+		wreck = _wreck_vehicles_near(center)
 		_damage_actors(center, wreck)
 		_break_glass(center, FRAG_GLASS_RADIUS)
 		_push_loose_props(center)
@@ -185,7 +186,11 @@ static func finish(level: Node3D, serial: int, grenade_kind: int, origin: Vector
 			if not grenade._authoritative:
 				grenade.global_position = origin
 			GrenadeBurst.add_canister_vapor(grenade, grenade_kind == GrenadeModel.Kind.SMOKE)
-	var effect := preload("res://scripts/presentation/grenade_burst.gd").new() as Node3D
+	_spawn_burst(parent, grenade_kind, origin, vehicle_blast)
+
+
+static func _spawn_burst(parent: Node3D, grenade_kind: int, origin: Vector3, vehicle_blast: bool) -> void:
+	var effect := GrenadeBurst.new()
 	effect.kind = grenade_kind
 	effect.vehicle_blast = vehicle_blast
 	effect.position = parent.to_local(origin)
@@ -197,13 +202,27 @@ static func frag_damage(distance: float) -> float:
 	return 100.0 * (1.0 - smoothstep(0.35, FRAG_RADIUS, distance))
 
 
-func _wreck_at(center: Vector3) -> StreetCar:
-	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
-		for car: StreetCar in get_tree().get_nodes_in_group(StreetCar.VEHICLE_GROUP):
-			if car.get_world_3d() == get_world_3d() and not car.damage.destroyed and car.damage.contains_cabin(center):
-				car.damage.destroy_from_frag(center)
-				return car
-	return null
+func _wreck_vehicles_near(center: Vector3) -> StreetCar:
+	if not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		return null
+	var cabin_hit: StreetCar
+	for car: StreetCar in get_tree().get_nodes_in_group(StreetCar.VEHICLE_GROUP):
+		if car.get_world_3d() != get_world_3d() or car.damage.destroyed:
+			continue
+		var inside := car.damage.contains_cabin(center)
+		if not inside:
+			var nearest := car.damage.closest_body_point(center)
+			if center.distance_squared_to(nearest) > FRAG_VEHICLE_RADIUS * FRAG_VEHICLE_RADIUS:
+				continue
+			var cover := _cover_ray(center, nearest)
+			if not cover.is_empty() and cover.get("collider") != car:
+				continue
+		car.damage.destroy_from_frag(center)
+		if inside:
+			cabin_hit = car
+		else:
+			_spawn_burst(get_parent() as Node3D, kind, car.to_global(Vector3(0, 1.21, 0.42)), true)
+	return cabin_hit
 
 
 func _damage_actors(center: Vector3, wreck: StreetCar) -> void:

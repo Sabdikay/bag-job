@@ -113,9 +113,12 @@ func _check_player(level: Node3D, actor: CharacterBody3D, car: StreetCar) -> voi
 		_check(worst < 0.07, "Avatar %d reaches both wheel grips (%.3f m max error)" % [avatar, worst])
 		_check(session.driving_camera.current and actor._collision_shape().disabled
 			and actor._pistol == weapon and not actor.pistol_mount.visible, "Avatar %d takes over the camera and puts the weapon away" % avatar)
+		var curb: StaticBody3D
 		if avatar == 1:
 			await _check_driving(session, car)
 			await _check_blocked_exit(level, session, car)
+			curb = _place_exit_curb(level, car)
+			await _frames(3)
 		actor._health = 70.0
 		session.leave()
 		for frame: int in 75:
@@ -129,6 +132,12 @@ func _check_player(level: Node3D, actor: CharacterBody3D, car: StreetCar) -> voi
 			and actor._pistol == weapon and actor._body_model.visible, "Avatar %d exits and regains on-foot controls with the same weapon" % avatar)
 		_check(actor._health == 70.0 and not actor._vehicle_tumbling() and not actor._is_dead,
 			"Avatar %d exits without damage or a delayed impact from the same car" % avatar)
+		_check(actor.is_on_floor(), "Avatar %d stands on the road after exiting" % avatar)
+		if is_instance_valid(curb) and session.occupant == null:
+			_check(car.to_local(actor.global_position).x > 1.97, "Exit skips the curb seam and uses firm ground on the driver side")
+			await _check_walk_away(actor, car)
+		if is_instance_valid(curb):
+			curb.queue_free()
 
 
 func _enter(actor: CharacterBody3D, car: StreetCar) -> bool:
@@ -215,6 +224,40 @@ func _check_blocked_exit(level: Node3D, session: StreetCarSession, car: StreetCa
 	for blocker: StaticBody3D in blockers:
 		blocker.queue_free()
 	await _frames(3)
+
+
+func _place_exit_curb(level: Node3D, car: StreetCar) -> StaticBody3D:
+	var marker := car.visuals.model.get_node("Exit_FL") as Node3D
+	var outward := car.global_basis.x.slide(Vector3.UP).normalized()
+	var point := marker.global_position + outward * 0.13
+	var space := car.get_world_3d().direct_space_state
+	var ray := PhysicsRayQueryParameters3D.create(point + Vector3.UP, point + Vector3.DOWN, 1, [car.get_rid()])
+	var ground := space.intersect_ray(ray)
+	var curb := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var volume := BoxShape3D.new()
+	volume.size = Vector3(0.34, 0.26, 1.6)
+	collider.shape = volume
+	curb.add_child(collider)
+	level.add_child(curb)
+	point.y = float(ground.get("position", point).y) + 0.13
+	curb.global_transform = Transform3D(Basis.looking_at(-car.global_basis.z.slide(Vector3.UP)), point)
+	return curb
+
+
+func _check_walk_away(actor: CharacterBody3D, car: StreetCar) -> void:
+	var start := actor.global_position
+	var outward := car.global_basis.x.slide(Vector3.UP).normalized()
+	var local_direction := actor.global_basis.inverse() * outward
+	var step := Vector2(local_direction.x, local_direction.z)
+	actor.set_physics_process(false)
+	for frame: int in 25:
+		await physics_frame
+		actor.set_server_input(step, false, false, actor._look_yaw, actor._look_pitch)
+		actor._simulate_server_movement(1.0 / 60.0)
+	actor.set_physics_process(true)
+	_check((actor.global_position - start).dot(outward) > 0.8 and actor.is_on_floor(),
+		"The player can walk away from the curb-side exit without getting stuck")
 
 
 func _frames(count: int) -> void:

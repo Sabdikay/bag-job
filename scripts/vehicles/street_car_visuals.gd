@@ -73,13 +73,46 @@ func _ready() -> void:
 		if replacement_model == null:
 			mirror.position = Vector3(side * 0.0987, 0.4161, -0.3155)
 		else:
-			var face := mirror.mesh.duplicate() as QuadMesh
-			face.size = Vector2(0.078, 0.091)
-			mirror.mesh = face
-			mirror.position = Vector3(side * 0.146, 0.491 if seat.position.y > 0.35 else 0.512, -0.242)
+			_fit_police_mirror(_doors[key] as MeshInstance3D, mirror, side)
 		_doors[key].add_child(mirror)
 		_mirrors.append(mirror)
 	update_motion(0.0, false, false, false, 0.0)
+
+
+func _fit_police_mirror(door: MeshInstance3D, mirror: StreetCarMirror, side: float) -> void:
+	var suv := seat.position.y > 0.35
+	var center_y := 0.491 if suv else 0.512
+	var face := mirror.mesh.duplicate() as QuadMesh
+	face.size = Vector2(0.140, 0.074)
+	mirror.mesh = face
+	mirror.position = Vector3(side * (0.185 if suv else 0.183), center_y, -0.242)
+	mirror.horizontal_face = true
+
+	# Widen the original housing around the glass and keep its stem attached.
+	var source := door.mesh as ArrayMesh
+	var fitted := ArrayMesh.new()
+	for index: int in source.get_surface_count():
+		var arrays := source.surface_get_arrays(index)
+		var material := source.surface_get_material(index)
+		if material != null and material.resource_name == &"M_BlackTrim":
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			for vertex: int in vertices.size():
+				var point := vertices[vertex]
+				var outward := side * point.x
+				if outward <= 0.06 or absf(point.y - center_y) > 0.065 or point.z < -0.25 or point.z > -0.15:
+					continue
+				var blend := smoothstep(0.06, 0.11, outward)
+				var height_scale := lerpf(1.0, 0.78, blend)
+				point.x += side * maxf(0.0, outward - 0.10) * 0.8
+				point.y = center_y + (point.y - center_y) * height_scale
+				vertices[vertex] = point
+				normals[vertex] = (normals[vertex] / Vector3(1.8 if outward > 0.10 else 1.0, height_scale, 1.0)).normalized()
+			arrays[Mesh.ARRAY_VERTEX] = vertices
+			arrays[Mesh.ARRAY_NORMAL] = normals
+		fitted.add_surface_from_arrays(source.surface_get_primitive_type(index), arrays)
+		fitted.surface_set_material(index, material)
+	door.mesh = fitted
 
 
 func _place_police_plates() -> void:

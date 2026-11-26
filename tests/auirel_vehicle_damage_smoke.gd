@@ -3,6 +3,7 @@ extends SceneTree
 
 const BAG := preload("res://scenes/objects/jewelry_duffel.tscn")
 const PISTOL := preload("res://scenes/objects/pistol_weapon.tscn")
+const CAR := preload("res://scenes/vehicles/street_car.tscn")
 var _failures := 0
 
 
@@ -66,6 +67,7 @@ func _run() -> void:
 	parked.start_engine()
 	_check(not parked.powered, "A disabled engine cannot be restarted")
 	await _check_cabin_blast(level, actor, parked)
+	await _check_exterior_blast(level)
 	level.queue_free()
 	await process_frame
 	print("Auirel vehicle damage smoke: %d failures" % _failures)
@@ -113,6 +115,12 @@ func _check_cruiser(actor: CharacterBody3D, unit: AuirelPoliceUnit, weapon: Pist
 		var plate := car.visuals.get_node(label_name) as Label3D
 		_check(plate.visible and plate.text == car.registration, "%s has its own %s" % [car.name, label_name])
 	_check(car.visuals._mirrors.size() == 2, "%s uses fitted live side mirrors" % car.name)
+	for mirror: StreetCarMirror in car.visuals._mirrors:
+		var size := mirror.mesh.get_aabb().size
+		var view_size := Vector2(mirror._view.size)
+		_check(size.x > size.y * 1.7 and mirror._glass.get_shader_parameter(&"horizontal_face")
+			and absf(view_size.aspect() - size.x / size.y) < 0.02,
+			"%s mirror on side %.0f has a horizontal frame and matching live view" % [car.name, mirror.side])
 	var driver := unit.crew[0]
 	_shoot_driver(weapon, car, driver.persona)
 	await _frames(4)
@@ -224,9 +232,6 @@ func _check_wheels(car: StreetCar) -> void:
 func _check_cabin_blast(level: Node3D, actor: CharacterBody3D, car: StreetCar) -> void:
 	var release := Transform3D(Basis.IDENTITY, car.to_global(Vector3(-1.45, 1.28, -0.20)))
 	var launch := car.global_basis.x * 3.5 + Vector3.UP * 0.55
-	var exterior := GameGrenade.spawn(level, 103, GrenadeModel.Kind.FRAG, release, Vector3.ZERO, actor)
-	exterior.detonate()
-	_check(not car.damage.destroyed, "An exterior blast does not count as a cabin explosion")
 	var grenade := GameGrenade.spawn(level, 104, GrenadeModel.Kind.SMOKE, release, launch, actor)
 	var entered := false
 	for frame: int in 41:
@@ -252,6 +257,45 @@ func _check_cabin_blast(level: Node3D, actor: CharacterBody3D, car: StreetCar) -
 		"The cabin explosion shatters every remaining pane")
 	_check(level.get_children().any(func(node: Node) -> bool: return node is GrenadeBurst and node.vehicle_blast),
 		"The wreck has a dedicated cabin blast effect")
+
+
+func _check_exterior_blast(level: Node3D) -> void:
+	var center := Vector3(-41.0, 0.32, 14.2)
+	var exposed: Array[StreetCar] = []
+	for offset: Vector3 in [Vector3(3.2, 0, 0), Vector3(0, 0, 3.9)]:
+		exposed.append(_place_test_car(level, center + offset))
+	var shielded := _place_test_car(level, center + Vector3(-3.2, 0, 0))
+	var distant := _place_test_car(level, center + Vector3(-7.5, 0, 0))
+	var wall := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.3, 2.0, 3.0)
+	collider.shape = box
+	wall.position = center + Vector3(-1.5, 0.75, 0)
+	wall.add_child(collider)
+	level.add_child(wall)
+	await _frames(80)
+	for car: StreetCar in exposed:
+		car.start_engine()
+	var grenade := GameGrenade.spawn(level, 106, GrenadeModel.Kind.FRAG, Transform3D(Basis.IDENTITY, center), Vector3.ZERO)
+	_check(is_instance_valid(grenade) and not exposed.any(func(car: StreetCar) -> bool: return car.damage.contains_cabin(center)),
+		"The frag lands outside both exposed cars")
+	await _frames(112)
+	for car: StreetCar in exposed:
+		_check(car.damage.destroyed and car.damage.health == 0.0 and not car.powered
+			and car.damage.panes.values().all(func(pane: MeshInstance3D) -> bool: return not pane.visible),
+			"A nearby exterior frag wrecks %s and breaks its windows" % car.name)
+		_check(level.get_children().any(func(node: Node) -> bool:
+			return node is GrenadeBurst and node.vehicle_blast and node.global_position.distance_to(car.global_position) < 1.5),
+			"%s has its own fireball at the car" % car.name)
+	_check(not shielded.damage.destroyed and not distant.damage.destroyed, "Walls and distance protect other cars from the blast")
+
+
+func _place_test_car(level: Node3D, point: Vector3) -> StreetCar:
+	var car := CAR.instantiate() as StreetCar
+	car.position = Vector3(point.x, 0.14, point.z)
+	level.add_child(car, true)
+	return car
 
 
 func _shoot_driver(weapon: PistolWeapon, car: StreetCar, driver: Node3D) -> void:

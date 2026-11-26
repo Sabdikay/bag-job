@@ -2,6 +2,9 @@ class_name StreetCarSession
 extends Node
 ## Offline player entry and exit. Keeps on-foot state on the existing player.
 
+const EXIT_FOOT_CLEARANCE := 0.075
+const EXIT_MAX_FLOOR_STEP := 0.12
+
 @onready var car: StreetCar = get_parent()
 @onready var driving_camera: StreetCarCamera = $DrivingCamera
 @onready var _hud: CanvasLayer = $DrivingHUD
@@ -96,7 +99,7 @@ func leave() -> void:
 	var driver_side := car.to_local(exit_point).x >= 0.0
 	var door := "FL" if driver_side else "FR"
 	car.toggle_door(door, true)
-	_transition = create_tween().set_trans(Tween.TRANS_SINE)
+	_transition = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_trans(Tween.TRANS_SINE)
 	_transition.tween_interval(0.20)
 	if driver_side:
 		_entry_position = Vector3(0.90, -0.25, 0.05)
@@ -108,7 +111,7 @@ func leave() -> void:
 
 func _finish_exit(door: String) -> void:
 	var stopped := car.is_stopped()
-	var verified := _find_exit() if stopped else Vector3.INF
+	var verified := _find_exit([door]) if stopped else Vector3.INF
 	if not verified.is_finite():
 		_sit(1.0)
 		car.toggle_door(door, false)
@@ -213,29 +216,47 @@ func _physics_process(delta: float) -> void:
 	_hud.visible = captured
 
 
-func _find_exit() -> Vector3:
+func _find_exit(doors: Array[String] = ["FL", "FR"]) -> Vector3:
 	var space := car.get_world_3d().direct_space_state
-	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.32
-	capsule.height = 1.8
+	var capsule := occupant.standing_capsule_for_exit() as CapsuleShape3D
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = capsule
-	query.collision_mask = car.collision_mask
+	query.collision_mask = occupant.collision_mask | HumanoidRagdoll.CORPSE_LAYER
+	query.margin = 0.04
 	query.exclude = [occupant.get_rid()]
-	for door: String in ["FL", "FR"]:
+	var floor_exclusions: Array[RID] = [car.get_rid(), occupant.get_rid()]
+	for door: String in doors:
 		if not car.door_has_clearance(door):
 			continue
-		var point := (car.visuals.model.get_node("Exit_" + door) as Node3D).global_position
-		point += car.global_basis.x * (0.35 if door == "FL" else -0.35)
-		var cast := PhysicsRayQueryParameters3D.create(point + Vector3.UP * 1.0, point - Vector3.UP * 0.65, 1, [car.get_rid(), occupant.get_rid()])
-		var ground := space.intersect_ray(cast)
-		if ground.is_empty() or ground.collider is StreetCar or ground.normal.dot(Vector3.UP) < 0.65:
-			continue
-		var feet: Vector3 = ground.position + Vector3.UP * 0.04
-		query.transform = Transform3D(Basis.IDENTITY, feet + Vector3.UP * 0.91)
-		if space.intersect_shape(query, 1).is_empty():
-			return feet
+		var marker := car.visuals.model.get_node("Exit_" + door) as Node3D
+		var outward := car.global_basis.x.slide(Vector3.UP).normalized() * (1.0 if door == "FL" else -1.0)
+		for distance: float in [0.35, 0.60, 0.85]:
+			var point := marker.global_position + outward * distance
+			var floor_height := _supported_floor(space, point, capsule.radius * 0.82, floor_exclusions)
+			if not is_finite(floor_height):
+				continue
+			var feet := Vector3(point.x, floor_height + EXIT_FOOT_CLEARANCE, point.z)
+			query.transform.origin = feet + Vector3.UP * (capsule.height * 0.5)
+			if space.intersect_shape(query, 1).is_empty():
+				return feet
 	return Vector3.INF
+
+
+func _supported_floor(space: PhysicsDirectSpaceState3D, point: Vector3, foot_radius: float,
+		exclusions: Array[RID]) -> float:
+	var lowest := INF
+	var highest := -INF
+	# The full footprint has to fit across road seams and curb edges.
+	for offset: Vector3 in [Vector3.ZERO, Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+		var sample := point + offset * foot_radius
+		var cast := PhysicsRayQueryParameters3D.create(
+			sample + Vector3.UP * 1.0, sample - Vector3.UP * 0.65, 1, exclusions)
+		var ground := space.intersect_ray(cast)
+		if ground.is_empty() or not ground.collider is StaticBody3D or ground.normal.dot(Vector3.UP) < 0.65:
+			return INF
+		lowest = minf(lowest, ground.position.y)
+		highest = maxf(highest, ground.position.y)
+	return highest if highest - lowest <= EXIT_MAX_FLOOR_STEP else INF
 
 
 func _show_notice(message: String) -> void:

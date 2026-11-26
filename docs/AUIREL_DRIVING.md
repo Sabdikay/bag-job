@@ -21,10 +21,11 @@ cars stop. Their registrations are AU 901 and AU 902.
 | P | Cycle the ten paint colors when stopped |
 
 From outside the parked sedan, look at any passenger door and press E to swing
-it open or shut. The car holds the brake while any door is open. If the
-driver's side is blocked on exit, the seat session checks the passenger side
-for level, clear ground. A stopped car cannot register its own driver's exit
-as a pedestrian impact.
+it open or shut. The car holds the brake while any door is open. On exit the
+seat session checks the full standing footprint at several points beside
+the door, then tries the passenger side if the driver's side is blocked.
+The player remains seated if neither side has clear ground. A stopped car
+cannot register its own driver's exit as a pedestrian impact.
 Use E at an open rear door to stow a worn jewelry bag or take the bag from that
 seat. The two seats hold one bag each. Entering the driver's seat with a bag
 automatically uses a free spot. Stored bags remain visible, move with the car,
@@ -41,17 +42,19 @@ and use the game's SFX volume setting.
 The reusable car lives in `scenes/vehicles/street_car.tscn`. Auirel's lane and
 paint assignments live in `scenes/levels/auirel_vehicles.tscn`. Set a car's
 `registration` to label both plates. The side mirrors move with the front
-doors. Look to either side in the driver's-eye view to see the live view of
-the road behind the car. The feature is available in the offline district.
+doors, and both police cruisers have wide rectangular mirror faces. Look to
+either side in the driver's-eye view to see the live view of the road behind
+the car. The feature is available in the offline district.
 
 Shots shatter the pane they cross and can reach an occupant behind it. Solid
 body panels take hits and hide occupants behind them. Heavily damaged cars
 emit engine smoke, and a disabled engine stops taking throttle. Pedestrians
 and the player take damage from sufficiently fast impacts. They tumble with
 bounded physics and can get back up on nearby clear ground if they survive.
-A frag can enter through an open door or a shattered window. If it detonates
-inside a cabin, it shatters the remaining glass and leaves the car as a
-charred, smoking wreck. The two police vehicles
+A frag can wreck a car from inside its cabin or from up to 3 m from an
+exposed body panel. Each wreck gets its own fireball and loses its remaining
+glass, then stays charred and smoking for the round. Walls shield nearby
+cars from the blast. The two police vehicles
 approach a report in the same direction, follow at a safe gap, and stop apart
 to leave space for their crews to exit.
 
@@ -64,7 +67,8 @@ godot --headless --fixed-fps 60 --path . --script res://tests/auirel_vehicle_dam
 
 The driving test covers a full traffic lap, stopping for an obstacle, paint isolation,
 door motion and sound resources, both player avatars, camera mounts, and the
-drive, brake, reverse, and damage-free exit sequence.
+drive, brake, reverse, and damage-free exits on clear road and beside a curb.
 The damage test covers both bags, civilian and police windshield hits, player
-entry into cleared cruisers, tire contact, engine failure, ground-level
-recovery from a collision, and a live grenade entering through an open door.
+entry into cleared cruisers, the wide mirror faces, tire contact, engine
+failure, ground-level recovery from a collision, and live frags inside and
+beside cars.

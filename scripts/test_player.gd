@@ -1510,7 +1510,7 @@ func _physics_process(delta: float) -> void:
 	if _vehicle_tumbling():
 		_update_vehicle_tumble(delta)
 		return
-	if _is_dead or is_instance_valid(_vehicle_session):
+	if _is_dead or is_instance_valid(_vehicle_session) or _collision_shape().disabled:
 		return
 	if _is_local_player:
 		_collect_and_submit_input()
@@ -1967,6 +1967,12 @@ func bind_vehicle_hitboxes(seated_skeleton: Skeleton3D) -> void:
 	_damage_hitboxes.set_hitboxes_active(true)
 
 
+func standing_capsule_for_exit() -> CapsuleShape3D:
+	var capsule := _collision_shape().shape.duplicate() as CapsuleShape3D
+	capsule.height = STANDING_HEIGHT
+	return capsule
+
+
 func end_vehicle_drive(feet: Vector3, yaw: float) -> void:
 	_vehicle_session = null
 	global_position = feet
@@ -1974,6 +1980,7 @@ func end_vehicle_drive(feet: Vector3, yaw: float) -> void:
 	_look_yaw = yaw
 	_look_pitch = _spawn_camera_rotation.x
 	_set_crouching(false)
+	force_update_transform()
 	camera.position = _standing_camera_position
 	_apply_camera_pose(_look_pitch)
 	camera.make_current()

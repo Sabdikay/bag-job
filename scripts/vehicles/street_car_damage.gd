@@ -142,6 +142,20 @@ func contains_cabin(point: Vector3) -> bool:
 		and local.y >= 0.18 - cabin.position.y and local.y < size.y * 0.5 - 0.04
 
 
+func closest_body_point(point: Vector3) -> Vector3:
+	var closest := Vector3.INF
+	var distance := INF
+	for shape_path: NodePath in [^"LowerBody", ^"Cabin"]:
+		var body := _car.get_node(shape_path) as CollisionShape3D
+		var half_size := (body.shape as BoxShape3D).size * 0.5
+		var candidate := body.to_global(body.to_local(point).clamp(-half_size, half_size))
+		var squared := point.distance_squared_to(candidate)
+		if squared < distance:
+			closest = candidate
+			distance = squared
+	return closest
+
+
 func destroy_from_frag(origin: Vector3) -> void:
 	if destroyed or not multiplayer.is_server():
 		return
