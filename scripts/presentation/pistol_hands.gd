@@ -110,7 +110,9 @@ func setup(source: Skeleton3D, body_hands: MeshInstance3D, body_sweater: MeshIns
 
 func set_drawn(drawn: bool) -> void:
 	visible = drawn
-	var body_layer := PlayerViewLayers.EXTERNAL_BODY if drawn else 1
+	var body_layer := PlayerViewLayers.EXTERNAL_BODY
+	if not drawn:
+		body_layer |= PlayerViewLayers.UPPER_BODY
 	_body_hands.layers = body_layer
 	_body_sweater.layers = body_layer
 	_right_ik.active = drawn

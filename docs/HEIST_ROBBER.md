@@ -30,12 +30,16 @@ robber's wrists and keeps his finger lengths when posing the rifle grip.
 While aiming down sights, his shoulder rig lowers within reach of both
 weapon grips to keep the sleeves below the sightline. The lower neck and
 mask hem are fitted inside the standing collar on the player model.
+When the player crouches and looks steeply down, the local view shows the
+trousers and a closed waistline for both characters. The full upper garment still renders in
+mirrors and for other players.
 
 ## Verification
 
 - Run `tests/heist_robber_smoke.gd` headless with `--fixed-fps 60` for the
   character menu, mask gesture, animation selection, hitbox binding, and
-  shared gun and grenade paths.
+  shared gun and grenade paths. It also checks the standing and crouched
+  look-down view for both characters.
 - Run the same script in two processes with `-- --avatar-host` and
   `-- --avatar-client` to verify the host's saved choice and live updates
   for both players over local ENet.

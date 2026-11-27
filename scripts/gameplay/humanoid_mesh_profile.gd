@@ -10,7 +10,7 @@ static func build(skeleton: Skeleton3D, hitboxes: Array[DamageHitbox]) -> Dictio
 	var meshes: Array[Node] = skeleton.get_parent().find_children("*", "MeshInstance3D", true, false)
 	var key: String = ""
 	for node: MeshInstance3D in meshes:
-		if node.skin != null and node.mesh != null:
+		if node.skin != null and node.mesh != null and node.layers != PlayerViewLayers.FIRST_PERSON:
 			key += "%s:%s:%s:" % [node.mesh.get_instance_id(), node.skin.get_instance_id(), skeleton.get_path_to(node)]
 	for hitbox: DamageHitbox in hitboxes:
 		key += str(hitbox.bone_index) + String(hitbox.bone_name) + ":"
@@ -30,7 +30,7 @@ static func build(skeleton: Skeleton3D, hitboxes: Array[DamageHitbox]) -> Dictio
 		faces[hitbox.bone_name] = []
 		skin_faces[hitbox.bone_name] = []
 	for node: MeshInstance3D in meshes:
-		if node.skin == null or node.mesh == null:
+		if node.skin == null or node.mesh == null or node.layers == PlayerViewLayers.FIRST_PERSON:
 			continue
 		# Animated props are not skin. Their helper bones would otherwise enlarge
 		# body damage surfaces even when the prop moves or is scaled away.

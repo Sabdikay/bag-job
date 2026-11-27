@@ -425,6 +425,10 @@ func apply_weapon_damage(damage: float, part: String) -> void:
 	persona.apply_weapon_damage(damage, part)
 
 
+func apply_fatal_blast() -> void:
+	persona.apply_fatal_blast()
+
+
 func apply_vehicle_impact(damage: float, launch: Vector3, source: StreetCar = null) -> void:
 	persona.apply_vehicle_impact(damage, launch, source)
 

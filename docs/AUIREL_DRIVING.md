@@ -53,8 +53,9 @@ and the player take damage from sufficiently fast impacts. They tumble with
 bounded physics and can get back up on nearby clear ground if they survive.
 A frag can wreck a car from inside its cabin or from up to 3 m from an
 exposed body panel. Each wreck gets its own fireball and loses its remaining
-glass, then stays charred and smoking for the round. Walls shield nearby
-cars from the blast. The two police vehicles
+glass, then stays charred and smoking for the round. NPCs still seated in a
+wrecked car die in the blast, including drivers and passengers. Walls shield
+nearby cars from the blast. The two police vehicles
 approach a report in the same direction, follow at a safe gap, and stop apart
 to leave space for their crews to exit.
 
@@ -71,4 +72,4 @@ drive, brake, reverse, and damage-free exits on clear road and beside a curb.
 The damage test covers both bags, civilian and police windshield hits, player
 entry into cleared cruisers, the wide mirror faces, tire contact, engine
 failure, ground-level recovery from a collision, and live frags inside and
-beside cars.
+beside cars with civilian and police occupants.

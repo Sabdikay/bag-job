@@ -218,6 +218,7 @@ func _wreck_vehicles_near(center: Vector3) -> StreetCar:
 			if not cover.is_empty() and cover.get("collider") != car:
 				continue
 		car.damage.destroy_from_frag(center)
+		car.apply_wreck_blast_to_crew()
 		if inside:
 			cabin_hit = car
 		else:
@@ -233,7 +234,7 @@ func _damage_actors(center: Vector3, wreck: StreetCar) -> void:
 		var actor := controller.get_parent() as Node3D
 		if not actor.has_method("apply_weapon_damage"):
 			continue
-		if wreck != null and (actor == driver or wreck.is_ancestor_of(actor)):
+		if actor == driver:
 			actor.apply_weapon_damage(frag_damage(0.0), "blast")
 			continue
 		var feet := actor.global_position

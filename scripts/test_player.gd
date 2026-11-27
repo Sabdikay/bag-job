@@ -26,6 +26,7 @@ const STANDING_CAMERA_Y: float = 1.42
 const CROUCH_CAMERA_Y: float = 0.92
 const CROUCH_TRANSITION_SPEED: float = 5.0
 const CROUCH_HIP_DROP: float = 0.48
+const CROUCH_BODY_CLIP_PITCH := deg_to_rad(40.0)
 
 @onready var camera: Camera3D = $Camera3D
 @onready var interaction_ray: RayCast3D = $Camera3D/InteractionRay
@@ -311,6 +312,7 @@ var _crouch_blend: float = 0.0
 var _standing_collision_position: Vector3
 var _standing_camera_position: Vector3
 var _standing_hitbox_position: Vector3
+var _first_person_waist: MeshInstance3D
 
 
 func _enter_tree() -> void:
@@ -340,6 +342,7 @@ func _replace_body() -> void:
 	if is_instance_valid(_body_model):
 		remove_child(_body_model)
 		_body_model.queue_free()
+	_first_person_waist = null
 	var robber_selected := avatar_kind == PlayerSettings.Avatar.HEIST_ROBBER
 	var model_scene := HEIST_ROBBER_MODEL if robber_selected else COOL_GUY_MODEL
 	_body_model = model_scene.instantiate() as Node3D
@@ -371,7 +374,6 @@ func _apply_avatar() -> void:
 	if footsteps != null:
 		footsteps.bind_animation_player(_character_animation_player)
 	_setup_body()
-	_update_head_visibility()
 
 
 func _ready() -> void:
@@ -427,6 +429,7 @@ func _setup_body() -> void:
 	_skeleton = _body_model.find_child("Skeleton3D", true, false) as Skeleton3D
 	if _skeleton == null:
 		return
+	_update_body_view_layers()
 	if _damage_hitboxes != null and _damage_hitboxes.get_skeleton() != _skeleton:
 		_damage_hitboxes.bind_skeleton(_skeleton)
 	if _smoking_visual == null:
@@ -512,7 +515,7 @@ func configure_network_owner(peer_id: int) -> void:
 			if multiplayer.is_server() and owner_peer_id == 1:
 				avatar_kind = game_settings.player_avatar
 	interaction_ray.enabled = _is_local_player or (multiplayer_api != null and multiplayer_api.is_server())
-	_update_head_visibility()
+	_update_body_view_layers()
 	_update_body_pistol_shadows()
 	interaction_prompt.visible = false
 	if interaction_crosshair != null:
@@ -595,6 +598,7 @@ func _process(delta: float) -> void:
 	if _interaction_menu_open:
 		_look_pitch = lerpf(_look_pitch, _interaction_menu_target_pitch, 1.0 - exp(-8.0 * delta))
 		_apply_camera_pose(_look_pitch)
+	_update_first_person_body_view()
 	if grenade_throw_phase != GrenadeThrow.IDLE and _robber == null:
 		_update_grenade_torso()
 	_update_grenade_hand()
@@ -1350,9 +1354,33 @@ func _set_bone_rotation(bone_idx: int, target_euler: Vector3, weight: float) -> 
 	_skeleton.set_bone_pose_rotation(bone_idx, animation_q.slerp(target_q, weight))
 
 
-func _update_head_visibility() -> void:
+func _update_body_view_layers() -> void:
 	if _body_model != null:
 		PlayerViewLayers.set_head_layer(_body_model, PlayerViewLayers.EXTERNAL_BODY if _is_local_player else 1)
+		var upper_layers := PlayerViewLayers.EXTERNAL_BODY | PlayerViewLayers.UPPER_BODY if _is_local_player else 1
+		PlayerViewLayers.set_upper_body_layer(_body_model, upper_layers)
+		if _is_local_player and _skeleton != null and _first_person_waist == null:
+			var pants_name := "CH_TrackPants" if _robber != null else "CH_Jeans"
+			var pants := _body_model.find_child(pants_name, true, false) as MeshInstance3D
+			if pants != null:
+				_first_person_waist = PlayerViewLayers.add_waist_cover(pants, _skeleton)
+		elif not _is_local_player and _first_person_waist != null:
+			_first_person_waist.hide()
+
+
+func _update_first_person_body_view() -> void:
+	if not _is_local_player:
+		return
+	# Keep the lower body in view when the camera intersects the collar.
+	var limit := lerpf(MAX_LOOK_PITCH, CROUCH_BODY_CLIP_PITCH, _crouch_weight)
+	var steep := _look_pitch < -limit
+	var cull_mask := camera.cull_mask | PlayerViewLayers.UPPER_BODY
+	if steep:
+		cull_mask &= ~PlayerViewLayers.UPPER_BODY
+	if camera.cull_mask != cull_mask:
+		camera.cull_mask = cull_mask
+	if _first_person_waist != null:
+		_first_person_waist.visible = steep
 
 
 func _unhandled_input(event: InputEvent) -> void:

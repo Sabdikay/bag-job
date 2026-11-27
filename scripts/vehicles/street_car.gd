@@ -9,6 +9,7 @@ const FORWARD_LIMIT := 14.0
 const REVERSE_LIMIT := 4.5
 const BRAKE_FORCE := 85.0
 const EXIT_CLEARANCE_TIME := 0.45
+const SEAT_NODES: Array[NodePath] = [^"Seat_Driver", ^"Seat_Passenger", ^"Seat_RearL", ^"Seat_RearR"]
 
 signal claimed_by_player
 
@@ -98,11 +99,18 @@ func is_stopped() -> bool:
 func has_seated_crew() -> bool:
 	if boarding_crew > 0:
 		return true
-	for seat: String in ["Seat_Driver", "Seat_Passenger", "Seat_RearL", "Seat_RearR"]:
+	for seat: NodePath in SEAT_NODES:
 		for child: Node in visuals.model.get_node(seat).get_children():
 			if child is CharacterBody3D:
 				return true
 	return false
+
+
+func apply_wreck_blast_to_crew() -> void:
+	for seat: NodePath in SEAT_NODES:
+		for occupant: Node in visuals.model.get_node(seat).get_children():
+			if occupant.has_method("apply_fatal_blast"):
+				occupant.apply_fatal_blast()
 
 
 func set_drive(direction: float, steer_input: float, hard_brake: bool = false) -> void:

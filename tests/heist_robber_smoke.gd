@@ -46,12 +46,14 @@ func _check_offline(room: NetworkWorld) -> void:
 	_check(options.item_count == 2 and options.get_selected_id() == Settings.Avatar.COOL_GUY, "Character menu offers both players")
 	var start := player.global_transform
 	player.pocket_cash = 125
+	await _check_look_down(player, "CH_Sweater", "CH_Jeans")
 	_select_avatar(Settings.Avatar.HEIST_ROBBER)
 	await _frames(3)
 	var body := player.get_node_or_null("HeistRobber") as HeistRobberVisual
 	_check(body != null and not player.has_node("CoolGuy"), "Changing character replaces the visual on the existing player")
 	if body == null:
 		return
+	await _check_look_down(player, "CH_TrackTop", "CH_TrackPants")
 	_check(player.global_transform == start and player.pocket_cash == 125
 		and player._damage_hitboxes.get_skeleton() == player._skeleton,
 		"Character change keeps player state and binds fitted hitboxes to the new skeleton")
@@ -266,6 +268,36 @@ func _expect_clip(player: CharacterBody3D, locomotion: StringName, expected: Str
 	await _frames(2)
 	var animator: AnimationPlayer = player._character_animation_player
 	_check(animator.current_animation == player._resolve_animation_name(expected), "Gameplay selects " + String(expected))
+
+
+func _check_look_down(player: CharacterBody3D, top_name: String, pants_name: String) -> void:
+	var body := player._body_model as Node3D
+	var top := body.find_child(top_name, true, false) as MeshInstance3D
+	var pants := body.find_child(pants_name, true, false) as MeshInstance3D
+	if top == null or pants == null:
+		_check(false, "%s has separate upper and lower body meshes" % body.name)
+		return
+	var starting_pitch: float = player._look_pitch
+	var waist := player._first_person_waist as MeshInstance3D
+	for crouched: bool in [false, true]:
+		player._set_crouching(crouched)
+		await _frames(16)
+		player._look_pitch = deg_to_rad(-83.0 if not crouched else -56.0)
+		player._apply_camera_pose(player._look_pitch)
+		var view: Transform3D = player.camera.transform
+		player._update_first_person_body_view()
+		var top_visible: bool = top.layers & player.camera.cull_mask != 0
+		_check(top_visible != crouched and pants.layers & player.camera.cull_mask != 0
+			and top.layers & PlayerViewLayers.EXTERNAL_BODY != 0 and player.camera.transform == view
+			and waist != null and waist.visible == crouched and waist.layers == PlayerViewLayers.FIRST_PERSON
+			and waist.mesh.get_surface_count() > 0,
+			"%s look-down view preserves the legs and camera transform (crouched %s)" % [body.name, crouched])
+	player._set_crouching(false)
+	player._look_pitch = starting_pitch
+	player._apply_camera_pose(starting_pitch)
+	await _frames(16)
+	_check(top.layers & player.camera.cull_mask != 0 and waist != null and not waist.visible,
+		"%s upper body returns when the player looks up" % body.name)
 
 
 func _frames(count: int) -> void:

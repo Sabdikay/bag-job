@@ -4,6 +4,7 @@ extends SceneTree
 const BAG := preload("res://scenes/objects/jewelry_duffel.tscn")
 const PISTOL := preload("res://scenes/objects/pistol_weapon.tscn")
 const CAR := preload("res://scenes/vehicles/street_car.tscn")
+const OFFICE_WORKER := preload("res://scenes/characters/office_worker.tscn")
 var _failures := 0
 
 
@@ -148,8 +149,22 @@ func _check_cruiser(actor: CharacterBody3D, unit: AuirelPoliceUnit, weapon: Pist
 			_check_player_driver_hit(actor, car)
 		session.force_exit()
 	await _frames(2)
-	car.queue_free()
 	unit.set_physics_process(false)
+	if car.name == &"PoliceSUV":
+		var replacement_driver := unit.crew[1]
+		var passenger := unit.crew[2]
+		replacement_driver.place_in_car(car, 0)
+		passenger.place_in_car(car, 1)
+		var blast := car.to_global(Vector3(-2.3, 0.65, 0.1))
+		var frag := GameGrenade.spawn(current_scene, 107, GrenadeModel.Kind.FRAG, Transform3D(Basis.IDENTITY, blast), Vector3.ZERO)
+		var cover := frag._cover_ray(blast, car.damage.closest_body_point(blast))
+		frag.detonate()
+		await _frames(4)
+		_check(car.damage.destroyed and replacement_driver.persona.is_dead() and passenger.persona.is_dead()
+			and car.driver == null and not car.has_seated_crew(),
+			"An exterior blast kills the seated police driver and passenger and clears the occupied seats (obstruction %s, wreck %s, seats %d/%d)" % [
+				cover.get("collider"), car.damage.destroyed, replacement_driver.seat_index, passenger.seat_index])
+	car.queue_free()
 	await _frames(3)
 
 
@@ -275,6 +290,12 @@ func _check_exterior_blast(level: Node3D) -> void:
 	wall.add_child(collider)
 	level.add_child(wall)
 	await _frames(80)
+	var civilian := OFFICE_WORKER.instantiate() as Node3D
+	StreetCarDriverPose.attach(exposed[0], civilian)
+	var civilian_collider := civilian.get_node("CollisionBody") as StaticBody3D
+	civilian_collider.collision_layer = 0
+	civilian_collider.collision_mask = 0
+	exposed[0].driver = civilian
 	for car: StreetCar in exposed:
 		car.start_engine()
 	var grenade := GameGrenade.spawn(level, 106, GrenadeModel.Kind.FRAG, Transform3D(Basis.IDENTITY, center), Vector3.ZERO)
@@ -289,6 +310,7 @@ func _check_exterior_blast(level: Node3D) -> void:
 			return node is GrenadeBurst and node.vehicle_blast and node.global_position.distance_to(car.global_position) < 1.5),
 			"%s has its own fireball at the car" % car.name)
 	_check(not shielded.damage.destroyed and not distant.damage.destroyed, "Walls and distance protect other cars from the blast")
+	_check(civilian.is_dead(), "The traffic driver dies in the exterior blast even with closed windows")
 
 
 func _place_test_car(level: Node3D, point: Vector3) -> StreetCar:

@@ -142,6 +142,7 @@ toggle_balaclava={
 
 3d_render/layer_2="Static reflection capture"
 3d_render/layer_3="Live screens and mirror"
+3d_render/layer_18="First-person upper body"
 3d_render/layer_19="First-person models"
 3d_render/layer_20="External player body"
 3d_physics/layer_3="Loot"

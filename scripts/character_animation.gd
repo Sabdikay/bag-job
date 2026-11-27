@@ -178,6 +178,10 @@ func apply_weapon_damage(damage: float, body_part: String) -> void:
 		_die()
 
 
+func apply_fatal_blast() -> void:
+	apply_weapon_damage(_health, "blast")
+
+
 func apply_vehicle_impact(damage: float, launch: Vector3, source: StreetCar = null) -> void:
 	if not multiplayer.is_server() or _dead:
 		return
