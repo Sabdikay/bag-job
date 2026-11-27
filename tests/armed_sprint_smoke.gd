@@ -5,6 +5,7 @@ const PLAYER := preload("res://scenes/player/test_player.tscn")
 const WEAPONS: Array[PackedScene] = [
 	preload("res://scenes/objects/pistol_weapon.tscn"),
 	preload("res://scenes/objects/ar15_weapon.tscn"),
+	preload("res://scenes/objects/revolver_weapon.tscn"),
 ]
 const STEP := 1.0 / 60.0
 
@@ -33,6 +34,11 @@ func _run() -> void:
 	_player.set_physics_process(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	await _move(Vector2.ZERO, false, false, 5)
+	await _move(Vector2.UP, true, false, 20)
+	_check(_player.locomotion_animation == &"Run_loop" and _player._first_person_waist.visible
+		and (_player.camera.cull_mask & PlayerViewLayers.UPPER_BODY) == 0,
+		"Unarmed sprint keeps the moving torso out of the camera and covers the waist")
+	await _move(Vector2.ZERO, false, false, 15)
 	for scene: PackedScene in WEAPONS:
 		await _check_weapon(scene.instantiate() as PistolWeapon)
 	_player.restart_for_round(Transform3D.IDENTITY)
@@ -47,6 +53,7 @@ func _check_weapon(weapon: PistolWeapon) -> void:
 	_player.equip_pistol(weapon)
 	await _move(Vector2.ZERO, true, false, 20)
 	_check(_player._weapon_sprint_weight == 0.0, "%s stays ready when Shift is held in place" % weapon.display_name)
+	_check(_player._first_person_waist.visible, "%s keeps the waist covered whenever its first-person hands are drawn" % weapon.display_name)
 	await _move(Vector2.UP, false, false, 25)
 	var walking_grip := _grip_in_view(weapon)
 	await _move(Vector2.UP, true, false, 25)
@@ -54,8 +61,9 @@ func _check_weapon(weapon: PistolWeapon) -> void:
 	_check(_player.locomotion_animation == &"Run_loop" and _player._weapon_sprint_weight == 1.0
 		and sprint_grip.z > walking_grip.z + 0.045,
 		"%s pulls its grip toward the chest during actual sprint movement" % weapon.display_name)
-	var muzzle := weapon.find_child("Muzzle", true, false) as Node3D
-	_check((-_player.camera.global_basis.y).dot(-muzzle.global_basis.z) > 0.2,
+	var barrel := weapon.find_child("Muzzle", true, false) as Node3D
+	var barrel_forward: Vector3 = -weapon.revolver.get_aim_transform().basis.z if weapon is RevolverWeapon else -barrel.global_basis.z
+	_check((-_player.camera.global_basis.y).dot(barrel_forward) > 0.2,
 		"%s angles down during sprint" % weapon.display_name)
 	await _check_grips(weapon)
 
@@ -64,13 +72,15 @@ func _check_weapon(weapon: PistolWeapon) -> void:
 	_player._handle_fire_release()
 	_check(_player._weapon_sprint_weight == 0.0 and absf(_grip_in_view(weapon).z - walking_grip.z) < 0.02,
 		"%s raises its visible grip before firing" % weapon.display_name)
-	await _move(Vector2.UP, true, false, 8)
+	await _move(Vector2.UP, true, false, 26 if weapon is RevolverWeapon else 8)
 	_check(weapon.capture_travel_state().ammo == ammo - 1, "%s still fires one shot on a tap" % weapon.display_name)
+	if weapon is RevolverWeapon:
+		await _move(Vector2.UP, true, false, 20)
 	weapon.reload()
 	await _move(Vector2.UP, true, false, 20)
 	_check(weapon.is_firing_or_reloading() and _player._weapon_sprint_weight == 0.0,
 		"%s stays ready during reload" % weapon.display_name)
-	await _move(Vector2.UP, true, false, 85)
+	await _move(Vector2.UP, true, false, 165 if weapon is RevolverWeapon else 85)
 	_check(_player._weapon_sprint_weight == 1.0, "%s tucks again after the reload" % weapon.display_name)
 	await _move(Vector2.UP, true, true, 22)
 	_check(_player.is_crouching and _player._weapon_sprint_weight == 0.0, "%s leaves the sprint pose when crouching" % weapon.display_name)
@@ -84,14 +94,16 @@ func _check_grips(weapon: PistolWeapon) -> void:
 	var hands := _player.camera.get_node("PistolHands") as PistolHands
 	var view_skeleton := hands.get_node("Skeleton3D") as Skeleton3D
 	var body_aim: PistolBodyAim = _player._body_ar15_aim if weapon.kind == PistolWeapon.Kind.AR15 else _player._body_pistol_aim
+	if weapon is RevolverWeapon:
+		body_aim = _player._body_revolver_aim
 	var body_skeleton := body_aim.get_skeleton()
 	var view_errors: Array[float] = []
 	var body_error: Array[float] = []
 	view_skeleton.skeleton_updated.connect(func() -> void:
-		for grip: Marker3D in [weapon.right_hand_grip, weapon.left_hand_grip]:
-			var side := "RightHand" if grip == weapon.right_hand_grip else "LeftHand"
-			var wrist := view_skeleton.get_bone_global_pose(view_skeleton.find_bone(side))
-			view_errors.append(view_skeleton.to_global(wrist.origin).distance_to(grip.global_position))
+		for side: String in ["Right", "Left"]:
+			var grip := weapon.get_right_hand_target() if side == "Right" else weapon.get_left_hand_target()
+			var wrist := view_skeleton.get_bone_global_pose(view_skeleton.find_bone(side + "Hand"))
+			view_errors.append(view_skeleton.to_global(wrist.origin).distance_to(grip.origin))
 	, CONNECT_ONE_SHOT)
 	body_skeleton.skeleton_updated.connect(func() -> void:
 		var chest := body_skeleton.get_bone_global_pose(body_skeleton.find_bone(&"Chest"))

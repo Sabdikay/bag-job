@@ -39,6 +39,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func _on_driver_died() -> void:
+	_driver.keep_ragdoll_in_cabin(car)
 	_driver_pose.active = false
 	_driver_pose.queue_free()
 	_driver.reparent(self, true)

@@ -50,6 +50,8 @@ func _run() -> void:
 		"A shot shatters only the windshield it passes through")
 	_check(driver.is_dead() and traffic.driver == null and not traffic.powered,
 		"The same shot kills the civilian at the wheel and the car stops taking throttle")
+	await _frames(100)
+	_check_cabin_body(driver, traffic)
 	traffic.queue_free()
 
 	for unit: AuirelPoliceUnit in dispatch.units:
@@ -129,6 +131,7 @@ func _check_cruiser(actor: CharacterBody3D, unit: AuirelPoliceUnit, weapon: Pist
 		"%s has a penetrable windshield and a vulnerable driver" % car.name)
 	unit.set_physics_process(true)
 	await _frames(105)
+	_check_cabin_body(driver.persona, car)
 	var session := car.get_node("Session") as StreetCarSession
 	actor.global_position = car.to_global(Vector3(2.3, 0.18, 0.3))
 	await _frames(2)
@@ -182,6 +185,13 @@ func _check_player_driver_hit(actor: CharacterBody3D, car: StreetCar) -> void:
 	shooter.queue_free()
 
 
+func _check_cabin_body(persona: Node3D, car: StreetCar) -> void:
+	var ragdoll := persona.get_node("Ragdoll") as HumanoidRagdoll
+	var pelvis := car.to_local(ragdoll.tumble_center())
+	_check(ragdoll.is_active() and absf(pelvis.x) < 1.08 and absf(pelvis.z) < 2.0 and pelvis.y > 0.23,
+		"%s supports the driver's ragdoll above the cabin floor (%s)" % [car.name, pelvis])
+
+
 func _check_collisions(level: Node, actor: CharacterBody3D, car: StreetCar) -> void:
 	var npc := level.get_node("Population").actors[&"officer"] as AuirelAmbientActor
 	npc.set_physics_process(false)
@@ -213,8 +223,16 @@ func _check_collisions(level: Node, actor: CharacterBody3D, car: StreetCar) -> v
 			peak_height = maxf(peak_height, ragdoll.tumble_center().y)
 	_check(ragdoll.is_active() and not npc.persona.is_dead() and peak_height < 1.45,
 		"A survivable hit makes the NPC tumble below the roof (peak %.2f m)" % peak_height)
+	var pelvis := ragdoll.tumble_center()
+	car.place_on_road(Transform3D(pose.basis, Vector3(pelvis.x, 2.05, pelvis.z)))
+	car.freeze = true
+	await _frames(2)
+	var clear_feet := ragdoll.recovery_position(npc)
+	_check(clear_feet.is_finite() and not car.blocks_standing_recovery(clear_feet, 0.34),
+		"Recovery rejects the footprint of a chassis even when there is space underneath it")
 	await _frames(150)
 	_check(not ragdoll.is_active() and not npc.persona.is_dead() and absf(npc.global_position.y) < 0.3
+		and not car.blocks_standing_recovery(npc.global_position, 0.34)
 		and npc.persona._health < 100.0, "The surviving NPC gets up on the road and retains damage")
 	car.place_on_road(pose)
 	npc.global_position = target

@@ -435,6 +435,7 @@ func apply_vehicle_impact(damage: float, launch: Vector3, source: StreetCar = nu
 
 func _on_death() -> void:
 	if is_instance_valid(car) and seat_index >= 0:
+		persona.keep_ragdoll_in_cabin(car)
 		if car.driver == self:
 			car.driver = null
 			car.stop_engine()

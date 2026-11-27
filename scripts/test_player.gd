@@ -739,7 +739,7 @@ func _update_pistol_presentation(delta: float) -> void:
 		if _pistol_hands.visible != show_view_hands:
 			_pistol_hands.set_drawn(show_view_hands)
 		if show_hands:
-			_pistol_hands.follow(_pistol, pistol_mount.get_pullback())
+			_pistol_hands.follow(_pistol, pistol_mount.get_pullback(), sprint_blend)
 			var mask_weight := _mask_hand_weight()
 			if mask_weight > 0.0:
 				var hand_height := _robber.mask_grab_in_head().y - 0.17
@@ -1374,13 +1374,15 @@ func _update_first_person_body_view() -> void:
 	# Keep the lower body in view when the camera intersects the collar.
 	var limit := lerpf(MAX_LOOK_PITCH, CROUCH_BODY_CLIP_PITCH, _crouch_weight)
 	var steep := _look_pitch < -limit
+	var running := locomotion_animation == &"Run_loop" and not is_crouching
+	var view_hands := is_instance_valid(_pistol_hands) and _pistol_hands.visible
 	var cull_mask := camera.cull_mask | PlayerViewLayers.UPPER_BODY
-	if steep:
+	if steep or running:
 		cull_mask &= ~PlayerViewLayers.UPPER_BODY
 	if camera.cull_mask != cull_mask:
 		camera.cull_mask = cull_mask
 	if _first_person_waist != null:
-		_first_person_waist.visible = steep
+		_first_person_waist.visible = steep or running or view_hands
 
 
 func _unhandled_input(event: InputEvent) -> void:

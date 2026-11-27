@@ -25,14 +25,14 @@ to the selected skeleton.
 
 The tracksuit uses continuous skinned sleeves and ribbed cuffs in both
 views. The stripes are drawn on the cloth, so they follow it through elbow
-bends and reloads. The first-person grip solver aligns the elbows to the
-robber's wrists and keeps his finger lengths when posing the rifle grip.
+bends and reloads. The first-person grip solver keeps each elbow on its
+own side while following the weapon grips and reload movements.
 While aiming down sights, his shoulder rig lowers within reach of both
 weapon grips to keep the sleeves below the sightline. The lower neck and
 mask hem are fitted inside the standing collar on the player model.
-When the player crouches and looks steeply down, the local view shows the
-trousers and a closed waistline for both characters. The full upper garment still renders in
-mirrors and for other players.
+Both avatars have a closed waistline in the local view while sprinting,
+holding a weapon, or looking steeply down in a crouch. The full upper
+garment still renders in mirrors and for other players.
 
 ## Verification
 

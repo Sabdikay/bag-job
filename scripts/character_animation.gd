@@ -182,6 +182,10 @@ func apply_fatal_blast() -> void:
 	apply_weapon_damage(_health, "blast")
 
 
+func keep_ragdoll_in_cabin(vehicle: StreetCar) -> void:
+	_ragdoll.cabin_vehicle = vehicle
+
+
 func apply_vehicle_impact(damage: float, launch: Vector3, source: StreetCar = null) -> void:
 	if not multiplayer.is_server() or _dead:
 		return
@@ -205,7 +209,7 @@ func apply_vehicle_impact(damage: float, launch: Vector3, source: StreetCar = nu
 
 
 func _recover_vehicle_fall(generation: int, delay: float) -> void:
-	await get_tree().create_timer(delay, false).timeout
+	await get_tree().create_timer(delay, false, true).timeout
 	if not is_inside_tree() or generation != _reset_generation or _dead or not _ragdoll.is_active():
 		return
 	var wrapper := get_parent() as CharacterBody3D
@@ -217,9 +221,10 @@ func _recover_vehicle_fall(generation: int, delay: float) -> void:
 		_recover_vehicle_fall(generation, 0.4)
 		return
 	var remaining_health := _health
+	standing_root.global_position = feet
+	standing_root.force_update_transform()
 	recover()
 	_health = remaining_health
-	standing_root.global_position = feet
 	standing_root.reset_physics_interpolation()
 	if wrapper != null:
 		wrapper.velocity = Vector3.ZERO

@@ -51,6 +51,8 @@ body panels take hits and hide occupants behind them. Heavily damaged cars
 emit engine smoke, and a disabled engine stops taking throttle. Pedestrians
 and the player take damage from sufficiently fast impacts. They tumble with
 bounded physics and can get back up on nearby clear ground if they survive.
+Recovery checks the chassis footprint and the space it is moving into.
+An NPC killed in a seat ragdolls against the cabin floor and panels.
 A frag can wreck a car from inside its cabin or from up to 3 m from an
 exposed body panel. Each wreck gets its own fireball and loses its remaining
 glass, then stays charred and smoking for the round. NPCs still seated in a

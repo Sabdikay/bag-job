@@ -25,6 +25,7 @@ var _active: bool = false
 var _player_exceptions: Array[RID] = []
 var _start_exceptions: Array[RID] = []
 var _impact_vehicle := RID()
+var cabin_vehicle: StreetCar
 var _tumble_start_height := 0.0
 var _drag_actor: CharacterBody3D
 var _drag_body: PhysicalBone3D
@@ -106,7 +107,7 @@ func can_drag_body() -> bool:
 
 func start() -> void:
 	if _actor.get("_dead"):
-		_start_physics()
+		_start_physics(Vector3.ZERO, cabin_vehicle)
 
 
 func tumble(launch: Vector3, source: StreetCar = null) -> void:
@@ -152,7 +153,7 @@ func _start_physics(launch := Vector3.ZERO, source: StreetCar = null) -> void:
 	for body: PhysicalBone3D in _bodies:
 		# The corpse layer is for interaction and movement queries. Corpses
 		# don't collide with each other or their own overlapping limb shapes.
-		body.collision_mask = CONTACT_MASK
+		body.collision_mask = _contact_mask()
 		body.collision_layer = CORPSE_LAYER
 	_simulator.physical_bones_start_simulation()
 	for body: CorpseBone in _bodies:
@@ -188,7 +189,9 @@ func recovery_position(standing_root: Node3D) -> Vector3:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = capsule
 	query.collision_mask = CONTACT_MASK
+	query.margin = 0.025
 	query.exclude = excluded
+	var vehicles := get_tree().get_nodes_in_group(StreetCar.VEHICLE_GROUP)
 	var probe_height := minf(center.y + 0.55, _tumble_start_height + RECOVERY_MAX_RISE)
 	for radius: float in [0.0, 0.6, 1.2, 1.8, 2.4]:
 		var samples := 1 if radius == 0.0 else 8
@@ -201,7 +204,9 @@ func recovery_position(standing_root: Node3D) -> Vector3:
 				continue
 			var feet: Vector3 = floor_hit.position + Vector3.UP * 0.035
 			query.transform.origin = feet + Vector3.UP * 0.9
-			if space.intersect_shape(query, 1).is_empty():
+			if space.intersect_shape(query, 1).is_empty() and not vehicles.any(
+				func(car: StreetCar) -> bool:
+					return car.get_world_3d() == get_world_3d() and car.blocks_standing_recovery(feet, capsule.radius)):
 				return feet
 	return Vector3.INF
 
@@ -275,6 +280,7 @@ func stop() -> void:
 	_player_exceptions.clear()
 	_start_exceptions.clear()
 	_impact_vehicle = RID()
+	cabin_vehicle = null
 	_player_contact_time = 0.0
 	_active = false
 	_parked = false
@@ -360,6 +366,14 @@ func _physics_process(delta: float) -> void:
 	if not _simulator.active:
 		stop_drag()
 		return
+	if is_instance_valid(cabin_vehicle):
+		var local := cabin_vehicle.to_local(tumble_center()).abs()
+		if local.x > 1.6 or local.z > 2.7:
+			cabin_vehicle = null
+			for body: CorpseBone in _bodies:
+				body.collision_mask = CONTACT_MASK
+		elif _parked and not cabin_vehicle.is_stopped():
+			_wake()
 	if is_instance_valid(_drag_actor):
 		if not is_instance_valid(_drag_body) or _drag_actor.get("_is_dead") == true or _drag_actor.global_position.distance_to(_drag_body.global_position) > 4.0:
 			stop_drag()
@@ -487,6 +501,8 @@ func _check_rest(delta: float) -> void:
 	if _rest_timer < REST_SAMPLE_INTERVAL:
 		return
 	_rest_timer = 0.0
+	if is_instance_valid(cabin_vehicle) and not cabin_vehicle.is_stopped():
+		return
 	if not _start_exceptions.is_empty():
 		var overlaps := _overlapping_movers()
 		for rid: RID in _start_exceptions.duplicate():
@@ -512,9 +528,15 @@ func _has_floor_support() -> bool:
 	if absf(hips.linear_velocity.y) > 0.65:
 		return false
 	var pelvis := hips.global_position
-	var ray := PhysicsRayQueryParameters3D.create(pelvis, pelvis + Vector3.DOWN * 0.28, CONTACT_MASK,
+	var ray := PhysicsRayQueryParameters3D.create(pelvis, pelvis + Vector3.DOWN * 0.28, _contact_mask(),
 		_start_exceptions + _player_exceptions)
 	return not get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+func _contact_mask() -> int:
+	# Vehicle driving shapes are solid boxes. The detailed cabin surfaces
+	# support a seated ragdoll without letting its bones push the chassis.
+	return CONTACT_MASK | (StreetCarDamage.GRENADE_LAYER if is_instance_valid(cabin_vehicle) else 0)
 
 
 func _park() -> void:

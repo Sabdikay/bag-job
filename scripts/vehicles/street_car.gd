@@ -96,6 +96,18 @@ func is_stopped() -> bool:
 	return linear_velocity.length_squared() < 0.49 and angular_velocity.length_squared() < 0.36
 
 
+func blocks_standing_recovery(feet: Vector3, radius: float) -> bool:
+	if absf(feet.y - global_position.y) > 2.5:
+		return false
+	var hull := $LowerBody as CollisionShape3D
+	var half := (hull.shape as BoxShape3D).size * 0.5 + Vector3.ONE * (radius + 0.15)
+	var local := hull.to_local(feet)
+	var ahead := hull.global_basis.inverse() * linear_velocity * 0.18
+	var footprint := AABB(Vector3(-half.x, -1.0, -half.z), Vector3(2.0 * half.x, 2.0, 2.0 * half.z))
+	var point := Vector3(local.x, 0.0, local.z)
+	return footprint.has_point(point) or footprint.intersects_segment(point, point - ahead.slide(Vector3.UP))
+
+
 func has_seated_crew() -> bool:
 	if boarding_crew > 0:
 		return true

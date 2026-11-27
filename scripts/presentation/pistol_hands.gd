@@ -122,7 +122,7 @@ func set_drawn(drawn: bool) -> void:
 		_grenade.hide()
 
 
-func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
+func follow(weapon: PistolWeapon, pullback: float = 0.0, sprint_weight: float = 0.0) -> void:
 	if is_instance_valid(_grenade):
 		_grenade.hide()
 	_view_materials.set_pullback(pullback)
@@ -149,14 +149,15 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 		position = Vector3(center.x * 0.68, center.y - 1.18, center.z + 0.30)
 		if weapon is RevolverWeapon:
 			# Keep the rear ends of the sleeves below the camera as the gun opens.
-			position = Vector3(center.x * 0.53, center.y - lerpf(1.005, 1.185, reload_weight) - 0.10 * revolver_aim,
+			position = Vector3(center.x * 0.53, center.y - lerpf(1.065, 1.185, reload_weight) - 0.10 * revolver_aim,
 				center.z + 0.285 + 0.030 * revolver_aim + 0.025 * reload_weight)
 		position.z += _sleeve_bend.limit_shoulder_shift(PISTOL_SHOULDER_SHIFT,
 			camera.global_basis.z, left_target.origin, right_target.origin)
 	# Let the wrists come back toward the shoulders instead of carrying the
 	# whole arm rig backward with them. The existing elbow poles guide the bend.
 	position.z -= 0.065 * pullback
-	var sleeve_clearance := (0.095 if _tracksuit else 0.045) * ads * (1.0 - reload_weight)
+	var sleeve_clearance := 0.025 + 0.045 * sprint_weight
+	sleeve_clearance += (0.095 if _tracksuit else 0.045) * ads * (1.0 - reload_weight)
 	if _weapon_kind == PistolWeapon.Kind.AR15:
 		sleeve_clearance += 0.072 * reload_weight
 	if sleeve_clearance > 0.0:
@@ -165,19 +166,18 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 	global_position += _sleeve_bend.grip_reach_correction(left_target.origin, right_target.origin)
 	_right_ik.target = right_target
 	_left_ik.target = left_target
-	if not weapon is RevolverWeapon:
-		var rifle := _weapon_kind == PistolWeapon.Kind.AR15
-		_right_ik.magnet = _wrist_aligned_elbow(right_target, &"RightHand",
-			RIFLE_RIGHT_ELBOW if rifle else PISTOL_RIGHT_ELBOW, 0.24)
-		_left_ik.magnet = _wrist_aligned_elbow(left_target, &"LeftHand",
-			RIFLE_LEFT_ELBOW if rifle else PISTOL_LEFT_ELBOW, 0.30)
+	var rifle := _weapon_kind == PistolWeapon.Kind.AR15
+	var right_pole := RIFLE_RIGHT_ELBOW if rifle else PISTOL_RIGHT_ELBOW
+	var left_pole := RIFLE_LEFT_ELBOW if rifle else PISTOL_LEFT_ELBOW
+	var right_shoulder := _skeleton.get_bone_global_rest(_skeleton.find_bone(&"RightUpperArm")).origin
 	if weapon is RevolverWeapon:
-		var elbow_weight := lerpf(0.12, 0.22, reload_weight)
-		_right_ik.magnet = _revolver_right_elbow(right_target, revolver_aim, reload_weight)
-		_left_ik.magnet = _wrist_aligned_elbow(left_target, &"LeftHand", REVOLVER_LEFT_ELBOW, elbow_weight)
+		right_pole = right_shoulder + REVOLVER_FIRING_ARM_BEND
+		left_pole = REVOLVER_LEFT_ELBOW
 		RevolverGrip.apply(_skeleton, weapon.revolver.elapsed, reload_weight)
 	else:
 		_pose_magazine_fingers(reload_weight)
+	_right_ik.magnet = _elbow_pole(right_target, &"RightUpperArm", right_pole)
+	_left_ik.magnet = _elbow_pole(left_target, &"LeftUpperArm", left_pole)
 
 
 func follow_smoking(prop_pose: Transform3D, stem_length: float, weight: float, elbow: Vector3) -> void:
@@ -197,7 +197,7 @@ func follow_smoking(prop_pose: Transform3D, stem_length: float, weight: float, e
 
 func follow_support_hand(wrist: Transform3D, weight: float) -> void:
 	_left_ik.target = _left_ik.target.interpolate_with(wrist, weight)
-	var elbow := _wrist_aligned_elbow(wrist, &"LeftHand", Vector3(0.39, 0.76, 0.15), 0.55)
+	var elbow := _elbow_pole(wrist, &"LeftUpperArm", PISTOL_LEFT_ELBOW)
 	_left_ik.magnet = _left_ik.magnet.lerp(elbow, weight)
 
 
@@ -219,22 +219,13 @@ func _pose_magazine_fingers(weight: float) -> void:
 			_skeleton.set_bone_pose_position(bone, rest * FINGER_POSITION_OFFSETS.get(bone_name, Vector3.ZERO))
 
 
-func _wrist_aligned_elbow(wrist: Transform3D, hand_bone: StringName, elbow_pole: Vector3, pole_weight: float) -> Vector3:
-	var forearm_length := _skeleton.get_bone_rest(_skeleton.find_bone(hand_bone)).origin.length()
-	var aligned_elbow := _skeleton.to_local(wrist.origin - wrist.basis.y * forearm_length)
-	# Favor the longest axis of the wrist while keeping a stable elbow bend during reload.
-	return aligned_elbow.lerp(elbow_pole, pole_weight)
-
-
-func _revolver_right_elbow(wrist: Transform3D, aim_weight: float, reload_weight: float) -> Vector3:
-	var shoulder := _skeleton.get_bone_global_rest(_skeleton.find_bone(&"RightUpperArm")).origin
+func _elbow_pole(wrist: Transform3D, arm: StringName, rest_pole: Vector3) -> Vector3:
+	var shoulder := _skeleton.get_bone_global_rest(_skeleton.find_bone(arm)).origin
 	var axis := (_skeleton.to_local(wrist.origin) - shoulder).normalized()
-	var outward := REVOLVER_FIRING_ARM_BEND.slide(axis).normalized()
+	var outward := (rest_pole - shoulder).slide(axis).normalized()
 	var wrist_bend := (_skeleton.global_basis.inverse() * -wrist.basis.y).slide(axis).normalized()
-	# Keep the elbow on the same side of the arm chain as the gun moves through reload and recoil.
-	var alignment := lerpf(lerpf(0.78, 0.72, reload_weight), 0.44, aim_weight)
-	var bend := (outward + wrist_bend * alignment).normalized()
-	return shoulder + axis * 0.20 + bend * 0.30
+	# Wrist roll can help shape the bend, but never flip it across the arm.
+	return shoulder + axis * 0.18 + (outward + wrist_bend * 0.35).normalized() * 0.32
 
 
 func follow_grenade(place: Transform3D, source: GrenadeModel, pin_weight: float, grip_weight: float, held: bool) -> void:
@@ -265,6 +256,8 @@ func follow_grenade(place: Transform3D, source: GrenadeModel, pin_weight: float,
 	var pin := place * source.wrist_pose(true)
 	var lowered := Transform3D(Basis.from_euler(Vector3(-1.90, -0.22, 0.25)), Vector3(-0.29, -0.52, -0.31))
 	_left_ik.target = camera.global_transform * lowered.interpolate_with(pin, pin_weight)
+	_right_ik.magnet = _elbow_pole(_right_ik.target, &"RightUpperArm", GRENADE_RIGHT_ELBOW)
+	_left_ik.magnet = _elbow_pole(_left_ik.target, &"LeftUpperArm", GRENADE_LEFT_ELBOW)
 	for joint: int in FINGER_JOINTS.size():
 		for side: String in ["Right", "Left"]:
 			var bone := _skeleton.find_bone(side + FINGER_JOINTS[joint])
