@@ -312,7 +312,7 @@ var _crouch_blend: float = 0.0
 var _standing_collision_position: Vector3
 var _standing_camera_position: Vector3
 var _standing_hitbox_position: Vector3
-var _first_person_waist: MeshInstance3D
+var _first_person_torso: FirstPersonTorso
 
 
 func _enter_tree() -> void:
@@ -342,7 +342,7 @@ func _replace_body() -> void:
 	if is_instance_valid(_body_model):
 		remove_child(_body_model)
 		_body_model.queue_free()
-	_first_person_waist = null
+	_first_person_torso = null
 	var robber_selected := avatar_kind == PlayerSettings.Avatar.HEIST_ROBBER
 	var model_scene := HEIST_ROBBER_MODEL if robber_selected else COOL_GUY_MODEL
 	_body_model = model_scene.instantiate() as Node3D
@@ -1359,13 +1359,13 @@ func _update_body_view_layers() -> void:
 		PlayerViewLayers.set_head_layer(_body_model, PlayerViewLayers.EXTERNAL_BODY if _is_local_player else 1)
 		var upper_layers := PlayerViewLayers.EXTERNAL_BODY | PlayerViewLayers.UPPER_BODY if _is_local_player else 1
 		PlayerViewLayers.set_upper_body_layer(_body_model, upper_layers)
-		if _is_local_player and _skeleton != null and _first_person_waist == null:
-			var pants_name := "CH_TrackPants" if _robber != null else "CH_Jeans"
-			var pants := _body_model.find_child(pants_name, true, false) as MeshInstance3D
-			if pants != null:
-				_first_person_waist = PlayerViewLayers.add_waist_cover(pants, _skeleton)
-		elif not _is_local_player and _first_person_waist != null:
-			_first_person_waist.hide()
+		if _is_local_player and _skeleton != null and _first_person_torso == null:
+			var garment_name := "CH_TrackTop" if _robber != null else "CH_Sweater"
+			var garment := _body_model.find_child(garment_name, true, false) as MeshInstance3D
+			if garment != null:
+				_first_person_torso = FirstPersonTorso.from_garment(garment, _skeleton)
+		elif not _is_local_player and _first_person_torso != null:
+			_first_person_torso.hide()
 
 
 func _update_first_person_body_view() -> void:
@@ -1384,8 +1384,15 @@ func _update_first_person_body_view() -> void:
 		cull_mask &= ~PlayerViewLayers.UPPER_BODY
 	if camera.cull_mask != cull_mask:
 		camera.cull_mask = cull_mask
+<<<<<<< HEAD
 	if _first_person_waist != null:
 		_first_person_waist.visible = hide_upper or view_hands
+=======
+	if _first_person_torso != null:
+		_first_person_torso.visible = steep or running or view_hands
+		if _first_person_torso.visible:
+			_first_person_torso.fit_to_eye(camera.global_position)
+>>>>>>> a2b7666 (feat: Introduce FirstPersonTorso class for improved first-person garment rendering and update related references)
 
 
 func _unhandled_input(event: InputEvent) -> void:

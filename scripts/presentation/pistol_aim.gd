@@ -114,13 +114,15 @@ func mount_weapon(weapon: PistolWeapon, raised: float = 1.0) -> void:
 	var sight_position := RIFLE_ADS_SIGHT_POSITION if rifle else ADS_SIGHT_POSITION
 	if _is_revolver:
 		sight_position = REVOLVER_ADS_SIGHT_POSITION
-	_sight_point = weapon.to_local(weapon.iron_sight.global_position)
+	# The lowering animation can leave a holstered weapon tucked or recoiling.
+	# Sight, grip and obstruction anchors belong to the unposed motion frame.
+	_sight_point = _motion.to_local(weapon.iron_sight.global_position)
 	_ads_position = sight_position - _sight_point
-	_grip_pivot = weapon.to_local(weapon.right_hand_grip.global_position)
+	_grip_pivot = _motion.to_local(weapon.right_hand_grip.global_position)
 	_motion.grip_pivot = _grip_pivot
-	_support_grip_point = weapon.to_local(weapon.left_hand_grip.global_position)
+	_support_grip_point = _motion.to_local(weapon.left_hand_grip.global_position)
 	var muzzle := weapon.find_child("Muzzle", true, false) as Node3D
-	_muzzle_point = weapon.to_local(muzzle.global_position if muzzle != null else weapon.iron_sight.global_position)
+	_muzzle_point = _motion.to_local(muzzle.global_position if muzzle != null else weapon.iron_sight.global_position)
 	_barrel_response = RIFLE_BARREL_RESPONSE if rifle else PISTOL_BARREL_RESPONSE
 	_grip_response = RIFLE_GRIP_RESPONSE if rifle else PISTOL_GRIP_RESPONSE
 	_hip_position = RIFLE_HIP_POSITION if rifle else HIP_POSITION

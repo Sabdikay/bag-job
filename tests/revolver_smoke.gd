@@ -74,6 +74,12 @@ func _run() -> void:
 	slab.size = Vector3(2.4, 2.4, 0.1)
 	collision.shape = slab
 	wall.add_child(collision)
+	# Impact marks attach to visible geometry on the test target.
+	var face := MeshInstance3D.new()
+	var target_mesh := BoxMesh.new()
+	target_mesh.size = slab.size
+	face.mesh = target_mesh
+	wall.add_child(face)
 	room.add_child(wall)
 	wall.position = player.camera.global_position + Vector3(0, 0.2, -2.6)
 	await _frames(2)

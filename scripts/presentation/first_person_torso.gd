@@ -1,0 +1,75 @@
+class_name FirstPersonTorso
+extends MeshInstance3D
+## The local camera sees the front of the avatar's actual garment from hem to chest.
+## The hem follows the pelvis while the chest stays below and behind the eye in every stance.
+
+static var _meshes: Dictionary[Mesh, ArrayMesh] = {}
+var _rig: Skeleton3D
+var _hips: int
+var _hips_rest_inverse: Transform3D
+var _hem_height: float
+var _chest_height: float
+
+
+static func from_garment(garment: MeshInstance3D, rig: Skeleton3D) -> FirstPersonTorso:
+	var torso := FirstPersonTorso.new()
+	torso.name = "FirstPersonTorso"
+	torso._rig = rig
+	torso._hips = rig.find_bone(&"Hips")
+	torso._hips_rest_inverse = rig.get_bone_global_rest(torso._hips).affine_inverse()
+	# Both garments are authored in skeleton rest space. Use the portion below
+	# the armpits so the animated arms and the camera rig never draw twice.
+	var armpit := rig.get_bone_global_rest(rig.find_bone(&"LeftUpperArm")).origin.y - 0.08
+	if not _meshes.has(garment.mesh):
+		_meshes[garment.mesh] = _torso_panels(garment, armpit)
+	torso.mesh = _meshes[garment.mesh]
+	torso._hem_height = torso.mesh.get_aabb().position.y
+	torso._chest_height = torso.mesh.get_aabb().end.y
+	torso.layers = PlayerViewLayers.FIRST_PERSON
+	torso.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	torso.hide()
+	rig.add_child(torso)
+	return torso
+
+
+func fit_to_eye(eye: Vector3) -> void:
+	var pelvis := _rig.get_bone_global_pose(_hips) * _hips_rest_inverse
+	var hem := pelvis * Vector3(0.0, _hem_height, 0.012)
+	# Keeping the cut edge behind the near field makes the zipper or knit run
+	# continuously off the bottom of the view even at maximum downward pitch.
+	var chest := _rig.to_local(eye) + Vector3(0.0, -0.075, -0.30)
+	var along := (chest - hem) / (_chest_height - _hem_height)
+	
+	# Give the knit enough ease around the animated trousers as the hips roll.
+	var cloth_basis := Basis(pelvis.basis.x * 1.10, along, pelvis.basis.z * 1.14)
+	transform = Transform3D(cloth_basis, hem - along * _hem_height)
+
+
+static func _torso_panels(garment: MeshInstance3D, armpit: float) -> ArrayMesh:
+	var panels := ArrayMesh.new()
+	for surface: int in garment.mesh.get_surface_count():
+		var arrays := garment.mesh.surface_get_arrays(surface)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var panel := SurfaceTool.new()
+		panel.begin(Mesh.PRIMITIVE_TRIANGLES)
+		panel.set_material(garment.get_active_material(surface))
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var has_panel := false
+		for i: int in range(0, indices.size(), 3):
+			var a := indices[i]
+			var b := indices[i + 1]
+			var c := indices[i + 2]
+			if maxf(vertices[a].y, maxf(vertices[b].y, vertices[c].y)) > armpit:
+				continue
+			has_panel = true
+			for vertex: int in [a, b, c]:
+				panel.set_normal(normals[vertex])
+				panel.set_uv(uvs[vertex])
+				panel.add_vertex(vertices[vertex])
+		if has_panel:
+			panel.index()
+			panel.generate_tangents()
+			panel.commit(panels)
+	return panels

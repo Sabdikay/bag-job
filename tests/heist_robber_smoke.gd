@@ -165,12 +165,16 @@ func _check_offline(room: NetworkWorld) -> void:
 	_select_avatar(Settings.Avatar.HEIST_ROBBER)
 	await _frames(3)
 	player.server_toggle_robber_mask()
-	await menu.travel_between_levels()
+	menu.travel_between_levels()
+	while menu._loading:
+		await process_frame
 	var arriving := current_scene.get_node("TestPlayer") as CharacterBody3D
 	_check(current_scene.scene_file_path == AUIREL and arriving.has_node("HeistRobber")
 		and arriving.robber_mask_on and arriving.owns_weapon(PistolWeapon.Kind.PISTOL),
 		"Travel to Auirel keeps the selected body, mask, and loadout")
-	await menu.travel_between_levels()
+	menu.travel_between_levels()
+	while menu._loading:
+		await process_frame
 	var returned := current_scene.get_node("TestPlayer") as CharacterBody3D
 	_check(current_scene.scene_file_path == ROOM and returned.has_node("HeistRobber") and returned.robber_mask_on,
 		"Returning to Test Room restores the masked robber")
@@ -278,7 +282,7 @@ func _check_look_down(player: CharacterBody3D, top_name: String, pants_name: Str
 		_check(false, "%s has separate upper and lower body meshes" % body.name)
 		return
 	var starting_pitch: float = player._look_pitch
-	var waist := player._first_person_waist as MeshInstance3D
+	var torso := player._first_person_torso as MeshInstance3D
 	for crouched: bool in [false, true]:
 		player._set_crouching(crouched)
 		await _frames(16)
@@ -299,8 +303,8 @@ func _check_look_down(player: CharacterBody3D, top_name: String, pants_name: Str
 		var top_visible: bool = top.layers & player.camera.cull_mask != 0
 		_check(top_visible != crouched and pants.layers & player.camera.cull_mask != 0
 			and top.layers & PlayerViewLayers.EXTERNAL_BODY != 0 and player.camera.transform == view
-			and waist != null and waist.visible == crouched and waist.layers == PlayerViewLayers.FIRST_PERSON
-			and waist.mesh.get_surface_count() > 0,
+			and torso != null and torso.visible == crouched and torso.layers == PlayerViewLayers.FIRST_PERSON
+			and torso.mesh.get_surface_count() > 0 and torso.mesh.surface_get_material(0) == top.get_active_material(0),
 			"%s look-down view preserves the legs and camera transform (crouched %s)" % [body.name, crouched])
 	player._set_crouching(false)
 	player._look_pitch = starting_pitch
@@ -311,7 +315,7 @@ func _check_look_down(player: CharacterBody3D, top_name: String, pants_name: Str
 		_check(player._crouch_weight > 0.0 and (top.layers & player.camera.cull_mask) == 0,
 			"%s keeps upper body hidden while rising out of crouch" % body.name)
 	await _frames(16)
-	_check(top.layers & player.camera.cull_mask != 0 and waist != null and not waist.visible,
+	_check(top.layers & player.camera.cull_mask != 0 and torso != null and not torso.visible,
 		"%s upper body returns when the player looks up" % body.name)
 
 

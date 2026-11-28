@@ -176,8 +176,8 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0, sprint_weight: float = 
 		RevolverGrip.apply(_skeleton, weapon.revolver.elapsed, reload_weight)
 	else:
 		_pose_magazine_fingers(reload_weight)
-	_right_ik.magnet = _elbow_pole(right_target, &"RightUpperArm", right_pole)
-	_left_ik.magnet = _elbow_pole(left_target, &"LeftUpperArm", left_pole)
+	_right_ik.magnet = _grip_elbow(camera, right_target, _right_ik, right_pole, 1.0, 1.0 - reload_weight)
+	_left_ik.magnet = _grip_elbow(camera, left_target, _left_ik, left_pole, -1.0, 1.0 - reload_weight)
 
 
 func follow_smoking(prop_pose: Transform3D, stem_length: float, weight: float, elbow: Vector3) -> void:
@@ -219,6 +219,29 @@ func _pose_magazine_fingers(weight: float) -> void:
 			_skeleton.set_bone_pose_position(bone, rest * FINGER_POSITION_OFFSETS.get(bone_name, Vector3.ZERO))
 
 
+func _grip_elbow(camera: Camera3D, wrist: Transform3D, ik: SkeletonIK3D, reload_pole: Vector3,
+		side: float, weight: float) -> Vector3:
+	var hand := _skeleton.find_bone(ik.tip_bone)
+	var lower := _skeleton.get_bone_parent(hand)
+	var upper := _skeleton.get_bone_parent(lower)
+	var forearm := _skeleton.get_bone_rest(hand)
+	# Start at the actual glove. Each forearm trails its own grip down and back,
+	# with a little of the authored wrist roll. The rifle grips are at different depths.
+	var back := camera.global_basis * Vector3(side * 0.62, -0.92, 0.80).normalized()
+	var wrist_axis := wrist.basis * forearm.basis.inverse() * forearm.origin.normalized()
+	var elbow := wrist.origin + (back - wrist_axis * 0.28).normalized() * forearm.origin.length()
+	var shoulder_anchor := camera.to_global(Vector3(side * 0.19, -0.32, 0.025))
+	var upper_length := _skeleton.get_bone_rest(lower).origin.length()
+	var shoulder := elbow + elbow.direction_to(shoulder_anchor) * upper_length
+	var parent_rest := _skeleton.get_bone_global_rest(_skeleton.get_bone_parent(upper))
+	var rest := _skeleton.get_bone_rest(upper).origin
+	_skeleton.set_bone_pose_position(upper, rest.lerp(parent_rest.affine_inverse() * _skeleton.to_local(shoulder), weight))
+	var pole := _skeleton.to_local(elbow)
+	if weight >= 1.0:
+		return pole
+	return _elbow_pole(wrist, ik.root_bone, reload_pole).lerp(pole, weight)
+
+
 func _elbow_pole(wrist: Transform3D, arm: StringName, rest_pole: Vector3) -> Vector3:
 	var shoulder := _skeleton.get_bone_global_rest(_skeleton.find_bone(arm)).origin
 	var axis := (_skeleton.to_local(wrist.origin) - shoulder).normalized()
@@ -231,6 +254,9 @@ func _elbow_pole(wrist: Transform3D, arm: StringName, rest_pole: Vector3) -> Vec
 func follow_grenade(place: Transform3D, source: GrenadeModel, pin_weight: float, grip_weight: float, held: bool) -> void:
 	var camera := get_parent() as Camera3D
 	if _weapon_kind != -1:
+		for arm: StringName in [&"LeftUpperArm", &"RightUpperArm"]:
+			var upper := _skeleton.find_bone(arm)
+			_skeleton.set_bone_pose_position(upper, _skeleton.get_bone_rest(upper).origin)
 		_set_grip(PistolWeapon.Kind.PISTOL)
 		_weapon_kind = -1
 		_right_ik.magnet = GRENADE_RIGHT_ELBOW

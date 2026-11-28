@@ -310,6 +310,20 @@ func _check_obstruction(aim: PistolAim, weapon: PistolWeapon) -> void:
 	aim.update_pose(STEP, false)
 	_check(aim.get_pullback() > 0.02 and muzzle.global_position.distance_to(hip_muzzle) > 0.01,
 		"%s clears the edge of an off-center physical prop" % weapon.display_name)
+	# A weapon swapped out beside cover can still carry a tucked transform at
+	# the next mount. Redrawing must use its authored anchors even in this state.
+	aim.update_pose(STEP, false, false, 0.0, 0.25)
+	aim.restore_weapon_shadows()
+	aim.mount_weapon(weapon)
+	wall.position.z = -4.0
+	await physics_frame
+	await physics_frame
+	aim.sample_obstruction()
+	aim.update_pose(2.0, true)
+	var redrawn_sight := (aim.get_parent() as Camera3D).to_local(weapon.iron_sight.global_position)
+	_check(Vector2(redrawn_sight.x, redrawn_sight.y).length() < 0.001
+		and aim._grip_pivot.distance_to(weapon.motion.to_local(weapon.right_hand_grip.global_position)) < 0.001,
+		"%s retains centered sights and its grip reference after a tucked redraw" % weapon.display_name)
 	wall.free()
 
 

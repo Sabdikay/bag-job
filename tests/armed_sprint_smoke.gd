@@ -33,16 +33,19 @@ func _run() -> void:
 	world.add_child(_player)
 	_player.set_physics_process(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	await _move(Vector2.ZERO, false, false, 5)
-	await _move(Vector2.UP, true, false, 20)
-	_check(_player.locomotion_animation == &"Run_loop" and _player._first_person_waist.visible
-		and (_player.camera.cull_mask & PlayerViewLayers.UPPER_BODY) == 0,
-		"Unarmed sprint keeps the moving torso out of the camera and covers the waist")
-	await _move(Vector2.ZERO, false, false, 15)
-	for scene: PackedScene in WEAPONS:
-		await _check_weapon(scene.instantiate() as PistolWeapon)
-	_player.restart_for_round(Transform3D.IDENTITY)
-	await process_frame
+	for avatar: int in [0, 1]:
+		_player._request_avatar(avatar)
+		await process_frame
+		await _move(Vector2.ZERO, false, false, 5)
+		await _move(Vector2.UP, true, false, 20)
+		_check(_player.locomotion_animation == &"Run_loop" and _player._first_person_torso.visible
+			and (_player.camera.cull_mask & PlayerViewLayers.UPPER_BODY) == 0,
+			"Unarmed sprint keeps the moving torso out of the camera and covers the waist")
+		await _move(Vector2.ZERO, false, false, 15)
+		for scene: PackedScene in WEAPONS:
+			await _check_weapon(scene.instantiate() as PistolWeapon)
+		_player.restart_for_round(Transform3D.IDENTITY)
+		await process_frame
 	world.queue_free()
 	await process_frame
 	print("Armed sprint smoke: %d failures" % _failures)
@@ -53,7 +56,7 @@ func _check_weapon(weapon: PistolWeapon) -> void:
 	_player.equip_pistol(weapon)
 	await _move(Vector2.ZERO, true, false, 20)
 	_check(_player._weapon_sprint_weight == 0.0, "%s stays ready when Shift is held in place" % weapon.display_name)
-	_check(_player._first_person_waist.visible, "%s keeps the waist covered whenever its first-person hands are drawn" % weapon.display_name)
+	_check(_player._first_person_torso.visible, "%s keeps the waist covered whenever its first-person hands are drawn" % weapon.display_name)
 	await _move(Vector2.UP, false, false, 25)
 	var walking_grip := _grip_in_view(weapon)
 	await _move(Vector2.UP, true, false, 25)
@@ -65,7 +68,7 @@ func _check_weapon(weapon: PistolWeapon) -> void:
 	var barrel_forward: Vector3 = -weapon.revolver.get_aim_transform().basis.z if weapon is RevolverWeapon else -barrel.global_basis.z
 	_check((-_player.camera.global_basis.y).dot(barrel_forward) > 0.2,
 		"%s angles down during sprint" % weapon.display_name)
-	await _check_grips(weapon)
+	await _check_grips(weapon, true)
 
 	var ammo := weapon.capture_travel_state().ammo
 	_player._handle_captured_fire_press()
@@ -88,9 +91,18 @@ func _check_weapon(weapon: PistolWeapon) -> void:
 	await _move(Vector2.UP, false, false, 20)
 	_check(_player._weapon_sprint_weight == 0.0 and _grip_in_view(weapon).distance_to(walking_grip) < 0.03,
 		"%s returns to the walking grip when Shift is released" % weapon.display_name)
+	# Headless has no captured cursor. Hold the same final ADS pose while the
+	# skeleton modifiers solve, then measure both rendered elbows and wrists.
+	_player.set_process(false)
+	_player.pistol_mount.update_pose(2.0, true)
+	_player._pistol_hands.follow(weapon)
+	await _check_grips(weapon, false)
+	_player.pistol_mount.reset_aim()
+	_player.set_process(true)
 
 
-func _check_grips(weapon: PistolWeapon) -> void:
+func _check_grips(weapon: PistolWeapon, sprint: bool) -> void:
+	var pose := "sprint" if sprint else "aim"
 	var hands := _player.camera.get_node("PistolHands") as PistolHands
 	var view_skeleton := hands.get_node("Skeleton3D") as Skeleton3D
 	var body_aim: PistolBodyAim = _player._body_ar15_aim if weapon.kind == PistolWeapon.Kind.AR15 else _player._body_pistol_aim
@@ -99,11 +111,15 @@ func _check_grips(weapon: PistolWeapon) -> void:
 	var body_skeleton := body_aim.get_skeleton()
 	var view_errors: Array[float] = []
 	var body_error: Array[float] = []
+	var elbows_clear: Array[bool] = []
 	view_skeleton.skeleton_updated.connect(func() -> void:
 		for side: String in ["Right", "Left"]:
 			var grip := weapon.get_right_hand_target() if side == "Right" else weapon.get_left_hand_target()
 			var wrist := view_skeleton.get_bone_global_pose(view_skeleton.find_bone(side + "Hand"))
 			view_errors.append(view_skeleton.to_global(wrist.origin).distance_to(grip.origin))
+			var lower := view_skeleton.get_bone_global_pose(view_skeleton.find_bone(side + "LowerArm"))
+			var bend: Vector3 = _player.camera.global_basis.inverse() * view_skeleton.global_basis * (lower.origin - wrist.origin)
+			elbows_clear.append(bend.y < -0.04 and bend.z > 0.03 and (bend.x > 0.02 if side == "Right" else bend.x < -0.02))
 	, CONNECT_ONE_SHOT)
 	body_skeleton.skeleton_updated.connect(func() -> void:
 		var chest := body_skeleton.get_bone_global_pose(body_skeleton.find_bone(&"Chest"))
@@ -113,7 +129,11 @@ func _check_grips(weapon: PistolWeapon) -> void:
 	await process_frame
 	await process_frame
 	_check(view_errors.size() == 2 and view_errors.max() < 0.03,
-		"%s retains both first-person grips during sprint (%s)" % [weapon.display_name, view_errors])
+		"%s retains both first-person grips during %s (%s)" % [weapon.display_name, pose, view_errors])
+	_check(elbows_clear.size() == 2 and not elbows_clear.has(false),
+		"%s %s elbows stay below, behind and on their side of each glove" % [weapon.display_name, pose])
+	if not sprint:
+		return
 	_check(body_aim.sprint_weight == 1.0 and body_error.size() == 1 and body_error[0] < 0.24,
 		"%s stays near the full-body chest during sprint" % weapon.display_name)
 
