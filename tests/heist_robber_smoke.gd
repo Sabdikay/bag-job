@@ -282,6 +282,16 @@ func _check_look_down(player: CharacterBody3D, top_name: String, pants_name: Str
 	for crouched: bool in [false, true]:
 		player._set_crouching(crouched)
 		await _frames(16)
+		if crouched and player._robber != null:
+			for pitch_deg: float in [0.0, -25.0]:
+				player._look_pitch = deg_to_rad(pitch_deg)
+				player._apply_camera_pose(player._look_pitch)
+				player._update_first_person_body_view()
+				_check((top.layers & player.camera.cull_mask) == 0
+					and (pants.layers & player.camera.cull_mask) != 0
+					and (top.layers & PlayerViewLayers.EXTERNAL_BODY) != 0
+					and waist != null and waist.visible,
+					"%s crouched camera hides upper body at %.0f deg" % [body.name, pitch_deg])
 		player._look_pitch = deg_to_rad(-83.0 if not crouched else -56.0)
 		player._apply_camera_pose(player._look_pitch)
 		var view: Transform3D = player.camera.transform
@@ -295,6 +305,11 @@ func _check_look_down(player: CharacterBody3D, top_name: String, pants_name: Str
 	player._set_crouching(false)
 	player._look_pitch = starting_pitch
 	player._apply_camera_pose(starting_pitch)
+	if player._robber != null:
+		await _frames(2)
+		player._update_first_person_body_view()
+		_check(player._crouch_weight > 0.0 and (top.layers & player.camera.cull_mask) == 0,
+			"%s keeps upper body hidden while rising out of crouch" % body.name)
 	await _frames(16)
 	_check(top.layers & player.camera.cull_mask != 0 and waist != null and not waist.visible,
 		"%s upper body returns when the player looks up" % body.name)

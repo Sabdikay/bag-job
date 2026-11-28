@@ -1375,14 +1375,17 @@ func _update_first_person_body_view() -> void:
 	var limit := lerpf(MAX_LOOK_PITCH, CROUCH_BODY_CLIP_PITCH, _crouch_weight)
 	var steep := _look_pitch < -limit
 	var running := locomotion_animation == &"Run_loop" and not is_crouching
+	# Heist Robber's authored crouch keeps the torso and raised collar at crouch camera height.
+	var robber_crouched := _robber != null and (is_crouching or _crouch_weight > 0.0)
 	var view_hands := is_instance_valid(_pistol_hands) and _pistol_hands.visible
+	var hide_upper := steep or running or robber_crouched
 	var cull_mask := camera.cull_mask | PlayerViewLayers.UPPER_BODY
-	if steep or running:
+	if hide_upper:
 		cull_mask &= ~PlayerViewLayers.UPPER_BODY
 	if camera.cull_mask != cull_mask:
 		camera.cull_mask = cull_mask
 	if _first_person_waist != null:
-		_first_person_waist.visible = steep or running or view_hands
+		_first_person_waist.visible = hide_upper or view_hands
 
 
 func _unhandled_input(event: InputEvent) -> void:

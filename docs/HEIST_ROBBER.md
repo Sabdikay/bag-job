@@ -31,8 +31,9 @@ While aiming down sights, his shoulder rig lowers within reach of both
 weapon grips to keep the sleeves below the sightline. The lower neck and
 mask hem are fitted inside the standing collar on the player model.
 Both avatars have a closed waistline in the local view while sprinting,
-holding a weapon, or looking steeply down in a crouch. The full upper
-garment still renders in mirrors and for other players.
+holding a weapon, or looking steeply down in a crouch (and throughout
+Heist Robber's crouch, whose raised collar otherwise sits at camera height).
+The full upper garment still renders in mirrors and for other players.
 
 ## Verification
 
