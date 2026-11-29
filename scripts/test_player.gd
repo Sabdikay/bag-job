@@ -313,6 +313,8 @@ var _standing_collision_position: Vector3
 var _standing_camera_position: Vector3
 var _standing_hitbox_position: Vector3
 var _first_person_torso: FirstPersonTorso
+var _first_person_sleeves: FirstPersonSleeves
+var _body_hands: MeshInstance3D
 
 
 func _enter_tree() -> void:
@@ -343,6 +345,8 @@ func _replace_body() -> void:
 		remove_child(_body_model)
 		_body_model.queue_free()
 	_first_person_torso = null
+	_first_person_sleeves = null
+	_body_hands = null
 	var robber_selected := avatar_kind == PlayerSettings.Avatar.HEIST_ROBBER
 	var model_scene := HEIST_ROBBER_MODEL if robber_selected else COOL_GUY_MODEL
 	_body_model = model_scene.instantiate() as Node3D
@@ -1359,13 +1363,20 @@ func _update_body_view_layers() -> void:
 		PlayerViewLayers.set_head_layer(_body_model, PlayerViewLayers.EXTERNAL_BODY if _is_local_player else 1)
 		var upper_layers := PlayerViewLayers.EXTERNAL_BODY | PlayerViewLayers.UPPER_BODY if _is_local_player else 1
 		PlayerViewLayers.set_upper_body_layer(_body_model, upper_layers)
-		if _is_local_player and _skeleton != null and _first_person_torso == null:
+		_body_hands = _body_model.find_child("CH_Hands", true, false) as MeshInstance3D
+		if _is_local_player and _skeleton != null and (_first_person_torso == null or _first_person_sleeves == null):
 			var garment_name := "CH_TrackTop" if _robber != null else "CH_Sweater"
 			var garment := _body_model.find_child(garment_name, true, false) as MeshInstance3D
 			if garment != null:
-				_first_person_torso = FirstPersonTorso.from_garment(garment, _skeleton)
-		elif not _is_local_player and _first_person_torso != null:
-			_first_person_torso.hide()
+				if _first_person_torso == null:
+					_first_person_torso = FirstPersonTorso.from_garment(garment, _skeleton)
+				if _first_person_sleeves == null:
+					_first_person_sleeves = FirstPersonSleeves.from_garment(garment, _skeleton, _robber != null)
+		elif not _is_local_player:
+			if _first_person_torso != null:
+				_first_person_torso.hide()
+			if _first_person_sleeves != null:
+				_first_person_sleeves.hide()
 
 
 func _update_first_person_body_view() -> void:
@@ -1388,6 +1399,20 @@ func _update_first_person_body_view() -> void:
 		_first_person_torso.visible = hide_upper or view_hands
 		if _first_person_torso.visible:
 			_first_person_torso.fit_to_eye(camera.global_position)
+	# Keep tucked sleeves and hands visible for body-rig holds when the torso top is culled.
+	var show_body_arms := hide_upper and not view_hands and _has_visible_body_arm_action()
+	if _first_person_sleeves != null:
+		_first_person_sleeves.visible = show_body_arms
+	if _body_hands != null and not view_hands:
+		var hands_layers := PlayerViewLayers.EXTERNAL_BODY | PlayerViewLayers.UPPER_BODY
+		if show_body_arms:
+			hands_layers |= PlayerViewLayers.FIRST_PERSON
+		if _body_hands.layers != hands_layers:
+			_body_hands.layers = hands_layers
+
+
+func _has_visible_body_arm_action() -> bool:
+	return is_instance_valid(_dragged_corpse) or _hands_occupied or _safe_carrying or is_instance_valid(_packing_station) or _cash_reach_time > 0.0
 
 
 func _unhandled_input(event: InputEvent) -> void:
