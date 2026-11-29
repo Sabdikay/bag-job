@@ -31,18 +31,12 @@ Each first-person elbow follows its own glove below and behind the grip,
 including the nearer firing hand on the rifle. Redrawing a gun uses its
 authored sight and grip positions even after a switch against cover. The lower neck and
 mask hem are fitted inside the standing collar on the player model.
-<<<<<<< HEAD
-Both avatars have a closed waistline in the local view while sprinting,
-holding a weapon, or looking steeply down in a crouch (and throughout
-Heist Robber's crouch, whose raised collar otherwise sits at camera height).
-The full upper garment still renders in mirrors and for other players.
-=======
-When sprinting, holding a weapon, or looking down in a deep crouch, the
+When sprinting, holding a weapon, looking down in a deep crouch (or crouching
+as Heist Robber, whose raised collar otherwise sits at camera height), the
 local camera shows the front panels of the selected garment. The robber
 keeps his red tracksuit and zipper, and CoolGuy keeps his black knit sweater.
 The hem follows the hips as the legs stride beneath it. Mirrors and other
 players see the full animated garment.
->>>>>>> a2b7666 (feat: Introduce FirstPersonTorso class for improved first-person garment rendering and update related references)
 
 ## Verification
 

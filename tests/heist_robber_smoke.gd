@@ -294,7 +294,7 @@ func _check_look_down(player: CharacterBody3D, top_name: String, pants_name: Str
 				_check((top.layers & player.camera.cull_mask) == 0
 					and (pants.layers & player.camera.cull_mask) != 0
 					and (top.layers & PlayerViewLayers.EXTERNAL_BODY) != 0
-					and waist != null and waist.visible,
+					and torso != null and torso.visible,
 					"%s crouched camera hides upper body at %.0f deg" % [body.name, pitch_deg])
 		player._look_pitch = deg_to_rad(-83.0 if not crouched else -56.0)
 		player._apply_camera_pose(player._look_pitch)

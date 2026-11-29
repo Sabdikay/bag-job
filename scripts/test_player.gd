@@ -1384,15 +1384,10 @@ func _update_first_person_body_view() -> void:
 		cull_mask &= ~PlayerViewLayers.UPPER_BODY
 	if camera.cull_mask != cull_mask:
 		camera.cull_mask = cull_mask
-<<<<<<< HEAD
-	if _first_person_waist != null:
-		_first_person_waist.visible = hide_upper or view_hands
-=======
 	if _first_person_torso != null:
-		_first_person_torso.visible = steep or running or view_hands
+		_first_person_torso.visible = hide_upper or view_hands
 		if _first_person_torso.visible:
 			_first_person_torso.fit_to_eye(camera.global_position)
->>>>>>> a2b7666 (feat: Introduce FirstPersonTorso class for improved first-person garment rendering and update related references)
 
 
 func _unhandled_input(event: InputEvent) -> void:
