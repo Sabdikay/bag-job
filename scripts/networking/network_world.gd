@@ -57,7 +57,7 @@ func _start_initial_session() -> void:
 
 func _bind_prop_replication() -> void:
 	_weapon_stands.clear()
-	for child: Node in $Props.find_children("*", "Area3D", true, false):
+	for child: Node in $Props.find_children("*", "CollisionObject3D", true, false):
 		if child is PistolPickup:
 			_weapon_stands.append(child)
 	_attach_world_synchronizer($Props/Safe, [&".:position", &".:rotation", &".:opening_time"])
