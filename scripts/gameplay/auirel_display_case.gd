@@ -61,6 +61,7 @@ func configure_display(model: Node3D, glass_bounds: AABB) -> void:
 	_add_display_light(glass_bounds)
 	_glass_collision = _make_box(glass_bounds, "GlassCollision")
 	add_child(_glass_collision)
+	add_to_group("blast_glass")
 	_glass_target = AuirelGlassTarget.new()
 	_glass_target.name = "GlassInteraction"
 	_glass_target.collision_layer = 4
@@ -90,20 +91,18 @@ func _add_display_light(glass_bounds: AABB) -> void:
 	add_child(light)
 
 
-func break_from_hit(shape_index: int) -> bool:
-	if broken or shape_index < 0:
-		return false
-	return shape_owner_get_owner(shape_find_owner(shape_index)) == _glass_collision and break_glass()
+func get_glass_collision() -> CollisionShape3D:
+	return _glass_collision
 
 
-func break_glass() -> bool:
+func break_glass(blast_origin: Vector3 = Vector3.INF) -> bool:
 	if broken or not multiplayer.is_server() or not is_multiplayer_authority():
 		return false
 	broken = true
 	_glazing.hide()
 	_glass_collision.set_deferred("disabled", true)
 	_glass_target.collision_layer = 0
-	AuirelGlassShards.burst(self, _glass_collision, 26)
+	AuirelGlassShards.burst(self, _glass_collision, 26, blast_origin)
 	for display: Node in _model.get_children():
 		if not display is Node3D or display is MeshInstance3D:
 			continue

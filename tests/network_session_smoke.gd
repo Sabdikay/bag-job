@@ -14,6 +14,10 @@ func _run() -> void:
 		_finish()
 		return
 	var world: NetworkWorld = scene.instantiate() as NetworkWorld
+	var player := world.get_node("TestPlayer") as CharacterBody3D
+	player.ready.connect(func() -> void:
+		_check(not world.is_node_ready() and not world.is_waiting_for_session_choice(),
+			"Session choice is safe to query before the world menu is ready"))
 	root.add_child(world)
 	current_scene = world
 	await process_frame

@@ -7,6 +7,31 @@ const THROW_POINT := Vector3(-7.4, 0.184, -2.475)
 var _failures: int = 0
 
 
+func _check_city_graphics(level: Node3D) -> void:
+	var settings := root.get_node("GameSettings")
+	var old_quality: int = settings.shadow_quality
+	var old_secondary: bool = settings.secondary_shadows_enabled
+	var sun := level.get_node("AfternoonSun") as DirectionalLight3D
+	var light := level.get_node("InteriorLights/PendantWestEntry") as Light3D
+	var unshadowed_light := level.get_node("InteriorLights/WestWindow") as Light3D
+	var probe := level.get_node("ShowroomReflections") as ReflectionProbe
+	settings.shadow_quality = 1
+	settings.secondary_shadows_enabled = false
+	settings.graphics_settings_changed.emit()
+	_check(sun.shadow_enabled and sun.directional_shadow_max_distance < 126.0
+		and light.visible and not light.shadow_enabled and not probe.enable_shadows,
+		"Low graphics reduces Auirel shadow passes while keeping the interior lit")
+	settings.shadow_quality = 3
+	settings.secondary_shadows_enabled = true
+	settings.graphics_settings_changed.emit()
+	_check(is_equal_approx(sun.directional_shadow_max_distance, 126.0)
+		and light.shadow_enabled and not unshadowed_light.shadow_enabled and probe.enable_shadows,
+		"High graphics restores the authored Auirel shadows")
+	settings.shadow_quality = old_quality
+	settings.secondary_shadows_enabled = old_secondary
+	settings.graphics_settings_changed.emit()
+
+
 func _initialize() -> void:
 	call_deferred("_run")
 
@@ -31,6 +56,7 @@ func _run() -> void:
 	var player := level.get_node("TestPlayer") as CharacterBody3D
 	player.set_physics_process(false)
 	await _frames(3)
+	_check_city_graphics(level)
 
 	var music := level.get_node("BackgroundMusic") as AudioStreamPlayer
 	_check(music.playing and music.stream is AudioStreamOggVorbis and music.stream.loop
@@ -43,7 +69,7 @@ func _run() -> void:
 	await _check_interior_doors(level, player)
 	_check_store_layout(level, player)
 	await _check_furniture_contact(level, player)
-	_check_entrance_guards(level)
+	await _check_entrance_staff(level)
 	await _check_storefront(level, player)
 	await _check_doors(level, player)
 	await _check_jewelry(level, player)
@@ -129,35 +155,23 @@ func _check_scale(level: Node3D, player: CharacterBody3D) -> void:
 			"Crosswalk curb has a continuous ramp from the road")
 
 
-func _check_entrance_guards(level: Node3D) -> void:
-	var guards := level.get_node_or_null("EntranceGuards")
-	_check(guards != null and guards.get_child_count() == 2, "Two guards are posted at the main entrance")
-	if guards == null:
-		return
-
+func _check_entrance_staff(level: Node3D) -> void:
+	_check(not level.has_node("EntranceGuards"), "The two exterior guards are removed")
+	var population := level.get_node("Population")
+	if not population.ready_to_live:
+		await population.population_ready
 	var front := level.get_node("FrontDoors") as Node3D
-	var space := level.get_world_3d().direct_space_state
-	var min_x := INF
-	var max_x := -INF
-	for guard: Node3D in guards.get_children():
-		var animation := guard.find_child("AnimationPlayer", true, false) as AnimationPlayer
-		_check(animation != null and animation.is_playing() and String(animation.current_animation).begins_with("Idle"),
-			"%s is playing the standing guard animation" % guard.name)
-		var body := guard.get_node("CollisionBody") as StaticBody3D
-		_check(body.collision_layer == 1 and guard.get_node_or_null("DamageHitboxes") is HumanoidHitboxController,
-			"%s reuses the guard's physical body and hitboxes" % guard.name)
-
-		var feet := guard.global_position
-		var query := PhysicsRayQueryParameters3D.create(feet + Vector3.UP, feet + Vector3.DOWN * 0.2, 1, [body.get_rid()])
-		var ground := space.intersect_ray(query)
-		_check(ground.get("collider") == level.get_node("WorldCollision")
-			and absf((ground.position as Vector3).y - feet.y) < 0.01 and feet.z > front.global_position.z,
-			"%s stands on the sidewalk in front of the doors" % guard.name)
-		min_x = minf(min_x, feet.x)
-		max_x = maxf(max_x, feet.x)
-	_check(min_x < (front.get_node("LeftHinge") as Node3D).global_position.x
-		and max_x > (front.get_node("RightHinge") as Node3D).global_position.x,
-		"Guards stand on either side of the main entrance")
+	var left := front.get_node("LeftHinge") as Node3D
+	var right := front.get_node("RightHinge") as Node3D
+	var west := population.actors[&"bouncer2"] as AuirelAmbientActor
+	var east := population.actors[&"bouncer"] as AuirelAmbientActor
+	_check(west.global_position.x < left.global_position.x and east.global_position.x > right.global_position.x,
+		"Indoor bouncers flank the doorway and leave its center clear")
+	for bouncer: AuirelAmbientActor in [west, east]:
+		var body := bouncer.persona.get_node("CollisionBody") as StaticBody3D
+		_check(bouncer.global_position.z < front.global_position.z - 0.3 and bouncer.collision_layer == 1
+			and body.collision_layer == 0 and bouncer.persona.get_node_or_null("DamageHitboxes") is HumanoidHitboxController,
+			"%s works indoors with an active capsule and fitted hitboxes" % bouncer.name)
 
 
 func _check_storefront(level: Node3D, player: CharacterBody3D) -> void:
@@ -583,6 +597,9 @@ func _check_furniture_contact(level: Node3D, player: CharacterBody3D) -> void:
 
 func _check_surveillance(level: Node3D, player: CharacterBody3D) -> void:
 	var surveillance := level.get_node("Surveillance")
+	var ceiling_light := level.get_node("InteriorLights/SecurityLight") as SpotLight3D
+	_check(ceiling_light != null and (-ceiling_light.global_basis.z).dot(Vector3.DOWN) > 0.99,
+		"The security ceiling fixture directs light down into the room")
 	var left := surveillance.get_node("ShowroomMonitor") as Node3D
 	var right := surveillance.get_node("RearExitMonitor") as Node3D
 	var housing := left.get_node("Housing") as MeshInstance3D
@@ -611,14 +628,24 @@ func _check_surveillance(level: Node3D, player: CharacterBody3D) -> void:
 		"The security computer tower has solid collision")
 
 	var timer := surveillance.get_node("RefreshTimer") as Timer
+	var showroom_feed := surveillance.get_node("ShowroomView") as SubViewport
+	var rear_feed := surveillance.get_node("RearExitView") as SubViewport
+	var mobile := RenderingServer.get_current_rendering_method() == "mobile"
 	_check(timer.is_stopped(), "Security monitors wait for the player to enter")
 	var start := player.position
-	player.position = Vector3(12.5, 0.185, -24.9)
+	player.position = Vector3(7.2 if mobile else 12.5, 0.185, -24.9)
 	await _frames(4)
-	_check(not timer.is_stopped(), "Entering the security room enables both camera feeds")
+	if mobile:
+		_check(timer.is_stopped() and showroom_feed.render_target_update_mode == SubViewport.UPDATE_ALWAYS
+			and rear_feed.render_target_update_mode == SubViewport.UPDATE_ALWAYS,
+			"Mobile keeps both feeds continuous before the security doorway")
+	else:
+		_check(not timer.is_stopped(), "Entering the security room enables both camera feeds")
 	player.position = start
 	await _frames(4)
-	_check(timer.is_stopped(), "The camera feeds stop refreshing after the player leaves")
+	_check(timer.is_stopped() and showroom_feed.render_target_update_mode == SubViewport.UPDATE_DISABLED
+		and rear_feed.render_target_update_mode == SubViewport.UPDATE_DISABLED,
+		"The camera feeds stop refreshing after the player leaves")
 
 
 func _check_case_row(showroom: Node3D, names: Array[String], axis: Vector3.Axis) -> void:
@@ -760,6 +787,7 @@ func _check_shooting_glass(level: Node3D, player: CharacterBody3D) -> void:
 
 	var stile := left.get_node("LatchStileCollision") as CollisionShape3D
 	player.position = Vector3(stile.global_position.x, 0.184, front.global_position.z + 1.948)
+	await _frames(2)
 	_interact(player, left, stile.global_position)
 	await _frames(50)
 	_check(front.open_fraction == 1.0, "The solid frame still opens after its glass breaks")

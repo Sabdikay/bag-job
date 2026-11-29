@@ -104,8 +104,14 @@ TakeCash → Handshake → NoDeal → HandsUp → SetUpShop → ShopIdle → Pac
 one-shots return to Idle. SetUpShop instead settles into ShopIdle so the open
 case stays on the ground; PackUp closes it and returns it to his back before
 Idle. Keep the SetUpShop → ShopIdle → PackUp sequence when using his prefab
-elsewhere. The case bone can hold cosmetic stock later; this import does not
-add inventory, purchases, functional grenades or a new Auirel AI role.
+elsewhere. In Auirel, E opens the Arms Dealer's menu. Grenade browsing uses
+CoatFlash and ShowPiece, with the selected prop attached to the grenade bone.
+The sale completes when HandOver releases the prop. Selecting a firearm opens
+the case through SetUpShop and ShopIdle. Both display models sit within the
+case lining. On purchase, the dealer crouches, lifts the selected model and
+hands it forward while the case stays open. The sale charges and equips the
+weapon at release. An interrupted handoff returns the model to the case.
+PackUp returns the case to his back. See [Grenades](GRENADES.md).
 
 The coat panels, inside stock, grenade, cash, case, lid and strap preserve the
 imported helper-bone tracks, visibility and loop flags. Animation import uses
@@ -141,3 +147,83 @@ existing 38-clip cast regression passed on 2026-11-20. Rendered Idle, CoatFlash,
 TakeCash and ShopIdle poses were inspected in the actual room. Headless runs
 also emitted the existing macOS system-certificate diagnostic; assertions
 completed with no failures.
+
+## SWAT operator
+
+`scenes/characters/swat_operator.tscn` places the operator in Test Room's
+northeast aisle at `(10.4, 0, -8.35)`. Aim at him and press **E** to cycle
+Idle, Walk, Run, Aim, Fire, Reload, HandSignal, KneelAim, and DoorKick.
+Walk and Run play in place. Fire settles into Aim, and the other one-shots
+return to Idle. The preview control uses the existing host-owned interaction.
+
+The supplied carbine GLB attaches to the right hand. Its muzzle flash,
+casing and magazine animate with the operator's Fire and Reload clips.
+The operator uses the cast's fitted damage surfaces, ragdoll and round
+restart.
+
+The two GLBs under `assets/characters/swat/` come from the supplied
+`SWAT_Godot_Character.zip`. The package README is an asset reference.
+Both GLBs use 60 FPS animation sampling and embedded Basis Universal
+textures. [Godot glTF texture import modes](https://docs.godotengine.org/en/4.7/classes/class_gltfstate.html#enum-gltfstate-handlebinaryimagemode)
+
+Run `tests/swat_operator_smoke.gd` and `tests/cast_clearance_smoke.gd`
+with Godot 4.7.2 in headless mode at a fixed 60 FPS.
+
+## Bouncer 2
+
+`scenes/characters/bouncer_2.tscn` places the second bouncer near the west
+aisle in Test Room at `(-4.7, 0, 3.8)`. Aim at him and press **E** to preview
+Idle, ArmsCrossed, Earpiece, GuardStance, StopGesture, and Walk. Walk previews
+in place. Earpiece and StopGesture play once and return to Idle. A room restart
+restores his spawn and GuardStance. He uses the shared collision, fitted hit
+surfaces, injuries, and ragdoll.
+
+In Auirel he guards the west side from outside the entrance. His routine uses
+both guard poses, short walks, and the earpiece check. He greets the player in
+Idle and can pursue and punch a reported shooter near the store.
+
+The [GLB and asset reference](../assets/characters/bouncer_2/) came from the
+user-supplied `Bouncer2_Godot_Character.zip`. The GLB retains its embedded PBR
+textures, 55-bone rig, and authored loops. Godot imports the animations at
+60 FPS. The export scripts and Blender file are outside the game project.
+
+Run `tests/existing_cast_animations_smoke.gd`, `tests/cast_clearance_smoke.gd`,
+and `tests/auirel_population_smoke.gd` with Godot 4.7.2 in headless mode at a
+fixed 60 FPS.
+
+
+## Undercover Detective
+
+The supplied `Undercover_Detective_Godot.zip` provides the detective's GLB,
+embedded textures, and all 17 character clips. The reusable prefab at
+`scenes/characters/undercover_detective.tscn` uses the project's revolver,
+fitted hit surfaces, and ragdoll. The revolver moves from the shoulder
+holster to his hand at the authored draw cue. The shield moves between his
+belt and hand during ShowBadge. Damage can trigger HitReact or a ragdoll
+death. A knockout uses the authored fall, downed loop, and GetUp.
+
+He stands by the back wall, west of the safe, in Test Room. Aim at him
+and press E to cycle the 17 clips in order. In Auirel he starts on the east
+pavement and follows a public patrol. Pressing E during patrol shows his badge.
+See [Auirel population](AUIREL_POPULATION.md) for his response to disturbances.
+
+Run `tests/undercover_detective_smoke.gd` and `tests/cast_clearance_smoke.gd`
+with Godot 4.7.2 in headless mode at a fixed 60 FPS.
+
+
+## Accountants
+
+Harold, Nina, and Victor use the supplied `Accountants_Godot.zip` models with
+their embedded textures, 21 animations each, and rigged work props. Press
+**E** on any of them along Test Room's back wall to preview their clips
+in place. The included handoff animation shows the cash stack leaving the
+hands at the authored cue.
+
+In Auirel, all three work in the computer office next to the manager's
+room. Nina types at the first original computer desk and Harold does seated cash
+and ledger work at the second. Victor uses his ledger and calculator on foot
+nearby. Use **E** to talk to any of them during office work. They share the
+cast's injuries and ragdolls.
+
+Run `tests/accountants_smoke.gd` and `tests/cast_clearance_smoke.gd` with
+Godot 4.7.2 in headless mode at a fixed 60 FPS.

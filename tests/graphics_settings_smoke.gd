@@ -87,7 +87,7 @@ func _run() -> void:
 
 	var tab_container: TabContainer = menu.get_node_or_null("%TabContainer")
 	_check(tab_container != null, "TabContainer exists in SettingsMenu")
-	_check(tab_container.get_tab_count() == 2, "TabContainer has exactly 2 tabs (Game & Graphics)")
+	_check(tab_container.get_tab_count() == 3, "Settings offers Game, Graphics, and Character tabs")
 
 	var preset_option: OptionButton = menu.get_node_or_null("%PresetOption")
 	var scale_option: OptionButton = menu.get_node_or_null("%ScaleOption")

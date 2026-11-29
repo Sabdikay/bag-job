@@ -27,6 +27,7 @@ content_margin_right = 14.0
 content_margin_bottom = 8.0
 
 [node name="TestPlayer" type="CharacterBody3D"]
+collision_mask = 5
 floor_snap_length = 0.25
 script = ExtResource("1_controller")
 

@@ -56,11 +56,12 @@ The full Auirel walkthrough is a separate offline scene at
 `scenes/levels/auirel.tscn`. Choose **Auirel · Прогулка** in the startup menu
 or **Esc → Игра и Звук → Перейти в Auirel** while playing Test Room.
 The settings overlay loads the destination asynchronously and
-offers a return trip. All three quick-bar weapons, their magazine ammo and fire
+offers a return trip. Quick-bar weapons, magazine or cylinder ammo, fire
 modes, and unused smoke stock carry over in both directions. Both entrances
 start closed. Aim at a leaf and press E
-to open or close it. A shot can shatter the glass in either front leaf. The
-brass frames stay solid and still swing. Aim at a storefront pane or display
+to open or close it. A single shot shatters any breakable glazing along its
+path and can still hit a character behind it. The brass frames, case bases,
+and other solid cover still stop shots. Aim at a storefront pane or display
 case and press E or shoot to break its glass. Aim at a revealed ring tray and
 press E to bag all its rings. The district spawns one physical duffel on clear
 floor near the player and records that tray's ring count in the bag. If there
@@ -81,19 +82,35 @@ floor-level hold point. The greybox remains the default scene, starts offline wi
 and exposes session selection through the Lobby button in the HUD and settings. The current
 Steam lobby stays in Test Room.
 
+Auirel instances `scenes/levels/auirel_vehicles.tscn`, which places the parked
+sedan and a traffic sedan on a closed lane across the public district. Both
+use the same `VehicleBody3D` scene with four suspended wheels. Traffic uses
+chassis sweeps to yield to pedestrians and other solid obstacles. The offline
+seat session takes over the camera and the input while preserving the player's
+inventory. It checks ground and body clearance before handing control back.
+Paint and lamp materials are local to each car, and spatial audio uses the
+existing SFX bus. Bullets query imported solid panels and independent panes
+while driving uses the chassis colliders. Rear-seat slots attach the original
+jewelry duffels and release them through the rear doors. Chassis contacts
+determine collision damage and pass bounded momentum to the shared ragdoll
+simulation. See [Auirel driving](AUIREL_DRIVING.md) for controls and tests.
+
 Auirel's district is 149.4 × 90 m, with a 32.4 × 21.6 m shop. The front
 entrance opens into the showroom. Aim at a door and press E to open or close
 the staff corridor, office, manager's office, security room, restrooms, or
 individual restroom stalls. The manager's safe is reached through the office.
 A seated guard watches two live monitors showing the showroom and rear corridor.
 The mirror above the restroom sinks reflects the room and the player's animated
-body from the viewing position. Both CCTV and the mirror exclude first-person
-hands and equipment. The central showroom islands open toward each other, with
+body from the viewing position. The CCTV feeds update while the player is in
+the security room. Mobile draws both feeds continuously from the corridor
+approach until the player leaves the area, keeping the render passes stable
+across the doorway. The ceiling fixture uses a downward spotlight. Both CCTV
+and the mirror exclude first-person hands and equipment. The central showroom islands open toward each other, with
 ring cases along the front and rear and necklace cases joining the outer ends.
 The occupied chair is fixed at the workstation. Intact storefront and display
 glass blocks player movement until it breaks.
 
-Auirel composes `scenes/levels/auirel_population.tscn` for nine offline ambient
+Auirel composes `scenes/levels/auirel_population.tscn` for eighteen offline ambient
 roles. Scene-authored profiles and ordered stops select imported animations;
 physical character wrappers follow collision-sampled AStar grids spanning the
 district. Public-only routes keep citizens and police out of private alleys;
@@ -101,11 +118,26 @@ the dealer uses the full grid and authored alley hideouts. A separate
 director coordinates greetings, staff conversations and the dealer's police
 avoidance. Shared skin hitboxes, injuries and ragdolls remain on the character
 prefabs. Death stops the moving wrapper through the shared character's `died`
-signal; the weapon's `shot_fired` signal drives nearby ambient reactions.
+signal. Gunshots and frag blasts drive nearby ambient reactions. Breaking a
+storefront pane by hand can draw attention from pedestrians and the detective.
+The detective reuses the public navigation grid and the shared revolver's shot
+pipeline. The population reports the event source so he can distinguish a
+witnessed player shot from an unwitnessed disturbance.
+The police dispatch controller listens for real player shots. A nearby
+security guard or officer radios the report, and both cruisers follow the
+same approach at a safe gap to separate stops. Each unit checks its crew's exits before
+deploying. Crews use the walking grid and shared world revolver. Four ambient
+responders preserve their normal schedules outside an incident. The street
+officer and security guard use the shared pistol pipeline while both bouncers
+use close-range punches. NPC shots do not create additional dispatch calls.
+The patrol sedan, SUV, six rigs, and spatial sirens come from the supplied
+Police Pack.
 This population is not replicated and does not change Test Room's cast previews.
 Private seated animation variants let the boss keep his authored cash-counting
-and facial animation while sitting in the office chair. Chair occupancy uses
-explicit physics/query collision exceptions; inactive corpse bones stay inert.
+and facial animation while sitting in the office chair. The accountants and
+seated street civilians reuse the same pose controller with their own anchors
+on original map furniture. Desk and chair occupancy use explicit physics and
+query collision exceptions. Inactive corpse bones stay inert.
 NPC `say()` also drives a reusable presentation component that adds a private
 mouth/lip blend shape to the cast's unrigged faces. Text-timed opening blends
 over skeletal gestures and restores the neutral face after dialogue; death,
@@ -133,6 +165,8 @@ intent and renders the resulting contextual prompt.
 Held loot stays in the world as a rigid body; a bounded spring runs through
 `_integrate_forces()` so collision response remains active. The carrier is
 temporarily excluded from collision until the released item clears its capsule.
+Player movement checks the physical loot layer so unheld items stop the
+capsule at contact before its motion can overlap their rigid bodies.
 Reset releases the item before moving the player.
 
 Loot transitions and simulation require host authority. Guests receive the
@@ -199,7 +233,9 @@ players without destroying the `NetworkWorld` session root. `NetworkWorld`
 owns the authority-only reliable restart and round generation. Gameplay intent
 is tagged with that generation to reject stale input after restart. Settings
 UI requests the operation after confirmation and enables it only for the host.
-Personal settings persist. See `ROUND_RESTART.md` for the reset contract.
+In offline Auirel the same menu action uses the existing asynchronous scene
+loader to instantiate a fresh district with its authored inventory and cash.
+Personal settings persist in either location. See `ROUND_RESTART.md` for the reset contract.
 
 `CashPackingStation` owns held cash-packing checkpoints and exclusive host
 work. `PackedCashBag` unlocks its pre-existing physical body only after

@@ -206,17 +206,36 @@ func _run() -> void:
 		_check(not floor_hit.is_empty() and (floor_hit["collider"] as DamageHitbox).body_part == "head",
 			"%s fallen NPC head can be shot on the ground and registers as HEAD" % scene_name)
 
-		# 7. Test bullet impact mark / wound tracking
-		var test_impact_pos := fallen_head_world_pos + Vector3(0.0, 0.1, 0.0)
-		hitbox_controller.spawn_injury_effect(test_impact_pos, Vector3.UP, head_hb)
-		var wound_mark: Node3D = head_hb.get_child(head_hb.get_child_count() - 1) as Node3D
-		_check(wound_mark != null and wound_mark is MeshInstance3D, "%s injury effect spawned and attached to hitbox" % scene_name)
+		# Marks on a corpse follow the actual skinned triangle as the body settles.
+		var visible_hit := hitbox_controller.intersect_shot(floor_head_ray.from, floor_head_ray.to)
+		_check(not visible_hit.is_empty(), "%s has a rendered wound surface" % scene_name)
+		if not visible_hit.is_empty():
+			hitbox_controller.spawn_injury_effect(visible_hit.position, visible_hit.normal, visible_hit.collider, visible_hit)
+			var wound_mark := hitbox_controller._wound_pool.back() as MeshInstance3D if not hitbox_controller._wound_pool.is_empty() else null
+			_check(wound_mark != null, "%s adds a wound patch on the struck mesh" % scene_name)
+			if wound_mark != null:
+				await create_timer(0.2).timeout
+				var anchor: Dictionary = hitbox_controller._wound_anchors[wound_mark]
+				var vertices: PackedInt32Array = anchor.vertices
+				var rig := hitbox_controller.get_skeleton()
+				var patch: PackedVector3Array = wound_mark.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+				_check(patch.size() == vertices.size(), "%s wound has one vertex per skin reference" % scene_name)
+				var max_gap := 0.0
+				for corner: int in mini(patch.size(), vertices.size()):
+					var skin_point := rig.to_global(hitbox_controller._skinned_vertex(anchor.source, vertices[corner]))
+					max_gap = maxf(max_gap, wound_mark.to_global(patch[corner]).distance_to(skin_point))
+				_check(max_gap < 0.004, "%s wound vertices stay on posed skin" % scene_name)
+				_check(vertices.size() > 3, "%s wound extends across neighboring skin triangles" % scene_name)
+				var struck_mesh: MeshInstance3D = anchor.skin_mesh
+				struck_mesh.hide()
+				var next_hit := hitbox_controller.intersect_shot(floor_head_ray.from, floor_head_ray.to)
+				if not next_hit.is_empty():
+					hitbox_controller.spawn_injury_effect(next_hit.position, next_hit.normal, next_hit.collider, next_hit)
+					var next_mark: MeshInstance3D = hitbox_controller._wound_pool.back()
+					_check(next_mark != wound_mark and hitbox_controller._wound_anchors[next_mark].skin_mesh != struck_mesh,
+						"%s hidden mesh cannot take the next visible wound" % scene_name)
+				struck_mesh.show()
 
-		# Verify wound mark moves with the body part
-		var local_wound_pose: Transform3D = wound_mark.transform
-		await create_timer(0.2).timeout
-		_check(wound_mark.transform.is_equal_approx(local_wound_pose),
-			"%s wound stays anchored to its moving physical bone" % scene_name)
 
 		# 8. Test recovery if supported
 		if character.has_method("recover"):
@@ -291,6 +310,10 @@ func _run() -> void:
 		var first_hit: String = confirmed_parts[0] if not confirmed_parts.is_empty() else ""
 		_check(first_hit == "head", "Pistol shot aimed at Officer head confirms HEAD hit (got '%s')" % first_hit)
 		_check(target_officer.call("is_dead"), "Headshot dealt lethal damage to Officer")
+		var officer_hitboxes := target_officer.get_node("DamageHitboxes") as HumanoidHitboxController
+		_check(officer_hitboxes._wound_pool.size() == 1 and officer_hitboxes._wound_pool[0].visible,
+			"The actual weapon shot leaves a visible wound through the death transition")
+
 
 		weapon.queue_free()
 		shooter.queue_free()

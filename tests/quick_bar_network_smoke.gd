@@ -2,6 +2,7 @@ extends SceneTree
 ## Run in two processes with -- --quick-host and -- --quick-client.
 
 const PORT := 17954
+const EXPECTED_INVENTORY := 31 | (1 << PistolWeapon.Kind.MP5) | (1 << PistolWeapon.Kind.REVOLVER)
 const MP5_PICKUP := ^"Props/SMGWeaponWall/UpperRight/PickupAnchor/MP5Pickup"
 const AR_LOADOUT := HK416Model.Module.REFLEX | HK416Model.Module.FOREGRIP | HK416Model.Module.COMPENSATOR | HK416Model.Module.EXTENDED_MAGAZINE
 const HK_COMMON_MODULES := (HK416Model.Module.SCOPE_2X | HK416Model.Module.ANGLED_GRIP
@@ -27,13 +28,18 @@ func _run() -> void:
 		return
 	print("Quick bar ENet ready")
 	var stage := 0
-	var deadline := Time.get_ticks_msec() + 20000
+	var saw_lowering := false
+	var saw_drawing := false
+	var deadline := Time.get_ticks_msec() + 60000
 	while Time.get_ticks_msec() < deadline:
 		var guest: CharacterBody3D
 		for actor: CharacterBody3D in world._peer_players.values():
 			if actor.owner_peer_id != 1:
 				guest = actor
 		if guest != null:
+			if not host and stage == 1 and guest._is_pistol_drawn() and not guest._can_fire_weapon():
+				saw_lowering = saw_lowering or guest._pistol is AR15Weapon
+				saw_drawing = saw_drawing or (is_instance_valid(guest._pistol) and guest._pistol.kind == PistolWeapon.Kind.PISTOL)
 			if host and stage == 0:
 				var pistol := world.get_node("Props/WeaponWall/PistolPickup") as PistolPickup
 				var rifle := world.get_node("Props/WeaponWall/AR15Pickup") as PistolPickup
@@ -41,12 +47,15 @@ func _run() -> void:
 				var hk := world.get_node("Props/WeaponWall/HK416Pickup") as PistolPickup
 				var eagle := world.get_node("Props/WeaponWall/DesertEaglePickup") as PistolPickup
 				var mp5 := world.get_node(MP5_PICKUP) as PistolPickup
-				if (not eagle.interact(guest) or not pistol.interact(guest) or not colt.interact(guest)
-						or not hk.interact(guest) or not mp5.interact(guest) or not rifle.interact(guest)):
-					_finish(false, "Host could not grant the five wall weapons and MP5 to guest")
+				var revolver := world.get_node("Props/RevolverStand") as PistolPickup
+				if (not eagle.interact(guest, false) or not colt.interact(guest, false)
+						or not hk.interact(guest, false) or not mp5.interact(guest, false)
+						or not revolver.interact(guest, false) or not pistol.interact(guest, false)
+						or not rifle.interact(guest, false)):
+					_finish(false, "Host could not grant the wall weapons and revolver to guest")
 					return
 				stage = 1
-			elif not host and stage == 0 and guest.weapon_inventory_mask == (31 | (1 << PistolWeapon.Kind.MP5)) and guest.pistol_drawn and is_instance_valid(guest._pistol) and guest._pistol.kind == PistolWeapon.Kind.AR15:
+			elif not host and stage == 0 and guest.weapon_inventory_mask == EXPECTED_INVENTORY and guest.pistol_drawn and is_instance_valid(guest._pistol) and guest._pistol.kind == PistolWeapon.Kind.AR15:
 				if not _wall_weapons_visible(world, false):
 					await process_frame
 					continue
@@ -116,7 +125,7 @@ func _run() -> void:
 			elif not host and stage == 13 and _has_ar_loadout(guest):
 				guest._request_quick_slot(2)
 				stage = 1
-			elif not host and stage == 1 and is_instance_valid(guest._pistol) and guest._pistol.kind == PistolWeapon.Kind.PISTOL:
+			elif not host and stage == 1 and is_instance_valid(guest._pistol) and guest._pistol.kind == PistolWeapon.Kind.PISTOL and guest._can_fire_weapon():
 				guest._request_quick_slot(2)
 				stage = 4
 			elif host and stage == 1 and guest.equipped_weapon_kind == PistolWeapon.Kind.M1911:
@@ -152,7 +161,7 @@ func _run() -> void:
 						or not world.get_node("Props/WeaponWall/DesertEaglePickup").taken):
 					_finish(false, "Missing replicated Desert Eagle body or pickup state")
 					return
-				guest._request_quick_slot(4)
+				guest._request_quick_slot(guest.QuickSlot.SMOKE_ACTION)
 				stage = 2
 			elif host and stage == 6 and guest.inventory_smoking:
 				if guest._pistol.kind != PistolWeapon.Kind.DESERT_EAGLE or guest.joint_stock != 0:
@@ -160,14 +169,45 @@ func _run() -> void:
 					return
 				stage = 2
 			elif not host and stage == 2 and guest.joint_stock == 0 and guest._smoke_state == SmokingVisual.MOUTH:
-				guest._request_quick_slot(1)
+				guest._request_quick_slot(0)
 				stage = 3
-			elif host and stage == 2 and guest.equipped_weapon_kind == PistolWeapon.Kind.AR15:
+			elif host and stage == 2 and guest.selected_weapon_slot == 0:
+				stage = 3
+			elif not host and stage == 3 and guest._pistol == null and guest.selected_weapon_slot == 0:
+				if guest.weapon_inventory_mask != EXPECTED_INVENTORY or not (saw_lowering and saw_drawing):
+					_finish(false, "Guest did not keep the inventory or show both switch phases")
+					return
+				guest._request_quick_slot(guest.SCROLL_PREVIOUS)
+				stage = 30
+			elif host and stage == 3 and guest._can_fire_weapon() and guest._pistol is RevolverWeapon:
+				guest._pistol.pull_trigger()
+				stage = 4
+			elif not host and stage == 30 and guest._pistol is RevolverWeapon and guest.revolver_ammo == 5 \
+					and guest._pistol.revolver.ammo == 5 and guest._pistol.revolver.spent_mask != 0 and guest._body_revolver.visible:
+				if guest.selected_weapon_slot != guest.QuickSlot.SIDEARM or guest.preferred_sidearm_kind != PistolWeapon.Kind.REVOLVER:
+					_finish(false, "Guest did not keep the revolver in the shared sidearm slot")
+					return
+				stage = 31
+			elif host and stage == 4 and guest.revolver_ammo == 5 and not guest._pistol.revolver.is_busy():
+				guest._pistol.reload()
+				stage = 5
+			elif not host and stage == 31 and world.has_node("Props/RevolverSpentCase") and guest.revolver_ammo == 0:
+				var props := world.get_node("Props")
+				if props.find_children("RevolverSpentCase*", "RigidBody3D", false, false).size() != 1 \
+						or not props.find_children("RevolverCartridge*", "RigidBody3D", false, false).is_empty():
+					_finish(false, "Guest ejection should show the single spent case")
+					return
+				guest._request_quick_slot(0)
+				stage = 32
+			elif host and stage == 5 and guest.selected_weapon_slot == 0 and guest.revolver_ammo == 0:
+				if not world.has_node("Props/RevolverSpentCase"):
+					_finish(false, "Host casing disappeared before round restart")
+					return
 				if not world.restart_round():
 					_finish(false, "Host could not restart")
 					return
-				stage = 3
-			elif stage == 3 and world.round_generation == 1:
+				stage = 33
+			elif stage == (33 if host else 32) and world.round_generation == 1:
 				var cleared: bool = guest.weapon_inventory_mask == 0 and guest.joint_stock == 0 and guest._pistol == null
 				cleared = cleared and _wall_weapons_visible(world, true)
 				# Keep the guest registered long enough for both processes to inspect its reset.
@@ -175,7 +215,7 @@ func _run() -> void:
 				world.leave_session(false)
 				world.queue_free()
 				await process_frame
-				_finish(cleared, "Guest quick slots, switching, smoking and restart")
+				_finish(cleared, "Guest quick slots, revolver chambers and ejection, smoking and restart")
 				return
 		await create_timer(0.016).timeout
 	_finish(false, "Quick bar network scenario timed out at stage %d" % stage)
@@ -192,8 +232,7 @@ func _has_ar_loadout(guest: CharacterBody3D) -> bool:
 
 func _wall_weapons_visible(world: NetworkWorld, available: bool) -> bool:
 	for stand in world._weapon_stands:
-		var collected := stand.weapon.kind in [PistolWeapon.Kind.PISTOL, PistolWeapon.Kind.AR15,
-			PistolWeapon.Kind.M1911, PistolWeapon.Kind.HK416, PistolWeapon.Kind.DESERT_EAGLE, PistolWeapon.Kind.MP5]
+		var collected := (EXPECTED_INVENTORY & (1 << stand.weapon.kind)) != 0
 		var stand_available := available or not collected
 		if stand.taken == stand_available or stand.weapon.is_visible_in_tree() != stand_available:
 			return false

@@ -39,6 +39,8 @@ func _check_round_trip(kind: PistolWeapon.Kind, initial_ammo: int, return_ammo: 
 
 	await _travel(AUIREL)
 	player = current_scene.get_node("TestPlayer") as CharacterBody3D
+	_check(player.pocket_cash == 1000, "First entry credits $1,000 for Auirel")
+	player.pocket_cash = 430
 	var weapon := _check_loadout(player, kind, initial_ammo, PistolWeapon.is_rifle(kind))
 	if kind == PistolWeapon.Kind.PISTOL and weapon != null:
 		_check(weapon.get_module_mask() == BERETTA_LOADOUT, "The Beretta loadout and laser travel to Auirel")
@@ -49,6 +51,8 @@ func _check_round_trip(kind: PistolWeapon.Kind, initial_ammo: int, return_ammo: 
 
 	await _travel(TEST_ROOM)
 	player = current_scene.get_node("TestPlayer") as CharacterBody3D
+	_check(player.pocket_cash == 0 and player.capture_travel_inventory().auirel_wallet == 430,
+		"Travel carries the Auirel balance separately from Test Room cash")
 	weapon = _check_loadout(player, kind, return_ammo, false)
 	if kind == PistolWeapon.Kind.PISTOL and weapon != null:
 		_check(weapon.get_module_mask() == BERETTA_LOADOUT, "The Beretta loadout and laser return to Test Room")
@@ -60,6 +64,10 @@ func _check_round_trip(kind: PistolWeapon.Kind, initial_ammo: int, return_ammo: 
 	stand = current_scene.get_node(stand_path) as PistolPickup
 	_check(not stand.taken and player.get_node("Camera3D/PistolMount").get_child_count() == 0,
 		"Restart returns the carried weapon to its stand")
+	if kind == PistolWeapon.Kind.PISTOL:
+		await _travel(AUIREL)
+		player = current_scene.get_node("TestPlayer") as CharacterBody3D
+		_check(player.pocket_cash == 430, "Returning to Auirel restores the balance without a second cash grant")
 
 
 func _travel(destination: String) -> void:
@@ -88,6 +96,7 @@ func _check_both_slots() -> void:
 	var vector := room.get_node(^"Props/SMGWeaponWall/UpperLeft/PickupAnchor/VectorPickup") as PistolPickup
 	_check(eagle.interact(player) and colt.interact(player) and pistol.interact(player)
 		and vector.interact(player) and hk.interact(player) and rifle.interact(player), "All six weapons can be picked up")
+	await _finish_switch()
 	vector.weapon.restore_travel_state(PistolWeapon.TravelState.new(PistolWeapon.Kind.VECTOR, 17, true))
 	var hk_modules := HK416Model.Module.SCOPE_2X | HK416Model.Module.HAND_STOP | HK416Model.Module.FLASH_HIDER | HK416Model.Module.EXTENDED_MAGAZINE
 	var hk_state := PistolWeapon.TravelState.new(PistolWeapon.Kind.HK416, 33, false)
@@ -103,13 +112,25 @@ func _check_both_slots() -> void:
 	ar_state.module_mask = ar_modules
 	rifle.weapon.restore_travel_state(ar_state)
 	rifle.weapon.reload()
+	var mount := player.get_node("Camera3D/PistolMount") as PistolAim
+	var rifle_height := mount.position.y
 	player._request_quick_slot(2)
+	_check(player._pistol == rifle.weapon and not player._can_fire_weapon(), "Switch keeps the old weapon visible and blocks firing while lowering")
+	await create_timer(0.11).timeout
+	_check(player._pistol == rifle.weapon and mount.visible and mount.position.y < rifle_height - 0.05,
+		"The old weapon moves down with the view before the swap")
+	await create_timer(0.15).timeout
+	_check(player._pistol == pistol.weapon and mount.visible and mount.position.y < -0.45 and not player._can_fire_weapon(),
+		"The incoming weapon comes up from below the ready pose")
+	await _finish_switch()
 	_check(player._pistol == pistol.weapon and not rifle.weapon.is_active() and not rifle.weapon.visible,
 		"2 draws the pistol and holsters the rifle")
 	player._request_quick_slot(1)
+	await _finish_switch()
 	_check(player._pistol == rifle.weapon and rifle.weapon.ammo == 31 and rifle.weapon.automatic and rifle.weapon._reload == null,
 		"1 redraws the same rifle with its magazine state and cancels the interrupted reload")
 	player._request_quick_slot(2)
+	await _finish_switch()
 	_check(pistol.weapon.capture_travel_state().ammo == 2, "Pistol magazine is independent of rifle")
 	player.pocket_cash = 35
 	player.buy_smoke(4, 35)
@@ -118,17 +139,21 @@ func _check_both_slots() -> void:
 	_check(player.weapon_inventory_mask == 63 and player.equipped_weapon_kind == PistolWeapon.Kind.PISTOL and player.cigar_stock == 1,
 		"All weapons, selection, and unused smoke stock travel to Auirel")
 	player._request_quick_slot(2)
+	await _finish_switch()
 	_check(player._pistol.kind == PistolWeapon.Kind.M1911 and player._pistol.capture_travel_state().ammo == 9
 		and player._pistol.get_module_mask() == colt_state.module_mask,
 		"The Colt restores its loadout and nine rounds in Auirel")
 	player._request_quick_slot(2)
+	await _finish_switch()
 	_check(player._pistol.kind == PistolWeapon.Kind.DESERT_EAGLE and player._pistol.capture_travel_state().ammo == 3,
 		"The Desert Eagle restores to its own view and magazine in Auirel")
 	player._request_quick_slot(1)
+	await _finish_switch()
 	_check(player._pistol.capture_travel_state().ammo == 31
 		and player._pistol.capture_travel_state().module_mask == ar_modules,
 		"Holstered AR-15 retains its extended magazine, ammo and modules after travel")
 	player._request_quick_slot(1)
+	await _finish_switch()
 	_check(player._pistol.kind == PistolWeapon.Kind.HK416 and player._pistol.capture_travel_state().ammo == 33,
 		"HK416 keeps 33 rounds in the extended magazine after travel")
 	_check(player._pistol.capture_travel_state().module_mask == hk_modules,
@@ -143,9 +168,11 @@ func _check_both_slots() -> void:
 	_check(player._pistol.capture_travel_state().module_mask == hk_modules and player._pistol.capture_travel_state().ammo == 33,
 		"Drawn HK416 retains its modules and ammo on return")
 	player._request_quick_slot(1)
+	await _finish_switch()
 	_check(player._pistol.kind == PistolWeapon.Kind.VECTOR and player._pistol.capture_travel_state().ammo == 17,
 		"The primary slot cycles to the returned Vector")
 	player._request_quick_slot(1)
+	await _finish_switch()
 	_check(player._pistol.kind == PistolWeapon.Kind.AR15 and player._pistol.capture_travel_state().module_mask == ar_modules
 		and player._pistol.capture_travel_state().ammo == 31, "AR-15 keeps its own modules and ammo on return")
 	var returned_colt := player._owned_weapons[PistolWeapon.Kind.M1911] as PistolWeapon
@@ -156,17 +183,23 @@ func _check_both_slots() -> void:
 		await process_frame
 	_check(player.weapon_inventory_mask == 0 and player.cigar_stock == 0 and player.get_node("Camera3D/PistolMount").get_child_count() == 0,
 		"Restart clears all inventory and mounted views")
+	_check(player.selected_weapon_slot == 0 and not player._can_fire_weapon(),
+		"Restart leaves bare hands after canceling an in-flight holster")
+
+
+func _finish_switch() -> void:
+	await create_timer(0.55).timeout
 
 
 func _check_loadout(
-	player: CharacterBody3D, kind: PistolWeapon.Kind, rounds: int, automatic: bool
+	player: CharacterBody3D, kind: PistolWeapon.Kind, rounds: int, alternate_fire: bool
 ) -> PistolWeapon:
 	var weapon := player.get_node("Camera3D/PistolMount").get_child(0) as PistolWeapon
 	_check(weapon != null and weapon.is_active(), "Arriving player has an active mounted weapon")
 	if weapon == null:
 		return null
 	var state := weapon.capture_travel_state()
-	_check(state.kind == kind and state.ammo == rounds and state.automatic == automatic,
+	_check(state.kind == kind and state.ammo == rounds and state.alternate_fire == alternate_fire,
 		"Travel preserves weapon type, %d rounds and fire mode" % rounds)
 	return weapon
 

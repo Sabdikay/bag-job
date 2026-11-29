@@ -39,7 +39,7 @@ func _add_wound(hitbox: DamageHitbox, point: Vector3, normal: Vector3, neck: boo
 	_wounds.append(wound)
 
 
-func damage_health(health: float, damage: float, part: String, defer_fatal_neck_hit: bool = false) -> float:
+func damage_health(health: float, damage: float, part: String, defer_fatal_neck_hit: bool = true) -> float:
 	# AI damage can arrive without a surface ray. Place its effect on a real
 	# damage region rather than omitting player feedback entirely.
 	if not _recorded_hit:
@@ -50,12 +50,17 @@ func damage_health(health: float, damage: float, part: String, defer_fatal_neck_
 				if hitbox != null and (hitbox.body_part == part or (part == "torso" and hitbox.body_part == "upper_torso")):
 					var shape := hitbox.get_node("Shape") as CollisionShape3D
 					var bounds := shape.shape.get_debug_mesh().get_aabb()
-					_add_wound(hitbox, shape.global_transform * (bounds.get_center() + Vector3(0, 0, bounds.size.z * 0.5)), shape.global_basis.z.normalized(), part == "neck")
+					var point := shape.global_transform * (bounds.get_center() + Vector3(0, 0, bounds.size.z * 0.5))
+					var normal := shape.global_basis.z.normalized()
+					var controller := hitboxes as HumanoidHitboxController
+					if controller != null:
+						controller.spawn_injury_effect(point, normal, hitbox)
+					_add_wound(hitbox, point, normal, part == "neck", controller == null)
 					break
 	_recorded_hit = false
 	var health_after_hit := maxf(health - damage, 0.0)
 	if part == "neck" and damage > 0.0:
-		if defer_fatal_neck_hit:
+		if remaining <= 0.0 and defer_fatal_neck_hit:
 			health_after_hit = maxf(health_after_hit, 1.0)
 		if health_after_hit > 0.0 and remaining <= 0.0:
 			remaining = randf_range(MIN_BLEED_TIME, MAX_BLEED_TIME)

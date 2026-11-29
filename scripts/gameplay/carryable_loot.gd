@@ -14,8 +14,12 @@ const PHYSICS_LAYER: int = 1 << 2
 @export var break_distance: float = 2.5
 @export var recovery_anchor: Node3D
 @export var stabilize_contacts: bool = false
+@export var carry_forward: float = 0.48
+@export var carry_down: float = 0.46
 
 @onready var _collision: CollisionShape3D = $Collision
+@onready var right_hand_grip := get_node_or_null("RightHandGrip") as Marker3D
+@onready var left_hand_grip := get_node_or_null("LeftHandGrip") as Marker3D
 
 var _holder: CharacterBody3D
 var _anchor: Node3D
@@ -110,14 +114,24 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 
 
 func _drive_carry(state: PhysicsDirectBodyState3D) -> void:
-	var hold_position: Vector3 = _safe_hold_position(state) if stabilize_contacts else _carry_goal()
+	var two_handed := has_hand_grips()
+	var hold_position: Vector3 = _safe_hold_position(state) if stabilize_contacts or two_handed else _carry_goal()
 	var offset: Vector3 = hold_position - state.transform.origin
 	var desired_velocity: Vector3 = (offset * follow_speed + _holder.velocity).limit_length(follow_max_speed)
 	desired_velocity = _slide_carry_contacts(state, desired_velocity)
 	state.linear_velocity = state.linear_velocity.move_toward(
 		desired_velocity, follow_acceleration * state.step
 	)
-	state.angular_velocity = state.angular_velocity.move_toward(Vector3.ZERO, 20.0 * state.step)
+	var target_spin := Vector3.ZERO
+	if two_handed:
+		var desired := _carry_orientation().orthonormalized().get_rotation_quaternion()
+		var rotation_error := (desired * state.transform.basis.orthonormalized().get_rotation_quaternion().inverse()).normalized()
+		if rotation_error.w < 0.0:
+			rotation_error = -rotation_error
+		var angle := rotation_error.get_angle()
+		if angle > 0.001:
+			target_spin = rotation_error.get_axis() * minf(angle * 13.0, 10.0)
+	state.angular_velocity = state.angular_velocity.move_toward(target_spin, (45.0 if two_handed else 20.0) * state.step)
 
 
 func _slide_carry_contacts(state: PhysicsDirectBodyState3D, motion: Vector3) -> Vector3:
@@ -213,8 +227,53 @@ func _safe_hold_position(state: PhysicsDirectBodyState3D) -> Vector3:
 	return state.transform.origin + query.motion * fraction
 
 
+func has_hand_grips() -> bool:
+	return right_hand_grip != null and left_hand_grip != null
+
+
+func ensure_hand_grips() -> bool:
+	if has_hand_grips():
+		return true
+	if _collision == null or _collision.shape == null:
+		return false
+	# New handheld props get a rear-side support grip from their collider.
+	# Authored markers override the generated pose for unusual silhouettes.
+	var bounds := _collision.transform * _collision.shape.get_debug_mesh().get_aabb()
+	var center := bounds.get_center()
+	var spread := clampf(bounds.size.x * 0.47, 0.065, 0.30)
+	var height := bounds.position.y + bounds.size.y * 0.24
+	var rear := bounds.end.z + 0.02
+	if right_hand_grip == null:
+		right_hand_grip = _make_hand_grip(Vector3(center.x + spread, height, rear))
+	if left_hand_grip == null:
+		left_hand_grip = _make_hand_grip(Vector3(center.x - spread, height, rear))
+	return true
+
+
+func _make_hand_grip(offset: Vector3) -> Marker3D:
+	var grip := Marker3D.new()
+	grip.position = offset
+	add_child(grip)
+	return grip
+
+
+func _carry_orientation() -> Basis:
+	if not is_instance_valid(_holder):
+		return global_basis
+	var forward := -_holder.global_basis.z.slide(Vector3.UP).normalized()
+	return Basis.looking_at(forward)
+
+
 func _carry_goal() -> Vector3:
-	return _anchor.global_position
+	if not has_hand_grips():
+		return _anchor.global_position
+	var view := _anchor.get_parent() as Camera3D
+	if view == null:
+		return _anchor.global_position
+	# Carry at shoulder reach. Only a small height adjustment follows gaze.
+	var goal := _holder.global_position - _carry_orientation().z * carry_forward
+	goal.y = view.global_position.y - carry_down - view.global_basis.z.y * 0.08
+	return goal
 
 
 func _pickup_point() -> Vector3:
@@ -264,6 +323,12 @@ func is_held_by(actor: CharacterBody3D) -> bool:
 	return is_instance_valid(_holder) and _holder == actor
 
 
+func apply_blast_push(impulse: Vector3) -> void:
+	if _has_authority() and not freeze and not _reset_requested and not is_instance_valid(_holder):
+		sleeping = false
+		apply_central_impulse(impulse)
+
+
 func release(actor: CharacterBody3D, throw_direction: Vector3 = Vector3.ZERO) -> bool:
 	if not _has_authority() or not is_held_by(actor):
 		return false
@@ -295,11 +360,16 @@ func _restore_cleared_collisions() -> void:
 	if _ignored_bodies.is_empty():
 		return
 	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = _collision.shape
-	query.transform = _collision.global_transform
 	query.collision_mask = collision_mask
 	query.exclude = [get_rid()]
-	var overlaps: Array[Dictionary] = get_world_3d().direct_space_state.intersect_shape(query, 32)
+	var overlaps: Array[Dictionary] = []
+	for child: Node in get_children():
+		var shape := child as CollisionShape3D
+		if shape == null or shape.disabled or shape.shape == null:
+			continue
+		query.shape = shape.shape
+		query.transform = shape.global_transform
+		overlaps.append_array(get_world_3d().direct_space_state.intersect_shape(query, 32))
 	for index: int in range(_ignored_bodies.size() - 1, -1, -1):
 		var body: CharacterBody3D = _ignored_bodies[index]
 		if not is_instance_valid(body):

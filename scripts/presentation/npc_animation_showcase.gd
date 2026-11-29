@@ -68,7 +68,7 @@ func animation_prompt() -> String:
 
 
 func _on_preview_finished(_clip: StringName) -> void:
-	if not _dead and not _knocked_out:
+	if _preview_active and not _dead and not _knocked_out:
 		if patrol_enabled:
 			resume_patrol()
 		else:

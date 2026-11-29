@@ -392,19 +392,19 @@ scale = Vector3(1.1, 1.1, 1.1)
 rotation = Vector3(0, -1.570796, 0)
 
 [node name="WorkDesk" parent="Office" instance=ExtResource("13_office_desk")]
-position = Vector3(-2.15, 0.1608, -25.75)
+position = Vector3(-2.40, 0.1608, -25.75)
 scale = Vector3(1.1, 1.1, 1.1)
 
 [node name="WorkMonitor" parent="Office/WorkDesk" instance=ExtResource("14_desk_monitor")]
-position = Vector3(-0.33, 0.782, -0.176)
+position = Vector3(0, 0.782, -0.13)
 rotation = Vector3(0, 3.141593, 0)
 
 [node name="WorkKeyboard" parent="Office/WorkDesk" instance=ExtResource("15_desk_keyboard")]
-position = Vector3(-0.31, 0.782, -0.006)
+position = Vector3(0, 0.782, -0.39)
 rotation = Vector3(0, 3.141593, 0)
 
 [node name="WorkChair" parent="Office" instance=ExtResource("18_office_chair")]
-position = Vector3(-2.15, 0.1608, -26.89)
+position = Vector3(-2.40, 0.1608, -26.69)
 scale = Vector3(1.1, 1.1, 1.1)
 
 [node name="OfficeBookcase" parent="Office" instance=ExtResource("22_office_bookcase")]
@@ -429,15 +429,15 @@ position = Vector3(1.12, 0.1608, -25.75)
 scale = Vector3(1.1, 1.1, 1.1)
 
 [node name="SecondWorkMonitor" parent="Office/SecondWorkDesk" instance=ExtResource("14_desk_monitor")]
-position = Vector3(-0.33, 0.782, -0.176)
+position = Vector3(0, 0.782, -0.13)
 rotation = Vector3(0, 3.141593, 0)
 
 [node name="SecondWorkKeyboard" parent="Office/SecondWorkDesk" instance=ExtResource("15_desk_keyboard")]
-position = Vector3(-0.31, 0.782, -0.006)
+position = Vector3(0, 0.782, -0.39)
 rotation = Vector3(0, 3.141593, 0)
 
 [node name="SecondWorkChair" parent="Office" instance=ExtResource("18_office_chair")]
-position = Vector3(1.12, 0.1608, -26.89)
+position = Vector3(1.12, 0.1608, -26.79)
 scale = Vector3(1.1, 1.1, 1.1)
 
 [node name="OfficeCornerPlant" parent="Office" instance=ExtResource("23_office_plant")]

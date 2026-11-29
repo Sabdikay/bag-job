@@ -82,8 +82,10 @@ func run() -> void:
 		"Sidearms and SMGs share close HP damage for each caliber")
 	other.interact(player)
 	rifle.interact(player)
-	player.server_select_quick_slot(2)
-	player.server_select_quick_slot(2)
+	for step: int in 2:
+		player.server_select_quick_slot(player.QuickSlot.SIDEARM)
+		while player.weapon_switch_phase != player.WeaponSwitch.READY:
+			await process_frame
 	check(player._pistol == colt and player.capture_travel_weapon().kind == PistolWeapon.Kind.M1911, "Sidearm cycling and travel retain the Colt identity")
 
 	# The remaining shots sample HP synchronously and can occur in the same frame.

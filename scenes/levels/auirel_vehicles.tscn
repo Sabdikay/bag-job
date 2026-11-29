@@ -1,0 +1,32 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/vehicles/street_car.tscn" id="1_car"]
+[ext_resource type="Script" path="res://scripts/vehicles/street_car_traffic.gd" id="2_traffic"]
+
+[sub_resource type="Curve3D" id="DistrictLane"]
+bake_interval = 0.25
+_data = {
+"points": PackedVector3Array(-6, 0, 0, 20, 0, 0, -36, 0, 7.2, -22, 0, 0, 3.5346, 0, 0, 41.7, 0, 7.2, 0, 0, 3.5346, 0, 0, -10, 48.1, 0, 0.8, 0, 0, 10, 0, 0, -2.7062, 48.1, 0, -36, 2.7062, 0, 0, -2.7062, 0, 0, 43.2, 0, -40.9, 0, 0, -2.7062, 0, 0, 9, 38.3, 0, -36, 0, 0, -8, 0, 0, 3.4794, 38.3, 0, -3.6, 3.4794, 0, 0, -24, 0, 0, 32, 0, 2.7, 24, 0, 0, -4.4735, 0, 0, -47.8, 0, 2.7, 0, 0, -4.4735, 0, 0, 5, -55.9, 0, 10.8, 0, 0, -5, 0, 0, 2.4577, -55.9, 0, 28, -2.4577, 0, 0, 2.4577, 0, 0, -51.45, 0, 32.45, 0, 0, 2.4577, 0, 0, -4, -47, 0, 28, 0, 0, 4, 0, 0, -3.1756, -47, 0, 12.95, -3.1756, 0, 0, 1.7, 0, 0, -41.25, 0, 7.2, -1.7, 0, 0, 20, 0, 0, -36, 0, 7.2),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 16
+
+[node name="Vehicles" type="Node3D"]
+
+[node name="ParkedCar" parent="." instance=ExtResource("1_car")]
+position = Vector3(-13.6, 0.055, 0.76)
+rotation_degrees = Vector3(0, -90, 0)
+paint_index = 1
+registration = "AU 271"
+driving_bounds = Rect2(-72, -47, 145, 86.5)
+
+[node name="DistrictLane" type="Path3D" parent="."]
+curve = SubResource("DistrictLane")
+script = ExtResource("2_traffic")
+start_offset = 4.0
+
+[node name="TrafficCar" parent="DistrictLane" instance=ExtResource("1_car")]
+player_accessible = false
+paint_index = 3
+registration = "AU 482"
+driving_bounds = Rect2(-72, -47, 145, 86.5)

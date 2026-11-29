@@ -51,6 +51,16 @@ func _run() -> void:
 	guard.rotation = Vector3.ZERO
 	await physics_frame
 	check(guard.can_see_target(), "Visible target detected")
+	var cloud := GrenadeBurst.new()
+	cloud.kind = GrenadeModel.Kind.SMOKE
+	cloud.position = Vector3(-8, 0, -5)
+	lab.add_child(cloud)
+	cloud._age = 2.0
+	check(not guard.can_see_target(), "Combat guard cannot see through grenade smoke")
+	cloud.free()
+	guard.persona.apply_grenade_flash(1.0)
+	check(not guard.can_see_target(), "Flash temporarily blocks combat guard vision")
+	guard.persona._flash_remaining = 0.0
 	guard.rotation.y = PI
 	check(not guard.can_see_target(), "Rear target outside FOV")
 	guard.rotation = Vector3.ZERO
@@ -94,10 +104,13 @@ func _run() -> void:
 	check(path.size() > 2, "Navigation routes around central wall")
 	guard.global_position = Vector3(-8, 0.05, -7)
 	player.global_position = Vector3(-8, 0.05, -3)
+	# Continue after the first hit so a later fatal hit cannot holster the test weapon.
 	for frame in range(720):
 		await physics_frame
+		if player._health < previous_health:
+			break
 	check(guard.shots_fired > 0, "Guard fires at confirmed target")
-	check(float(player.get("_health")) < previous_health, "Shots damage player")
+	check(player._health < previous_health, "Shots damage player")
 	guard.state = guard.State.COMBAT
 	guard.set("_visible", true)
 	guard.last_known = player.global_position

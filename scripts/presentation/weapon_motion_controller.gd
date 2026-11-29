@@ -100,9 +100,10 @@ func sample_movement(world_position: Vector3, grounded: bool, delta: float) -> v
 		_ground_speed = 0.0
 
 
-func add_recoil() -> void:
+func add_recoil(shot_strength: float = 1.0) -> void:
 	var side := _recoil_random.randf_range(-1.0, 1.0)
-	var impulse := recoil_strength * lerpf(hip_recoil_multiplier, 1.0, ads_weight)
+	var strength := recoil_strength * shot_strength
+	var impulse := strength * lerpf(hip_recoil_multiplier, 1.0, ads_weight)
 	var weapon_impulse := impulse / weapon_mass
 	var translation_scale := Vector3(recoil_scale.x, recoil_scale.y, rear_recoil_scale)
 	var rotation_scale := Vector3(recoil_scale.y, recoil_scale.x, recoil_scale.x)

@@ -2,11 +2,15 @@ extends Node
 
 signal settings_changed()
 signal graphics_settings_changed()
+signal player_avatar_changed(avatar: int)
 
 const SETTINGS_FILE_PATH := "user://game_settings.cfg"
 const CONTROLS_SECTION := "controls"
 const AUDIO_SECTION := "audio"
 const GRAPHICS_SECTION := "graphics"
+const PLAYER_SECTION := "player"
+
+enum Avatar { COOL_GUY, HEIST_ROBBER }
 
 # Audio & Controls Defaults
 const DEFAULT_KEY: int = KEY_F
@@ -45,6 +49,7 @@ var taunt_key: int = DEFAULT_KEY
 var taunt_hands: int = DEFAULT_HANDS # 1/2 = gestures, 3 = joint, 4 = cigar
 var master_volume: float = DEFAULT_MASTER_VOLUME # 0.0 .. 1.0
 var sfx_volume: float = DEFAULT_SFX_VOLUME # 0.0 .. 1.0
+var player_avatar: int = Avatar.COOL_GUY
 
 # Current settings - Graphics
 var graphics_preset: int = DEFAULT_GRAPHICS_PRESET
@@ -112,6 +117,7 @@ func _setup_fps_overlay() -> void:
 func load_settings() -> void:
 	var config := ConfigFile.new()
 	var err := config.load(SETTINGS_FILE_PATH)
+	player_avatar = normalize_avatar(int(config.get_value(PLAYER_SECTION, "avatar", Avatar.COOL_GUY)))
 	if err == OK:
 		taunt_key = int(config.get_value(CONTROLS_SECTION, "taunt_key", DEFAULT_KEY))
 		taunt_hands = int(config.get_value(CONTROLS_SECTION, "taunt_hands", DEFAULT_HANDS))
@@ -154,6 +160,7 @@ func load_settings() -> void:
 
 func save_settings() -> void:
 	var config := ConfigFile.new()
+	config.set_value(PLAYER_SECTION, "avatar", player_avatar)
 	config.set_value(CONTROLS_SECTION, "taunt_key", taunt_key)
 	config.set_value(CONTROLS_SECTION, "taunt_hands", taunt_hands)
 	config.set_value(AUDIO_SECTION, "master_volume", master_volume)
@@ -172,6 +179,19 @@ func save_settings() -> void:
 	config.set_value(GRAPHICS_SECTION, "max_fps", max_fps)
 	config.set_value(GRAPHICS_SECTION, "show_fps", show_fps)
 	config.save(SETTINGS_FILE_PATH)
+
+
+static func normalize_avatar(avatar: int) -> int:
+	return Avatar.HEIST_ROBBER if avatar == Avatar.HEIST_ROBBER else Avatar.COOL_GUY
+
+
+func select_player_avatar(avatar: int) -> void:
+	if avatar == player_avatar or avatar != normalize_avatar(avatar):
+		return
+	player_avatar = avatar
+	save_settings()
+	player_avatar_changed.emit(player_avatar)
+	settings_changed.emit()
 
 
 func set_taunt_key(new_key: int) -> void:
@@ -404,6 +424,8 @@ func apply_graphics_settings() -> void:
 
 
 func reset_to_defaults() -> void:
+	var avatar_changed := player_avatar != Avatar.COOL_GUY
+	player_avatar = Avatar.COOL_GUY
 	taunt_key = DEFAULT_KEY
 	taunt_hands = DEFAULT_HANDS
 	master_volume = DEFAULT_MASTER_VOLUME
@@ -425,6 +447,8 @@ func reset_to_defaults() -> void:
 	apply_audio_settings()
 	apply_graphics_settings()
 	save_settings()
+	if avatar_changed:
+		player_avatar_changed.emit(player_avatar)
 	settings_changed.emit()
 
 

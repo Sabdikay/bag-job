@@ -15,13 +15,16 @@ func _run() -> void:
 	var aim := PistolAim.new()
 	camera.add_child(aim)
 	root.add_child(camera)
-	for path in ["res://scenes/objects/pistol_weapon.tscn", "res://scenes/objects/ar15_weapon.tscn"]:
+	for path in ["res://scenes/objects/pistol_weapon.tscn", "res://scenes/objects/ar15_weapon.tscn",
+			"res://scenes/objects/revolver_weapon.tscn"]:
 		var weapon := (load(path) as PackedScene).instantiate() as PistolWeapon
 		aim.mount_weapon(weapon)
 		await process_frame
 		await process_frame
-		_check_framing(camera, aim, weapon)
-		_check_ads(camera, aim, weapon)
+		if not weapon is RevolverWeapon:
+			_check_framing(camera, aim, weapon)
+			_check_ads(camera, aim, weapon)
+		_check_ads_turns(camera, aim, weapon)
 		await _check_obstruction(aim, weapon)
 		aim.restore_weapon_shadows()
 		weapon.free()
@@ -188,6 +191,23 @@ func _check_ads(camera: Camera3D, aim: PistolAim, weapon: PistolWeapon) -> void:
 	camera.basis = Basis.IDENTITY
 
 
+func _check_ads_turns(camera: Camera3D, aim: PistolAim, weapon: PistolWeapon) -> void:
+	aim.reset_aim()
+	aim.apply_look(Vector2(0.55, 0.12), false)
+	for frame: int in 30:
+		aim.update_pose(STEP, false)
+	var worst := 0.0
+	for frame: int in 90:
+		var turn := aim.apply_look(Vector2(0.09 if frame % 10 < 5 else -0.09, 0.03), true)
+		aim.record_camera_turn(turn)
+		aim.update_pose(STEP, true)
+		if frame >= 24:
+			var sight := camera.to_local(weapon.iron_sight.global_position)
+			worst = maxf(worst, Vector2(sight.x, sight.y).length())
+	_check(worst < 0.002 and aim.get_aim_offset().length() < 0.002,
+		"%s keeps the sights centered during fast aimed turns" % weapon.display_name)
+
+
 func _check_framing(camera: Camera3D, aim: PistolAim, weapon: PistolWeapon) -> void:
 	var muzzle := weapon.find_child("Muzzle", true, false) as Node3D
 	var screen := camera.get_viewport().get_visible_rect().grow(-8.0)
@@ -229,7 +249,7 @@ func _check_obstruction(aim: PistolAim, weapon: PistolWeapon) -> void:
 		var extended := muzzle.global_position
 		var grip := weapon.right_hand_grip.global_position
 		var grip_span := grip.distance_to(extended)
-		wall.position.z = extended.z + 0.18
+		wall.position.z = extended.z + (0.10 if aiming else 0.18)
 		await physics_frame
 		await physics_frame
 		aim.sample_obstruction()
@@ -238,6 +258,11 @@ func _check_obstruction(aim: PistolAim, weapon: PistolWeapon) -> void:
 		_check(held.z > extended.z and not grip.is_equal_approx(weapon.right_hand_grip.global_position)
 			and is_equal_approx(grip_span, held.distance_to(weapon.right_hand_grip.global_position)),
 			"%s tucks the whole grip at a thin wall (ADS %s)" % [weapon.display_name, aiming])
+		if aiming:
+			var camera := aim.get_parent() as Camera3D
+			var sight := camera.to_local(weapon.iron_sight.global_position)
+			_check(aim.get_visible_ads_weight() > 0.98 and Vector2(sight.x, sight.y).length() < 0.003,
+				"%s retracts straight back with the sights centered when there is room" % weapon.display_name)
 		aim.sample_obstruction()
 		aim.update_pose(STEP, aiming)
 		_check(muzzle.global_position.is_equal_approx(held), "Holding against the wall keeps the weapon steady")
@@ -251,6 +276,15 @@ func _check_obstruction(aim: PistolAim, weapon: PistolWeapon) -> void:
 		for anchor: Node3D in [muzzle, weapon.right_hand_grip, weapon.left_hand_grip]:
 			framed = framed and camera.to_local(anchor.global_position).z < -0.20 and camera.is_position_in_frustum(anchor.global_position)
 		_check(framed, "The muzzle and both grips stay in frame at full contact")
+		if aiming:
+			_check(aim.get_visible_ads_weight() < 0.2 and camera.fov > aim._base_fov - 1.6,
+				"Full contact releases the zoom while the gun is lowered")
+		var tucked_height := camera.to_local(weapon.right_hand_grip.global_position).y
+		aim.update_pose(STEP, aiming, false, 0.0, 0.45)
+		_check(aim.get_pullback() > 0.9
+			and camera.to_local(weapon.right_hand_grip.global_position).y < tucked_height - 0.15,
+			"%s can lower its grip while tucked against the wall" % weapon.display_name)
+		aim.update_pose(STEP, aiming)
 		held = muzzle.global_position
 		wall.position.z = -4.0
 		await physics_frame
@@ -261,6 +295,8 @@ func _check_obstruction(aim: PistolAim, weapon: PistolWeapon) -> void:
 			"Leaving cover eases the weapon forward")
 		aim.update_pose(2.0, aiming)
 		_check(muzzle.global_position.is_equal_approx(extended), "The original weapon pose is restored")
+		if aiming:
+			_check(aim.get_visible_ads_weight() > 0.98, "Held aim restores automatically when the wall clears")
 
 	aim.reset_aim()
 	aim.update_pose(STEP, false)
@@ -274,6 +310,20 @@ func _check_obstruction(aim: PistolAim, weapon: PistolWeapon) -> void:
 	aim.update_pose(STEP, false)
 	_check(aim.get_pullback() > 0.02 and muzzle.global_position.distance_to(hip_muzzle) > 0.01,
 		"%s clears the edge of an off-center physical prop" % weapon.display_name)
+	# A weapon swapped out beside cover can still carry a tucked transform at
+	# the next mount. Redrawing must use its authored anchors even in this state.
+	aim.update_pose(STEP, false, false, 0.0, 0.25)
+	aim.restore_weapon_shadows()
+	aim.mount_weapon(weapon)
+	wall.position.z = -4.0
+	await physics_frame
+	await physics_frame
+	aim.sample_obstruction()
+	aim.update_pose(2.0, true)
+	var redrawn_sight := (aim.get_parent() as Camera3D).to_local(weapon.iron_sight.global_position)
+	_check(Vector2(redrawn_sight.x, redrawn_sight.y).length() < 0.001
+		and aim._grip_pivot.distance_to(weapon.motion.to_local(weapon.right_hand_grip.global_position)) < 0.001,
+		"%s retains centered sights and its grip reference after a tucked redraw" % weapon.display_name)
 	wall.free()
 
 

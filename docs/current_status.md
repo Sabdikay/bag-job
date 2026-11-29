@@ -11,10 +11,17 @@ document assumes is present.
 
 ## Working now
 
+- Esc → Персонаж (Character) lets the player choose CoolGuy or Heist Robber.
+  Heist Robber uses the ten supplied clips, his own first-person sleeves and
+  gloves, and a balaclava that rolls down and up with M. The choice saves locally and
+  works in Test Room and Auirel. See [Heist Robber](HEIST_ROBBER.md).
+
 - Test Room and Auirel have a lower-left quick bar. Players can switch between
   weapons. Each keeps its own magazine, and each rifle keeps its fire mode.
   Auirel’s street dealer sells joints and cigars for pocket cash, usable via Q.
   Slot 3 is reserved for grenades. See [Quick bar](QUICK_BAR.md).
+
+- The revolver retains its cylinder ammo, and stocked grenades remain available in slot 4.
 
 - The FN SCAR-H sits on the lower rifle mount in Test Room. Its FDE model has
   aligned iron sights, a 20-round magazine and a separate bolt. It accepts
@@ -24,25 +31,54 @@ document assumes is present.
 - Arms Dealer is in Test Room's southwest aisle at `(-7, 0, 8)` with all
   17 imported animations selectable through E in a deliberate preview order.
   SetUpShop settles into ShopIdle with the case open; PackUp restores Idle.
-  His coat stock, grenade, cash, guitar case and textures retain their authored
-  animation bindings. He shares fitted hit detection, injuries, ragdoll death
-  and whole-room restart. See `CHARACTER_CAST.md` for controls and verification.
+  The Cartoon Grenades stock follows his coat panels and handoff animation.
+  His cash and guitar case retain their authored bindings. He shares fitted hit
+  detection, injuries, ragdoll death and whole-room restart. See
+  `CHARACTER_CAST.md` for controls and verification.
+- The SWAT operator stands in Test Room's northeast aisle. E previews all
+  nine imported animations, with the supplied carbine following his hand
+  and playing its matching visual effects during Fire and Reload.
+- Bouncer 2 stands in Test Room's west aisle. E previews all six imported
+  animations. In Auirel he guards the west side outside the jewelry-store
+  entrance, checks his earpiece, and greets visitors. The main bouncer guards
+  the east side. Both pursue and punch a reported shooter near the store.
+  See `CHARACTER_CAST.md`.
+- Both Auirel cruisers answer player gunfire and deploy their full crews. The
+  street officer and store security join with the shared Glock-style pistol.
+  See `AUIREL_POPULATION.md`.
 
-- Auirel now includes all nine cast members with physical daily routines:
-  a seated cash-counting boss and security in the safe office, bouncer close
-  to the door with a neutral welcome, two sales staff working and greeting
+- The Undercover Detective patrols public streets in Auirel and investigates
+  nearby disturbances. He shows his badge on E and can return fire with the
+  revolver after seeing the player shoot. Test Room previews all 17 supplied
+  clips. See `CHARACTER_CAST.md` and `AUIREL_POPULATION.md`.
+
+- Harold, Nina, and Victor work in the computer office next to the manager.
+  Nina and Harold sit at the two existing computer desks. Nina types and
+  reviews the ledger while Harold works with cash and a calculator. Victor
+  works nearby on foot.
+  Test Room previews all 21 supplied clips per accountant. See
+  `CHARACTER_CAST.md` and `AUIREL_POPULATION.md`.
+
+- Auirel has eighteen cast members with physical daily routines. The elder,
+  jogger, office worker and courier follow street and pavement schedules with
+  their imported props and activities. The elder and office worker sit on
+  the original benches, and the courier carries her parcel on the east side.
+  The cast also includes
+  a seated cash-counting boss and security in the safe office, two bouncers
+  at the entrance with a neutral welcome, two sales staff working and greeting
   in the shop, two citizens and an officer covering all public streets, and
   a dealer based in the back/shady alleys. Civilians and police avoid those
   alleys. The dealer visits the street for citizens/customers and runs into
   cover when police approach. The boss wears the mouth cigar and rarely
   visits the shop to talk with staff. Contextual gestures,
   conversations, offers and gunshot reactions use the imported animations.
-  All nine faces now animate their mouths during displayed speech and return
+  NPC faces animate their mouths during displayed speech and return
   to their original expression afterward. Text-timed private mouth/lip morphs
   preserve skin, eye motion and gestures; knockout, fleeing and death stop
   speech. Speech and eye-motion checks pass, with rendered face close-ups.
-  The Godot 4.7.2 six-minute population, Auirel interaction, weapon travel,
-  furniture, NPC ragdoll and corpse shooting smoke checks pass. Local paired
+  The six-minute population check reports existing route and greeting failures
+  on the enlarged Auirel map. Auirel interaction, weapon travel, furniture,
+  NPC ragdoll and corpse shooting smoke checks have passed. Local paired
   ENet corpse and furniture checks also pass. Rendered placements were inspected.
   These routines are offline; see `AUIREL_POPULATION.md` for tuning and limits.
 
@@ -101,12 +137,16 @@ document assumes is present.
   see `CROUCH_TRANSITIONS.md` for evidence and verification limits.
 - Unarmed sprint plays a dedicated run animation retargeted to the CoolGuy rig.
   If the run clip is unavailable, sprint uses the walk clip at a higher rate.
+  Armed sprint tucks the pistol and AR-15 in first person and on the full-body
+  model, with aim, fire, and reload taking priority on the owner's view.
 - The offline pistol supports pickup, free aim, aiming down sights with right
   mouse, one shot per press, reload effects, and character hitbox raycasts.
 - Hold C to crouch. Left click fires and right click aims while crouched.
   `crouch_fire_smoke.gd` checks the crouched trigger path.
-- Pistol and AR-15 reloads move the left hand with the animated magazine through
-  removal and insertion, then returns to the support grip. Reload cancellation
+- Pistol and AR-15 reloads show the left hand release the old magazine, draw a
+  replacement from the belt and seat it before returning to the support grip.
+  The revolver brings the loaded speedloader up from the same belt position.
+  Both the owner and observers see the handoff. Reload cancellation
   restores the grip; `pistol_reload_smoke.gd` and `ar15_reload_smoke.gd` cover
   the sequences. The rifle lifts during reload to keep the magazine in view.
   Its shared magazine has a hollow opening, feed lips and staggered brass rounds;
@@ -130,7 +170,8 @@ document assumes is present.
   hand/mouth placement, subtle smoke, double-tap mouth pinning and first-person
   visibility while shooting. See `SMOKING_PROPS.md` for controls and checks.
   Smoking props now ease between hand and lips with the ember pointing outward;
-  the first-room officer periodically takes his cigar out and returns it using
+  the pistol and revolver use the left hand for the prop in both views,
+  while the first-room officer periodically takes his cigar out and returns it using
   right-arm IK and a finger pinch. Joint/cigar smoke uses pale/dark textured wisps.
   The owner sees one smoking prop; rifles keep it at the mouth and pistols
   allow the hand/mouth toggle. Looking down in HAND state reveals the actual
@@ -159,6 +200,9 @@ document assumes is present.
   replicated total and no physical carry pose. They remain unsecured and
   return on death/disconnect. Money bags have opt-in contact stabilization;
   see `LOOSE_CASH.md` for the rationale and stress checks.
+- The Test Room's Lucky Sevens cabinet accepts whole-dollar pocket cash
+  wagers. The host draws the three reel stops and credits the published
+  payout when they settle. See [Lucky Sevens](SLOT_MACHINE.md).
 - Pistol and AR-15 shots exclude their owner from fitted skin queries as well
   as physics rays, preventing self-damage when firing down at nearby corpses.
 - Player and all NPC personas have bounded bullet wound/bleeding effects. NPCs
@@ -181,9 +225,17 @@ document assumes is present.
   Test Room's settings menu. It includes closed operable doors, breakable
   storefront panes, front door glass and jewelry cases, one carryable duffel
   worn on the player's back with simulated straps per collected ring tray, individual necklace pickup,
-  and movable shop and office furniture. Two security guards stand on the
-  sidewalk beside the main entrance. The supplied First Heist track loops
+  and movable shop and office furniture. The supplied First Heist track loops
   through the Music bus while visiting Auirel.
+- Auirel has an office worker driving a sedan around the district, plus a
+  parked sedan the player can drive. Both avatars have seated steering poses.
+  Ten paint colors, four hinged doors, three driving views, lights, and
+  spatial car audio are available. See [Auirel driving](AUIREL_DRIVING.md).
+- Six uniformed officers travel in a patrol sedan and SUV. Nearby gunfire
+  can prompt a security radio call. Both cruisers approach in formation with
+  lights and sirens, then their crews continue on foot. Empty police cars
+  can be driven. Cars carry two rear-seat duffels, have breakable glass, and
+  take body damage. Vehicle impacts can cause injury and a physical tumble.
 - Smoke checks exist for the greybox, diamond, safe, displays and asset lab.
 - A four-peer Steam friends-lobby/listen-server shell is present. Player input,
   interactions and throws route through the host; Steam two-machine behavior

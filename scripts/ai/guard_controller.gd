@@ -247,6 +247,8 @@ func _physics_process(delta: float) -> void:
 		var direction := (last_known + Vector3.UP * 1.1 - anchor).normalized()
 		_smoothed_aim = _smoothed_aim.slerp(direction, 1.0 - exp(-10.0 * delta)).normalized()
 		_body_aim.aim_direction = _smoothed_aim
+		_body_aim.ads_weight = move_toward(_body_aim.ads_weight, 0.8 if state == State.COMBAT else 0.0, delta * 8.0)
+		_body_aim.shot_age = minf(_body_aim.shot_age + delta, 1.0)
 	if state == State.COMBAT and weapon_draw_weight >= 1.0 and _visible and _cooldown <= 0.0 and has_clear_shot(gun.global_position):
 		var aim := target.global_position + Vector3.UP * 1.1
 		if _body_aim == null:
@@ -260,10 +262,12 @@ func _physics_process(delta: float) -> void:
 	status.text = State.keys()[state] + "  " + str(roundi(float(persona.call("get_health"))))
 
 func can_see_target() -> bool:
-	if not is_instance_valid(target) or target.get("_is_dead"):
+	if persona.is_flash_blind() or not is_instance_valid(target) or target.get("_is_dead"):
 		return false
 	var start := global_position + Vector3.UP * 1.6
 	var end := target.global_position + Vector3.UP * 1.1
+	if GrenadeBurst.blocks_sight(self, start, end):
+		return false
 	var offset := end - start
 	if offset.length() > sight_range:
 		return false
@@ -286,7 +290,9 @@ func hear_noise(at: Vector3, radius: float) -> void:
 		_search_pause = 0.0
 
 func _fire(muzzle: Transform3D) -> void:
-	if state != State.COMBAT or weapon_draw_weight < 1.0 or not multiplayer.is_server() or not has_clear_shot(muzzle.origin):
+	if _body_aim != null:
+		_body_aim.shot_age = 0.0
+	if state != State.COMBAT or weapon_draw_weight < 1.0 or not multiplayer.is_server() or not can_see_target() or not has_clear_shot(muzzle.origin):
 		return
 	shots_fired += 1
 	_shot_audio.play()
@@ -302,7 +308,7 @@ func _fire(muzzle: Transform3D) -> void:
 		if not surface.is_empty():
 			var region := surface.collider as DamageHitbox
 			var shot := WeaponHit.new(weapon_profile, surface, query.to - query.from, query.from)
-			controller.spawn_injury_effect(surface.position, surface.normal, region, shot.covered)
+			controller.spawn_injury_effect(surface.position, surface.normal, region, surface, shot.covered)
 			region.register_hit(surface.position, surface.normal, shot.covered)
 			PistolWeapon.DAMAGE_RULES.apply_hit(target, shot)
 

@@ -6,31 +6,44 @@ var hand_side: String = "Right"
 
 
 func _process_modification() -> void:
-	if grip <= 0.001:
+	apply_pinch(get_skeleton(), hand_side, grip)
+
+
+static func apply_pinch(skeleton: Skeleton3D, side: String, weight: float, from_rest: bool = false) -> void:
+	if weight <= 0.001:
 		return
-	var skeleton := get_skeleton()
 	for finger: String in ["Thumb", "Index", "Middle", "Ring", "Little"]:
 		var segments: Array[String] = ["Proximal", "Intermediate", "Distal"]
 		if finger == "Thumb":
 			segments = ["Metacarpal", "Proximal", "Distal"]
 		for segment: int in 3:
-			var bone := skeleton.find_bone("%s%s%s" % [hand_side, finger, segments[segment]])
+			var bone := skeleton.find_bone("%s%s%s" % [side, finger, segments[segment]])
 			if bone < 0:
 				continue
-			var curls := PackedFloat32Array([0.18, 0.65, 0.45]) if finger in ["Index", "Middle"] else PackedFloat32Array([0.85, 1.1, 0.8])
+			var curls := PackedFloat32Array([0.12, 0.42, 0.34]) if finger in ["Index", "Middle"] else PackedFloat32Array([0.55, 0.72, 0.58])
 			var curl: float = curls[segment]
 			if finger == "Thumb":
-				curl = [0.35, 0.65, 0.5][segment]
-			var spread: float = 0.07 if finger == "Index" else (-0.07 if finger == "Middle" else 0.0)
-			var target := Quaternion.from_euler(Vector3(curl, 0, spread if segment == 0 else 0.0))
-			skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(target, grip))
+				curl = [0.18, 0.42, 0.32][segment]
+			var spread: float = 0.04 if finger == "Index" else (-0.04 if finger == "Middle" else 0.0)
+			var source := skeleton.get_bone_pose_rotation(bone)
+			var offset := Quaternion.from_euler(Vector3(-curl, 0, spread if segment == 0 else 0.0))
+			var base := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion() if from_rest else source
+			skeleton.set_bone_pose_rotation(bone, source.slerp(base * offset, weight))
+			if from_rest:
+				var finger_origin := skeleton.get_bone_pose_position(bone)
+				skeleton.set_bone_pose_position(bone, finger_origin.lerp(skeleton.get_bone_rest(bone).origin, weight))
 
 
-static func wrist_pose(prop_pose: Transform3D, left: bool = false) -> Transform3D:
-	var fingers := -prop_pose.basis.z.normalized()
-	var palm := prop_pose.basis.y.normalized()
-	var across := fingers.cross(palm).normalized()
-	var wrist_basis := Basis(across, fingers, palm).orthonormalized()
+static func wrist_pose(prop_pose: Transform3D, left: bool = false, stem_length: float = 0.10) -> Transform3D:
+	var side := 1.0 if left else -1.0
+	var wrist := Basis(Vector3.RIGHT * side, Vector3.FORWARD, Vector3.UP * side)
+	var offset := Vector3(-0.032, 0.060, 0.100)
 	if left:
-		wrist_basis = wrist_basis.rotated(fingers, PI)
-	return Transform3D(wrist_basis, prop_pose * Vector3(0, 0.025, 0.045))
+		# Centre the stem between the posed index and middle fingers on both player rigs.
+		offset = Vector3(-0.017, minf(0.026, stem_length * 0.48) - 0.008, 0.098)
+	return prop_pose * Transform3D(wrist, offset)
+
+
+static func ease_range(start: float, finish: float, value: float) -> float:
+	var t := clampf(inverse_lerp(start, finish, value), 0.0, 1.0)
+	return t * t * t * (t * (t * 6.0 - 15.0) + 10.0)

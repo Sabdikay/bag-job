@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/weapons/cartoon_revolver/cartoon_revolver.tscn" id="1_model"]
+
+[node name="BodyRevolver" type="BoneAttachment3D"]
+visible = false
+bone_name = &"RightHand"
+
+[node name="CartoonRevolver" parent="." instance=ExtResource("1_model")]
+display_only = true
+use_authored_kick = true

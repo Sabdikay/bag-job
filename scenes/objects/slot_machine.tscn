@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/slot_machine.gd" id="1_machine"]
+[ext_resource type="Script" path="res://scripts/presentation/slot_machine_cabinet.gd" id="2_cabinet"]
+
+[sub_resource type="BoxShape3D" id="CabinetCollision"]
+size = Vector3(0.87, 1.82, 0.74)
+
+[node name="SlotMachine" type="StaticBody3D"]
+script = ExtResource("1_machine")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.91, 0.035)
+shape = SubResource("CabinetCollision")
+
+[node name="Cabinet" type="Node3D" parent="."]
+script = ExtResource("2_cabinet")
+
+[node name="SpinTimer" type="Timer" parent="."]
+one_shot = true

@@ -1,5 +1,5 @@
 extends SceneTree
-## Run with: godot --headless --path . --script res://tests/pistol_smoke.gd
+## Run with: godot --headless --fixed-fps 60 --path . --script res://tests/pistol_smoke.gd
 
 const TURN_TEST_RADIANS := 0.075
 const GRIP_JOINTS := [&"RightHand", &"LeftHand", &"RightIndexProximal", &"LeftThumbProximal", &"LeftThumbDistal"]
@@ -53,6 +53,8 @@ func _check_aim(room: Node) -> void:
 		and weapon.profile.caliber == "9×19 mm" and weapon.profile.weapon_id == &"pistol",
 		"The Beretta keeps the pistol slot and exposes its name, calibre and capacity")
 	_check(not crosshair.visible, "Drawing the pistol hides the interaction crosshair in hip fire")
+	while player.weapon_switch_phase != player.WeaponSwitch.READY:
+		await process_frame
 	_check_camera_follow(mount, camera, weapon.pistol.muzzle)
 	_check_turn_sway(mount, camera, weapon.iron_sight)
 	var base_fov := camera.fov
@@ -193,10 +195,10 @@ func _check_turn_sway(mount: PistolAim, camera: Camera3D, sight: Marker3D) -> vo
 		var slow := _measure_turn(mount, camera, sight, aiming, 24)
 		var fast := _measure_turn(mount, camera, sight, aiming, 2)
 		var mode := "ADS" if aiming else "free aim"
-		_check(fast.x > slow.x * 1.15,
-			"The same mouse travel turns the barrel farther at higher speed in %s" % mode)
 		if aiming:
-			_check(fast.y > slow.y * 1.10, "A faster turn moves the sight farther from the center in ADS")
+			_check(maxf(slow.y, fast.y) < 0.001, "Both slow and fast aimed turns keep the rear sight centered")
+		else:
+			_check(fast.x > slow.x * 1.15, "The same mouse travel turns the barrel farther at higher speed in free aim")
 		var rest_yaw := 0.0 if aiming else TURN_TEST_RADIANS
 		_check(absf(mount.get_aim_offset().x - rest_yaw) < 0.001,
 			"The speed-dependent offset settles after the mouse stops in %s" % mode)

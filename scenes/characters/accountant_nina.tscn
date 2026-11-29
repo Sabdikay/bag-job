@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/npc_animation_showcase.gd" id="1_actor"]
+[ext_resource type="PackedScene" path="res://assets/characters/accountants/accountant_nina.glb" id="2_model"]
+[ext_resource type="PackedScene" path="res://scenes/characters/humanoid_damage_hitboxes.tscn" id="3_hitboxes"]
+[ext_resource type="Script" path="res://scripts/presentation/npc_animation_interaction.gd" id="4_interaction"]
+
+[sub_resource type="CapsuleShape3D" id="BodyShape"]
+radius = 0.23
+height = 1.68
+
+[node name="Nina" type="Node3D"]
+script = ExtResource("1_actor")
+
+[node name="Model" parent="." instance=ExtResource("2_model")]
+
+[node name="CollisionBody" type="StaticBody3D" parent="."]
+script = ExtResource("4_interaction")
+
+[node name="Shape" type="CollisionShape3D" parent="CollisionBody"]
+position = Vector3(0, 0.840, 0)
+shape = SubResource("BodyShape")
+
+[node name="DamageHitboxes" parent="." instance=ExtResource("3_hitboxes")]

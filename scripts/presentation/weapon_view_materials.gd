@@ -2,7 +2,9 @@ class_name WeaponViewMaterials
 extends RefCounted
 ## Private material instances keep camera depth adjustments off world models.
 
-var _copies: Dictionary[BaseMaterial3D, BaseMaterial3D] = {}
+const DEPTH_PARAMETER := &"z_clip_scale"
+
+var _copies: Dictionary[Material, Material] = {}
 var _originals: Dictionary[MeshInstance3D, Array] = {}
 var _scale := 1.0
 
@@ -11,22 +13,27 @@ func bind(part: MeshInstance3D) -> void:
 	if part.mesh == null or _originals.has(part):
 		return
 	var original: Array[Material] = [part.material_override]
-	if part.material_override is BaseMaterial3D:
+	if _supports_view_depth(part.material_override):
 		part.material_override = _view_material(part.material_override)
 	elif part.material_override == null:
 		for i in part.mesh.get_surface_count():
 			original.append(part.get_surface_override_material(i))
-			var material := part.get_active_material(i) as BaseMaterial3D
-			if material != null:
+			var material := part.get_active_material(i)
+			if _supports_view_depth(material):
 				part.set_surface_override_material(i, _view_material(material))
 	_originals[part] = original
 
 
-func _view_material(source: BaseMaterial3D) -> BaseMaterial3D:
+func _supports_view_depth(material: Material) -> bool:
+	return material is BaseMaterial3D or (material is ShaderMaterial and material.get_shader_parameter(DEPTH_PARAMETER) != null)
+
+
+func _view_material(source: Material) -> Material:
 	if not _copies.has(source):
-		var copy := source.duplicate() as BaseMaterial3D
-		copy.use_z_clip_scale = true
-		copy.z_clip_scale = _scale
+		var copy := source.duplicate() as Material
+		if copy is BaseMaterial3D:
+			copy.use_z_clip_scale = true
+		_set_depth_scale(copy, _scale)
 		_copies[source] = copy
 	return _copies[source]
 
@@ -36,8 +43,15 @@ func set_pullback(weight: float) -> void:
 	if is_equal_approx(depth_scale, _scale):
 		return
 	_scale = depth_scale
-	for copy: BaseMaterial3D in _copies.values():
-		copy.z_clip_scale = depth_scale
+	for copy: Material in _copies.values():
+		_set_depth_scale(copy, depth_scale)
+
+
+func _set_depth_scale(material: Material, scale: float) -> void:
+	if material is BaseMaterial3D:
+		material.z_clip_scale = scale
+	elif material is ShaderMaterial:
+		material.set_shader_parameter(DEPTH_PARAMETER, scale)
 
 
 func restore() -> void:

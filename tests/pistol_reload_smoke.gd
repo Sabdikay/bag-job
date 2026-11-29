@@ -21,6 +21,8 @@ func _run() -> void:
 	assert(gun.pistol.is_reloading(), "Reload begins")
 	var reached_magazine := false
 	var inserted_magazine := false
+	var dropped := false
+	var belt_pickup := false
 	for frame: int in 100:
 		await process_frame
 		if not gun.pistol.is_reloading():
@@ -34,7 +36,12 @@ func _run() -> void:
 			reached_magazine = true
 		if time > 0.70 and time < 0.79:
 			inserted_magazine = true
-	assert(reached_magazine and inserted_magazine, "Removal and insertion phases execute")
+		var handoff := gun._magazine_handoff
+		dropped = dropped or (is_instance_valid(handoff._discarded) and handoff._discarded.visible and not gun._magazine_mesh.visible)
+		var pocket := gun.ReloadHandoff.pocket(player._skeleton)
+		belt_pickup = belt_pickup or (time >= 0.54 and time < 0.58 and gun._magazine_mesh.visible
+			and hand_target.origin.distance_to(pocket) < 0.02)
+	assert(reached_magazine and dropped and belt_pickup and inserted_magazine, "The pistol discards its old magazine and loads a fresh one from the belt")
 	assert(not gun.pistol.is_reloading() and gun.pistol.ammo == gun.pistol.magazine_size, "Reload finishes and refills ammo")
 	hands.follow(gun)
 	assert(hands._left_ik.target.origin.distance_to(gun.left_hand_grip.global_position) < 0.005, "Left hand returns to support grip")

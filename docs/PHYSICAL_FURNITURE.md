@@ -14,6 +14,10 @@ around independently. Hands remain on the prop, sprint and jump are
 disabled, and the equipped weapon is stowed while the slot is occupied.
 An unreachable grip releases both hands.
 
+The Test Room desk and display case use separate collision shapes for their
+visible parts. They settle through the physics solver after release. Bullet
+marks are placed on the rendered surface and move with the furniture.
+
 You can move furniture while wearing the jewelry duffel in Auirel. Press **E**
 to release the furniture, then hold **G** to throw the duffel.
 

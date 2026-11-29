@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/gameplay/beretta_weapon.gd" id="1_weapon"]
 [ext_resource type="PackedScene" path="res://assets/weapons/beretta_92fs/beretta_action.tscn" id="2_pistol"]
@@ -6,6 +6,7 @@
 [ext_resource type="AudioStream" path="res://assets/audio/pistol/pistol_cocking.wav" id="4_cocking"]
 [ext_resource type="AudioStream" path="res://assets/audio/pistol/pistol_loading.wav" id="5_loading"]
 [ext_resource type="Script" path="res://scripts/presentation/weapon_motion_controller.gd" id="6_motion"]
+[ext_resource type="AudioStream" path="res://assets/audio/pistol/pistol_burst_round.wav" id="7_burst_shot"]
 
 [node name="PistolWeapon" type="Node3D"]
 script = ExtResource("1_weapon")
@@ -43,6 +44,13 @@ position = Vector3(0, 0.0503, -0.113)
 stream = ExtResource("3_shot")
 volume_db = 3.0
 max_db = -1.0
+max_distance = 30.0
+unit_size = 1.5
+bus = &"SFX"
+
+[node name="BurstShotAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("7_burst_shot")
+volume_db = 2.0
 max_distance = 30.0
 unit_size = 1.5
 bus = &"SFX"

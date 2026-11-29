@@ -41,7 +41,9 @@ The pistol slice is an explicit exception to the earlier prototype exclusion
 of advanced weapons. Multiplayer weapon presentation covers the drawn state,
 locomotion and aim. The requested NPC death/drag slice adds host-simulated
 corpses and shared corpse poses. Guest firing, general ammo/health/player-death
-replication and progression remain excluded. See `NPC_PHYSICS.md`.
+replication and progression remain excluded. See `NPC_PHYSICS.md`. Auirel's
+offline walkthrough also includes two sedans for traffic and player driving.
+The co-op prototype milestones remain focused on the showroom.
 
 ## Technical direction
 

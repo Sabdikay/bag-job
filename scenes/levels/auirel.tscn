@@ -6,9 +6,9 @@
 [ext_resource type="PackedScene" path="res://scenes/objects/auirel_front_doors.tscn" id="4_front"]
 [ext_resource type="PackedScene" path="res://scenes/player/test_player.tscn" id="5_player"]
 [ext_resource type="PackedScene" path="res://scenes/objects/pistol_stand.tscn" id="6_weapon"]
+[ext_resource type="PackedScene" path="res://scenes/objects/revolver_stand.tscn" id="revolver_stand"]
 [ext_resource type="Script" path="res://scripts/gameplay/auirel_level.gd" id="7_level"]
 [ext_resource type="PackedScene" path="res://scenes/objects/auirel_breakable_window.tscn" id="8_window"]
-[ext_resource type="PackedScene" path="res://scenes/characters/security_guard.tscn" id="9_guard"]
 [ext_resource type="AudioStream" path="res://assets/audio/music/first_heist.ogg" id="10_music"]
 [ext_resource type="PackedScene" path="res://scenes/levels/auirel_surveillance.tscn" id="11_surveillance"]
 [ext_resource type="PackedScene" path="res://scenes/objects/auirel_interior_door.tscn" id="12_room_door"]
@@ -17,7 +17,13 @@
 [ext_resource type="PackedScene" path="res://scenes/objects/auirel_mirror.tscn" id="14_mirror"]
 
 [ext_resource type="PackedScene" path="res://scenes/levels/auirel_population.tscn" id="9_population"]
-[ext_resource type="PackedScene" path="res://scenes/objects/banknote_single.tscn" id="10_banknote"]
+[ext_resource type="Script" path="res://scripts/ui/dealer_shop.gd" id="10_shop"]
+[ext_resource type="PackedScene" path="res://scenes/characters/arms_dealer.tscn" id="15_arms_dealer"]
+[ext_resource type="Script" path="res://scripts/gameplay/arms_dealer_sales.gd" id="16_dealer_sales"]
+
+[ext_resource type="PackedScene" path="res://scenes/levels/auirel_vehicles.tscn" id="17_vehicles"]
+[ext_resource type="Script" path="res://scripts/ai/auirel_police_dispatch.gd" id="18_police"]
+
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial"]
 sky_top_color = Color(0.36, 0.51, 0.7, 1)
@@ -133,20 +139,6 @@ rotation = Vector3(0, -1.570796, 0)
 panel_size = Vector2(0.92, 1.84)
 floor_gap = 0.24
 
-[node name="EntranceGuards" type="Node3D" parent="."]
-
-[node name="WestGuard" parent="EntranceGuards" instance=ExtResource("9_guard")]
-position = Vector3(-6.287111, 0.144, -5.874)
-rotation = Vector3(0, 0.21, 0)
-animation_name = &"Idle_loop"
-patrol_enabled = false
-
-[node name="EastGuard" parent="EntranceGuards" instance=ExtResource("9_guard")]
-position = Vector3(-1.070111, 0.144, -5.874)
-rotation = Vector3(0, -0.26, 0)
-animation_name = &"Idle_loop"
-patrol_enabled = false
-
 [node name="Surveillance" parent="." node_paths=PackedStringArray("player") instance=ExtResource("11_surveillance")]
 player = NodePath("../TestPlayer")
 
@@ -178,14 +170,29 @@ position = Vector3(-9.8, 0.544, -4.65)
 [node name="Mesh" parent="PistolStand" index="0"]
 material_override = SubResource("StandMaterial")
 
-[node name="LooseBanknote" parent="." instance=ExtResource("10_banknote")]
-position = Vector3(-4.64, 0.953, -3.03)
+[node name="RevolverStand" parent="." instance=ExtResource("revolver_stand")]
+position = Vector3(-11.15, 0.544, -4.65)
+
+[node name="ArmsDealer" parent="." instance=ExtResource("15_arms_dealer")]
+position = Vector3(-11.9, 0.144, -31.1)
+
+[node name="CollisionBody" parent="ArmsDealer" index="1"]
+script = ExtResource("16_dealer_sales")
 
 [node name="TestPlayer" parent="." node_paths=PackedStringArray("interaction_crosshair") instance=ExtResource("5_player")]
 position = Vector3(-4.364, 0.184, -4.95)
 interaction_crosshair = NodePath("../HUD/Crosshair")
+starting_pocket_cash = 1000
+
+[node name="DealerShop" type="CanvasLayer" parent="."]
+script = ExtResource("10_shop")
 
 [node name="Population" parent="." instance=ExtResource("9_population")]
+
+[node name="Vehicles" parent="." instance=ExtResource("17_vehicles")]
+
+[node name="PoliceDispatch" type="Node3D" parent="."]
+script = ExtResource("18_police")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment")
@@ -302,12 +309,14 @@ omni_range = 5.88
 omni_attenuation = 1.15
 shadow_enabled = true
 
-[node name="SecurityLight" type="OmniLight3D" parent="InteriorLights"]
-position = Vector3(12.15, 4.788, -24.5)
+[node name="SecurityLight" type="SpotLight3D" parent="InteriorLights"]
+position = Vector3(12.15, 4.688, -24.5)
+rotation_degrees = Vector3(-90, 0, 0)
 light_color = Color(0.85, 0.94, 1, 1)
-light_energy = 1.9
-omni_range = 7.5
-omni_attenuation = 1.15
+light_energy = 2.6
+spot_range = 7.0
+spot_attenuation = 1.15
+spot_angle = 72.0
 shadow_enabled = true
 
 [node name="RestroomLightNorth" type="OmniLight3D" parent="InteriorLights"]
@@ -368,3 +377,4 @@ horizontal_alignment = 1
 vertical_alignment = 1
 
 [editable path="PistolStand"]
+[editable path="ArmsDealer"]

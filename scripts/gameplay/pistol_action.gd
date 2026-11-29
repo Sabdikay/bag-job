@@ -36,9 +36,10 @@ func _ready() -> void:
 	_add_event_tracks()
 	anim.animation_finished.connect(_on_animation_finished)
 	anim.play("Idle")
-	await get_tree().process_frame
-	await get_tree().process_frame
-	if muzzle:
+	var tree := get_tree()
+	await tree.process_frame
+	await tree.process_frame
+	if is_inside_tree() and is_instance_valid(muzzle):
 		_muzzle_rest = global_transform.affine_inverse() * muzzle.global_transform
 		_has_rest = true
 
@@ -89,6 +90,10 @@ func reload() -> void:
 	anim.stop()
 	anim.play(_get_reload_clip(), -1.0, reload_speed)
 	reload_started.emit()
+
+
+func is_firing() -> bool:
+	return anim.current_animation == &"Shoot"
 
 
 func is_reloading() -> bool:

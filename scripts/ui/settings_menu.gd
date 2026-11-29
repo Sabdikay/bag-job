@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const PlayerSettings := preload("res://scripts/game_settings.gd")
 const AUIREL := "res://scenes/levels/auirel.tscn"
 const TEST_ROOMS := [
 	"res://scenes/greybox_test_room.tscn",
@@ -14,6 +15,8 @@ const TEST_ROOMS := [
 @onready var _sfx_val_label: Label = %SfxValLabel
 @onready var _key_button: Button = %KeyBindButton
 @onready var _hands_option: OptionButton = %HandsOption
+@onready var _avatar_option: OptionButton = %PlayerAvatarOption
+@onready var _balaclava_hint: Label = %BalaclavaHint
 @onready var _reset_button: Button = %ResetButton
 @onready var _close_button: Button = %CloseButton
 @onready var _status_label: Label = %StatusLabel
@@ -55,6 +58,8 @@ func _ready() -> void:
 	visible = false
 	_setup_tab_titles()
 	_setup_hands_options()
+	_avatar_option.add_item("CoolGuy", PlayerSettings.Avatar.COOL_GUY)
+	_avatar_option.add_item("Heist Robber", PlayerSettings.Avatar.HEIST_ROBBER)
 	_setup_graphics_options()
 	_connect_signals()
 	_session_button = Button.new()
@@ -75,6 +80,7 @@ func _setup_tab_titles() -> void:
 	if _tab_container != null:
 		_tab_container.set_tab_title(0, "🎮 Игра и Звук")
 		_tab_container.set_tab_title(1, "🖥 Графика")
+		_tab_container.set_tab_title(2, "Персонаж")
 
 
 func _setup_hands_options() -> void:
@@ -134,6 +140,8 @@ func _connect_signals() -> void:
 	_sfx_slider.value_changed.connect(_on_sfx_slider_changed)
 	_key_button.pressed.connect(_start_listening_key)
 	_hands_option.item_selected.connect(_on_hands_selected)
+	_avatar_option.item_selected.connect(func(index: int) -> void:
+		_settings.select_player_avatar(_avatar_option.get_item_id(index)))
 	_reset_button.pressed.connect(_on_reset_pressed)
 	_close_button.pressed.connect(close_settings)
 	_restart_button.pressed.connect(_on_restart_pressed)
@@ -173,6 +181,8 @@ func _refresh_ui() -> void:
 	var hand_idx := _hands_option.get_item_index(_settings.taunt_hands)
 	if hand_idx >= 0:
 		_hands_option.selected = hand_idx
+	_avatar_option.select(_avatar_option.get_item_index(_settings.player_avatar))
+	_balaclava_hint.visible = _settings.player_avatar == PlayerSettings.Avatar.HEIST_ROBBER
 
 	# Graphics UI
 	var preset_idx := _preset_option.get_item_index(_settings.graphics_preset)
@@ -405,8 +415,11 @@ func _refresh_restart() -> void:
 	_travel_button.disabled = not _can_travel_offline()
 	_travel_button.text = "Вернуться в Test Room" if path == AUIREL else "Перейти в Auirel"
 	_travel_button.tooltip_text = "Переход доступен в локальной игре." if _travel_button.disabled else ""
-	_restart_button.disabled = world == null or not world.can_restart_round()
-	if world == null or not world.is_round_active():
+	var auirel_round := _can_restart_auirel(scene)
+	_restart_button.disabled = not auirel_round and (world == null or not world.can_restart_round())
+	if auirel_round:
+		_restart_hint.text = "Начать новую прогулку по Auirel. Настройки сохранятся."
+	elif world == null or not world.is_round_active():
 		_restart_hint.text = "Доступно после начала игры."
 	elif not world.multiplayer.is_server():
 		_restart_hint.text = "Начать заново для всех может только хост."
@@ -415,7 +428,15 @@ func _refresh_restart() -> void:
 
 
 func _on_restart_pressed() -> void:
-	var world := get_tree().current_scene as NetworkWorld
+	if _loading:
+		return
+	var scene := get_tree().current_scene
+	if _can_restart_auirel(scene):
+		_stop_listening_key()
+		_restart_dialog.dialog_text = "Начать раунд в Auirel заново?\nДеньги, предметы и персонажи вернутся в исходное состояние."
+		_restart_dialog.popup_centered()
+		return
+	var world := scene as NetworkWorld
 	if world == null or not world.can_restart_round():
 		return
 	_stop_listening_key()
@@ -424,9 +445,20 @@ func _on_restart_pressed() -> void:
 
 
 func _on_restart_confirmed() -> void:
-	var world := get_tree().current_scene as NetworkWorld
+	if _loading:
+		return
+	var scene := get_tree().current_scene
+	if _can_restart_auirel(scene):
+		_restart_dialog.hide()
+		_load_offline_level(AUIREL, true)
+		return
+	var world := scene as NetworkWorld
 	if world != null and world.restart_round():
 		close_settings()
+
+
+func _can_restart_auirel(scene: Node) -> bool:
+	return scene != null and scene.scene_file_path == AUIREL and _can_travel_offline()
 
 
 func _can_travel_offline() -> bool:
@@ -444,6 +476,11 @@ func travel_between_levels() -> void:
 	var destination := _return_scene if origin == AUIREL else AUIREL
 	if origin != AUIREL:
 		_return_scene = origin
+	_load_offline_level(destination)
+
+
+func _load_offline_level(destination: String, restart: bool = false) -> void:
+	var tree := get_tree()
 	var request := ResourceLoader.load_threaded_request(destination, "PackedScene")
 	if request != OK:
 		if not visible:
@@ -456,7 +493,10 @@ func travel_between_levels() -> void:
 	$Backdrop.hide()
 	_loading_overlay.show()
 	visible = true
-	_loading_title.text = "Загрузка Auirel…" if destination == AUIREL else "Загрузка Test Room…"
+	if restart:
+		_loading_title.text = "Перезапуск Auirel…"
+	else:
+		_loading_title.text = "Загрузка Auirel…" if destination == AUIREL else "Загрузка Test Room…"
 	_loading_progress.value = 0.0
 	await tree.process_frame
 	var progress: Array = []
@@ -471,19 +511,21 @@ func travel_between_levels() -> void:
 		_loading_progress.value = 100.0
 		var scene := ResourceLoader.load_threaded_get(destination) as PackedScene
 		if scene != null:
-			var player := tree.current_scene.get_node_or_null("TestPlayer")
 			var inventory: Dictionary = {}
-			if player != null:
-				inventory = player.call("capture_travel_inventory")
+			if not restart:
+				var player := tree.current_scene.get_node_or_null("TestPlayer")
+				if player != null:
+					inventory = player.call("capture_travel_inventory")
 			error = tree.change_scene_to_packed(scene)
 			if error == OK:
 				await tree.scene_changed
-				if destination in TEST_ROOMS and tree.current_scene is NetworkWorld:
-					await tree.process_frame
-					(tree.current_scene as NetworkWorld).play_offline()
-				var arriving_player := tree.current_scene.get_node_or_null("TestPlayer")
-				if arriving_player != null:
-					arriving_player.call("restore_travel_inventory", inventory, tree.current_scene)
+				if not restart:
+					if destination in TEST_ROOMS and tree.current_scene is NetworkWorld:
+						await tree.process_frame
+						(tree.current_scene as NetworkWorld).play_offline()
+					var arriving_player := tree.current_scene.get_node_or_null("TestPlayer")
+					if arriving_player != null:
+						arriving_player.call("restore_travel_inventory", inventory, tree.current_scene)
 	tree.paused = was_paused
 	_loading = false
 	_loading_overlay.hide()
@@ -491,4 +533,4 @@ func travel_between_levels() -> void:
 	if error == OK:
 		visible = false
 	else:
-		_status_label.text = "Не удалось загрузить локацию."
+		_status_label.text = "Не удалось перезапустить Auirel." if restart else "Не удалось загрузить локацию."

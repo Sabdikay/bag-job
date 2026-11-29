@@ -20,7 +20,7 @@ func _run() -> void:
 	assert(stock.is_visible_in_tree() and not extended.visible, "The new stock magazine is the default")
 	assert(stock.scene_file_path == "res://assets/weapons/cartoon_ar15/stock_magazine.glb", "The stock slot loads the new model")
 	assert(not rifle.model.get_node(^"Model/Magazine").visible, "The original magazine mesh is hidden")
-	await _check_reload(rifle, hands, 30)
+	await _check_reload(rifle, hands, player._skeleton, 30)
 
 	player.server_set_weapon_module(HK416Model.Module.EXTENDED_MAGAZINE, true)
 	var body_pivot := player._body_rifle_model.get_node(^"Model/MagazinePivot") as Node3D
@@ -28,7 +28,7 @@ func _run() -> void:
 	assert(body_pivot.get_node(^"ExtendedMagazine").is_visible_in_tree(), "The body view shows the longer magazine")
 	assert(extended.scene_file_path == "res://assets/weapons/hk416/extended_magazine.glb", "Both rifles use the same extended model")
 	assert(rifle.ammo == 30, "Installing the new module preserves loaded rounds")
-	await _check_reload(rifle, hands, 40)
+	await _check_reload(rifle, hands, player._skeleton, 40)
 
 	rifle.ammo -= 1
 	rifle.reload()
@@ -45,7 +45,7 @@ func _run() -> void:
 	quit()
 
 
-func _check_reload(rifle: AR15Weapon, hands: PistolHands, capacity: int) -> void:
+func _check_reload(rifle: AR15Weapon, hands: PistolHands, skeleton: Skeleton3D, capacity: int) -> void:
 	assert(rifle.get_magazine_capacity() == capacity, "Magazine has the selected capacity")
 	rifle.restore_travel_state(PistolWeapon.TravelState.new(PistolWeapon.Kind.AR15, 0, false))
 	assert(rifle._magazine_detail._rounds.size() == 6, "Magazine contains staggered cartridges")
@@ -53,19 +53,28 @@ func _check_reload(rifle: AR15Weapon, hands: PistolHands, capacity: int) -> void
 		assert(not round_node.visible, "Empty magazine does not display rounds")
 	rifle.reload()
 	var removal := false
+	var belt_pickup := false
 	var insertion := false
-	for frame: int in 60:
+	var dropped := false
+	for frame: int in 90:
 		await process_frame
 		hands.follow(rifle)
 		assert(hands._right_ik.target.origin.distance_to(rifle.right_hand_grip.global_position) < 0.005, "Right hand stays on the rifle")
 		if rifle._reload != null:
 			var time := rifle._reload.get_total_elapsed_time()
-			if time > 0.10 and time < 0.67:
+			if time > 0.10 and time < 1.05:
 				assert(hands._left_ik.target.origin.distance_to(rifle.get_reload_hand_target().origin) < 0.005, "Support hand follows the magazine")
 				removal = removal or time < 0.30
-				insertion = insertion or time > 0.50
-	assert(removal and insertion, "Both magazine motion phases execute")
-	assert(rifle._reload == null and rifle.ammo == capacity, "Reload finishes and refills the selected magazine")
-	assert(rifle._magazine_detail._rounds[0].visible, "Replacement magazine shows the cartridges")
+				insertion = insertion or time > 0.88
+				var handoff := rifle._magazine_handoff
+				dropped = dropped or (is_instance_valid(handoff._discarded) and handoff._discarded.visible and not rifle._magazine.visible)
+				var pocket := rifle.ReloadHandoff.pocket(skeleton)
+				if capacity > AR15Weapon.MAGAZINE_SIZE:
+					pocket += rifle._magazine.global_basis * Vector3(0, -0.025, 0.004)
+				belt_pickup = belt_pickup or (time >= 0.58 and time < 0.62 and rifle._magazine.visible
+					and hands._left_ik.target.origin.distance_to(pocket) < 0.02)
+	assert(removal and dropped and belt_pickup and insertion, "Empty magazine falls and the replacement comes from the belt")
+	assert(rifle._reload == null and rifle.ammo == capacity, "Reload finishes and refills ammo")
+	assert(rifle._magazine_detail._rounds[0].visible, "Replacement magazine contains visible rounds")
 	assert(rifle._magazine.position.is_equal_approx(rifle._magazine_rest), "Magazine is fully seated")
 	assert(hands._left_ik.target.origin.distance_to(rifle.left_hand_grip.global_position) < 0.005, "Support hand returns to the foregrip")

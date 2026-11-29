@@ -98,6 +98,17 @@ func _run() -> void:
 	player.camera.look_at(bag.global_position)
 	await physics_frame
 	_check(player.loot_carrier.try_interact(bag), "Packed duffel uses normal physical pickup")
+	_check(bag.has_hand_grips() and player.get_node_or_null(player.hand_loot_path) == bag,
+		"Packed duffel selects the shared two-handed loot grip")
+	var grip_pose := bag.global_transform
+	bag.global_basis = player.global_basis.rotated(Vector3.UP, PI)
+	player._update_hand_ik(null, 1.0 / 60.0)
+	var right_target := player.to_local(player._right_hand_target.global_position)
+	var left_target := player.to_local(player._left_hand_target.global_position)
+	_check(is_zero_approx(player._loot_grip_weight) and right_target.x > 0.0 and left_target.x < 0.0,
+		"Reversed duffel uses the shared uncrossed approach pose")
+	bag.global_transform = grip_pose
+
 	_check(player.loot_carrier.drop(true), "Packed duffel can be thrown")
 	player.camera.look_at(bag.global_position)
 	bag.linear_velocity = Vector3.ZERO

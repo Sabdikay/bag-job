@@ -8,10 +8,10 @@ signal shot_fired(origin: Vector3)
 @warning_ignore("unused_signal")
 signal stowed
 
-enum Kind { PISTOL, AR15, M1911, HK416, DESERT_EAGLE, VECTOR, MP5, REMINGTON_870, AA12, SCAR_L, AK103 }
+enum Kind { PISTOL, AR15, M1911, HK416, DESERT_EAGLE, VECTOR, MP5, REMINGTON_870, AA12, SCAR_L, AK103, REVOLVER }
 
 const PRIMARY_ORDER: Array[Kind] = [Kind.AR15, Kind.HK416, Kind.SCAR_L, Kind.AK103, Kind.VECTOR, Kind.MP5, Kind.REMINGTON_870, Kind.AA12]
-const SIDEARM_ORDER: Array[Kind] = [Kind.PISTOL, Kind.M1911, Kind.DESERT_EAGLE]
+const SIDEARM_ORDER: Array[Kind] = [Kind.PISTOL, Kind.M1911, Kind.DESERT_EAGLE, Kind.REVOLVER]
 
 const DAMAGE_RULES: DamageCalculator = preload("res://assets/weapons/profiles/damage_rules.tres")
 
@@ -20,11 +20,26 @@ class TravelState extends RefCounted:
 	var ammo: int
 	var automatic: bool
 	var module_mask := -1
+	var alternate_fire: bool:
+		get:
+			return automatic
+		set(value):
+			automatic = value
+	var chamber_mask: int = 0
+	var spent_chamber_mask: int = 0
+	var cylinder_index: int = 0
 
 	func _init(weapon_kind: Kind, rounds: int, fire_mode: bool) -> void:
 		kind = weapon_kind
 		ammo = rounds
 		automatic = fire_mode
+
+class SurfaceImpact extends RefCounted:
+	var collider: CollisionObject3D
+	var shape_owner: int
+	var visual: MeshInstance3D
+	var mesh: Mesh
+	var local_transform: Transform3D
 
 @onready var motion: WeaponMotionController = $Recoil
 @onready var _grips: Node3D = get_node(grip_root) as Node3D
@@ -43,10 +58,15 @@ class TravelState extends RefCounted:
 @export var display_name: String = "Beretta 92FS"
 @export var grip_root: NodePath = NodePath(".")
 @export_range(1.0, 200.0) var shot_range: float = 100.0
+@export var shot_audio_start: float = 0.0
 
 var _owner: CharacterBody3D
 var _active: bool = false
+var _magazine_handoff := ReloadHandoff.new()
+var _magazine_shift := Vector3.ZERO
+var _remote_reload_time := -1.0
 var _impact_pool: Array[MeshInstance3D] = []
+var _surface_impacts: Dictionary[MeshInstance3D, SurfaceImpact] = {}
 var _impact_index: int = 0
 var _active_casings: Array[int] = []
 var _tracer_pool: Array[MeshInstance3D] = []
@@ -59,12 +79,23 @@ var _casing_material: StandardMaterial3D
 var _casing_shape: CylinderShape3D
 
 const EFFECT_COLLISION_MASK := 3 | CarryableLoot.PHYSICS_LAYER
+const GLASS_TRACE_STEP := 0.001
+const REGION_DAMAGE: Dictionary[String, float] = {
+	"head": 100.0,
+	"neck": 70.0,
+	"upper_torso": 27.0,
+	"lower_torso": 20.0,
+}
 const MAX_ACTIVE_CASINGS := 8
 const TRACER_POOL_SIZE := 8
 const IMPACT_MARK_POOL_SIZE := 24
+const ImpactSurface := preload("res://scripts/presentation/bullet_impact_surface.gd")
+const IMPACT_RADIUS := 0.018
 const BULLET_TRAVEL_TIME := 0.045
 const CASING_LIFETIME := 12.0
 const RIFLE_MUZZLE_TO_CHAMBER := 0.57
+const MAGAZINE_GRIP_PITCH := deg_to_rad(10.0)
+const ReloadHandoff := preload("res://scripts/presentation/reload_handoff.gd")
 const SUPPRESSED_NOISE_SCALE := 0.4
 
 
@@ -116,6 +147,7 @@ func deactivate() -> void:
 	motion.reset()
 	if pistol != null:
 		pistol.reset_state()
+	_remote_reload_time = -1.0
 	shot_audio.stop()
 	cocking_audio.stop()
 	loading_audio.stop()
@@ -146,6 +178,8 @@ func capture_travel_state() -> TravelState:
 	if get_available_modules() != 0:
 		state.module_mask = get_module_mask()
 	return state
+func is_firing_or_reloading() -> bool:
+	return pistol != null and (pistol.is_firing() or pistol.is_reloading())
 
 
 func restore_travel_state(state: TravelState) -> void:
@@ -165,6 +199,7 @@ func clear_round_effects() -> void:
 	for casing_id: int in _active_casings.duplicate():
 		_remove_casing(casing_id)
 	_impact_pool.clear()
+	_surface_impacts.clear()
 	_tracer_pool.clear()
 
 
@@ -184,6 +219,27 @@ func get_view_action_pose() -> Transform3D:
 	return Transform3D.IDENTITY
 
 
+
+func sync_hand_grips(_pocket: Vector3 = Vector3.INF) -> void:
+	pass
+
+
+func get_right_hand_target() -> Transform3D:
+	return right_hand_grip.global_transform.orthonormalized()
+
+
+func get_left_hand_target() -> Transform3D:
+	return left_hand_grip.global_transform.orthonormalized()
+
+
+func get_magazine_reload_time() -> float:
+	return pistol.anim.current_animation_position if pistol != null and pistol.is_reloading() else _remote_reload_time
+
+
+func sample_remote_reload(time: float) -> void:
+	_remote_reload_time = time
+
+
 func pull_trigger() -> void:
 	if is_active():
 		pistol.fire()
@@ -194,11 +250,33 @@ func release_trigger() -> void:
 	pass
 
 
+func cancel_trigger() -> void:
+	release_trigger()
+
+
 func reload() -> void:
 	if is_active():
 		pistol.reload()
 		if pistol.is_reloading():
 			_play_cocking()
+
+
+func toggle_fire_mode() -> String:
+	return ""
+
+
+func _process(delta: float) -> void:
+	for mark: MeshInstance3D in _surface_impacts.keys():
+		var impact := _surface_impacts[mark]
+		if not is_instance_valid(impact.collider) or not impact.collider.is_inside_tree() \
+				or not impact.collider.get_shape_owners().has(impact.shape_owner) \
+				or impact.collider.is_shape_owner_disabled(impact.shape_owner) \
+				or not is_instance_valid(impact.visual) or not ImpactSurface.is_drawn(impact.visual) \
+				or impact.visual.mesh != impact.mesh:
+			mark.hide()
+			_surface_impacts.erase(mark)
+			continue
+		mark.global_transform = impact.visual.global_transform * impact.local_transform
 
 
 func get_ballistic_transform(visible_muzzle: Transform3D) -> Transform3D:
@@ -248,9 +326,8 @@ func get_ads_entry_time_scale() -> float:
 
 
 func _on_pistol_shot(visible_muzzle: Transform3D) -> void:
-	if not is_active():
-		return
-	_fire_from_view(visible_muzzle)
+	if is_active():
+		_fire_from_view(visible_muzzle)
 
 
 func _fire_from_view(visible_muzzle: Transform3D) -> void:
@@ -279,7 +356,8 @@ func _on_fired(
 ) -> void:
 	if not is_active() or not multiplayer.is_server():
 		return
-	shot_audio.play()
+	var sound := shot_audio
+	sound.play(shot_audio_start)
 	motion.add_recoil()
 	var world := get_world_3d()
 	if world == null:
@@ -323,25 +401,31 @@ func _resolve_shot(shot: Dictionary, direction: Vector3, muzzle: Vector3, visual
 	if hitbox != null:
 		var normal := shot["normal"] as Vector3
 		var hit := WeaponHit.new(profile, shot, direction, muzzle)
-		_spawn_character_impact_mark(endpoint, normal, hitbox, hit.covered)
+		_spawn_character_impact_mark(endpoint, normal, hitbox, shot, hit.covered)
 		hitbox.register_hit(endpoint, normal, hit.covered)
 		var target := _damage_target(hitbox)
 		if target != null:
-			DAMAGE_RULES.apply_hit(target, hit)
+			if kind == Kind.REVOLVER:
+				target.call("apply_weapon_damage", _damage_for_hitbox(hitbox), hitbox.body_part)
+			else:
+				DAMAGE_RULES.apply_hit(target, hit)
 			var ragdoll := target.get_node_or_null("Ragdoll") as HumanoidRagdoll
 			if ragdoll != null:
 				ragdoll.apply_shot_impulse.call_deferred(hitbox.bone_index, direction * 2.0)
 		hit_part = "vest" if hit.covered else hitbox.body_part
 	elif shot.has("collider"):
-		var collider := shot["collider"] as Node
-		var display := collider as AuirelDisplayCase
-		var window := collider as AuirelBreakableWindow
-		var door := collider as AuirelFrontDoorLeaf
-		var shattered := (display != null and display.break_from_hit(shot["shape"])) \
-			or (window != null and window.break_glass()) \
-			or (door != null and door.break_from_hit(shot["shape"]))
-		if not shattered:
-			_spawn_impact_mark(endpoint, shot["normal"] as Vector3, collider)
+		var collider := shot["collider"] as CollisionObject3D
+		if collider is StreetCar:
+			collider.damage.take_damage(10.0 if not uses_long_gun_pose(kind) else 15.0)
+			_spawn_impact_mark(shot, collider, 0)
+		else:
+			var visual_root := collider.get_meta(&"bullet_impact_visual_root", collider) as Node
+			var impact_direction: Vector3 = shot["ray_direction"]
+			var look_back := 0.25 if collider is CarryableLoot else 0.06
+			var mark_hit := ImpactSurface.intersect(visual_root, endpoint - impact_direction * look_back,
+				endpoint + impact_direction * 0.12)
+			if not mark_hit.is_empty():
+				_spawn_impact_mark(mark_hit, collider, int(shot["shape"]))
 
 	if tracer and (endpoint - muzzle).dot(direction) > 0.0:
 		_spawn_bullet_tracer(visual_origin if visual_origin.is_finite() else muzzle, endpoint)
@@ -392,24 +476,38 @@ func _trace_shot(
 		hitbox = null
 
 	var world_ray := PhysicsRayQueryParameters3D.create(start, ray_end, EFFECT_COLLISION_MASK, [shooter.get_rid()])
-	# Movement capsules are not visible skin and must not catch missed shots.
-	var world_hit := _trace_cover(world_ray)
+	var glass_hits: Array[Dictionary] = []
+	var world_hit := _trace_cover(world_ray, glass_hits)
 	if view_shot:
 		var depth := direction.dot((hitbox_hit.get("position", ray_end) as Vector3) - eye)
-		var obstruction := _trace_muzzle_cover(eye, bore_start, muzzle, direction, depth, shooter.get_rid())
+		var obstruction := _trace_muzzle_cover(eye, bore_start, muzzle, direction, depth, shooter.get_rid(), glass_hits)
 		if not obstruction.is_empty() and (world_hit.is_empty() or
 				direction.dot((obstruction.position as Vector3) - eye) < direction.dot((world_hit.position as Vector3) - eye)):
 			world_hit = obstruction
 			hitbox = null
 
 	var endpoint := world_hit.get("position", ray_end) as Vector3
-	if hitbox != null and start.distance_squared_to(hitbox_hit["position"]) <= start.distance_squared_to(endpoint):
+	var hits_character := hitbox != null and start.distance_squared_to(hitbox_hit["position"]) <= start.distance_squared_to(endpoint)
+	if hits_character:
+		endpoint = hitbox_hit["position"] as Vector3
+	for impact: Dictionary in glass_hits:
+		if ((impact.position as Vector3) - endpoint).dot(direction) <= GLASS_TRACE_STEP:
+			if impact.has("vehicle_pane"):
+				(impact.collider as StreetCar).damage.break_pane(impact.vehicle_pane)
+			else:
+				(impact.collider as CollisionObject3D).break_glass()
+	if hits_character:
 		return hitbox_hit
 	return {"position": ray_end} if world_hit.is_empty() else world_hit
 
 
+func _damage_for_hitbox(hitbox: DamageHitbox) -> float:
+	return REGION_DAMAGE.get(hitbox.body_part, 20.0 * hitbox.get_damage_multiplier())
+
+
 func _trace_muzzle_cover(
-	eye: Vector3, bore_start: Vector3, muzzle: Vector3, aim: Vector3, target_depth: float, shooter: RID
+	eye: Vector3, bore_start: Vector3, muzzle: Vector3, aim: Vector3, target_depth: float, shooter: RID,
+	glass_hits: Array[Dictionary]
 ) -> Dictionary:
 	# The sight ray handles targets closer than the muzzle. Check the actual
 	# barrel only up to the target depth, so cover behind a target cannot block it.
@@ -417,11 +515,11 @@ func _trace_muzzle_cover(
 	var barrel_depth := barrel.dot(aim)
 	var length := clampf((target_depth - (bore_start - eye).dot(aim)) / maxf(barrel_depth, 0.001), 0.0, 1.0)
 	var query := PhysicsRayQueryParameters3D.create(eye, bore_start, EFFECT_COLLISION_MASK, [shooter])
-	var cover := _trace_cover(query) if not eye.is_equal_approx(bore_start) else {}
+	var cover := _trace_cover(query, glass_hits) if not eye.is_equal_approx(bore_start) else {}
 	if cover.is_empty() and length > 0.0:
 		query.from = bore_start
 		query.to = bore_start + barrel * length
-		cover = _trace_cover(query)
+		cover = _trace_cover(query, glass_hits)
 	return cover
 
 
@@ -433,22 +531,57 @@ func _damage_target(node: Node) -> Node:
 	return null
 
 
-func _trace_cover(ray: PhysicsRayQueryParameters3D, only_ignore: Node = null) -> Dictionary:
-	var space := get_world_3d().direct_space_state
+func _trace_cover(ray: PhysicsRayQueryParameters3D, glass_hits: Array[Dictionary]) -> Dictionary:
+	var world := get_world_3d()
+	var space := world.direct_space_state
 	var excludes := ray.exclude
+	var direction := ray.from.direction_to(ray.to)
+	var vehicle_hit: Dictionary = {}
+	var vehicle_distance := INF
+	for car: StreetCar in get_tree().get_nodes_in_group(StreetCar.VEHICLE_GROUP):
+		if car.get_world_3d() != world or car.damage == null:
+			continue
+		var candidate := car.damage.trace(ray.from, ray.to, glass_hits)
+		if candidate.is_empty():
+			continue
+		var distance := ray.from.distance_squared_to(candidate.position)
+		if distance < vehicle_distance:
+			vehicle_hit = candidate
+			vehicle_distance = distance
+	var origin := ray.from
 	var hit := space.intersect_ray(ray)
 	while not hit.is_empty():
-		var actor := _damage_target(hit["collider"] as Node)
-		# Character capsules are wider than their damage areas.
-		if actor == null or (only_ignore != null and actor != only_ignore):
-			break
-		excludes.append(hit["rid"] as RID)
-		ray.exclude = excludes
+		if not vehicle_hit.is_empty() and origin.distance_squared_to(hit.position) > vehicle_distance:
+			return vehicle_hit
+		var collider := hit["collider"] as CollisionObject3D
+		if collider is StreetCar or _damage_target(collider) != null:
+			# Vehicle panels and humanoid hit areas are queried independently of movement proxies.
+			excludes.append(hit["rid"] as RID)
+			ray.exclude = excludes
+		elif _is_penetrable_glass(collider, hit["shape"]):
+			glass_hits.append(hit)
+			# Start inside the convex pane so the next ray skips that shape.
+			# Keep the body in the query because its frame/base can still stop the shot.
+			ray.from = (hit.position as Vector3) + direction * GLASS_TRACE_STEP
+			if (ray.to - ray.from).dot(direction) <= 0.0:
+				return {}
+		else:
+			hit["ray_direction"] = direction
+			return hit
 		hit = space.intersect_ray(ray)
-	return hit
+	return vehicle_hit
+
+
+func _is_penetrable_glass(collider: CollisionObject3D, shape_index: int) -> bool:
+	if not (collider is AuirelBreakableWindow or collider is AuirelFrontDoorLeaf or collider is AuirelDisplayCase):
+		return false
+	var shape_owner := collider.shape_find_owner(shape_index)
+	return collider.shape_owner_get_owner(shape_owner) == collider.get_glass_collision()
 
 
 func _setup_presentation_resources() -> void:
+	if not is_inside_tree():
+		return
 	_tracer_mesh = SphereMesh.new()
 	_tracer_mesh.radius = 0.025
 	_tracer_mesh.height = 0.05
@@ -515,31 +648,45 @@ func _hide_tracer(tracer: MeshInstance3D) -> void:
 		tracer.visible = false
 
 
-func _spawn_character_impact_mark(impact_position: Vector3, normal: Vector3, hitbox: DamageHitbox, covered: bool) -> void:
+func _spawn_character_impact_mark(impact_position: Vector3, normal: Vector3, hitbox: DamageHitbox,
+		surface_hit: Dictionary, covered: bool) -> void:
 	var controller := hitbox.get_parent() as HumanoidHitboxController
 	if controller != null:
-		controller.spawn_injury_effect(impact_position, normal, hitbox, covered)
+		controller.spawn_injury_effect(impact_position, normal, hitbox, surface_hit, covered)
 		return
 	if _impact_pool.is_empty():
 		return
 	var mark := _impact_pool[_impact_index]
 	_impact_index = (_impact_index + 1) % _impact_pool.size()
+	_surface_impacts.erase(mark)
 	mark.visible = true
 	hitbox.attach_impact_mark(mark, impact_position, normal)
 
 
-func _spawn_impact_mark(impact_position: Vector3, normal: Vector3, collider: Node) -> void:
-	if collider is DamageHitbox:
-		return
+func _spawn_impact_mark(hit: Dictionary, collider: CollisionObject3D, shape_index: int) -> void:
 	if _impact_pool.is_empty():
+		return
+	var normal: Vector3 = hit.normal
+	var up := Vector3.RIGHT if absf(normal.dot(Vector3.UP)) > 0.95 else Vector3.UP
+	var tangent := Basis.looking_at(normal, up)
+	var radius := ImpactSurface.supported_radius(hit, tangent, IMPACT_RADIUS)
+	if radius <= 0.0:
 		return
 	var mark := _impact_pool[_impact_index]
 	_impact_index = (_impact_index + 1) % _impact_pool.size()
+	if mark.get_parent() != _presentation_parent():
+		mark.reparent(_presentation_parent(), false)
 	mark.visible = true
-	mark.global_position = impact_position + normal * 0.006
-	var up := Vector3.RIGHT if absf(normal.dot(Vector3.UP)) > 0.95 else Vector3.UP
-	mark.global_basis = Basis.looking_at(normal, up)
-	mark.scale = Vector3(1.0, 1.0, 0.08)
+	mark.global_position = (hit.position as Vector3) + normal * 0.0015
+	var scale_ratio := radius / _impact_mesh.radius
+	mark.global_basis = tangent.scaled_local(Vector3(scale_ratio, scale_ratio, 0.025))
+	var impact := SurfaceImpact.new()
+	impact.collider = collider
+	impact.shape_owner = collider.shape_find_owner(shape_index)
+	impact.visual = hit.mesh
+	impact.mesh = impact.visual.mesh
+	impact.local_transform = impact.visual.global_transform.affine_inverse() * mark.global_transform
+	_surface_impacts[mark] = impact
 
 
 func _on_shell_ejected(eject_transform: Transform3D) -> void:

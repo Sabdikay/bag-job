@@ -1,0 +1,22 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://assets/weapons/cartoon_revolver/cartoon_revolver.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://assets/weapons/cartoon_revolver/cartoon_revolver.glb" id="2_model"]
+
+[node name="CartoonRevolver" type="Node3D"]
+scale = Vector3(1.25, 1.25, 1.25)
+script = ExtResource("1_script")
+
+[node name="Model" parent="." instance=ExtResource("2_model")]
+
+[node name="IronSight" type="Marker3D" parent="."]
+position = Vector3(0, 0.104, -0.046)
+
+[node name="FrontSight" type="Marker3D" parent="."]
+position = Vector3(0, 0.104, -0.2455)
+
+[node name="RightHandGrip" type="Marker3D" parent="."]
+transform = Transform3D(0.9747988, -0.1851017, 0.1245176, -0.1053464, 0.1100605, 0.9883263, -0.1966454, -0.9765368, 0.087787, 0.024, 0.0125, 0.0265)
+
+[node name="LeftHandGrip" type="Marker3D" parent="."]
+transform = Transform3D(0.9690142, 0.2050179, -0.1377652, 0.1125458, 0.1300114, 0.9851044, 0.2198751, -0.9700849, 0.1029089, -0.026, -0.012, 0.029)

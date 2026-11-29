@@ -13,10 +13,13 @@ var ignored: Array[RID] = []
 var _query := PhysicsShapeQueryParameters3D.new()
 var _ground := PhysicsRayQueryParameters3D.new()
 var _heights: Dictionary = {}
+var _moving_vehicles: Array[RID] = []
 
 
 func build(player: CharacterBody3D) -> void:
 	ignored = [player.get_rid()]
+	for car: StreetCar in get_tree().get_nodes_in_group(StreetCar.VEHICLE_GROUP):
+		_moving_vehicles.append(car.get_rid())
 	for walking_grid: AStarGrid2D in [grid, public_grid]:
 		walking_grid.region = Rect2i(Vector2i.ZERO, SIZE)
 		walking_grid.cell_size = Vector2.ONE * CELL
@@ -49,11 +52,13 @@ func _sample(cell: Vector2i) -> void:
 	var space := (get_parent() as Node3D).get_world_3d().direct_space_state
 	_ground.from = Vector3(point.x, 0.65, point.y)
 	_ground.to = Vector3(point.x, -0.4, point.y)
-	_ground.exclude = ignored
+	# Route surfaces stay stable as cars pass. Live shortcut sweeps still see cars.
+	var exclusions := ignored + _moving_vehicles
+	_ground.exclude = exclusions
 	var ground := space.intersect_ray(_ground)
 	var height := (ground.position as Vector3).y if not ground.is_empty() else -10.0
 	_query.transform = Transform3D(Basis.IDENTITY, Vector3(point.x, height + 1.03, point.y))
-	_query.exclude = ignored
+	_query.exclude = exclusions
 	var blocked := height < -0.1 or height > 0.3 or not space.intersect_shape(_query, 1).is_empty()
 	grid.set_point_solid(cell, blocked)
 	_heights[cell] = height
@@ -63,9 +68,11 @@ func _sample(cell: Vector2i) -> void:
 
 
 func is_public(point: Vector3) -> bool:
-	# Main street and its pavements, plus both outer north/south streets.
+	# Main street, south pavement, front entry plaza, and both outer streets.
 	# Excludes the rear courtyard, shop interior and both narrow side alleys.
-	return (Rect2(-41.4, -4.0, 78.0, 14.2).has_point(Vector2(point.x, point.z))
+	return (Rect2(-41.4, -4.16, 78.0, 16.76).has_point(Vector2(point.x, point.z))
+		or Rect2(8.8, 12.0, 5.8, 3.2).has_point(Vector2(point.x, point.z))
+		or Rect2(-8.0, -6.9, 13.0, 3.3).has_point(Vector2(point.x, point.z))
 		or Rect2(-41.4, -30.4, 12.8, 57.0).has_point(Vector2(point.x, point.z))
 		or Rect2(24.6, -30.4, 12.0, 57.0).has_point(Vector2(point.x, point.z)))
 
@@ -114,7 +121,8 @@ func _world_point(cell: Vector2i) -> Vector3:
 	return Vector3(point.x, float(_heights.get(cell, 0.16)) + 0.005, point.y)
 
 
-func path(from: Vector3, to: Vector3, public_only: bool = false, occupied: PackedVector3Array = PackedVector3Array()) -> PackedVector3Array:
+func path(from: Vector3, to: Vector3, public_only: bool = false, occupied := PackedVector3Array(),
+		blocked_steps := PackedVector3Array()) -> PackedVector3Array:
 	var walking_grid := public_grid if public_only else grid
 	var temporary: Dictionary = {}
 	# On a blocked replan, reserve nearby bodies as temporary obstacles. They
@@ -130,6 +138,11 @@ func path(from: Vector3, to: Vector3, public_only: bool = false, occupied: Packe
 				if point.distance_to(occupant) < 0.85 and point.distance_to(from) > 0.35:
 					temporary[cell] = true
 					walking_grid.set_point_solid(cell, true)
+	for step: Vector3 in blocked_steps:
+		var cell := Vector2i(roundi((step.x - ORIGIN.x) / CELL), roundi((step.z - ORIGIN.y) / CELL))
+		if walking_grid.is_in_boundsv(cell) and not walking_grid.is_point_solid(cell):
+			temporary[cell] = true
+			walking_grid.set_point_solid(cell, true)
 	var start := nearest(from, public_only)
 	var end := nearest(to, public_only)
 	var points := PackedVector3Array()

@@ -22,8 +22,11 @@ func request(choice: int, next_state: int) -> void:
 	var player := get_parent()
 	if player._is_dead or player._held_furniture() != null:
 		return
-	if next_state == SmokingVisual.HAND and PistolWeapon.uses_long_gun_pose(player.equipped_weapon_kind) and player._is_pistol_drawn():
-		next_state = SmokingVisual.MOUTH
+	if next_state == SmokingVisual.HAND and player._is_pistol_drawn():
+		var weapon: PistolWeapon = player._pistol
+		if PistolWeapon.uses_long_gun_pose(player.equipped_weapon_kind) or weapon.get_magazine_reload_time() >= 0.0 \
+				or (weapon is RevolverWeapon and weapon.revolver.is_reloading()):
+			next_state = SmokingVisual.MOUTH
 	if choice != kind or state == SmokingVisual.OFF:
 		kind = choice
 		state = SmokingVisual.OFF

@@ -43,11 +43,16 @@ func _run() -> void:
 		_check(pickup.taken and player._pistol == pickup.weapon, "%s can be picked up with E" % name)
 	_check(player.weapon_inventory_mask == (31 | (1 << PistolWeapon.Kind.SCAR_L) | (1 << PistolWeapon.Kind.AK103)),
 		"All rack weapons are in inventory")
+	player.set_process(true)
 	for kind: PistolWeapon.Kind in PistolWeapon.SIDEARM_ORDER:
+		if not player.owns_weapon(kind):
+			continue
 		var previous: PistolWeapon = player._pistol
 		player.server_select_quick_slot(2)
 		if previous != null and previous.has_animated_stow() and player._pistol == previous:
 			await previous.stowed
+		while player.weapon_switch_phase != player.WeaponSwitch.READY:
+			await process_frame
 		_check(player._pistol.kind == kind, "Sidearm slot cycles to %s" % PistolWeapon.Kind.keys()[kind])
 	_check(room.restart_round(), "Round restart succeeds")
 	await process_frame

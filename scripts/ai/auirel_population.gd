@@ -2,7 +2,10 @@ extends Node3D
 ## Offline district population director: work, patrol, greeting and social events.
 
 signal population_ready
+signal gunfire_reported(origin: Vector3, suspect: CharacterBody3D)
 const ACTOR_SCRIPT := preload("res://scripts/ai/auirel_ambient_actor.gd")
+const DETECTIVE_SCRIPT := preload("res://scripts/ai/auirel_detective.gd")
+const PIGEON_FLOCK := preload("res://scripts/presentation/street_pigeon_flock.gd")
 var navigation: AuirelCrowdNavigation
 var actors: Dictionary = {}
 var player: CharacterBody3D
@@ -17,10 +20,10 @@ var _pair_clock: float = 0.0
 var _weapon: PistolWeapon
 var _pair_boss_next: bool = false
 var _boss_was_in_store: bool = false
-var _near_bouncer: bool = false
 var _customer_clock: float = 12.0
 var _customer_pair: Array[AuirelAmbientActor] = []
 var _customer_wait: float = 0.0
+var _pigeons: Node3D
 
 
 func _ready() -> void:
@@ -38,37 +41,47 @@ func _start() -> void:
 	await get_tree().physics_frame
 	await navigation.build(player)
 	for profile: Node3D in $Schedules.get_children():
-		var actor := ACTOR_SCRIPT.new() as AuirelAmbientActor
+		var actor := _make_actor(profile)
 		actor.name = profile.name
 		actor.profile = profile
 		actor.navigation = navigation
 		actor.director = self
-		var public_only: bool = profile.role in [&"citizen", &"citizen2", &"officer"]
+		var public_only: bool = actor.uses_public_routes()
 		var spawn := navigation.nearest((profile.get_child(0) as Node3D).global_position, public_only)
-		assert(spawn.is_finite(), "Ambient role needs a clear authored spawn")
+		assert(spawn.is_finite() and actor.can_route_through(spawn), "Ambient role needs a clear authored spawn")
 		actor.position = to_local(spawn)
 		actor.rotation.y = (profile.get_child(0) as Node3D).rotation.y
 		actors[profile.role] = actor
 		add_child(actor)
 		navigation.ignored.append(actor.get_rid())
+	for node: Node in get_tree().get_nodes_in_group(&"blast_glass"):
+		if node is AuirelBreakableWindow and get_parent().is_ancestor_of(node):
+			node.disturbed.connect(_on_commotion)
+	add_to_group(&"ambient_incident_listeners")
 	ready_to_live = true
 	population_ready.emit()
+
+
+func _make_actor(profile: Node3D) -> AuirelAmbientActor:
+	if profile is AccountantProfile:
+		return AuirelAccountant.new()
+	if profile.role == &"detective":
+		return DETECTIVE_SCRIPT.new() as AuirelAmbientActor
+	if profile.role in [&"officer", &"security", &"bouncer", &"bouncer2"]:
+		return AuirelResponder.new()
+	return ACTOR_SCRIPT.new() as AuirelAmbientActor
 
 
 func _physics_process(delta: float) -> void:
 	if not ready_to_live:
 		return
-	var inside := absf(player.global_position.x) < 10.2 and player.global_position.z < -5.0 and player.global_position.z > -13.0
+	var player_location := player.global_position
+	var inside := Rect2(-15.8, -19.4, 23.8, 12.05).has_point(Vector2(player_location.x, player_location.z))
 	if inside and not _was_inside:
 		actors[&"salesman"].greet_player(player)
-		actors[&"assistant"].greet_player(player)
 	_was_inside = inside
-	var bouncer := actors[&"bouncer"] as AuirelAmbientActor
-	var near_bouncer := not inside and bouncer.global_position.distance_to(player.global_position) < 3.2
-	if near_bouncer and not _near_bouncer and bouncer.mode == &"routine":
-		bouncer.interact(player)
-	_near_bouncer = near_bouncer
 	_update_customers(delta)
+	_update_pigeons()
 	# Hook real shots, not frame-based guesses from recoil or ammo.
 	var current: PistolWeapon = player._pistol
 	if current != _weapon:
@@ -137,23 +150,29 @@ func start_staff_conversation() -> bool:
 	return true
 
 
-func police_near(actor: Node3D, distance: float) -> bool:
+func police_near(actor: AuirelAmbientActor, distance: float) -> bool:
 	var officer := actors.get(&"officer") as AuirelAmbientActor
 	if officer == null or officer.mode == &"dead" or actor.global_position.distance_to(officer.global_position) > distance:
 		return false
-	var ray := PhysicsRayQueryParameters3D.create(actor.global_position + Vector3.UP * 1.3, officer.global_position + Vector3.UP * 1.3, 1, navigation.ignored)
+	if not actor.can_see_through_smoke(officer):
+		return false
+	var eye := actor.global_position + Vector3.UP * 1.3
+	var target := officer.global_position + Vector3.UP * 1.3
+	var ray := PhysicsRayQueryParameters3D.create(eye, target, 1, navigation.ignored)
 	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
-func escape_point(from: Vector3, threat: Vector3, public_only: bool = false, alley_hideout: bool = false) -> Vector3:
+func escape_point(actor: AuirelAmbientActor, threat: Vector3) -> Vector3:
+	var from := actor.global_position
+	var alley_hideout := actor.role == &"dealer"
 	var best := from
 	var distance := -INF
 	var stops := $DealerHideouts if alley_hideout else $Escapes
 	for stop: Node3D in stops.get_children():
-		var point := navigation.nearest(stop.global_position, public_only)
-		if not point.is_finite():
+		var point := navigation.nearest(stop.global_position, actor.uses_public_routes())
+		if not point.is_finite() or not actor.can_route_through(point):
 			continue
-		var route := navigation.path(from, point, public_only)
+		var route := actor.route_to(point)
 		if route.is_empty():
 			continue
 		var clearance := from.distance_to(threat)
@@ -175,16 +194,16 @@ func _update_customers(delta: float) -> void:
 	_customer_clock -= delta
 	if not _customer_pair.is_empty():
 		_customer_wait += delta
-		var dealer := _customer_pair[0]
+		var meeting_dealer := _customer_pair[0]
 		var citizen := _customer_pair[1]
-		if dealer.mode == &"wait_social" and citizen.mode == &"wait_social":
+		if meeting_dealer.mode == &"wait_social" and citizen.mode == &"wait_social" and meeting_dealer.can_see_through_smoke(citizen) and citizen.can_see_through_smoke(meeting_dealer):
 			customer_count += 1
 			var interested := customer_count % 2 == 0
-			dealer.talk(PackedStringArray(["Psst", "HandOff" if interested else "Idle"]), "Looking for something?")
+			meeting_dealer.talk(PackedStringArray(["Psst", "HandOff" if interested else "Idle"]), "Looking for something?")
 			citizen.talk(PackedStringArray(["Wave", "Idle"]), "Let me see." if interested else "Not today, thanks.")
 			_customer_pair.clear()
 			_customer_clock = 50.0
-		elif _customer_wait > 24.0 or dealer.mode not in [&"meet", &"wait_social"] or citizen.mode not in [&"meet", &"wait_social"]:
+		elif _customer_wait > 24.0 or meeting_dealer.mode not in [&"meet", &"wait_social"] or citizen.mode not in [&"meet", &"wait_social"]:
 			for actor: AuirelAmbientActor in _customer_pair:
 				if actor.mode in [&"meet", &"wait_social"]:
 					actor.cancel_social()
@@ -213,7 +232,7 @@ func start_customer_conversation(customer: AuirelAmbientActor) -> bool:
 	var dealer := actors[&"dealer"] as AuirelAmbientActor
 	if not _customer_pair.is_empty() or dealer.mode != &"routine" or dealer.persona.is_knocked_out() or customer.mode != &"routine" or police_near(dealer, 10.0):
 		return false
-	if not navigation.is_public(customer.global_position) or customer.persona.is_knocked_out():
+	if not navigation.is_public(customer.global_position) or customer.persona.is_knocked_out() or not dealer.can_see_through_smoke(customer) or not customer.can_see_through_smoke(dealer):
 		return false
 	var toward := dealer.global_position - customer.global_position
 	toward.y = 0
@@ -232,6 +251,48 @@ func start_customer_conversation(customer: AuirelAmbientActor) -> bool:
 
 
 func _on_shot(origin: Vector3) -> void:
-	var noise_scale := _weapon.get_shot_noise_scale()
+	report_shot(origin, player, _weapon.get_shot_noise_scale())
+
+
+func report_shot(origin: Vector3, source: Node3D, noise_scale: float = 1.0) -> void:
+	if is_instance_valid(_pigeons) and _pigeons.global_position.distance_to(origin) < 18.0:
+		_pigeons.scatter(origin)
+		_pigeons = null
 	for actor: AuirelAmbientActor in actors.values():
-		actor.react_to_shot(origin, noise_scale)
+		if actor == source:
+			continue
+		if actor is AuirelDetective:
+			actor.notice_report(origin, source)
+		else:
+			actor.react_to_shot(origin, noise_scale)
+	if source == player:
+		gunfire_reported.emit(origin, player)
+
+
+func react_to_explosion(origin: Vector3) -> void:
+	report_shot(origin, null)
+
+
+func _on_commotion(origin: Vector3) -> void:
+	for actor: AuirelAmbientActor in actors.values():
+		if actor.profile.incident_actions.is_empty() or actor.global_position.distance_to(origin) > 16.0:
+			continue
+		var eye := actor.global_position + Vector3.UP * 1.3
+		var line := PhysicsRayQueryParameters3D.create(eye, origin, 1, navigation.ignored)
+		if get_world_3d().direct_space_state.intersect_ray(line).is_empty() and not GrenadeBurst.blocks_sight(actor, eye, origin):
+			actor.notice_incident(origin)
+
+
+func _update_pigeons() -> void:
+	var elder := actors[&"elderly_man"] as AuirelAmbientActor
+	var feeding: bool = elder.mode == &"routine" and elder.current_action == &"FeedPigeons" \
+		and not elder.persona.is_knocked_out() and not elder.persona.is_flash_blind()
+	if feeding and not is_instance_valid(_pigeons):
+		_pigeons = PIGEON_FLOCK.new()
+		_pigeons.name = "StreetPigeons"
+		add_child(_pigeons)
+		_pigeons.global_position = elder.persona.global_position + elder.persona.global_basis.z * 1.12
+		_pigeons.spawn(4)
+	elif not feeding and is_instance_valid(_pigeons):
+		_pigeons.leave()
+		_pigeons = null

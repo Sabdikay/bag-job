@@ -1,0 +1,202 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/street_car.gd" id="1_car"]
+[ext_resource type="Script" path="res://scripts/vehicles/street_car_visuals.gd" id="2_visuals"]
+[ext_resource type="PackedScene" path="res://assets/vehicles/street_car/street_car.glb" id="3_model"]
+[ext_resource type="Script" path="res://scripts/vehicles/street_car_door.gd" id="4_door"]
+[ext_resource type="Script" path="res://scripts/vehicles/street_car_session.gd" id="5_session"]
+[ext_resource type="Script" path="res://scripts/vehicles/street_car_camera.gd" id="6_camera"]
+[ext_resource type="Script" path="res://scripts/vehicles/street_car_audio.gd" id="7_audio"]
+[ext_resource type="AudioStream" path="res://assets/vehicles/street_car/engine.wav" id="8_engine"]
+[ext_resource type="AudioStream" path="res://assets/vehicles/street_car/tires.wav" id="9_tires"]
+
+[sub_resource type="BoxShape3D" id="LowerBody"]
+size = Vector3(1.8, 0.66, 4.34)
+
+[sub_resource type="BoxShape3D" id="Cabin"]
+size = Vector3(1.53, 0.84, 1.87)
+
+[sub_resource type="BoxShape3D" id="DoorInteraction"]
+size = Vector3(0.28, 0.92, 1.01)
+
+[sub_resource type="StyleBoxFlat" id="DrivingReadout"]
+content_margin_left = 14.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
+bg_color = Color(0.035, 0.05, 0.065, 0.86)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[node name="StreetCar" type="VehicleBody3D"]
+collision_mask = 13
+mass = 1150.0
+center_of_mass_mode = 1
+center_of_mass = Vector3(0, 0.24, 0.02)
+continuous_cd = true
+linear_damp = 0.09
+angular_damp = 0.8
+script = ExtResource("1_car")
+
+[node name="LowerBody" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.64, 0)
+shape = SubResource("LowerBody")
+
+[node name="Cabin" type="CollisionShape3D" parent="."]
+position = Vector3(0, 1.36, -0.15)
+shape = SubResource("Cabin")
+
+[node name="Visuals" type="Node3D" parent="."]
+script = ExtResource("2_visuals")
+
+[node name="StreetCar" parent="Visuals" instance=ExtResource("3_model")]
+
+[node name="FrontPlate" type="Label3D" parent="Visuals"]
+position = Vector3(0, 0.375, 2.3175)
+rotation_degrees = Vector3(15, 0, 0)
+pixel_size = 0.00072
+shaded = true
+outline_size = 0
+font_size = 88
+modulate = Color(0.063, 0.085, 0.11, 1)
+
+[node name="RearPlate" type="Label3D" parent="Visuals"]
+position = Vector3(0, 0.689, -2.2525)
+rotation_degrees = Vector3(-2, 180, 0)
+pixel_size = 0.00072
+shaded = true
+outline_size = 0
+font_size = 88
+modulate = Color(0.063, 0.085, 0.11, 1)
+
+[node name="Headlights" type="Node3D" parent="Visuals"]
+visible = false
+
+[node name="Left" type="SpotLight3D" parent="Visuals/Headlights"]
+position = Vector3(0.61, 0.74, 2.17)
+rotation_degrees = Vector3(-5, 180, 0)
+light_color = Color(1, 0.93, 0.8, 1)
+light_energy = 1.45
+spot_range = 22.0
+spot_angle = 29.0
+
+[node name="Right" type="SpotLight3D" parent="Visuals/Headlights"]
+position = Vector3(-0.61, 0.74, 2.17)
+rotation_degrees = Vector3(-5, 180, 0)
+light_color = Color(1, 0.93, 0.8, 1)
+light_energy = 1.45
+spot_range = 22.0
+spot_angle = 29.0
+
+[node name="DoorFL" type="Area3D" parent="."]
+position = Vector3(0.95, 1.05, 0.30)
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("4_door")
+
+[node name="Shape" type="CollisionShape3D" parent="DoorFL"]
+shape = SubResource("DoorInteraction")
+
+[node name="DoorFR" type="Area3D" parent="."]
+position = Vector3(-0.95, 1.05, 0.30)
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("4_door")
+door_index = 1
+
+[node name="Shape" type="CollisionShape3D" parent="DoorFR"]
+shape = SubResource("DoorInteraction")
+
+[node name="DoorRL" type="Area3D" parent="."]
+position = Vector3(0.95, 1.05, -0.87)
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("4_door")
+door_index = 2
+
+[node name="Shape" type="CollisionShape3D" parent="DoorRL"]
+shape = SubResource("DoorInteraction")
+
+[node name="DoorRR" type="Area3D" parent="."]
+position = Vector3(-0.95, 1.05, -0.87)
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("4_door")
+door_index = 3
+
+[node name="Shape" type="CollisionShape3D" parent="DoorRR"]
+shape = SubResource("DoorInteraction")
+
+[node name="Session" type="Node" parent="."]
+script = ExtResource("5_session")
+
+[node name="DrivingCamera" type="Camera3D" parent="Session"]
+top_level = true
+near = 0.04
+script = ExtResource("6_camera")
+
+[node name="DrivingHUD" type="CanvasLayer" parent="Session"]
+visible = false
+
+[node name="Readout" type="Label" parent="Session/DrivingHUD"]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -272.0
+offset_top = -74.0
+offset_right = 272.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.9, 0.92, 0.91, 1)
+theme_override_font_sizes/font_size = 17
+theme_override_styles/normal = SubResource("DrivingReadout")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Audio" type="Node3D" parent="."]
+script = ExtResource("7_audio")
+
+[node name="Engine" type="AudioStreamPlayer3D" parent="Audio"]
+position = Vector3(0, 0.72, 1.63)
+stream = ExtResource("8_engine")
+bus = &"SFX"
+unit_size = 3.3
+max_distance = 32.0
+
+[node name="Tires" type="AudioStreamPlayer3D" parent="Audio"]
+position = Vector3(0, 0.30, -0.1)
+stream = ExtResource("9_tires")
+bus = &"SFX"
+unit_size = 3.0
+max_distance = 25.0
+
+[node name="Latch" type="AudioStreamPlayer3D" parent="Audio"]
+position = Vector3(0.85, 0.95, 0.15)
+volume_db = -12.0
+bus = &"SFX"
+unit_size = 2.1
+max_distance = 18.0
+
+[node name="Ignition" type="AudioStreamPlayer3D" parent="Audio"]
+position = Vector3(0, 0.72, 1.63)
+volume_db = -16.0
+bus = &"SFX"
+unit_size = 3.3
+max_distance = 24.0
+
+[node name="Horn" type="AudioStreamPlayer3D" parent="Audio"]
+position = Vector3(0, 0.68, 1.95)
+volume_db = -11.0
+bus = &"SFX"
+unit_size = 4.5
+max_distance = 44.0

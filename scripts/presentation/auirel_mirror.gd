@@ -2,6 +2,29 @@ extends MeshInstance3D
 
 @onready var _view: SubViewport = $Reflection
 @onready var _camera: Camera3D = $Reflection/Camera3D
+@onready var _glass: CollisionShape3D = $BlastGlass/Bounds
+
+var broken: bool = false
+
+
+func _ready() -> void:
+	add_to_group("blast_glass")
+
+
+func get_glass_collision() -> CollisionShape3D:
+	return _glass
+
+
+func break_glass(blast_origin: Vector3) -> bool:
+	if broken or not multiplayer.is_server() or not is_multiplayer_authority():
+		return false
+	broken = true
+	hide()
+	set_process(false)
+	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_glass.set_deferred("disabled", true)
+	AuirelGlassShards.burst(get_parent_node_3d(), _glass, 54, blast_origin)
+	return true
 
 
 func _process(_delta: float) -> void:

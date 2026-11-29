@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://scenes/objects/jewelry_stand.tscn" id="5_jewelry"]
 [ext_resource type="PackedScene" path="res://scenes/objects/necklace_display.tscn" id="6_necklace"]
 [ext_resource type="PackedScene" path="res://scenes/objects/weapon_wall.tscn" id="weapon_wall"]
+[ext_resource type="PackedScene" path="res://scenes/objects/revolver_stand.tscn" id="revolver_stand"]
 [ext_resource type="PackedScene" path="res://scenes/objects/smg_weapon_wall.tscn" id="smg_wall"]
 [ext_resource type="PackedScene" path="res://scenes/objects/shotgun_weapon_wall.tscn" id="shotgun_wall"]
 [ext_resource type="PackedScene" path="res://scenes/objects/openable_safe.tscn" id="7_safe"]
@@ -23,6 +24,7 @@
 [ext_resource type="Script" path="res://scripts/presentation/npc_smoking.gd" id="18_smoking"]
 
 [ext_resource type="PackedScene" path="res://scenes/characters/bouncer.tscn" id="19_bouncer"]
+[ext_resource type="PackedScene" path="res://scenes/characters/bouncer_2.tscn" id="cast_bouncer2"]
 
 [ext_resource type="PackedScene" path="res://scenes/characters/sales_assistant.tscn" id="20_assistant"]
 
@@ -37,6 +39,14 @@
 [ext_resource type="PackedScene" path="res://scenes/characters/regular_citizen_2.tscn" id="cast_citizen2"]
 
 [ext_resource type="PackedScene" path="res://scenes/characters/arms_dealer.tscn" id="cast_arms_dealer"]
+[ext_resource type="PackedScene" path="res://scenes/characters/accountant_harold.tscn" id="cast_harold"]
+[ext_resource type="PackedScene" path="res://scenes/characters/accountant_nina.tscn" id="cast_nina"]
+[ext_resource type="PackedScene" path="res://scenes/characters/accountant_victor.tscn" id="cast_victor"]
+[ext_resource type="PackedScene" path="res://scenes/characters/undercover_detective.tscn" id="cast_detective"]
+[ext_resource type="PackedScene" path="res://scenes/characters/swat_operator.tscn" id="cast_swat"]
+[ext_resource type="Script" path="res://scripts/gameplay/grenade_supply.gd" id="grenade_supply"]
+[ext_resource type="PackedScene" path="res://scenes/objects/slot_machine.tscn" id="slot_machine"]
+[ext_resource type="Script" path="res://scripts/ui/slot_machine_menu.gd" id="slot_menu"]
 
 [sub_resource type="BoxMesh" id="GuardDoorMesh"]
 size = Vector3(0.4, 3.6, 5.9)
@@ -672,6 +682,10 @@ mesh = SubResource("Mesh_22")
 
 [node name="Furniture" parent="Props" instance=ExtResource("17_furniture")]
 
+[node name="SlotMachine" parent="Props" instance=ExtResource("slot_machine")]
+position = Vector3(7.2, 0, 9.56)
+rotation_degrees = Vector3(0, 180, 0)
+
 [node name="GuardRoom" parent="Props" instance=ExtResource("17_guards")]
 position = Vector3(24.2, 0, 0)
 embedded = true
@@ -723,6 +737,9 @@ shape = SubResource("Shape_24")
 [node name="JewelryStand" parent="Props" instance=ExtResource("5_jewelry")]
 position = Vector3(2.2, 1, -1.6)
 
+[node name="RevolverStand" parent="Props" instance=ExtResource("revolver_stand")]
+position = Vector3(5.55, 0.4, -1.6)
+
 [node name="MoneyDisplay" parent="Props" instance=ExtResource("13_money_display")]
 position = Vector3(5.5, 1, -6.5)
 
@@ -734,6 +751,10 @@ mesh = SubResource("Mesh_25")
 
 [node name="Collision" type="CollisionShape3D" parent="Props/WestCrate" unique_id=938283486]
 shape = SubResource("Shape_25")
+
+[node name="GrenadePracticeRack" type="Node3D" parent="Props/WestCrate"]
+position = Vector3(0, 0.657, 0)
+script = ExtResource("grenade_supply")
 
 [node name="EastCrate" type="StaticBody3D" parent="Props" unique_id=1092385549]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.5, 0.6, 6.8)
@@ -879,6 +900,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.4, 0, -5.3)
 [node name="Bouncer" parent="." instance=ExtResource("19_bouncer")]
 position = Vector3(5.5, 0, 8.9)
 
+[node name="Bouncer2" parent="." instance=ExtResource("cast_bouncer2")]
+position = Vector3(-4.7, 0, 3.8)
+rotation_degrees = Vector3(0, 45, 0)
+
 [node name="SalesAssistant" parent="." instance=ExtResource("20_assistant")]
 position = Vector3(8.5, 0, 4.5)
 rotation = Vector3(0, -1.5707963, 0)
@@ -906,6 +931,26 @@ position = Vector3(-6.5, 0, -8.7)
 position = Vector3(-7, 0, 8)
 rotation = Vector3(0, 1.5707963, 0)
 
+[node name="SWATOperator" parent="." instance=ExtResource("cast_swat")]
+position = Vector3(10.4, 0, -8.35)
+rotation_degrees = Vector3(0, -60, 0)
+
+[node name="UndercoverDetective" parent="." instance=ExtResource("cast_detective")]
+position = Vector3(-3.9, 0, -8.2)
+rotation_degrees = Vector3(0, 20, 0)
+
+[node name="Harold" parent="." instance=ExtResource("cast_harold")]
+position = Vector3(-1.35, 0, -8.53)
+rotation_degrees = Vector3(0, 18, 0)
+
+[node name="Nina" parent="." instance=ExtResource("cast_nina")]
+position = Vector3(0.9, 0, -8.53)
+rotation_degrees = Vector3(0, 12, 0)
+
+[node name="Victor" parent="." instance=ExtResource("cast_victor")]
+position = Vector3(3.2, 0, -8.53)
+rotation_degrees = Vector3(0, 0, 0)
+
 [node name="OverviewCamera" type="Camera3D" parent="." unique_id=1603000625]
 transform = Transform3D(0.73981565, -0.42305797, 0.5231584, 0, 0.7775727, 0.628793, -0.6728096, -0.46519092, 0.57526046, 20, 25, 22)
 projection = 1
@@ -913,6 +958,9 @@ size = 32.0
 far = 150.0
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=819227850]
+
+[node name="SlotMachineMenu" type="CanvasLayer" parent="."]
+script = ExtResource("slot_menu")
 
 [node name="ConnectionMenu" parent="." instance=ExtResource("10_menu")]
 show_auirel = true
@@ -999,7 +1047,7 @@ grow_vertical = 0
 theme_override_colors/font_color = Color(0.78, 0.82, 0.83, 1)
 theme_override_font_sizes/font_size = 16
 text = "W A S D  Move     MOUSE  Look     SHIFT  Sprint     C  Crouch     SPACE  Jump
-E  Interact     LMB  Fire / throw     RMB  Aim (hold)     R  Reload / reset     ESC  Settings / Mouse     CLICK  Recapture"
+E  Interact     LMB  Fire / hold and release to throw     RMB  Aim (hold)     R  Reload / reset     ESC  Settings / Mouse     CLICK  Recapture"
 
 [node name="Scope" type="Label" parent="HUD/Overlay" unique_id=2130391049]
 layout_mode = 0

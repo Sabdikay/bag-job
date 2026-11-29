@@ -1,15 +1,22 @@
 # Quick bar
 
-Test Room and Auirel show the same horizontal quick bar at the lower left of
-the local player’s view. Owned items have white silhouettes. Amber marks the
-drawn weapon and any lit purchased smoke. Empty slots are dimmed.
+Test Room and Auirel show translucent equipment icons at the lower left.
+Amber marks the current selection and the lit joint or cigar. Each owned
+grenade type and smoking item shows its count.
+
+The health readout has its own space on the left of the equipment row. The
+number and meter follow the local player's health, turn red at 25% or below,
+and show zero on death. Restart restores the full amount. While driving, the
+health readout sits above the driving controls.
 
 | Key | Item |
 | --- | --- |
 | **1** | Primary weapon. Press again to cycle through owned rifles, SMGs and shotguns. |
-| **2** | Sidearm. Press again to cycle through the Beretta 92FS, Colt M1911, and Desert Eagle. |
-| **3** | Grenades. Reserved until playable grenades are added. |
+| **2** | Sidearm. Press again to cycle through the Beretta 92FS, Colt M1911, Desert Eagle, and revolver. |
+| **3** | Holster the weapon and free your hands. |
+| **4** | Equip a stocked HE, smoke or flash grenade. Press again to cycle. Hold left click to pull the pin, then release to throw. |
 | **Q** | Light a purchased joint or cigar. Tap again to move it between hand and mouth, or double-tap to pin it. |
+| **Mouse wheel** | Cycle through owned primaries and sidearms, bare hands, and each stocked grenade. Scroll down to go back. |
 
 Aim at a weapon on the divider rack and press E to take it from its mount.
 Each pickup draws the new weapon and holsters the
@@ -26,10 +33,17 @@ Q lights the latest purchased type first, then uses the other type if that
 stock runs out. Continued taps operate the lit item. The existing F gestures
 remain available through Settings.
 
-Owned weapons, their magazine counts, rifle fire modes, the selected weapon, and
-unused smoke stock travel with the player between levels. Round restart
-returns the weapons and clears stock. The host owns pickup, selection and
-consumption. Auirel shopping runs in the offline level.
+Press E on the Arms Dealer in Auirel’s rear alley to open his menu. Choose a
+$50 grenade from his coat, or select the $500 pistol or $1,000 AR-15 to open his
+guitar case. The Test Room rack on the west crate supplies grenades for free.
+The grenade group shows each stocked type with its own remaining count.
+See [Grenades](GRENADES.md) for effects and multiplayer verification.
+
+Owned weapons, their ammo and fire-mode settings, the selected slot and preferred weapons, and unused
+grenade, joint, and cigar stock travel with the player between levels.
+The revolver carries its cylinder position and individual loaded chambers.
+Round restart returns the weapons and clears stock. The host owns pickup,
+selection, and consumption. Auirel shopping runs in the offline level.
 
 ### Rifle models and modules
 

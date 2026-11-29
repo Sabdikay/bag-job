@@ -1,0 +1,30 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/pistol_pickup.gd" id="1_pickup"]
+[ext_resource type="PackedScene" path="res://scenes/objects/revolver_weapon.tscn" id="2_weapon"]
+
+[sub_resource type="StandardMaterial3D" id="StandMaterial"]
+albedo_color = Color(0.13, 0.15, 0.17, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="StandMesh"]
+material = SubResource("StandMaterial")
+size = Vector3(0.64, 0.8, 0.5)
+
+[sub_resource type="BoxShape3D" id="StandShape"]
+size = Vector3(0.64, 0.8, 0.5)
+
+[node name="RevolverStand" type="StaticBody3D"]
+script = ExtResource("1_pickup")
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+mesh = SubResource("StandMesh")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+shape = SubResource("StandShape")
+
+[node name="Weapon" parent="." instance=ExtResource("2_weapon")]
+position = Vector3(-0.05, 0.438, 0)
+rotation_degrees = Vector3(0, -90, 90)
+scale = Vector3(0.8, 0.8, 0.8)
+displayed_on_stand = true

@@ -21,7 +21,7 @@ func _run() -> void:
 	floor_body.position.y = -0.1
 	floor_body.add_child(collider)
 	world.add_child(floor_body)
-	for path: String in ["res://scenes/characters/officer.tscn", "res://scenes/characters/security_guard.tscn", "res://scenes/characters/bouncer.tscn", "res://scenes/characters/sales_assistant.tscn", "res://scenes/player/test_player.tscn"]:
+	for path: String in ["res://scenes/characters/officer.tscn", "res://scenes/characters/security_guard.tscn", "res://scenes/characters/bouncer.tscn", "res://scenes/characters/sales_assistant.tscn", "res://scenes/characters/regular_citizen_2.tscn", "res://scenes/player/test_player.tscn"]:
 		var actor := (load(path) as PackedScene).instantiate() as Node3D
 		if actor is CharacterBody3D:
 			actor.set_physics_process(false)
@@ -49,12 +49,19 @@ func _run() -> void:
 			await physics_frame
 		assert(not _dead(actor), "Victim survives the first five seconds")
 		var before := injuries.remaining
-		actor.apply_weapon_damage(20, "neck")
+		actor.apply_weapon_damage(0.25, "neck")
+		assert(is_equal_approx(actor._health, 0.75), "A nonlethal follow-up consumes remaining health")
 		assert(injuries.remaining <= before, "Repeat neck shots cannot restart the bleed clock")
 		for frame: int in 610:
 			await physics_frame
 		assert(_dead(actor) and injuries.remaining == 0.0, "Victim dies from the delayed bleed")
 		assert(not injuries._wounds[0].droplets.emitting, "Death stops active blood emission")
+		_reset(actor)
+		actor.apply_weapon_damage(70.0, "neck")
+		assert(not _dead(actor) and is_equal_approx(actor._health, 30.0), "First rifle neck hit starts bleeding at 30 HP")
+		actor.apply_weapon_damage(70.0, "neck")
+		assert(_dead(actor) and injuries.remaining == 0.0, "A lethal neck follow-up kills immediately")
+
 		_reset(actor)
 		actor.apply_weapon_damage(20, "neck")
 		_reset(actor)

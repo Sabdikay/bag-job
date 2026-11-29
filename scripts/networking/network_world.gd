@@ -2,9 +2,10 @@ class_name NetworkWorld
 extends Node3D
 ## Steam lobby/listen-server session shell for the greybox vertical slice.
 
+const PlayerSettings := preload("res://scripts/game_settings.gd")
 const MAX_PLAYERS: int = 4
 const DEVELOPMENT_APP_ID: int = 480
-const PROTOCOL: String = "bag-job-w2-v14"
+const PROTOCOL: String = "bag-job-w2-v20"
 const LOBBY_TYPE_FRIENDS_ONLY: int = 1
 const LOBBY_COMPARISON_EQUAL: int = 0
 const CHAT_ROOM_ENTER_SUCCESS: int = 1
@@ -27,6 +28,7 @@ var _peer_players: Dictionary = {}
 var _lobby_results: Array[int] = []
 var round_generation: int = 0
 var _restart_pending: bool = false
+var _grenade_serial: int = 0
 var _initial_choice_pending: bool = true
 static var _steam_initialized: bool = false
 
@@ -92,7 +94,9 @@ func is_round_active() -> bool:
 
 
 func is_waiting_for_session_choice() -> bool:
-	return _menu.visible and multiplayer.multiplayer_peer is OfflineMultiplayerPeer
+	# Player input can arrive while children are becoming ready, before _menu is bound.
+	return is_inside_tree() and is_instance_valid(_menu) and _menu.visible \
+		and multiplayer.multiplayer_peer is OfflineMultiplayerPeer
 
 
 func restart_round() -> bool:
@@ -193,11 +197,11 @@ func request_interaction(target: Node3D) -> void:
 		_request_interaction.rpc_id(1, target_path, round_generation)
 
 
-func request_throw() -> void:
+func request_throw(released: bool = false) -> void:
 	if multiplayer.is_server():
-		_execute_throw(multiplayer.get_unique_id())
+		_execute_throw(multiplayer.get_unique_id(), released)
 	else:
-		_request_throw.rpc_id(1, round_generation)
+		_request_throw.rpc_id(1, round_generation, released)
 
 
 func request_quick_slot(slot: int) -> void:
@@ -221,6 +225,103 @@ func request_weapon_module(kind: PistolWeapon.Kind, flag: int, enabled: bool) ->
 		_request_weapon_module.rpc_id(1, kind, flag, enabled, round_generation)
 
 
+func request_player_avatar(avatar: int) -> void:
+	if multiplayer.is_server():
+		_apply_player_avatar(multiplayer.get_unique_id(), avatar)
+	else:
+		_request_player_avatar.rpc_id(1, avatar, round_generation)
+
+
+func request_robber_mask() -> void:
+	if multiplayer.is_server():
+		_host_player.server_toggle_robber_mask()
+	else:
+		_request_robber_mask.rpc_id(1, round_generation)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_player_avatar(avatar: int, generation: int) -> void:
+	if multiplayer.is_server() and generation == round_generation and not _restart_pending:
+		_apply_player_avatar(multiplayer.get_remote_sender_id(), avatar)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_robber_mask(generation: int) -> void:
+	if multiplayer.is_server() and generation == round_generation and not _restart_pending:
+		var player := _peer_players.get(multiplayer.get_remote_sender_id()) as CharacterBody3D
+		if is_instance_valid(player):
+			player.server_toggle_robber_mask()
+
+
+func _apply_player_avatar(peer_id: int, avatar: int) -> void:
+	var player := _peer_players.get(peer_id) as CharacterBody3D
+	if _restart_pending or not is_instance_valid(player) or avatar != PlayerSettings.normalize_avatar(avatar) or avatar == player.avatar_kind:
+		return
+	player.avatar_kind = avatar
+	player.robber_mask_on = false
+
+
+func launch_grenade(kind: int, release: Transform3D, launch_velocity: Vector3, thrower_peer_id: int = 0) -> void:
+	if not multiplayer.is_server() or _restart_pending:
+		return
+	_grenade_serial += 1
+	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		GameGrenade.spawn(self, _grenade_serial, kind, release, launch_velocity, _peer_players.get(thrower_peer_id) as PhysicsBody3D)
+	else:
+		_rpc_launch_grenade.rpc(round_generation, _grenade_serial, kind, release, launch_velocity, thrower_peer_id)
+
+
+func finish_grenade(serial: int, kind: int, origin: Vector3) -> void:
+	if multiplayer.is_server() and not _restart_pending:
+		_rpc_finish_grenade.rpc(round_generation, serial, kind, origin)
+
+
+func broadcast_revolver_cases(peer_id: int, spent: int, poses: Array[Transform3D], inherited: Vector3) -> void:
+	if multiplayer.is_server() and not _restart_pending and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		_rpc_revolver_cases.rpc(round_generation, peer_id, spent, poses, inherited)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_revolver_cases(generation: int, peer_id: int, spent: int, poses: Array[Transform3D], inherited: Vector3) -> void:
+	if generation != round_generation or _restart_pending:
+		return
+	var actor := _peer_players.get(peer_id) as CharacterBody3D
+	if actor != null and is_instance_valid(actor._body_revolver):
+		var model := actor._body_revolver.get_child(0) as CartoonRevolver
+		RevolverWeapon.spawn_ejected_cases(self, model, actor, spent, poses, inherited)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_launch_grenade(generation: int, serial: int, kind: int, release: Transform3D, launch_velocity: Vector3, thrower_peer_id: int) -> void:
+	if generation == round_generation:
+		GameGrenade.spawn(self, serial, kind, release, launch_velocity, _peer_players.get(thrower_peer_id) as PhysicsBody3D)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_finish_grenade(generation: int, serial: int, kind: int, origin: Vector3) -> void:
+	if generation == round_generation:
+		GameGrenade.finish(self, serial, kind, origin)
+
+
+func request_weapon_reload() -> void:
+	if multiplayer.is_server():
+		_reload_player_weapon(multiplayer.get_unique_id())
+	else:
+		_request_weapon_reload.rpc_id(1, round_generation)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_weapon_reload(generation: int) -> void:
+	if multiplayer.is_server() and generation == round_generation:
+		_reload_player_weapon(multiplayer.get_remote_sender_id())
+
+
+func _reload_player_weapon(peer_id: int) -> void:
+	var player := _peer_players.get(peer_id) as CharacterBody3D
+	if is_instance_valid(player):
+		player.server_reload_weapon()
+
+
 func request_taunt(hand_mode: int = -1, smoke_state: int = 0) -> void:
 	if multiplayer.is_server():
 		_execute_taunt(multiplayer.get_unique_id(), hand_mode, smoke_state)
@@ -237,16 +338,17 @@ func request_cancel_taunt() -> void:
 
 func submit_player_input(
 	movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float,
-	aim_offset: Vector2 = Vector2.ZERO, crouching: bool = false, interacting: bool = false, pullback: float = 0.0
+	aim_offset: Vector2 = Vector2.ZERO, crouching: bool = false, interacting: bool = false, pullback: float = 0.0,
+	aiming: bool = false
 ) -> void:
 	if multiplayer.is_server():
 		_execute_player_input(
 			multiplayer.get_unique_id(), movement, sprinting, jumping,
-			yaw, pitch, aim_offset, crouching, interacting, round_generation, pullback
+			yaw, pitch, aim_offset, crouching, interacting, round_generation, pullback, aiming
 		)
 	else:
 		_submit_player_input.rpc_id(
-			1, movement, sprinting, jumping, yaw, pitch, aim_offset, crouching, interacting, round_generation, pullback
+			1, movement, sprinting, jumping, yaw, pitch, aim_offset, crouching, interacting, round_generation, pullback, aiming
 		)
 
 
@@ -462,7 +564,8 @@ func _on_connected_to_server() -> void:
 	print("[Multiplayer] Connected to server successfully! My unique peer_id is %d" % multiplayer.get_unique_id())
 	_host_player.call("configure_network_owner", 1)
 	_set_status("Connected — registering player…")
-	_register_player.rpc_id(1)
+	var settings := get_node("/root/GameSettings") as PlayerSettings
+	_register_player.rpc_id(1, settings.player_avatar)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -496,9 +599,9 @@ func _request_interaction(target_path: NodePath, generation: int) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_throw(generation: int) -> void:
+func _request_throw(generation: int, released: bool) -> void:
 	if multiplayer.is_server() and generation == round_generation and not _restart_pending:
-		_execute_throw(multiplayer.get_remote_sender_id())
+		_execute_throw(multiplayer.get_remote_sender_id(), released)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -543,12 +646,12 @@ func _request_cancel_taunt(generation: int) -> void:
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func _submit_player_input(
 	movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float,
-	aim_offset: Vector2, crouching: bool, interacting: bool, generation: int, pullback: float = 0.0
+	aim_offset: Vector2, crouching: bool, interacting: bool, generation: int, pullback: float = 0.0, aiming: bool = false
 ) -> void:
 	if multiplayer.is_server():
 		_execute_player_input(
 			multiplayer.get_remote_sender_id(), movement, sprinting, jumping,
-			yaw, pitch, aim_offset, crouching, interacting, generation, pullback
+			yaw, pitch, aim_offset, crouching, interacting, generation, pullback, aiming
 		)
 
 
@@ -566,10 +669,10 @@ func _execute_interaction(peer_id: int, target_path: NodePath) -> void:
 	player.call("server_interact", target)
 
 
-func _execute_throw(peer_id: int) -> void:
+func _execute_throw(peer_id: int, released: bool) -> void:
 	var player: CharacterBody3D = _peer_players.get(peer_id) as CharacterBody3D
 	if is_instance_valid(player):
-		player.call("server_throw")
+		player.call("server_throw", released)
 
 
 func _execute_taunt(peer_id: int, hand_mode: int = -1, smoke_state: int = 0) -> void:
@@ -588,7 +691,7 @@ func _execute_cancel_taunt(peer_id: int) -> void:
 
 func _execute_player_input(
 	peer_id: int, movement: Vector2, sprinting: bool, jumping: bool, yaw: float, pitch: float,
-	aim_offset: Vector2, crouching: bool, interacting: bool, generation: int, pullback: float
+	aim_offset: Vector2, crouching: bool, interacting: bool, generation: int, pullback: float, aiming: bool
 ) -> void:
 	if generation != round_generation or _restart_pending:
 		return
@@ -599,7 +702,7 @@ func _execute_player_input(
 	player.call(
 		"set_server_input", safe_movement, sprinting, jumping,
 		wrapf(yaw, -PI, PI), clampf(pitch, deg_to_rad(-85.0), deg_to_rad(85.0)),
-		aim_offset, crouching, interacting, pullback
+		aim_offset, crouching, interacting, pullback, aiming
 	)
 
 
@@ -610,7 +713,7 @@ func _execute_reset(peer_id: int) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _register_player() -> void:
+func _register_player(avatar: int) -> void:
 	if not multiplayer.is_server():
 		return
 	var sender_id: int = multiplayer.get_remote_sender_id()
@@ -620,12 +723,13 @@ func _register_player() -> void:
 	_sync_round_generation.rpc_id(sender_id, round_generation)
 	for existing_peer_id: int in _peer_players.keys():
 		if existing_peer_id != 1:
-			_spawn_player.rpc_id(sender_id, existing_peer_id, _spawn_index_for(existing_peer_id))
-	_spawn_player.rpc(sender_id, _next_spawn_index())
+			var existing := _peer_players[existing_peer_id] as CharacterBody3D
+			_spawn_player.rpc_id(sender_id, existing_peer_id, _spawn_index_for(existing_peer_id), existing.avatar_kind)
+	_spawn_player.rpc(sender_id, _next_spawn_index(), PlayerSettings.normalize_avatar(avatar))
 
 
 @rpc("authority", "call_local", "reliable")
-func _spawn_player(peer_id: int, spawn_index: int) -> void:
+func _spawn_player(peer_id: int, spawn_index: int, avatar: int) -> void:
 	if _peer_players.has(peer_id) or player_scene == null:
 		return
 	print("[Multiplayer] Spawning Player_%d at spawn_index %d (local unique id=%d)" % [peer_id, spawn_index, multiplayer.get_unique_id()])
@@ -633,6 +737,7 @@ func _spawn_player(peer_id: int, spawn_index: int) -> void:
 	player.name = "Player_%s" % peer_id
 	player.set_multiplayer_authority(1)
 	player.owner_peer_id = peer_id
+	player.avatar_kind = avatar
 	add_child(player, true)
 	player.call("configure_network_owner", peer_id)
 	player.global_transform = _spawn_transform(spawn_index)
@@ -667,7 +772,7 @@ func return_pocket_cash(actor: CharacterBody3D) -> void:
 	if not multiplayer.is_server() or not is_instance_valid(actor):
 		return
 	for cash: Node in $Props/MoneyDisplay.get_children():
-		if cash is LooseCashPickup:
+		if cash is LooseCashPickup and cash.is_inside_tree():
 			cash.return_from(actor.owner_peer_id)
 	actor.pocket_cash = 0
 
@@ -704,9 +809,15 @@ func _attach_transform_synchronizer(player: CharacterBody3D, _peer_id: int = 1) 
 		NodePath(".:shotgun_modules"), NodePath(".:aa12_action"), NodePath(".:aa12_modules"),
 		NodePath(".:scar_l_action"), NodePath(".:ak103_action"),
 		NodePath(".:is_crouching"),
-		NodePath(".:pocket_cash"), NodePath(".:furniture_path"),
-		NodePath(".:weapon_inventory_mask"), NodePath(".:joint_stock"), NodePath(".:cigar_stock"),
-		NodePath(".:preferred_smoke_kind"), NodePath(".:inventory_smoking")
+		NodePath(".:pocket_cash"), NodePath(".:furniture_path"), NodePath(".:hand_loot_path"),
+		NodePath(".:weapon_inventory_mask"), NodePath(".:revolver_ammo"), NodePath(".:joint_stock"), NodePath(".:cigar_stock"),
+		NodePath(".:revolver_pose"),
+		NodePath(".:weapon_reload_time"),
+		NodePath(".:avatar_kind"), NodePath(".:robber_mask_on"),
+		NodePath(".:robber_aiming"), NodePath(".:robber_fire_serial"),
+		NodePath(".:preferred_smoke_kind"), NodePath(".:inventory_smoking"),
+		NodePath(".:selected_weapon_slot"), NodePath(".:preferred_primary_kind"), NodePath(".:preferred_sidearm_kind"), NodePath(".:weapon_switch_phase"),
+		NodePath(".:grenade_stock"), NodePath(".:grenade_kind"), NodePath(".:grenade_throw_phase")
 	]:
 		configuration.add_property(path)
 		configuration.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)

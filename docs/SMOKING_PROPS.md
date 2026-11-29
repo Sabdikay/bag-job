@@ -67,14 +67,17 @@ size, shooting with a prop in the mouth, guest visibility, seven/ten puffs,
 last-puff disappearance and round restart. Packaged two-machine verification
 has not been performed.
 
-The prop origin is the unlit lip end, with the ember along local +Y. Camera
-placement points that axis forward and slightly down; hand/mouth changes ease
-over 0.48 seconds. The first-room officer wears a head-attached cigar through
+The prop origin is the unlit lip end, with the ember along local +Y. Both
+player views keep the ember facing outward throughout the handoff. The
+first-room officer wears a head-attached cigar through
 `npc_smoking.gd`; its smoke stops on death/knockout and returns after reset.
 
 The officer uses a 12-second cosmetic cycle: rest at the lips, reach with the
-right arm, lower the cigar, pause, then return and release it. Death disables
-the arm IK and emission. The adjustable mouth anchor is inside the lip surface.
+right arm, lower the cigar, pause, then return and release it. Separate cubic
+lowering and raising arcs keep both paths monotonic while the IK uses a
+right-side elbow pole, keeping the wrist, forearm and elbow clear of the torso.
+Death disables the arm IK and emission. The adjustable mouth anchor is inside
+the lip surface.
 Smoke uses rotating, expanding billboard wisps with a procedural feathered noise
 texture and lifetime opacity fade: pale white for joints and darker gray for cigars.
 
@@ -83,11 +86,13 @@ random rotation, gradual expansion and opacity fade. The same shared prop
 emits for the NPC, player world model and local camera view, including while
 held away from the lips. Joint smoke stays pale; cigar smoke stays darker gray.
 
-The owner camera hides only its own external prop on visual layer 20, avoiding
-a second cigar/joint when looking down; remote models remain visible. Rifle
-users keep smoking props at the mouth while both hands hold the weapon; pistol
-users can still take them out. NPC wrist orientation and finger pinch follow
-the cigar during the take-out cycle.
+The owner camera hides its own external prop on visual layer 20 to avoid a
+second cigar or joint. Remote models remain visible. With a pistol or
+revolver drawn, the first-person left hand follows the prop during the
+handoff and carries it while the right stays on the weapon, matching the
+full body in mirrors. Rifles keep the prop at the mouth while both hands
+hold the weapon. NPC wrist orientation and finger pinch follow the cigar
+during the take-out cycle.
 
 Emitter state follows visibility changes every frame, including looking down
 at the actual hand, looking forward again, changing cameras, and the first
@@ -109,6 +114,11 @@ In HAND state, looking down switches from the camera copy to the actual
 body-held prop and its left-hand IK/pinch pose. Looking forward keeps the
 existing camera presentation. Only one copy is visible at either angle. The
 left hand leaves the pistol hand available; the rifle mouth-only rule remains.
+
+On the world model, the wrist reaches the lips before taking the joint or
+cigar away. The prop follows the rendered pinch while the hand carries it.
+On return, it seats at the lips before the fingers open and the arm lowers.
+Both player avatars use this handoff in the mirror and in peer views.
 
 
 ## Joint visual effect

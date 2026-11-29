@@ -2,6 +2,7 @@ extends Node3D
 ## Plays an animation from an imported character GLB without changing its library.
 
 signal died
+var _flash_remaining: float = 0.0
 # DamageCalculator emits this after applying damage to a leg.
 @warning_ignore("unused_signal")
 signal leg_hit(hit: WeaponHit)
@@ -38,6 +39,7 @@ var _eye_motion: NPCEyeMotion
 
 
 func _ready() -> void:
+	add_to_group(GameGrenade.FLASH_TARGETS)
 	_ragdoll = HumanoidRagdoll.new()
 	_ragdoll.name = "Ragdoll"
 	add_child(_ragdoll)
@@ -72,9 +74,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_flash_remaining = maxf(0.0, _flash_remaining - delta)
 	if _eye_motion != null and _animation_player != null:
 		_eye_motion.overlay_enabled = not _dead and not _knocked_out and String(_animation_player.current_animation).begins_with("Walk")
-	if not patrol_enabled or _dead or _knocked_out:
+	if not patrol_enabled or _dead or _knocked_out or is_flash_blind():
 		return
 	var offset := _patrol_target - position
 	offset.y = 0.0
@@ -187,6 +190,60 @@ func apply_weapon_damage(damage: float, body_part: String) -> void:
 		_die()
 
 
+func apply_fatal_blast() -> void:
+	apply_weapon_damage(_health, "blast")
+
+
+func keep_ragdoll_in_cabin(vehicle: StreetCar) -> void:
+	_ragdoll.cabin_vehicle = vehicle
+
+
+func apply_vehicle_impact(damage: float, launch: Vector3, source: StreetCar = null) -> void:
+	if not multiplayer.is_server() or _dead:
+		return
+	apply_weapon_damage(damage, "collision")
+	if _dead:
+		_ragdoll.tumble(launch, source)
+		return
+	if _knocked_out:
+		return
+	_knocked_out = true
+	if _eye_motion != null:
+		_eye_motion.overlay_enabled = false
+	_animation_player.pause()
+	_disable_standing_collision()
+	var wrapper := get_parent() as CharacterBody3D
+	if wrapper != null:
+		wrapper.collision_layer = 0
+		wrapper.collision_mask = 0
+	_ragdoll.tumble(launch, source)
+	_recover_vehicle_fall(_reset_generation, 2.1)
+
+
+func _recover_vehicle_fall(generation: int, delay: float) -> void:
+	await get_tree().create_timer(delay, false, true).timeout
+	if not is_inside_tree() or generation != _reset_generation or _dead or not _ragdoll.is_active():
+		return
+	var wrapper := get_parent() as CharacterBody3D
+	var standing_root: Node3D = self
+	if wrapper != null:
+		standing_root = wrapper
+	var feet := _ragdoll.recovery_position(standing_root)
+	if not feet.is_finite():
+		_recover_vehicle_fall(generation, 0.4)
+		return
+	var remaining_health := _health
+	standing_root.global_position = feet
+	standing_root.force_update_transform()
+	recover()
+	_health = remaining_health
+	standing_root.reset_physics_interpolation()
+	if wrapper != null:
+		wrapper.velocity = Vector3.ZERO
+		wrapper.collision_layer = 1
+		wrapper.collision_mask = 13
+
+
 func _die() -> void:
 	if _dead:
 		return
@@ -246,6 +303,7 @@ func recover() -> void:
 
 
 func reset_for_round(authored_transform: Transform3D) -> void:
+	_flash_remaining = 0.0
 	_injuries.clear()
 	if _ragdoll != null:
 		_ragdoll.stop()
@@ -302,6 +360,16 @@ func _animate_fall() -> void:
 		_fall_tween = create_tween()
 		_fall_tween.set_parallel()
 		_fall_tween.tween_property(visual, "rotation_degrees:x", -78.0, 0.45)
+
+
+func apply_grenade_flash(strength: float) -> void:
+	if not multiplayer.is_server() or _dead or _knocked_out:
+		return
+	_flash_remaining = maxf(_flash_remaining, strength * 3.6)
+
+
+func is_flash_blind() -> bool:
+	return _flash_remaining > 0.0
 
 
 func is_dead() -> bool:

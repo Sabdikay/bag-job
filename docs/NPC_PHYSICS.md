@@ -30,8 +30,10 @@ current time. Player neck hits retain the 1 HP minimum during the bleed delay.
 Death stops droplet emission. Round restart and NPC recovery clear the wound
 nodes and clock.
 
-`BulletWound` adds a small irregular surface stain and short gravity-driven
-blood droplets at the actual impact. Neck wounds pulse until death. Each actor
+`BulletWound` emits short gravity-driven blood droplets at the impact.
+On fitted humanoids the persistent stain clips to the struck skin triangle
+and follows its vertex weights through animation and ragdoll motion.
+Neck wounds pulse until death. Each actor
 keeps at most 16 wounds. The local player receives a red screen-edge hit flash lasting about 1.3 seconds;
 repeat shots strengthen/refresh it, the aiming center stays clear, and restart
 clears it immediately. `damage_feedback_smoke.gd` checks its lifecycle.
@@ -54,8 +56,8 @@ Weapons exclude their shooter from both physics raycasts and custom triangle
 surface queries. Close downward shots at corpses cannot hit the shooter’s own
 skin or start self-injuries. `corpse_shooting_smoke.gd` covers both pistol and
 AR-15 angles that cross the shooter’s skin before reaching a corpse.
-Player-mounted weapons use the camera aim point at all ranges. Drawing a weapon
-hides the interaction crosshair. Rifle spray uses the same pattern in hip fire and ADS.
+Player-mounted weapons use the camera aim point at all ranges. Hip fire hides
+the crosshair. Rifle spray uses the same pattern in hip fire and ADS.
 Cover can block the sight ray or the portion of the barrel before the target.
 The rendered gun still sways, transitions into ADS, and kicks on a shot.
 Weapons query fitted triangle surfaces in the current bone pose. The impact
@@ -74,12 +76,20 @@ officer and security guard.
 `humanoid_ragdoll.gd` owns physical bones, bounded drag impulses and authoritative
 snapshots. `corpse_bone.gd` exposes interaction through the existing player
 ray/host request route. Layer 4 (bit value 8) is used for corpse interaction;
-standing damage areas retain layer 2. Joints bind in the pose at the moment
-of death. Rounded capsules with continuous collision detection handle floor
-and furniture contacts. Forearms and hands collide with the torso and head.
-Other bones on the same body ignore one another where the volumes overlap.
-`tests/auirel_ragdoll_smoke.gd` checks joint lengths during two successive
-falls in the showroom and verifies that both bodies settle above the tiles.
+standing damage areas retain layer 2. Corpse bones ignore other corpse bones
+and keep floor, wall and prop contact. They are connected from the death pose.
+The body clears solid walls before the fall, and any movable furniture or
+walking capsule that already intersects the death pose is excluded until
+the body separates from it. `corpse_bone.gd` caps velocity and per-step turn
+so a sharp contact correction cannot produce a visible limb flip. The lethal
+hit enters the normal fall, and a later hit can nudge a body that is still
+settling. A parked corpse keeps its hit surfaces and only wakes for an
+explicit push or drag.
+
+After settling, the bones become static and the hitbox controller keeps its
+last pose without per-frame updates. Host snapshots slow from 20 Hz to 2 Hz
+for parked bodies and go back to 20 Hz when a body wakes. An offline room
+skips snapshot work.
 
 `npc_eye_motion.gd` is a skeleton modifier that applies only the imported Idle
 eye tracks during Walk. It leaves other bone animation and ragdoll poses alone.
@@ -101,6 +111,7 @@ Run with Godot 4.7.2:
 ```sh
 godot --headless --editor --path . --import --quit
 godot --headless --path . --fixed-fps 60 --script res://tests/npc_hitbox_smoke.gd
+godot --headless --path . --fixed-fps 60 --script res://tests/auirel_ragdoll_stability_smoke.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/npc_eye_motion_smoke.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/npc_ragdoll_smoke.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/pistol_smoke.gd
@@ -120,6 +131,10 @@ physical settling, independent joint orientation, accurate fallen damage
 regions, real interaction-ray dragging/release, reset and same-frame
 death/reset. The ENet test checks guest pose reception, host-validated guest
 dragging, rejected client ownership, shared restart and stale snapshot rejection.
+The Auirel stability test checks all 14 cast members across the seated,
+standing and moving poses that reproduce the launch. It measures pelvic rise,
+sideways travel and per-step rotation, and verifies that settled bodies keep
+their hit surfaces without dynamic simulation or hitbox updates.
 
 For packaged two-machine validation: host a private session, join as guest,
 shoot each NPC while walking/turning, and compare collapse and head wounds.

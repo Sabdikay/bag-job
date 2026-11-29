@@ -13,6 +13,7 @@ const MIN_ACTOR_CLEARANCE := 0.37
 @export var can_be_lifted: bool = true
 @export var can_be_dragged: bool = true
 @export var keep_upright: bool = false
+@export var fitted_collision: bool = false
 ## Each marker group faces outward along +Z and contains LeftGrip and RightGrip.
 @export var grip_points: Array[Node3D] = []
 @export_range(0.2, 4.0, 0.05) var movement_resistance: float = 1.0
@@ -28,14 +29,21 @@ var _box_bounds: AABB
 func _ready() -> void:
 	axis_lock_angular_x = keep_upright
 	axis_lock_angular_z = keep_upright
-	stabilize_contacts = true
+	# Compound furniture relies on solver contacts. The bag stabilizer sweeps
+	# only the primary shape and can put a tilted body to sleep on one edge.
+	stabilize_contacts = not fitted_collision
 	continuous_cd = true
 	break_distance = 1.25
 	max_contacts_reported = 8
 	linear_damp = 1.8
 	angular_damp = 4.0
 	var shape := get_node("Collision") as CollisionShape3D
-	_set_grip_bounds(shape.transform * shape.shape.get_debug_mesh().get_aabb())
+	var bounds := shape.transform * shape.shape.get_debug_mesh().get_aabb()
+	if fitted_collision:
+		for child: Node in get_children():
+			if child is CollisionShape3D and child != shape:
+				bounds = bounds.merge(child.transform * child.shape.get_debug_mesh().get_aabb())
+	_set_grip_bounds(bounds)
 	super._ready()
 
 
