@@ -37,9 +37,11 @@ func _run() -> void:
 			if actor.owner_peer_id != 1:
 				guest = actor
 		if guest != null:
-			if not host and stage == 1 and guest._is_pistol_drawn() and not guest._can_fire_weapon():
-				saw_lowering = saw_lowering or guest._pistol is AR15Weapon
-				saw_drawing = saw_drawing or (is_instance_valid(guest._pistol) and guest._pistol.kind == PistolWeapon.Kind.PISTOL)
+			if not host and stage == 1:
+				saw_lowering = saw_lowering or (guest.weapon_switch_phase == guest.WeaponSwitch.LOWERING
+					and guest.equipped_weapon_kind == PistolWeapon.Kind.AR15)
+				saw_drawing = saw_drawing or (guest.weapon_switch_phase == guest.WeaponSwitch.RAISING
+					and guest.equipped_weapon_kind == PistolWeapon.Kind.PISTOL)
 			if host and stage == 0:
 				var pistol := world.get_node("Props/WeaponWall/PistolPickup") as PistolPickup
 				var rifle := world.get_node("Props/WeaponWall/AR15Pickup") as PistolPickup
@@ -122,7 +124,7 @@ func _run() -> void:
 					return
 				guest._request_quick_slot(1)
 				stage = 13
-			elif not host and stage == 13 and _has_ar_loadout(guest):
+			elif not host and stage == 13 and _has_ar_loadout(guest) and guest._can_fire_weapon():
 				guest._request_quick_slot(2)
 				stage = 1
 			elif not host and stage == 1 and is_instance_valid(guest._pistol) and guest._pistol.kind == PistolWeapon.Kind.PISTOL and guest._can_fire_weapon():
@@ -175,7 +177,7 @@ func _run() -> void:
 				stage = 3
 			elif not host and stage == 3 and guest._pistol == null and guest.selected_weapon_slot == 0:
 				if guest.weapon_inventory_mask != EXPECTED_INVENTORY or not (saw_lowering and saw_drawing):
-					_finish(false, "Guest did not keep the inventory or show both switch phases")
+					_finish(false, "Guest inventory %d, saw lowering %s and drawing %s" % [guest.weapon_inventory_mask, saw_lowering, saw_drawing])
 					return
 				guest._request_quick_slot(guest.SCROLL_PREVIOUS)
 				stage = 30
