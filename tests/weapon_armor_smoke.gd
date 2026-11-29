@@ -68,11 +68,12 @@ func run() -> void:
 	var ak := room.get_node(^"Props/WeaponWall/AK103Pickup") as PistolPickup
 	var scar := room.get_node(^"Props/WeaponWall/SCARLPickup") as PistolPickup
 	var eagle := room.get_node("Props/WeaponWall/DesertEaglePickup") as PistolPickup
+	var revolver := room.get_node(^"Props/WeaponWall/RevolverPickup") as PistolPickup
 	var vector := room.get_node(^"Props/SMGWeaponWall/UpperLeft/PickupAnchor/VectorPickup") as PistolPickup
 	var mp5 := room.get_node(^"Props/SMGWeaponWall/UpperRight/PickupAnchor/MP5Pickup") as PistolPickup
 	var aa12 := room.get_node(^"Props/ShotgunWeaponWall/Lower/PickupAnchor/AA12Pickup") as PistolPickup
 	var remington := room.get_node(^"Props/ShotgunWeaponWall/Upper/PickupAnchor/Remington870Pickup") as PistolPickup
-	var pickups: Array[PistolPickup] = [other, colt_pickup, rifle, hk, ak, eagle, vector, mp5, scar]
+	var pickups: Array[PistolPickup] = [other, colt_pickup, rifle, hk, ak, eagle, vector, mp5, scar, revolver]
 	for pickup in [rifle, hk]:
 		var gun := pickup.weapon as AR15Weapon
 		check(gun.get_magazine_capacity() == 30 and gun.profile.caliber == "5.56×45 mm NATO"
@@ -131,9 +132,20 @@ func run() -> void:
 			PistolWeapon.Kind.AK103: expected = 0.90224
 			PistolWeapon.Kind.SCAR_L: expected = 1.0
 			PistolWeapon.Kind.DESERT_EAGLE: expected = 0.39088
+			PistolWeapon.Kind.REVOLVER: expected = 0.26304
 		check(is_equal_approx(prior - actor.current_health, gun.profile.base_damage * expected), "%s fresh vest HP loss" % gun.display_name)
 		check(is_equal_approx(armor.armor_durability, 100.0 - gun.profile.armor_damage), "%s independent vest wear" % gun.display_name)
 		check_damage(gun, actor, bare, gun.profile.base_damage)
+
+	player._draw_weapon(revolver.weapon)
+	check_damage(revolver.weapon, actor, distant_ray(bare, 55.0), 31.68)
+
+	var detective_gun := preload("res://scenes/objects/detective_revolver.tscn").instantiate() as DetectiveRevolver
+	room.add_child(detective_gun)
+	detective_gun.shot_audio.stream = null
+	detective_gun.activate(player)
+	check_damage(detective_gun, actor, bare, 12.0)
+	detective_gun.queue_free()
 
 	player._draw_weapon(rifle.weapon)
 	var ar15_close := vest_hit(rifle.weapon, actor, armor, chest)

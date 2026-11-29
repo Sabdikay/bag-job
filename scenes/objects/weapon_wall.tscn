@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" path="res://scenes/objects/ak103_pickup.tscn" id="ak103"]
 [ext_resource type="PackedScene" path="res://scenes/objects/m1911_pickup.tscn" id="m1911"]
 [ext_resource type="PackedScene" path="res://scenes/objects/desert_eagle_pickup.tscn" id="desert_eagle"]
+[ext_resource type="PackedScene" path="res://scenes/objects/revolver_weapon.tscn" id="revolver"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_frame"]
 albedo_color = Color(0.118, 0.15, 0.17, 1)
@@ -35,7 +36,7 @@ size = Vector3(1.34, 0.404, 0.012)
 
 [sub_resource type="BoxMesh" id="Mesh_pistol_insert"]
 material = SubResource("Mat_insert")
-size = Vector3(0.92, 0.85, 0.012)
+size = Vector3(0.92, 1.12, 0.012)
 
 [sub_resource type="BoxMesh" id="Mesh_accent"]
 material = SubResource("Mat_accent")
@@ -51,6 +52,9 @@ size = Vector3(0.034, 0.031, 0.018)
 
 [sub_resource type="BoxShape3D" id="Shape_pistol"]
 size = Vector3(0.31, 0.208, 0.14)
+
+[sub_resource type="BoxShape3D" id="Shape_revolver"]
+size = Vector3(0.35, 0.19, 0.14)
 
 [node name="WeaponWall" type="Node3D"]
 
@@ -80,7 +84,7 @@ position = Vector3(-0.472, -0.781, 0.028)
 mesh = SubResource("Mesh_rifle_insert")
 
 [node name="SidearmBay" type="MeshInstance3D" parent="."]
-position = Vector3(0.684, -0.112, 0.028)
+position = Vector3(0.684, -0.247, 0.028)
 mesh = SubResource("Mesh_pistol_insert")
 
 [node name="Accent" type="MeshInstance3D" parent="."]
@@ -156,6 +160,15 @@ pixel_size = 0.0018
 modulate = Color(0.08, 0.1, 0.11, 1)
 double_sided = false
 text = "DESERT EAGLE"
+font_size = 26
+outline_size = 0
+
+[node name="RevolverLabel" type="Label3D" parent="."]
+position = Vector3(0.684, -0.49, 0.036)
+pixel_size = 0.0018
+modulate = Color(0.08, 0.1, 0.11, 1)
+double_sided = false
+text = "REVOLVER .357"
 font_size = 26
 outline_size = 0
 
@@ -249,6 +262,14 @@ mesh = SubResource("Mesh_bracket")
 position = Vector3(0, 0.017, 0.051)
 mesh = SubResource("Mesh_bracket_tip")
 
+[node name="RevolverHook" type="MeshInstance3D" parent="Hooks"]
+position = Vector3(0.639, -0.631, 0.084)
+mesh = SubResource("Mesh_bracket")
+
+[node name="Tip" type="MeshInstance3D" parent="Hooks/RevolverHook"]
+position = Vector3(0, 0.017, 0.051)
+mesh = SubResource("Mesh_bracket_tip")
+
 [node name="PistolPickup" type="Area3D" parent="."]
 position = Vector3(0.684, 0.103, 0.094)
 collision_layer = 4
@@ -272,6 +293,22 @@ position = Vector3(0.684, -0.348, 0.094)
 
 [node name="DesertEaglePickup" parent="." instance=ExtResource("desert_eagle")]
 position = Vector3(0.684, -0.124, 0.094)
+
+[node name="RevolverPickup" type="Area3D" parent="."]
+position = Vector3(0.684, -0.619, 0.094)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+script = ExtResource("pickup")
+
+[node name="Collision" type="CollisionShape3D" parent="RevolverPickup"]
+shape = SubResource("Shape_revolver")
+
+[node name="Weapon" parent="RevolverPickup" instance=ExtResource("revolver")]
+position = Vector3(0.07, -0.041, 0)
+rotation_degrees = Vector3(0, 90, 0)
+scale = Vector3(0.8, 0.8, 0.8)
+displayed_on_stand = true
 
 [node name="HK416Pickup" parent="." instance=ExtResource("hk416")]
 position = Vector3(-0.472, 0.1, 0.094)

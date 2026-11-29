@@ -28,5 +28,5 @@ func get_ballistic_transform(visible_muzzle: Transform3D) -> Transform3D:
 	return Transform3D(Basis.looking_at(_shot_direction), visible_muzzle.origin)
 
 
-func _damage_for_hitbox(hitbox: DamageHitbox) -> float:
-	return 12.0 * hitbox.get_damage_multiplier()
+func _apply_character_damage(target: Node, hit: WeaponHit) -> void:
+	target.call("apply_weapon_damage", 12.0 * hit.hitbox.get_damage_multiplier(), String(hit.zone))

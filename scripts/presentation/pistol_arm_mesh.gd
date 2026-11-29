@@ -1,12 +1,7 @@
 extends SkeletonModifier3D
 ## Builds the viewmodel sleeves and preserves volume where the arm bones meet.
 
-const SLEEVE_BONES: Array[StringName] = [
-	&"LeftUpperArm", &"LeftLowerArm", &"LeftHand",
-	&"RightUpperArm", &"RightLowerArm", &"RightHand",
-	# The sweater's cuffs share skin weights with the base of each thumb.
-	&"LeftThumbMetacarpal", &"RightThumbMetacarpal",
-]
+const ClosedSleeveMesh := preload("res://scripts/presentation/robber_sleeve_mesh.gd")
 const PISTOL_REACH_RESERVE := 0.014
 
 class Arm:
@@ -38,11 +33,9 @@ var _pistol_bends: Array[Bend] = []
 
 func build_sleeves(source: MeshInstance3D, skeleton: Skeleton3D, skin: Skin) -> void:
 	var source_mesh := source.mesh as ArrayMesh
-	if source_mesh == null or skin == null:
+	if source_mesh == null or source_mesh.get_surface_count() == 0 or skin == null:
 		return
-	var sleeve_bindings := PackedByteArray()
 	var bindings_by_name: Dictionary[StringName, int] = {}
-	sleeve_bindings.resize(skin.get_bind_count())
 	for bind_index in skin.get_bind_count():
 		var bone_name := skin.get_bind_name(bind_index)
 		if bone_name.is_empty():
@@ -50,7 +43,6 @@ func build_sleeves(source: MeshInstance3D, skeleton: Skeleton3D, skin: Skin) -> 
 			if bone_index < 0 or bone_index >= skeleton.get_bone_count():
 				continue
 			bone_name = StringName(skeleton.get_bone_name(bone_index))
-		sleeve_bindings[bind_index] = 1 if bone_name in SLEEVE_BONES else 0
 		bindings_by_name[bone_name] = bind_index
 	for side in ["Left", "Right"]:
 		var upper_name := StringName(side + "UpperArm")
@@ -80,19 +72,19 @@ func build_sleeves(source: MeshInstance3D, skeleton: Skeleton3D, skin: Skin) -> 
 		if bindings_by_name.has(lower_name) and bindings_by_name.has(hand_name):
 			_pistol_bends.append(_add_bend(skeleton, skin, side + "CuffBend", hand_name,
 				bindings_by_name[lower_name], bindings_by_name[hand_name]))
-	# The tracksuit already has separate, closed sleeve and cuff surfaces.
+	# Give the sweater closed shoulder ends for close-up poses. The tracksuit already
+	# has closed sleeves and cuffs as its last two surfaces.
+	if not tracksuit:
+		var cuff_surface := mini(1, source_mesh.get_surface_count() - 1)
+		source_mesh = ClosedSleeveMesh.build(skeleton, bindings_by_name,
+			source.get_active_material(0), source.get_active_material(cuff_surface))
 	var first_surface := source_mesh.get_surface_count() - 2 if tracksuit else 0
 	for surface_index in range(first_surface, source_mesh.get_surface_count()):
 		var arrays := source_mesh.surface_get_arrays(surface_index)
 		var format := source_mesh.surface_get_format(surface_index)
 		var flags := format & (Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS | (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT))
 		var weights_per_vertex := 8 if format & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS else 4
-		if not tracksuit:
-			var sleeve_indices := _filter_triangles(arrays, sleeve_bindings, weights_per_vertex)
-			if sleeve_indices.is_empty():
-				continue
-			arrays[Mesh.ARRAY_INDEX] = sleeve_indices
-		var material := source.get_active_material(surface_index)
+		var material := source.get_active_material(surface_index) if tracksuit else source_mesh.surface_get_material(surface_index)
 		_apply_bend_weights(arrays, weights_per_vertex, _elbows)
 		if not tracksuit:
 			rifle_sleeves.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
@@ -209,29 +201,3 @@ func _apply_bend_weights(arrays: Array, weights_per_vertex: int, bends: Array[Be
 			bones[smaller] = bend.bend_bind
 	arrays[Mesh.ARRAY_BONES] = bones
 	arrays[Mesh.ARRAY_WEIGHTS] = weights
-
-
-static func _filter_triangles(arrays: Array, sleeve_bindings: PackedByteArray, weights_per_vertex: int) -> PackedInt32Array:
-	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
-	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
-	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var sleeve_vertices := PackedByteArray()
-	sleeve_vertices.resize(vertices.size())
-	for vertex_index in vertices.size():
-		var arm_weight: float = 0.0
-		var first_weight := vertex_index * weights_per_vertex
-		for weight_index in range(first_weight, first_weight + weights_per_vertex):
-			if sleeve_bindings[bones[weight_index]]:
-				arm_weight += weights[weight_index]
-		sleeve_vertices[vertex_index] = 1 if arm_weight >= 0.5 else 0
-	var sleeve_indices := PackedInt32Array()
-	for index in range(0, indices.size(), 3):
-		var a := indices[index]
-		var b := indices[index + 1]
-		var c := indices[index + 2]
-		if sleeve_vertices[a] and sleeve_vertices[b] and sleeve_vertices[c]:
-			sleeve_indices.append(a)
-			sleeve_indices.append(b)
-			sleeve_indices.append(c)
-	return sleeve_indices

@@ -91,6 +91,10 @@ func _test_avatar(world: Node3D, is_robber: bool) -> void:
 	_check(player._pistol_hands.visible and not sleeves.visible
 		and (hands.layers & player.camera.cull_mask) == 0,
 		"%s hides first-person sleeves and body hands while aiming pistol" % tag)
+	var weapon_hands := player._pistol_hands as PistolHands
+	var arm_mesh := weapon_hands._sleeve_bend
+	_check(_has_closed_sleeves(arm_mesh.pistol_sleeves) and _has_closed_sleeves(arm_mesh.rifle_sleeves),
+		"%s weapon sleeves have closed shoulders and cuffs" % tag)
 
 	var ragdoll := npc.get_node("Ragdoll") as HumanoidRagdoll
 	var chest := ragdoll._chest
@@ -247,6 +251,29 @@ func _add_floor(world: Node3D) -> void:
 func _phys_frames(count: int) -> void:
 	for _i: int in count:
 		await physics_frame
+
+
+func _has_closed_sleeves(mesh: Mesh) -> bool:
+	var vertex_ids: Dictionary[Vector3, int] = {}
+	var edges: Dictionary[Vector2i, int] = {}
+	var weld_step := Vector3.ONE * 0.00001
+	for surface: int in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(surface)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var welded := PackedInt32Array()
+		for vertex: Vector3 in vertices:
+			var position := vertex.snapped(weld_step)
+			if not vertex_ids.has(position):
+				vertex_ids[position] = vertex_ids.size()
+			welded.append(vertex_ids[position])
+		for first: int in range(0, indices.size(), 3):
+			for corner: int in 3:
+				var a := welded[indices[first + corner]]
+				var b := welded[indices[first + (corner + 1) % 3]]
+				var edge := Vector2i(mini(a, b), maxi(a, b))
+				edges[edge] = edges.get(edge, 0) + 1
+	return not edges.is_empty() and edges.values().all(func(count: int) -> bool: return count == 2)
 
 
 func _frames(count: int) -> void:

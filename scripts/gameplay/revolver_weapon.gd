@@ -1,7 +1,6 @@
 class_name RevolverWeapon
 extends PistolWeapon
 
-const TORSO_DAMAGE := 35.0
 const AIM_PITCH_KICK := deg_to_rad(3.2)
 const AIM_PITCH_LIMIT := deg_to_rad(12.0)
 const AIM_HOLD_TIME := 0.24
@@ -108,12 +107,6 @@ func get_reload_hand_weight() -> float:
 
 func get_reload_hand_target() -> Transform3D:
 	return (revolver.global_transform * revolver.wrist_in_model(true)).orthonormalized()
-
-
-func _damage_for_hitbox(hitbox: DamageHitbox) -> float:
-	if hitbox.body_part in ["upper_torso", "lower_torso"]:
-		return TORSO_DAMAGE
-	return super._damage_for_hitbox(hitbox)
 
 
 func _physics_process(delta: float) -> void:

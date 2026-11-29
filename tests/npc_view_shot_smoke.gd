@@ -9,9 +9,7 @@ const PLAYER := preload("res://scenes/player/test_player.tscn")
 const PISTOL := preload("res://scenes/objects/pistol_weapon.tscn")
 const RIFLE := preload("res://scenes/objects/ar15_weapon.tscn")
 const REVOLVER := preload("res://scenes/objects/revolver_weapon.tscn")
-const EXPECTED_DAMAGE: Dictionary[String, float] = {
-	"upper_torso": 27.0, "lower_torso": 20.0, "left_arm": 15.0, "right_leg": 15.0, "neck": 70.0,
-}
+const TEST_REGIONS := ["upper_torso", "lower_torso", "left_arm", "right_leg", "neck"]
 var _failures: int = 0
 
 
@@ -50,7 +48,7 @@ func _run() -> void:
 				player._advance_weapon_switch(1.0)
 				player._advance_weapon_switch(1.0)
 				for aiming: bool in [false, true]:
-					for part: String in EXPECTED_DAMAGE:
+					for part: String in TEST_REGIONS:
 						var surface := _find_surface(controller, part)
 						if surface.is_empty():
 							continue
@@ -102,9 +100,11 @@ func _shoot(player: CharacterBody3D, actor: Node3D, controller: HumanoidHitboxCo
 	await process_frame
 	var hitbox := surface.hitbox as DamageHitbox
 	var label := "%s %s %s %s" % [actor.name, weapon.display_name, "ADS" if aiming else "hip", hitbox.body_part]
-	var damage := EXPECTED_DAMAGE[hitbox.body_part]
-	if weapon is RevolverWeapon and hitbox.body_part in ["upper_torso", "lower_torso"]:
-		damage = 35.0
+	var damage := weapon.profile.base_damage
+	match hitbox.body_part:
+		"left_arm": damage *= 0.55
+		"right_leg": damage *= 0.65
+		"neck": damage *= hitbox.get_damage_multiplier()
 	var expected_marks := mini(mark_count + 1, HumanoidHitboxController.MAX_WOUNDS_PER_CHARACTER)
 	_check(is_equal_approx(health - float(actor.get_health()), damage) and controller._wound_pool.size() == expected_marks,
 		"%s deals %s HP and leaves a mark" % [label, damage])

@@ -49,7 +49,7 @@ func _run() -> void:
 				var hk := world.get_node("Props/WeaponWall/HK416Pickup") as PistolPickup
 				var eagle := world.get_node("Props/WeaponWall/DesertEaglePickup") as PistolPickup
 				var mp5 := world.get_node(MP5_PICKUP) as PistolPickup
-				var revolver := world.get_node("Props/RevolverStand") as PistolPickup
+				var revolver := world.get_node("Props/WeaponWall/RevolverPickup") as PistolPickup
 				if (not eagle.interact(guest, false) or not colt.interact(guest, false)
 						or not hk.interact(guest, false) or not mp5.interact(guest, false)
 						or not revolver.interact(guest, false) or not pistol.interact(guest, false)

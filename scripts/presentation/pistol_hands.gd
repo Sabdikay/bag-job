@@ -30,6 +30,7 @@ const RIFLE_RIGHT_ELBOW := Vector3(-0.43, 0.72, -0.02)
 const GRENADE_RIGHT_ELBOW := Vector3(-0.41, 1.07, -0.08)
 const GRENADE_LEFT_ELBOW := Vector3(0.44, 1.01, -0.03)
 const PISTOL_SHOULDER_SHIFT := 0.07
+const SWEATER_WALL_CLEARANCE := 0.16
 const RIFLE_INSPECTION_SHOULDER_SHIFT := Vector3(0.04, -0.24, 0.10)
 const SIDEARM_INSPECTION_SHOULDER_SHIFT := Vector3(0.04, 0.095, -0.11)
 const INSPECTION_SUPPORT_DROP := Vector3(-0.08, -0.73, 0.10)
@@ -208,8 +209,12 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0, inspection_weight: floa
 	var support_target := left_target
 	if not weapon is RevolverWeapon:
 		support_target = support_target.interpolate_with(weapon.get_reload_hand_target(), reload_weight)
+	# Wall pullback lifts the weapon. Keep the sweater's shoulder ends below the view
+	# as far as both wrist targets allow.
+	var clearance := SWEATER_WALL_CLEARANCE * pullback if not _tracksuit else 0.0
 	if _tracksuit or sprint_weight > 0.0 or weapon is RevolverWeapon:
-		var clearance := 0.025 + 0.045 * sprint_weight + (0.095 if _tracksuit else 0.045) * ads * (1.0 - reload_weight)
+		clearance += 0.025 + 0.045 * sprint_weight + (0.095 if _tracksuit else 0.045) * ads * (1.0 - reload_weight)
+	if clearance > 0.0:
 		position.y -= _sleeve_bend.limit_shoulder_shift(clearance, -camera.global_basis.y, support_target.origin, right_target.origin)
 		global_position += _sleeve_bend.grip_reach_correction(support_target.origin, right_target.origin)
 	# Release the support hand and lower it below the camera during inspection.

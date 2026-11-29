@@ -3,6 +3,7 @@ extends SceneTree
 
 const TEST_ROOM := "res://scenes/greybox_test_room.tscn"
 const AUIREL := "res://scenes/levels/auirel.tscn"
+const WALL_PICKUP := ^"Props/WeaponWall/RevolverPickup"
 var _failures: int = 0
 var _shots: int = 0
 var _dry_fires: int = 0
@@ -18,14 +19,19 @@ func _run() -> void:
 	var room := current_scene as NetworkWorld
 	room.play_offline()
 	var player := room.get_node("TestPlayer") as CharacterBody3D
-	var stand := room.get_node("Props/RevolverStand") as PistolPickup
+	var stand := room.get_node(WALL_PICKUP) as PistolPickup
 	var weapon := stand.weapon as RevolverWeapon
 	var rig := weapon.revolver
-	_check(rig.global_basis.get_scale().is_equal_approx(Vector3.ONE), "Stand displays the original size")
+	_check(room._weapon_stands.has(stand) and rig.global_basis.get_scale().is_equal_approx(Vector3.ONE),
+		"The wall mount registers the pickup and displays the original size")
+	_check(weapon.profile.weapon_id == &"revolver" and weapon.profile.caliber == ".357 Magnum"
+		and weapon.profile.base_damage == 44.0 and CartoonRevolver.CAPACITY == 6 and weapon.get_available_modules() == 0,
+		"The revolver has its own .357 Magnum profile, six chambers and fixed hardware")
 	player.set_physics_process(false)
-	player.global_position = stand.global_position + Vector3(0, -0.4, 1.75)
+	var pickup_position := stand.global_position
+	player.global_position = Vector3(pickup_position.x, 0.0, pickup_position.z + 1.3)
 	await physics_frame
-	player.camera.look_at(stand.global_position + Vector3.UP * 0.4)
+	player.camera.look_at(pickup_position)
 	player._request_interaction()
 	_check(stand.taken and player._pistol == weapon and player.selected_weapon_slot == player.QuickSlot.SIDEARM,
 		"E equips the revolver in the shared sidearm slot")
@@ -336,7 +342,7 @@ func _check_inventory(player: CharacterBody3D, weapon: RevolverWeapon) -> void:
 	player.restore_travel_inventory(inventory, room)
 	_check(room.restart_round(), "The room can restart with the revolver equipped")
 	await _frames(4)
-	stand = room.get_node("Props/RevolverStand") as PistolPickup
+	stand = room.get_node(WALL_PICKUP) as PistolPickup
 	_check(not stand.taken and player.revolver_ammo == 0 and player.weapon_inventory_mask == 0,
 		"Restart clears the revolver slot and returns the pickup")
 

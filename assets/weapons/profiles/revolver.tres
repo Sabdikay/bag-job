@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="WeaponProfile" format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/weapon_profile.gd" id="profile"]
+
+[resource]
+resource_name = "Revolver .357"
+script = ExtResource("profile")
+weapon_id = &"revolver"
+caliber = ".357 Magnum"
+base_damage = 44.0
+armor_penetration = 50.0
+armor_damage = 12.0
+falloff_start = 12.0
+falloff_end = 50.0
+distant_health_multiplier = 0.72

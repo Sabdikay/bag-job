@@ -24,7 +24,7 @@ previous one. Switching preserves each magazine and the selected rifle mode. An 
 reload is canceled when the weapon is holstered.
 
 Run `godot --headless --path . --script res://tests/weapon_wall_smoke.gd`
-to check all seven interactions and the rack reset in Test Room.
+to check all eight interactions and the rack reset in Test Room.
 
 In Auirel, pocket the $100 banknote beside the pistol stand. Aim at the street
 dealer and press E for a $20 joint or Shift+E for a $35 cigar. The prompt lists

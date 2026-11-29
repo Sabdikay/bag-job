@@ -9,6 +9,7 @@
 [ext_resource type="AudioStream" path="res://assets/audio/revolver/cylinder_spin.wav" id="7_spin"]
 [ext_resource type="AudioStream" path="res://assets/audio/revolver/dry_fire.wav" id="8_dry_fire"]
 [ext_resource type="Shader" path="res://scripts/presentation/frag_plume.gdshader" id="9_smoke"]
+[ext_resource type="Resource" path="res://assets/weapons/profiles/revolver.tres" id="10_profile"]
 
 [sub_resource type="ShaderMaterial" id="MuzzleSmokeMaterial"]
 shader = ExtResource("9_smoke")
@@ -30,7 +31,8 @@ point_count = 3
 [node name="RevolverWeapon" type="Node3D"]
 script = ExtResource("1_weapon")
 kind = 11
-display_name = "Revolver"
+display_name = "Revolver .357"
+profile = ExtResource("10_profile")
 grip_root = NodePath("Recoil/CartoonRevolver")
 shot_audio_start = 0.6
 

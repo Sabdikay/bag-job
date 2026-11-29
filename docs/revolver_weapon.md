@@ -1,7 +1,8 @@
 # Cartoon revolver
 
-Find the revolver on the stand beside the pistol in Test Room or west of the
-front entrance in Auirel. Press **E** to collect it, **2** to draw or swap to it, and **3**
+Find the revolver at the bottom of the sidearm section on Test Room's weapon
+wall or on the stand west of the front entrance in Auirel.
+Press **E** to collect it, **2** to draw or swap to it, and **3**
 to holster it. The mouse wheel includes it when owned. Hold the right mouse
 button to aim, click the left one to fire, press **F** to cock the hammer, and
 press **R** to reload. The quick bar shows the loaded round count.
@@ -21,11 +22,17 @@ seated firing grip and fitted support fingers. The first-person aiming pose
 aligns the front blade with the rear notch.
 Reload completes when the cylinder closes. Holstering interrupts the active
 clip and keeps the current load. Travel preserves the live and spent chambers
-and the cylinder's position. Test Room restart returns the revolver to its stand.
+and the cylinder's position. Test Room restart returns the revolver to its wall mount.
 
-`RevolverWeapon` uses the shared hit detection, glass, aiming, and pickup paths.
-Both torso hitboxes take 35 HP per hit, enough to defeat a 100 HP NPC in
-three torso hits. Each shot kicks the weapon up and adds up to 3.2 degrees of
+The six-shot .357 Magnum, 6-inch barrel and double-action/single-action design
+are inspired by the [Smith & Wesson Model 686](https://www.smith-wesson.com/product/l-frame-164224).
+In the game, the revolver weighs 1.25 kg, uses fixed hardware and has a
+2.8-second speedloader reload.
+
+In-game balance gives the revolver 44 HP per close hit to an unarmored torso.
+Damage starts falling at 12 m and reaches 31.68 HP at 50 m. Covered hits use
+the shared armor rules with 50 penetration and 12 durability wear at close range.
+Each shot kicks the weapon up and adds up to 3.2 degrees of
 upward aim offset. Rapid shots build climb, while the camera gives a small
 sideways nudge. The sights settle after a pause. The host owns inventory and
 chamber changes. Guests receive the equipped view, chamber state, and world
@@ -56,6 +63,6 @@ at a fixed 60 FPS. Run `tests/quick_bar_network_smoke.gd` with a local host and
 guest as described in [Quick bar](QUICK_BAR.md).
 
 For a packaged co-op check, use the same build on both peers. Have the host
-fire and reload next to the guest. Both players should see the ejected cases
-on the floor. Restart the room while the cases are still present and check
-that they clear on both screens.
+take the revolver from the wall, fire and reload next to the guest. Both players
+should see the empty mount and then the ejected cases on the floor. Restart the
+room and check that the revolver returns to the wall and the cases clear on both screens.

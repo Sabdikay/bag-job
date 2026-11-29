@@ -80,12 +80,6 @@ var _casing_shape: CylinderShape3D
 
 const EFFECT_COLLISION_MASK := 3 | CarryableLoot.PHYSICS_LAYER
 const GLASS_TRACE_STEP := 0.001
-const REGION_DAMAGE: Dictionary[String, float] = {
-	"head": 100.0,
-	"neck": 70.0,
-	"upper_torso": 27.0,
-	"lower_torso": 20.0,
-}
 const MAX_ACTIVE_CASINGS := 8
 const TRACER_POOL_SIZE := 8
 const IMPACT_MARK_POOL_SIZE := 24
@@ -405,10 +399,7 @@ func _resolve_shot(shot: Dictionary, direction: Vector3, muzzle: Vector3, visual
 		hitbox.register_hit(endpoint, normal, hit.covered)
 		var target := _damage_target(hitbox)
 		if target != null:
-			if kind == Kind.REVOLVER:
-				target.call("apply_weapon_damage", _damage_for_hitbox(hitbox), hitbox.body_part)
-			else:
-				DAMAGE_RULES.apply_hit(target, hit)
+			_apply_character_damage(target, hit)
 			var ragdoll := target.get_node_or_null("Ragdoll") as HumanoidRagdoll
 			if ragdoll != null:
 				ragdoll.apply_shot_impulse.call_deferred(hitbox.bone_index, direction * 2.0)
@@ -501,8 +492,8 @@ func _trace_shot(
 	return {"position": ray_end} if world_hit.is_empty() else world_hit
 
 
-func _damage_for_hitbox(hitbox: DamageHitbox) -> float:
-	return REGION_DAMAGE.get(hitbox.body_part, 20.0 * hitbox.get_damage_multiplier())
+func _apply_character_damage(target: Node, hit: WeaponHit) -> void:
+	DAMAGE_RULES.apply_hit(target, hit)
 
 
 func _trace_muzzle_cover(

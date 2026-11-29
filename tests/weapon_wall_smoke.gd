@@ -1,7 +1,8 @@
 extends SceneTree
 ## Run with --headless --path . --script res://tests/weapon_wall_smoke.gd.
 
-const PICKUPS := [^"HK416Pickup", ^"AR15Pickup", ^"PistolPickup", ^"M1911Pickup", ^"DesertEaglePickup", ^"SCARLPickup", ^"AK103Pickup"]
+const PICKUPS := [^"HK416Pickup", ^"AR15Pickup", ^"PistolPickup", ^"M1911Pickup",
+	^"DesertEaglePickup", ^"RevolverPickup", ^"SCARLPickup", ^"AK103Pickup"]
 var _failures := 0
 
 
@@ -20,7 +21,8 @@ func _run() -> void:
 	var camera := player.get_node("Camera3D") as Camera3D
 	var ray := camera.get_node("InteractionRay") as RayCast3D
 	var wall := room.get_node("Props/WeaponWall") as Node3D
-	_check(not room.has_node("Props/MiddleDisplay") and not room.has_node("Props/PistolStand"), "Floor weapon stands are removed")
+	_check(not room.has_node("Props/MiddleDisplay") and not room.has_node("Props/PistolStand")
+		and not room.has_node("Props/RevolverStand"), "Floor weapon stands are removed")
 	var first := wall.get_node(PICKUPS[0]) as PistolPickup
 	var target := first.global_position
 	player.global_position = Vector3(target.x, 0.0, target.z - 1.3)
@@ -41,7 +43,8 @@ func _run() -> void:
 		if pickup.taken and previous != null and previous.has_animated_stow() and player._pistol == previous:
 			await previous.stowed
 		_check(pickup.taken and player._pistol == pickup.weapon, "%s can be picked up with E" % name)
-	_check(player.weapon_inventory_mask == (31 | (1 << PistolWeapon.Kind.SCAR_L) | (1 << PistolWeapon.Kind.AK103)),
+	var expected_inventory := 31 | (1 << PistolWeapon.Kind.SCAR_L) | (1 << PistolWeapon.Kind.AK103) | (1 << PistolWeapon.Kind.REVOLVER)
+	_check(player.weapon_inventory_mask == expected_inventory,
 		"All rack weapons are in inventory")
 	player.set_process(true)
 	for kind: PistolWeapon.Kind in PistolWeapon.SIDEARM_ORDER:

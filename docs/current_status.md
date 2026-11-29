@@ -21,7 +21,8 @@ document assumes is present.
   Auirel’s street dealer sells joints and cigars for pocket cash, usable via Q.
   Slot 3 is reserved for grenades. See [Quick bar](QUICK_BAR.md).
 
-- The revolver retains its cylinder ammo, and stocked grenades remain available in slot 4.
+- The [revolver](revolver_weapon.md) sits on the Test Room weapon wall and retains
+  its six-chamber load when holstered or taken to Auirel. Stocked grenades use slot 4.
 
 - The FN SCAR-H sits on the lower rifle mount in Test Room. Its FDE model has
   aligned iron sights, a 20-round magazine and a separate bolt. It accepts
