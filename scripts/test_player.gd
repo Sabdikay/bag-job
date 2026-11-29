@@ -3,6 +3,7 @@ extends CharacterBody3D
 
 signal interaction_requested(target: Node3D)
 signal pistol_equipped()
+signal weapon_shot(origin: Vector3)
 signal health_changed(health: float, maximum_health: float)
 signal player_died()
 
@@ -48,8 +49,29 @@ const PISTOL_LOCOMOTION := preload("res://assets/characters/cool_guy/pistol_loco
 const BODY_PISTOL := preload("res://scenes/objects/pistol_body.tscn")
 const VIEW_PISTOL := preload("res://scenes/objects/pistol_weapon.tscn")
 const RIFLE_LOCOMOTION := preload("res://assets/characters/cool_guy/ar15_locomotion.tres")
+const VECTOR_LOCOMOTION := preload("res://assets/weapons/kriss_vector/locomotion.tres")
+const MP5_LOCOMOTION := preload("res://assets/weapons/mp5/locomotion.tres")
+const REMINGTON_870_LOCOMOTION := preload("res://assets/weapons/remington_870/locomotion.tres")
 const BODY_AR15 := preload("res://scenes/objects/ar15_body.tscn")
 const VIEW_AR15 := preload("res://scenes/objects/ar15_weapon.tscn")
+const VIEW_M1911 := preload("res://scenes/objects/m1911_weapon.tscn")
+const VECTOR_PICKUP := preload("res://scenes/objects/vector_pickup.tscn")
+const BODY_DESERT_EAGLE := preload("res://assets/weapons/desert_eagle/desert_eagle.glb")
+const DESERT_EAGLE_GRIP := preload("res://assets/weapons/desert_eagle/grip.gd")
+const WEAPON_SCENES := {
+	PistolWeapon.Kind.PISTOL: VIEW_PISTOL, PistolWeapon.Kind.AR15: VIEW_AR15, PistolWeapon.Kind.M1911: VIEW_M1911,
+	PistolWeapon.Kind.HK416: preload("res://scenes/objects/hk416_weapon.tscn"),
+	PistolWeapon.Kind.SCAR_L: preload("res://scenes/objects/scar_l_weapon.tscn"),
+	PistolWeapon.Kind.AK103: preload("res://scenes/objects/ak103_weapon.tscn"),
+	PistolWeapon.Kind.DESERT_EAGLE: preload("res://scenes/objects/desert_eagle_weapon.tscn"),
+	PistolWeapon.Kind.VECTOR: preload("res://scenes/objects/vector_weapon.tscn"),
+	PistolWeapon.Kind.MP5: preload("res://scenes/objects/mp5_weapon.tscn"),
+	PistolWeapon.Kind.REMINGTON_870: preload("res://scenes/objects/remington_870_weapon.tscn"),
+	PistolWeapon.Kind.AA12: preload("res://scenes/objects/aa12_weapon.tscn"),
+}
+var _body_m1911: ModularSidearmAction
+var _body_original_pistol: ModularSidearmAction
+var _body_desert_eagle: Node3D
 
 enum TauntHand { RIGHT, LEFT, BOTH }
 enum TauntTriggerMode { TIMED, HOLD }
@@ -165,6 +187,7 @@ var _interaction_message: String = ""
 var _interaction_message_time: float = 0.0
 var _server_movement: Vector2 = Vector2.ZERO
 var _server_sprinting: bool = false
+var _time_since_sprint: float = INF
 var _server_jumping: bool = false
 var _server_crouching: bool = false
 var _server_interacting: bool = false
@@ -187,6 +210,35 @@ var _pistol_hands: PistolHands
 var _body_pistol: BoneAttachment3D
 var _body_pistol_aim: PistolBodyAim
 var _body_ar15: BoneAttachment3D
+var _body_ar15_model: HK416Model
+var _body_hk416_model: HK416Model
+var _body_scar_l_model: SCARLModel
+var _body_ak103_model: AK103Model
+var _body_vector_model: VectorModel
+var _body_mp5_model: SMGModel
+var _body_shotgun_model: Remington870Model
+var _body_aa12_model: AA12Model
+var _weapon_after_stow: PistolWeapon
+var shotgun_action := Vector3.ZERO
+var shotgun_modules := 0
+var aa12_action := Vector4.ZERO
+var aa12_modules := 0
+var scar_l_action := Vector3(0.0, -1.0, 0.0)
+var ak103_action := Vector3(0.0, -1.0, 0.0)
+var _body_rifle_model: HK416Model:
+	get:
+		match equipped_weapon_kind:
+			PistolWeapon.Kind.HK416: return _body_hk416_model
+			PistolWeapon.Kind.SCAR_L: return _body_scar_l_model
+			PistolWeapon.Kind.AK103: return _body_ak103_model
+			PistolWeapon.Kind.AR15: return _body_ar15_model
+			_: return null
+var _module_menu: WeaponModulesMenu
+var rifle_modules := 0
+var vector_modules := 0
+var mp5_modules := 0
+var beretta_modules := 0
+var m1911_modules := 0
 var _body_ar15_aim: PistolBodyAim
 var pistol_drawn: bool = false
 var pistol_aim_offset := Vector2.ZERO
@@ -278,11 +330,46 @@ func _ready() -> void:
 		_setup_crouch_leg_ik()
 		if pistol_mount != null and _character_animation_player != null:
 			_character_animation_player.add_animation_library(&"pistol", PISTOL_LOCOMOTION)
+			_character_animation_player.add_animation_library(&"desert_eagle", DESERT_EAGLE_GRIP.LOCOMOTION)
 			_character_animation_player.add_animation_library(&"ar15", RIFLE_LOCOMOTION)
+			_character_animation_player.add_animation_library(&"vector", VECTOR_LOCOMOTION)
+			_character_animation_player.add_animation_library(&"mp5", MP5_LOCOMOTION)
+			_character_animation_player.add_animation_library(&"remington_870", REMINGTON_870_LOCOMOTION)
 			_body_pistol = BODY_PISTOL.instantiate() as BoneAttachment3D
 			_skeleton.add_child(_body_pistol)
 			_body_pistol.find_child("AnimationPlayer", true, false).name = "PistolAnimationPlayer"
+			_body_original_pistol = _body_pistol.get_child(0) as ModularSidearmAction
+			_body_m1911 = preload("res://assets/weapons/m1911/m1911_action.tscn").instantiate() as ModularSidearmAction
+			_body_m1911.transform = M1911Grip.RIGHT_HAND.inverse()
+			_body_m1911.hide()
+			_body_pistol.add_child(_body_m1911)
+			_body_m1911.anim.name = "M1911AnimationPlayer"
+			_body_desert_eagle = BODY_DESERT_EAGLE.instantiate() as Node3D
+			_body_desert_eagle.transform = DESERT_EAGLE_GRIP.WEAPON_IN_HAND
+			_body_desert_eagle.hide()
+			_body_pistol.add_child(_body_desert_eagle)
 			_body_ar15 = BODY_AR15.instantiate() as BoneAttachment3D
+			_body_ar15_model = _body_ar15.get_node("CartoonAR15") as HK416Model
+			_body_hk416_model = _body_ar15.get_node("HK416") as HK416Model
+			var hk416_grip := _body_hk416_model.get_node("RightHandGrip") as Marker3D
+			_body_hk416_model.transform = hk416_grip.transform.affine_inverse()
+			_body_scar_l_model = _body_ar15.get_node(^"SCARL") as SCARLModel
+			var scar_l_grip := _body_scar_l_model.get_node(^"RightHandGrip") as Marker3D
+			_body_scar_l_model.transform = scar_l_grip.transform.orthonormalized().inverse()
+			_body_ak103_model = _body_ar15.get_node(^"AK103") as AK103Model
+			_body_ak103_model.transform = _body_ak103_model.body_mount_transform
+			_body_vector_model = _body_ar15.get_node(^"Vector") as VectorModel
+			var vector_grip := _body_vector_model.get_node(^"RightHandGrip") as Marker3D
+			_body_vector_model.transform = vector_grip.transform.affine_inverse()
+			_body_mp5_model = _body_ar15.get_node(^"MP5") as SMGModel
+			var mp5_grip := _body_mp5_model.get_node(^"RightHandGrip") as Marker3D
+			_body_mp5_model.transform = mp5_grip.transform.affine_inverse()
+			_body_shotgun_model = _body_ar15.get_node(^"Remington870") as Remington870Model
+			var shotgun_grip := _body_shotgun_model.get_node(^"RightHandGrip") as Marker3D
+			_body_shotgun_model.transform = shotgun_grip.transform.orthonormalized().inverse()
+			_body_aa12_model = _body_ar15.get_node(^"AA12") as AA12Model
+			var aa12_grip := _body_aa12_model.get_node(^"RightHandGrip") as Marker3D
+			_body_aa12_model.transform = aa12_grip.transform.orthonormalized().inverse()
 			_skeleton.add_child(_body_ar15)
 			_body_pistol_aim = _setup_body_weapon_aim(_body_pistol, &"BodyPistolAim")
 			_body_ar15_aim = _setup_body_weapon_aim(_body_ar15, &"BodyAR15Aim")
@@ -323,8 +410,8 @@ func configure_network_owner(peer_id: int) -> void:
 	_update_head_visibility()
 	_update_body_pistol_shadows()
 	interaction_prompt.visible = false
-	if interaction_crosshair != null:
-		interaction_crosshair.visible = not _is_local_player or not _is_pistol_drawn()
+	if _is_local_player and interaction_crosshair != null:
+		interaction_crosshair.visible = not _is_pistol_drawn()
 
 
 func _on_carry_state_changed(is_carrying: bool) -> void:
@@ -403,29 +490,122 @@ func _update_pistol_presentation(delta: float) -> void:
 	var drawn := _is_pistol_drawn()
 	if multiplayer.is_server():
 		pistol_drawn = drawn
+		var shotgun := _pistol as Remington870Weapon
+		if shotgun != null:
+			shotgun.set_action_available(drawn)
+			shotgun_action = shotgun.get_action_sample()
+			shotgun_modules = shotgun.get_module_mask()
+		else:
+			shotgun_action = Vector3.ZERO
+		var aa12 := _pistol as AA12Weapon
+		if aa12 != null:
+			aa12.set_action_available(drawn)
+			aa12_action = aa12.get_action_sample()
+			aa12_modules = aa12.get_module_mask()
+		if _pistol is SCARLWeapon:
+			scar_l_action = _pistol.get_action_sample()
+		elif _pistol is AK103Weapon:
+			ak103_action = _pistol.get_action_sample()
+		if _pistol is HK416Weapon:
+			rifle_modules = _pistol.get_module_mask()
+		elif _pistol is VectorWeapon:
+			vector_modules = _pistol.get_module_mask()
+		elif _pistol is MP5Weapon:
+			mp5_modules = _pistol.get_module_mask()
+		elif _pistol is BerettaWeapon:
+			beretta_modules = _pistol.get_module_mask()
+		elif _pistol is M1911Weapon:
+			m1911_modules = _pistol.get_module_mask()
 		if not drawn:
 			pistol_aim_offset = Vector2.ZERO
 			weapon_pullback = 0.0
-	var rifle := equipped_weapon_kind == PistolWeapon.Kind.AR15
-	if drawn and rifle and _smoke_state == SmokingVisual.HAND:
+	var rifle := PistolWeapon.is_rifle(equipped_weapon_kind)
+	var long_gun := PistolWeapon.uses_long_gun_pose(equipped_weapon_kind)
+	if drawn and long_gun and _smoke_state == SmokingVisual.HAND:
 		if multiplayer.is_server():
 			server_taunt(_smoke_kind, SmokingVisual.MOUTH)
 		else:
 			_start_taunt(_smoke_kind, SmokingVisual.MOUTH)
 	if _body_pistol != null:
-		_body_pistol.visible = drawn and not rifle
-		_body_ar15.visible = drawn and rifle
+		_body_pistol.visible = drawn and not long_gun
+		_body_m1911.visible = equipped_weapon_kind == PistolWeapon.Kind.M1911
+		_body_m1911.set_modules(m1911_modules)
+		_body_original_pistol.visible = equipped_weapon_kind == PistolWeapon.Kind.PISTOL
+		_body_original_pistol.set_modules(beretta_modules)
+		_body_desert_eagle.visible = equipped_weapon_kind == PistolWeapon.Kind.DESERT_EAGLE
+		_body_ar15.visible = drawn and long_gun
+		_body_ar15_model.visible = equipped_weapon_kind == PistolWeapon.Kind.AR15
+		_body_hk416_model.visible = equipped_weapon_kind == PistolWeapon.Kind.HK416
+		if _body_rifle_model != null:
+			_body_rifle_model.set_modules(rifle_modules)
+		var scar_l_was_visible := _body_scar_l_model.visible
+		_body_scar_l_model.visible = drawn and equipped_weapon_kind == PistolWeapon.Kind.SCAR_L
+		if _body_scar_l_model.visible:
+			_body_scar_l_model.sample_pose(scar_l_action.x, scar_l_action.y)
+			if _body_scar_l_model.sample_shot(int(scar_l_action.z), scar_l_was_visible) and not _is_local_player:
+				_body_scar_l_model.play_body_shot(not multiplayer.is_server())
+		var ak103_was_visible := _body_ak103_model.visible
+		_body_ak103_model.visible = drawn and equipped_weapon_kind == PistolWeapon.Kind.AK103
+		if _body_ak103_model.visible:
+			_body_ak103_model.sample_pose(ak103_action.x, ak103_action.y)
+			if _body_ak103_model.sample_shot(int(ak103_action.z), ak103_was_visible) and not _is_local_player:
+				_body_ak103_model.play_body_shot(not multiplayer.is_server())
+		_body_vector_model.visible = equipped_weapon_kind == PistolWeapon.Kind.VECTOR
+		_body_mp5_model.visible = equipped_weapon_kind == PistolWeapon.Kind.MP5
+		_body_shotgun_model.visible = equipped_weapon_kind == PistolWeapon.Kind.REMINGTON_870
+		if _body_shotgun_model.visible:
+			_body_shotgun_model.set_modules(shotgun_modules)
+			_body_shotgun_model.sample(int(shotgun_action.x) as Remington870Model.Action, shotgun_action.y, shotgun_action.z)
+		var aa12_was_visible := _body_aa12_model.visible
+		_body_aa12_model.visible = drawn and equipped_weapon_kind == PistolWeapon.Kind.AA12
+		if _body_aa12_model.visible:
+			_body_aa12_model.set_modules(aa12_modules)
+			_body_aa12_model.sample(int(aa12_action.x) as AA12Model.Action, aa12_action.y, aa12_action.z)
+			if _body_aa12_model.sync_shot(int(aa12_action.w)) and aa12_was_visible:
+				if not multiplayer.is_server() and not _is_local_player:
+					(_body_aa12_model.get_node(^"Muzzle/Flash") as AR15MuzzleFlash).burst()
+					(_body_aa12_model.get_node(^"ShotAudio") as AudioStreamPlayer3D).play()
+		if equipped_weapon_kind == PistolWeapon.Kind.VECTOR:
+			_body_vector_model.set_modules(vector_modules)
+		elif equipped_weapon_kind == PistolWeapon.Kind.MP5:
+			_body_mp5_model.set_modules(mp5_modules)
 	var show_hands := drawn and _is_local_player
 	if show_hands and not multiplayer.is_server() and (_pistol == null or _pistol.kind != equipped_weapon_kind):
 		# The server holds the actual weapon. This copy supplies the guest's view.
 		if _pistol != null:
-			pistol_mount.restore_weapon_shadows()
 			_pistol.hide()
+			pistol_mount.restore_weapon_shadows()
 			_pistol.queue_free()
-		var view_scene := VIEW_AR15 if rifle else VIEW_PISTOL
+		var view_scene: PackedScene = WEAPON_SCENES[equipped_weapon_kind]
 		_pistol = view_scene.instantiate() as PistolWeapon
 		pistol_mount.mount_weapon(_pistol)
 		_pistol.visible = true
+	if show_hands and not multiplayer.is_server():
+		if _pistol is M1911Weapon:
+			_pistol.set_modules(m1911_modules)
+		elif _pistol is VectorWeapon:
+			_pistol.set_modules(vector_modules)
+		elif _pistol is MP5Weapon:
+			_pistol.set_modules(mp5_modules)
+		elif _pistol is Remington870Weapon:
+			_pistol.set_modules(shotgun_modules)
+			_pistol.sample_remote_action(shotgun_action, delta)
+		elif _pistol is AA12Weapon:
+			_pistol.set_modules(aa12_modules)
+			_pistol.sample_remote_action(aa12_action, delta)
+		elif _pistol is SCARLWeapon:
+			_pistol.set_modules(rifle_modules)
+			_pistol.sample_remote_action(scar_l_action)
+		elif _pistol is AK103Weapon:
+			_pistol.set_modules(rifle_modules)
+			_pistol.sample_remote_action(ak103_action)
+		else:
+			_pistol.set_modules(rifle_modules if rifle else beretta_modules)
+	if _module_menu != null and _module_menu.visible:
+		if not show_hands or _module_menu.weapon != _pistol or _is_dead or _restart_input_blocked:
+			_module_menu.close()
+		else:
+			_module_menu.sync_options(_pistol.get_module_mask())
 	var was_showing_hands := pistol_mount.visible
 	if not show_hands and was_showing_hands:
 		if _pistol != null:
@@ -433,7 +613,7 @@ func _update_pistol_presentation(delta: float) -> void:
 		pistol_mount.reset_aim()
 	pistol_mount.visible = show_hands
 	if _is_local_player and interaction_crosshair != null:
-		interaction_crosshair.visible = not drawn or not _is_aiming_pistol()
+		interaction_crosshair.visible = not drawn
 	if show_hands:
 		if _pistol_hands == null:
 			_setup_pistol_hands()
@@ -447,17 +627,38 @@ func _update_pistol_presentation(delta: float) -> void:
 		pistol_mount.update_pose(delta, aiming, following_camera, _pistol.get_reload_hand_weight())
 	if show_hands or was_showing_hands:
 		_apply_camera_pose(_look_pitch)
+	if show_hands:
+		_pistol.update_view_sight(camera, pistol_mount.inspecting_weapon or pistol_mount.get_pullback() > 0.15)
 	if _pistol_hands != null:
 		if _pistol_hands.visible != show_hands:
 			_pistol_hands.set_drawn(show_hands)
 		if show_hands:
-			_pistol_hands.follow(_pistol, pistol_mount.get_pullback())
+			_pistol_hands.follow(_pistol, pistol_mount.get_pullback(), pistol_mount.get_inspection_weight())
 	if _body_pistol_aim != null:
-		_body_pistol_aim.active = drawn and not rifle
-		_body_ar15_aim.active = drawn and rifle
+		_body_pistol_aim.active = drawn and not long_gun
+		_body_pistol_aim.use_beretta_grip = equipped_weapon_kind == PistolWeapon.Kind.PISTOL
+		_body_pistol_aim.use_desert_eagle_grip = equipped_weapon_kind == PistolWeapon.Kind.DESERT_EAGLE
+		_body_pistol_aim.desert_eagle_walking = _character_animation_player.current_animation == &"pistol/Walk"
+		_body_pistol_aim.use_m1911_grip = equipped_weapon_kind == PistolWeapon.Kind.M1911
+		_body_ar15_aim.active = drawn and long_gun
+		_body_ar15_aim.use_hk416_grip = equipped_weapon_kind == PistolWeapon.Kind.HK416
+		var has_support_grip := _body_ar15_aim.use_hk416_grip or (rifle_modules & HK416Model.GRIPS) != 0
+		_body_ar15_aim.support_grip_model = _body_rifle_model if rifle and has_support_grip else null
+		if equipped_weapon_kind == PistolWeapon.Kind.SCAR_L:
+			_body_ar15_aim.support_grip_model = _body_scar_l_model
+		elif equipped_weapon_kind == PistolWeapon.Kind.AK103:
+			_body_ar15_aim.support_grip_model = _body_ak103_model
+		elif equipped_weapon_kind == PistolWeapon.Kind.VECTOR:
+			_body_ar15_aim.support_grip_model = _body_vector_model
+		elif equipped_weapon_kind == PistolWeapon.Kind.MP5:
+			_body_ar15_aim.support_grip_model = _body_mp5_model
+		elif equipped_weapon_kind == PistolWeapon.Kind.REMINGTON_870:
+			_body_ar15_aim.support_grip_model = _body_shotgun_model
+		elif equipped_weapon_kind == PistolWeapon.Kind.AA12:
+			_body_ar15_aim.support_grip_model = _body_aa12_model
 		if drawn:
 			var offset := pistol_mount.get_aim_offset() if show_hands else pistol_aim_offset
-			var body_aim := _body_ar15_aim if rifle else _body_pistol_aim
+			var body_aim := _body_ar15_aim if long_gun else _body_pistol_aim
 			body_aim.aim_direction = pistol_mount.get_aim_direction(offset)
 			body_aim.pullback = pistol_mount.get_pullback() if show_hands else weapon_pullback
 
@@ -468,6 +669,7 @@ func _setup_body_weapon_aim(attachment: BoneAttachment3D, node_name: StringName)
 	aim.active = false
 	_skeleton.add_child(aim)
 	aim.setup(attachment)
+	aim.neutral_aim_direction = (_skeleton.global_basis.inverse() * -camera.global_basis.z).normalized()
 	return aim
 
 
@@ -836,6 +1038,21 @@ func _unhandled_input(event: InputEvent) -> void:
 	if world != null and world.is_waiting_for_session_choice() and not event.is_action_pressed("ui_cancel"):
 		return
 	var has_drawn_pistol := _is_pistol_drawn() and _pistol != null
+	var rifle := _pistol as AR15Weapon if has_drawn_pistol else null
+	if _module_menu != null and _module_menu.visible:
+		return
+	if event.is_action_pressed("weapon_modules") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		if has_drawn_pistol and not _is_dead and not _restart_input_blocked:
+			_pistol.release_trigger()
+			if _module_menu == null:
+				_module_menu = preload("res://scenes/ui/weapon_modules.tscn").instantiate() as WeaponModulesMenu
+				add_child(_module_menu)
+				_module_menu.module_selected.connect(_request_weapon_module)
+				_module_menu.visibility_changed.connect(func(): pistol_mount.inspecting_weapon = _module_menu.visible)
+			var hud := get_parent().get_node_or_null("HUD") as CanvasLayer
+			_module_menu.open(_pistol, camera, hud)
+			get_viewport().set_input_as_handled()
+			return
 	if event.is_action_pressed("ui_cancel") and not event.is_echo():
 		var settings_menu := get_node_or_null("/root/SettingsMenu")
 		if settings_menu != null:
@@ -848,6 +1065,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_request_quick_slot(1)
 	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_pistol"):
 		_request_quick_slot(2)
+	elif has_drawn_pistol and _pistol is VectorWeapon and not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("drop_weapon"):
+		_request_drop_weapon()
 	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_grenade"):
 		show_interaction_message("Grenade slot empty")
 	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_smoke"):
@@ -884,14 +1103,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		var game_settings := get_node_or_null("/root/GameSettings")
 		if game_settings != null and game_settings.taunt_hands >= 3:
 			_request_taunt()
-		elif has_drawn_pistol:
-			if _pistol.is_active():
-				show_interaction_message("AUTO" if _pistol.toggle_automatic() else "SEMI")
-		else:
+		elif rifle != null and rifle.is_active():
+			show_interaction_message("AUTO" if rifle.toggle_automatic() else "SEMI")
+		elif not has_drawn_pistol:
 			_request_taunt()
 	elif event.is_action_pressed("toggle_fire_mode") and not event.is_echo():
-		if has_drawn_pistol and _pistol.is_active():
-			show_interaction_message("AUTO" if _pistol.toggle_automatic() else "SEMI")
+		if rifle != null and rifle.is_active():
+			show_interaction_message("AUTO" if rifle.toggle_automatic() else "SEMI")
 	elif event.is_action_released("taunt") or event.is_action_released("toggle_fire_mode"):
 		if taunt_mode == TauntTriggerMode.HOLD:
 			_request_cancel_taunt()
@@ -927,7 +1145,8 @@ func _is_pistol_drawn() -> bool:
 
 
 func _is_aiming_pistol() -> bool:
-	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed(&"aim")
+	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed(&"aim") \
+		and (not is_instance_valid(_pistol) or _pistol.can_enter_ads())
 
 
 func _is_fire_click(event: InputEventMouseButton) -> bool:
@@ -980,17 +1199,19 @@ func _collect_and_submit_input() -> void:
 		movement = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var aim_offset := pistol_mount.get_aim_offset() if pistol_mount != null and _is_pistol_drawn() else Vector2.ZERO
 	var pullback := pistol_mount.get_pullback() if pistol_mount != null and _is_pistol_drawn() else 0.0
-	var crouching: bool = Input.is_action_pressed("crouch")
+	var modules_open := _module_menu != null and _module_menu.visible
+	var crouching: bool = is_crouching if modules_open else Input.is_action_pressed("crouch")
+	var jumping := Input.is_action_pressed("jump") and not modules_open
 	var interacting: bool = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed("interact")
 	var network_world: NetworkWorld = _network_world()
 	if network_world != null and _is_network_active():
 		network_world.submit_player_input(
-			movement, Input.is_action_pressed("sprint"), Input.is_action_pressed("jump"),
+			movement, Input.is_action_pressed("sprint"), jumping,
 			_look_yaw, _look_pitch, aim_offset, crouching, interacting, pullback
 		)
 	else:
 		set_server_input(
-			movement, Input.is_action_pressed("sprint"), Input.is_action_pressed("jump"),
+			movement, Input.is_action_pressed("sprint"), jumping,
 			_look_yaw, _look_pitch, aim_offset, crouching, interacting, pullback
 		)
 
@@ -1042,7 +1263,11 @@ func _simulate_server_movement(delta: float) -> void:
 	_locomotion_velocity = _locomotion_velocity.lerp(Vector2(travel.x, travel.z), 1.0 - exp(-30.0 * delta))
 	var movement_threshold := 0.16 if locomotion_animation == &"Idle_loop" else 0.10
 	var is_moving := _locomotion_velocity.length_squared() > movement_threshold * movement_threshold
-	locomotion_animation = &"Run_loop" if is_sprinting and is_moving else (&"Walk_loop" if is_moving else &"Idle_loop")
+	var sprinting := is_sprinting and is_moving
+	_time_since_sprint = 0.0 if sprinting else _time_since_sprint + delta
+	if _pistol is HK416Weapon:
+		(_pistol as HK416Weapon).time_since_sprint = _time_since_sprint
+	locomotion_animation = &"Run_loop" if sprinting else (&"Walk_loop" if is_moving else &"Idle_loop")
 	if _is_local_player:
 		_update_interaction_prompt()
 
@@ -1203,8 +1428,16 @@ func _update_locomotion_animation() -> void:
 	if _body_pistol != null and _is_pistol_drawn():
 		if animation_name == &"Run_loop":
 			playback_speed *= sprint_speed / maxf(walk_speed, 0.01)
-		if equipped_weapon_kind == PistolWeapon.Kind.AR15:
+		if equipped_weapon_kind == PistolWeapon.Kind.MP5:
+			animation_name = &"mp5/Idle" if animation_name == &"Idle_loop" else &"mp5/Walk"
+		elif equipped_weapon_kind == PistolWeapon.Kind.VECTOR:
+			animation_name = &"vector/Idle" if animation_name == &"Idle_loop" else &"vector/Walk"
+		elif equipped_weapon_kind == PistolWeapon.Kind.REMINGTON_870:
+			animation_name = &"remington_870/Idle" if animation_name == &"Idle_loop" else &"remington_870/Walk"
+		elif PistolWeapon.uses_long_gun_pose(equipped_weapon_kind):
 			animation_name = &"ar15/Idle" if animation_name == &"Idle_loop" else &"ar15/Walk"
+		elif equipped_weapon_kind == PistolWeapon.Kind.DESERT_EAGLE and animation_name == &"Idle_loop":
+			animation_name = &"desert_eagle/Idle"
 		else:
 			animation_name = &"pistol/Idle" if animation_name == &"Idle_loop" else &"pistol/Walk"
 	_play_character_animation(animation_name, playback_speed)
@@ -1297,28 +1530,36 @@ func server_interact(target: Node3D, alternate: bool = false) -> void:
 			target.call("interact", self)
 
 
-func equip_pistol(weapon: PistolWeapon) -> void:
+func equip_pistol(weapon: PistolWeapon, animate_switch: bool = false) -> bool:
 	if not multiplayer.is_server() or _is_dead or not is_instance_valid(weapon):
-		return
+		return false
 	if pistol_mount == null or _owned_weapons.has(weapon.kind):
-		return
+		return false
 	_owned_weapons[weapon.kind] = weapon
 	weapon_inventory_mask |= 1 << weapon.kind
 	weapon.hit_confirmed.connect(_on_pistol_hit)
-	_draw_weapon(weapon)
+	weapon.shot_fired.connect(weapon_shot.emit)
+	if animate_switch and is_instance_valid(_pistol) and _pistol.has_animated_stow():
+		_select_weapon(weapon)
+	else:
+		_draw_weapon(weapon)
 	if weapon.kind == PistolWeapon.Kind.PISTOL:
 		pistol_equipped.emit()
-	show_interaction_message("%s equipped" % weapon.display_name)
+	show_interaction_message(("%s  ·  [T] Модули" if weapon.get_available_modules() else "%s equipped") % weapon.display_name)
+	return true
 
 
 func _holster_weapon() -> void:
 	if not is_instance_valid(_pistol):
 		return
+	if _pistol.stowed.is_connected(_finish_weapon_stow):
+		_pistol.stowed.disconnect(_finish_weapon_stow)
+	_weapon_after_stow = null
 	var state := _pistol.capture_travel_state()
+	_pistol.hide()
 	pistol_mount.restore_weapon_shadows()
 	_pistol.deactivate()
 	_pistol.restore_travel_state(state)
-	_pistol.hide()
 	_pistol = null
 
 
@@ -1330,9 +1571,88 @@ func _draw_weapon(weapon: PistolWeapon, saved: PistolWeapon.TravelState = null) 
 	weapon.activate(self)
 	if saved != null:
 		weapon.restore_travel_state(saved)
+	if weapon is HK416Weapon:
+		(weapon as HK416Weapon).time_since_sprint = _time_since_sprint
 	_pistol = weapon
 	equipped_weapon_kind = weapon.kind
 	_update_pistol_presentation(0.0)
+
+
+func _select_weapon(weapon: PistolWeapon) -> void:
+	if weapon == _pistol:
+		if is_instance_valid(_weapon_after_stow):
+			_weapon_after_stow = weapon
+		return
+	if is_instance_valid(_pistol) and _pistol.has_animated_stow() and _is_pistol_drawn():
+		_weapon_after_stow = weapon
+		if not _pistol.stowed.is_connected(_finish_weapon_stow):
+			_pistol.stowed.connect(_finish_weapon_stow, CONNECT_ONE_SHOT)
+			_pistol.begin_stow()
+		return
+	_draw_weapon(weapon, weapon.capture_travel_state())
+
+
+func _finish_weapon_stow() -> void:
+	var weapon := _weapon_after_stow
+	_weapon_after_stow = null
+	if _is_dead:
+		return
+	if is_instance_valid(weapon) and weapon != _pistol and _owned_weapons.get(weapon.kind) == weapon:
+		_draw_weapon(weapon, weapon.capture_travel_state())
+	elif is_instance_valid(_pistol):
+		_pistol.resume_from_stow()
+
+
+func _request_weapon_module(flag: int, enabled: bool) -> void:
+	if _pistol == null or not (_pistol.get_available_modules() & flag):
+		return
+	var world := _network_world()
+	if world != null and _is_network_active():
+		world.request_weapon_module(_pistol.kind, flag, enabled)
+	else:
+		server_set_weapon_module(flag, enabled)
+
+
+func server_set_weapon_module(flag: int, enabled: bool) -> void:
+	if not multiplayer.is_server() or not _is_pistol_drawn() or _restart_input_blocked:
+		return
+	if flag <= 0 or (flag & (flag - 1)) != 0 or not (flag & _pistol.get_available_modules()):
+		return
+	var mask := _pistol.get_module_mask()
+	if enabled:
+		for slot: int in [HK416Model.OPTICS, HK416Model.MUZZLES, HK416Model.GRIPS, HK416Model.SIDE_MODULES]:
+			if flag & slot:
+				mask &= ~slot
+				break
+	_pistol.set_modules(mask | flag if enabled else mask & ~flag)
+	if _pistol is HK416Weapon:
+		rifle_modules = _pistol.get_module_mask()
+		if _body_rifle_model != null:
+			_body_rifle_model.set_modules(rifle_modules)
+	elif _pistol is VectorWeapon:
+		vector_modules = _pistol.get_module_mask()
+		if _body_vector_model != null:
+			_body_vector_model.set_modules(vector_modules)
+	elif _pistol is MP5Weapon:
+		mp5_modules = _pistol.get_module_mask()
+		if _body_mp5_model != null:
+			_body_mp5_model.set_modules(mp5_modules)
+	elif _pistol is Remington870Weapon:
+		shotgun_modules = _pistol.get_module_mask()
+		if _body_shotgun_model != null:
+			_body_shotgun_model.set_modules(shotgun_modules)
+	elif _pistol is AA12Weapon:
+		aa12_modules = _pistol.get_module_mask()
+		if _body_aa12_model != null:
+			_body_aa12_model.set_modules(aa12_modules)
+	elif _pistol is BerettaWeapon:
+		beretta_modules = _pistol.get_module_mask()
+		if _body_original_pistol != null:
+			_body_original_pistol.set_modules(beretta_modules)
+	elif _pistol is M1911Weapon:
+		m1911_modules = _pistol.get_module_mask()
+		if _body_m1911 != null:
+			_body_m1911.set_modules(m1911_modules)
 
 
 func _request_quick_slot(slot: int) -> void:
@@ -1343,6 +1663,47 @@ func _request_quick_slot(slot: int) -> void:
 		server_select_quick_slot(slot)
 
 
+func _request_drop_weapon() -> void:
+	var world := _network_world()
+	if world != null and _is_network_active():
+		world.request_drop_weapon()
+	else:
+		server_drop_weapon()
+
+
+func server_drop_weapon() -> void:
+	if not multiplayer.is_server() or not _is_pistol_drawn() or _restart_input_blocked:
+		return
+	var vector := _pistol as VectorWeapon
+	if vector == null or not is_instance_valid(vector.pickup):
+		return
+	var start := global_position + Vector3.UP * 0.38
+	var ahead := start - global_basis.z.normalized() * 0.95
+	var space := get_world_3d().direct_space_state
+	var mask := 1 | CarryableLoot.PHYSICS_LAYER
+	var reach := PhysicsRayQueryParameters3D.create(start, ahead, mask, [get_rid()])
+	if not space.intersect_ray(reach).is_empty():
+		return
+	var down := PhysicsRayQueryParameters3D.create(ahead, ahead + Vector3.DOWN * 1.5, mask, [get_rid()])
+	var floor_hit := space.intersect_ray(down)
+	if floor_hit.is_empty() or (floor_hit["normal"] as Vector3).y < 0.65:
+		return
+	var floor_point := floor_hit["position"] as Vector3
+	var yaw := Basis(Vector3.UP, rotation.y)
+	var placement := Transform3D(yaw * Basis(Vector3.RIGHT, PI * 0.5), floor_point + Vector3.UP * 0.042)
+	var extension := vector.model.stock_muzzle_position.z - vector.model.muzzle.position.z
+	var body := BoxShape3D.new()
+	body.size = Vector3(0.71 + extension, 0.065, 0.25)
+	var clearance := PhysicsShapeQueryParameters3D.new()
+	clearance.shape = body
+	clearance.transform = Transform3D(yaw, placement.origin + yaw * Vector3(-extension * 0.5, 0, 0))
+	clearance.collision_mask = mask
+	clearance.exclude = [get_rid()]
+	if not space.intersect_shape(clearance, 1).is_empty():
+		return
+	vector.pickup.drop_to(self, placement)
+
+
 func server_select_quick_slot(slot: int) -> void:
 	if not multiplayer.is_server() or _is_dead or _restart_input_blocked:
 		return
@@ -1351,11 +1712,16 @@ func server_select_quick_slot(slot: int) -> void:
 		return
 	if slot != 1 and slot != 2:
 		return
-	var kind := PistolWeapon.Kind.AR15 if slot == 1 else PistolWeapon.Kind.PISTOL
-	var weapon: PistolWeapon = _owned_weapons.get(kind)
-	if is_instance_valid(weapon):
-		_draw_weapon(weapon, weapon.capture_travel_state())
-	elif _is_local_player:
+	var order := PistolWeapon.PRIMARY_ORDER if slot == 1 else PistolWeapon.SIDEARM_ORDER
+	var start := order.find(equipped_weapon_kind) + 1 if _is_pistol_drawn() else 0
+	if is_instance_valid(_weapon_after_stow):
+		start = order.find(_weapon_after_stow.kind) + 1
+	for offset in order.size():
+		var weapon: PistolWeapon = _owned_weapons.get(order[(start + offset) % order.size()])
+		if is_instance_valid(weapon):
+			_select_weapon(weapon)
+			return
+	if _is_local_player:
 		show_interaction_message("Rifle slot empty" if slot == 1 else "Pistol slot empty")
 
 
@@ -1370,11 +1736,16 @@ func restore_travel_weapon(state: PistolWeapon.TravelState, level: Node) -> void
 		return
 	for node: Node in level.find_children("*", "", true, false):
 		var pickup := node as PistolPickup
-		if pickup != null and pickup.weapon.kind == state.kind and pickup.interact(self):
+		if pickup != null and pickup.weapon.kind == state.kind and pickup.interact(self, false):
 			break
 	if not _owned_weapons.has(state.kind):
-		var weapon_scene := VIEW_AR15 if state.kind == PistolWeapon.Kind.AR15 else VIEW_PISTOL
-		equip_pistol(weapon_scene.instantiate() as PistolWeapon)
+		if state.kind == PistolWeapon.Kind.VECTOR:
+			var pickup := VECTOR_PICKUP.instantiate() as PistolPickup
+			level.add_child(pickup)
+			pickup.interact(self, false)
+		else:
+			var weapon_scene: PackedScene = WEAPON_SCENES[state.kind]
+			equip_pistol(weapon_scene.instantiate() as PistolWeapon)
 	_pistol.restore_travel_state(state)
 
 
@@ -1405,6 +1776,7 @@ func unequip_pistol(weapon: PistolWeapon) -> void:
 	_owned_weapons.erase(weapon.kind)
 	weapon_inventory_mask &= ~(1 << weapon.kind)
 	weapon.hit_confirmed.disconnect(_on_pistol_hit)
+	weapon.shot_fired.disconnect(weapon_shot.emit)
 	if _pistol == weapon:
 		_holster_weapon()
 		if _owned_weapons.is_empty():
@@ -1421,7 +1793,7 @@ func _on_pistol_hit(body_part: String) -> void:
 func apply_weapon_damage(damage: float, body_part: String) -> void:
 	if not multiplayer.is_server() or _is_dead:
 		return
-	_health = _injuries.damage_health(_health, damage, body_part)
+	_health = _injuries.damage_health(_health, damage, body_part, true)
 	if _is_local_player:
 		_damage_feedback.pulse()
 	health_changed.emit(_health, maximum_health)
@@ -1533,7 +1905,7 @@ func _start_taunt(hand_mode: int = -1, smoke_state: int = 0, puffs: int = -1, pu
 	if hand_mode == 3 or hand_mode == 4:
 		_smoke_kind = hand_mode
 		_smoke_state = clampi(smoke_state, SmokingVisual.OFF, SmokingVisual.PINNED)
-		if _smoke_state == SmokingVisual.HAND and equipped_weapon_kind == PistolWeapon.Kind.AR15 and _is_pistol_drawn():
+		if _smoke_state == SmokingVisual.HAND and PistolWeapon.uses_long_gun_pose(equipped_weapon_kind) and _is_pistol_drawn():
 			_smoke_state = SmokingVisual.MOUTH
 		if _smoking_visual != null:
 			_smoking_visual.show_state(_smoke_kind, _smoke_state, puffs, puff_serial, exhale_serial)
@@ -1699,6 +2071,7 @@ func restart_for_round(spawn: Transform3D) -> void:
 		for hitbox: Node in _damage_hitboxes.get_children():
 			(hitbox as CollisionObject3D).collision_layer = 2
 	if is_instance_valid(_pistol):
+		_pistol.hide()
 		_pistol.deactivate()
 		_pistol.clear_round_effects()
 		# On guests this is a presentation copy, not a stand-owned weapon.
@@ -1710,6 +2083,17 @@ func restart_for_round(spawn: Transform3D) -> void:
 		weapon.queue_free()
 	_owned_weapons.clear()
 	weapon_inventory_mask = 0
+	_weapon_after_stow = null
+	shotgun_action = Vector3.ZERO
+	shotgun_modules = 0
+	aa12_action = Vector4.ZERO
+	scar_l_action = Vector3(0.0, -1.0, 0.0)
+	ak103_action = Vector3(0.0, -1.0, 0.0)
+	aa12_modules = 0
+	beretta_modules = 0
+	m1911_modules = 0
+	vector_modules = 0
+	mp5_modules = 0
 	_spawn_transform = spawn
 	if multiplayer.is_server():
 		server_reset_to_spawn()
@@ -1749,6 +2133,7 @@ func restart_for_round(spawn: Transform3D) -> void:
 	_look_pitch = camera.rotation.x
 	locomotion_animation = &"Idle_loop"
 	_locomotion_velocity = Vector2.ZERO
+	_time_since_sprint = INF
 	pistol_drawn = false
 	weapon_pullback = 0.0
 	pistol_aim_offset = Vector2.ZERO
@@ -1792,6 +2177,9 @@ func server_reset_to_spawn() -> void:
 	camera.rotation = _spawn_camera_rotation
 	locomotion_animation = &"Idle_loop"
 	_locomotion_velocity = Vector2.ZERO
+	_time_since_sprint = INF
+	if _pistol is HK416Weapon:
+		(_pistol as HK416Weapon).time_since_sprint = _time_since_sprint
 	pistol_aim_offset = Vector2.ZERO
 	weapon_pullback = 0.0
 	if _pistol != null:

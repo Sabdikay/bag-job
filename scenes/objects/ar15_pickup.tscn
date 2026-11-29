@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" path="res://scenes/objects/ar15_weapon.tscn" id="2_weapon"]
 
 [sub_resource type="BoxShape3D" id="Shape_pickup"]
-size = Vector3(1, 0.18, 0.46)
+size = Vector3(0.93, 0.32, 0.16)
 
 [node name="AR15Pickup" type="Area3D"]
 collision_layer = 4
@@ -13,10 +13,9 @@ monitoring = false
 script = ExtResource("1_pickup")
 
 [node name="Collision" type="CollisionShape3D" parent="."]
-position = Vector3(0, 0.09, 0)
 shape = SubResource("Shape_pickup")
 
 [node name="Weapon" parent="." instance=ExtResource("2_weapon")]
-position = Vector3(-0.204, 0.047, 0.08)
-rotation_degrees = Vector3(0, -84, 90)
+position = Vector3(0.205, -0.055, 0)
+rotation_degrees = Vector3(0, 90, 0)
 displayed_on_stand = true

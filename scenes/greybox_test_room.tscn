@@ -6,14 +6,15 @@
 [ext_resource type="PackedScene" path="res://scenes/characters/security_guard.tscn" id="4_security"]
 [ext_resource type="PackedScene" path="res://scenes/objects/jewelry_stand.tscn" id="5_jewelry"]
 [ext_resource type="PackedScene" path="res://scenes/objects/necklace_display.tscn" id="6_necklace"]
-[ext_resource type="PackedScene" path="res://scenes/objects/pistol_stand.tscn" id="11_pistol"]
+[ext_resource type="PackedScene" path="res://scenes/objects/weapon_wall.tscn" id="weapon_wall"]
+[ext_resource type="PackedScene" path="res://scenes/objects/smg_weapon_wall.tscn" id="smg_wall"]
+[ext_resource type="PackedScene" path="res://scenes/objects/shotgun_weapon_wall.tscn" id="shotgun_wall"]
 [ext_resource type="PackedScene" path="res://scenes/objects/openable_safe.tscn" id="7_safe"]
 [ext_resource type="PackedScene" path="res://scenes/objects/money_bag.tscn" id="12_money_bag"]
 [ext_resource type="PackedScene" path="res://scenes/objects/money_display.tscn" id="13_money_display"]
 [ext_resource type="PackedScene" path="res://scenes/objects/cash_packing_station.tscn" id="14_cash_packing"]
 [ext_resource type="Script" path="res://scripts/networking/network_world.gd" id="9_network"]
 [ext_resource type="PackedScene" path="res://scenes/ui/connection_menu.tscn" id="10_menu"]
-[ext_resource type="PackedScene" path="res://scenes/objects/ar15_pickup.tscn" id="12_ar15"]
 [ext_resource type="PackedScene" path="res://lighting/game_lighting.tscn" id="15_lighting"]
 [ext_resource type="PackedScene" path="res://lighting/room_reflection_probe.tscn" id="16_probe"]
 [ext_resource type="PackedScene" path="res://scenes/levels/furniture_test_props.tscn" id="17_furniture"]
@@ -692,17 +693,14 @@ mesh = SubResource("Mesh_23")
 [node name="Collision" type="CollisionShape3D" parent="Props/WestDisplay" unique_id=411850795]
 shape = SubResource("Shape_23")
 
-[node name="MiddleDisplay" type="StaticBody3D" parent="Props" unique_id=1796362729]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0.5, -2.2)
+[node name="WeaponWall" parent="Props" instance=ExtResource("weapon_wall")]
+position = Vector3(-2.55, 1.468, 1.219)
 
-[node name="Mesh" type="MeshInstance3D" parent="Props/MiddleDisplay" unique_id=203754053]
-mesh = SubResource("Mesh_24")
+[node name="SMGWeaponWall" parent="Props" instance=ExtResource("smg_wall")]
+position = Vector3(0.065, 1.468, 1.222)
 
-[node name="Collision" type="CollisionShape3D" parent="Props/MiddleDisplay" unique_id=559111119]
-shape = SubResource("Shape_24")
-
-[node name="AR15Pickup" parent="Props/MiddleDisplay" instance=ExtResource("12_ar15")]
-position = Vector3(0, 0.5, 0.26)
+[node name="ShotgunWeaponWall" parent="Props" instance=ExtResource("shotgun_wall")]
+position = Vector3(2.68, 1.468, 1.222)
 
 [node name="EastDisplay" type="StaticBody3D" parent="Props" unique_id=131905275]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.7, 0.5, -3.6)
@@ -724,9 +722,6 @@ shape = SubResource("Shape_24")
 
 [node name="JewelryStand" parent="Props" instance=ExtResource("5_jewelry")]
 position = Vector3(2.2, 1, -1.6)
-
-[node name="PistolStand" parent="Props" instance=ExtResource("11_pistol")]
-position = Vector3(4.2, 0.4, -1.6)
 
 [node name="MoneyDisplay" parent="Props" instance=ExtResource("13_money_display")]
 position = Vector3(5.5, 1, -6.5)

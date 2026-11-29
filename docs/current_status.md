@@ -11,10 +11,15 @@ document assumes is present.
 
 ## Working now
 
-- Test Room and Auirel have a lower-left quick bar. Players can carry and
-  switch between both weapons, with separate magazines and fire modes.
+- Test Room and Auirel have a lower-left quick bar. Players can switch between
+  weapons. Each keeps its own magazine, and each rifle keeps its fire mode.
   Auirel’s street dealer sells joints and cigars for pocket cash, usable via Q.
   Slot 3 is reserved for grenades. See [Quick bar](QUICK_BAR.md).
+
+- The FN SCAR-H sits on the lower rifle mount in Test Room. Its FDE model has
+  aligned iron sights, a 20-round magazine and a separate bolt. It accepts
+  HK416 optics, muzzle devices, foregrips and side attachments. The primary
+  slot preserves attachments when switching weapons.
 
 - Arms Dealer is in Test Room's southwest aisle at `(-7, 0, 8)` with all
   17 imported animations selectable through E in a deliberate preview order.
@@ -97,7 +102,7 @@ document assumes is present.
 - Unarmed sprint plays a dedicated run animation retargeted to the CoolGuy rig.
   If the run clip is unavailable, sprint uses the walk clip at a higher rate.
 - The offline pistol supports pickup, free aim, aiming down sights with right
-  mouse, firing and reload effects, and character hitbox raycasts.
+  mouse, one shot per press, reload effects, and character hitbox raycasts.
 - Hold C to crouch. Left click fires and right click aims while crouched.
   `crouch_fire_smoke.gd` checks the crouched trigger path.
 - Pistol and AR-15 reloads move the left hand with the animated magazine through
@@ -156,9 +161,9 @@ document assumes is present.
   see `LOOSE_CASH.md` for the rationale and stress checks.
 - Pistol and AR-15 shots exclude their owner from fitted skin queries as well
   as physics rays, preventing self-damage when firing down at nearby corpses.
-- Player and all NPC personas have bounded bullet wound/bleeding effects. Neck
-  hits cause fatal bleeding after 10–15 seconds instead of immediate death;
-  reset clears the clock and wounds. Player hit regions now follow the skeleton,
+- Player and all NPC personas have bounded bullet wound/bleeding effects. NPCs
+  die at zero HP or when a neck wound's 10–15 second bleed timer expires.
+  Reset clears the clock and wounds. Player hit regions now follow the skeleton,
   and guard shots classify actual skin hits. Local hits produce a strong red screen-edge flash with a clear center,
   refreshed by repeat hits and cleared immediately on restart.
   See `NPC_PHYSICS.md` for host/online limits and verification.

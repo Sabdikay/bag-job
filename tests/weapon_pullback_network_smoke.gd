@@ -36,8 +36,8 @@ func _run() -> void:
 		if host and not equipped:
 			owner.position = Vector3(39, 0, 0)
 			guest.position = Vector3(41, 0, 0)
-			world.get_node("Props/MiddleDisplay/AR15Pickup").interact(owner)
-			world.get_node("Props/PistolStand").interact(guest)
+			world.get_node("Props/WeaponWall/AR15Pickup").interact(owner)
+			world.get_node("Props/WeaponWall/PistolPickup").interact(guest)
 			equipped = true
 		var observer_model: PistolBodyAim = guest._body_pistol_aim if host else owner._body_ar15_aim
 		var rig := observer_model.get_skeleton()

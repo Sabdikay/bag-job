@@ -1,0 +1,19 @@
+newmtl Carrier
+Kd 0.17 0.21 0.20
+Ks 0.04 0.04 0.04
+Ns 6
+
+newmtl Binding
+Kd 0.10 0.13 0.13
+Ks 0.04 0.04 0.04
+Ns 6
+
+newmtl Webbing
+Kd 0.25 0.28 0.25
+Ks 0.04 0.04 0.04
+Ns 6
+
+newmtl Patch
+Kd 0.09 0.11 0.11
+Ks 0.04 0.04 0.04
+Ns 6

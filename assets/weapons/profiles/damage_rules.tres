@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DamageCalculator" format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/damage_calculator.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+penetration_offset = 25.0
+penetration_span = 50.0
+minimum_multiplier = 0.06
+distant_armor_multiplier = 0.45
+head_damage = 200.0
+arm_multiplier = 0.55
+leg_multiplier = 0.65
+debug_hits = false

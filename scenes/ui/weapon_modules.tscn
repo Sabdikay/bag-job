@@ -1,0 +1,194 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/weapon_modules.gd" id="menu"]
+
+[sub_resource type="StyleBoxFlat" id="tile"]
+bg_color = Color(0.055, 0.085, 0.09, 0.97)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.51, 0.61, 0.61, 0.9)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_left = 4
+corner_radius_bottom_right = 4
+shadow_color = Color(0, 0, 0, 0.32)
+shadow_size = 4
+
+[sub_resource type="StyleBoxFlat" id="active"]
+bg_color = Color(0.19, 0.128, 0.075, 0.98)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 0.776, 0.486, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_left = 4
+corner_radius_bottom_right = 4
+shadow_color = Color(0, 0, 0, 0.32)
+shadow_size = 4
+
+[sub_resource type="StyleBoxFlat" id="hover"]
+bg_color = Color(0.17, 0.21, 0.215, 0.98)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9, 0.94, 0.93, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_left = 4
+corner_radius_bottom_right = 4
+
+[sub_resource type="StyleBoxFlat" id="empty"]
+bg_color = Color(0.051, 0.075, 0.08, 0.91)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.38, 0.47, 0.47, 0.78)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_left = 4
+corner_radius_bottom_right = 4
+
+[sub_resource type="StyleBoxFlat" id="picker_panel"]
+content_margin_left = 16.0
+content_margin_top = 14.0
+content_margin_right = 16.0
+content_margin_bottom = 16.0
+bg_color = Color(0.045, 0.073, 0.08, 0.97)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.34, 0.44, 0.45, 0.95)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_left = 5
+corner_radius_bottom_right = 5
+shadow_color = Color(0, 0, 0, 0.35)
+shadow_size = 6
+
+[sub_resource type="StyleBoxFlat" id="option"]
+content_margin_left = 12.0
+content_margin_right = 12.0
+bg_color = Color(0.083, 0.116, 0.12, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_left = 3
+corner_radius_bottom_right = 3
+
+[sub_resource type="StyleBoxFlat" id="option_selected"]
+content_margin_left = 12.0
+content_margin_right = 12.0
+bg_color = Color(0.18, 0.123, 0.077, 1)
+border_width_left = 2
+border_color = Color(1, 0.776, 0.486, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_left = 3
+corner_radius_bottom_right = 3
+
+[sub_resource type="StyleBoxFlat" id="option_hover"]
+content_margin_left = 12.0
+content_margin_right = 12.0
+bg_color = Color(0.13, 0.18, 0.19, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_left = 3
+corner_radius_bottom_right = 3
+
+[sub_resource type="Theme" id="theme"]
+Button/colors/font_color = Color(0.91, 0.93, 0.92, 1)
+Button/font_sizes/font_size = 14
+Button/styles/normal = SubResource("tile")
+Button/styles/hover = SubResource("hover")
+Button/styles/hover_pressed = SubResource("hover")
+Button/styles/pressed = SubResource("active")
+Button/styles/disabled = SubResource("empty")
+ModuleOption/base_type = &"Button"
+ModuleOption/colors/font_disabled_color = Color(0.53, 0.63, 0.63, 1)
+ModuleOption/colors/font_pressed_color = Color(1, 0.776, 0.486, 1)
+ModuleOption/font_sizes/font_size = 15
+ModuleOption/styles/normal = SubResource("option")
+ModuleOption/styles/disabled = SubResource("option")
+ModuleOption/styles/hover = SubResource("option_hover")
+ModuleOption/styles/pressed = SubResource("option_selected")
+ModuleOption/styles/hover_pressed = SubResource("option_selected")
+Label/colors/font_color = Color(0.91, 0.93, 0.92, 1)
+Label/colors/font_shadow_color = Color(0, 0.014, 0.018, 0.98)
+Label/constants/shadow_offset_x = 0
+Label/constants/shadow_offset_y = 1
+Label/constants/shadow_outline_size = 4
+
+[node name="WeaponModules" type="CanvasLayer"]
+layer = 8
+visible = false
+script = ExtResource("menu")
+
+[node name="Overlay" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = SubResource("theme")
+
+[node name="WeaponName" type="Label" parent="Overlay"]
+layout_mode = 0
+offset_left = 48.0
+offset_top = 44.0
+theme_override_colors/font_color = Color(1, 0.776, 0.486, 1)
+theme_override_font_sizes/font_size = 14
+
+[node name="Title" type="Label" parent="Overlay"]
+layout_mode = 0
+offset_left = 46.0
+offset_top = 65.0
+theme_override_font_sizes/font_size = 29
+text = "Модули оружия"
+
+[node name="Close" type="Button" parent="Overlay"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -208.0
+offset_top = 46.0
+offset_right = -46.0
+offset_bottom = 85.0
+grow_horizontal = 0
+mouse_default_cursor_shape = 2
+text = "Готово   [T / Esc]"
+
+[node name="Picker" type="PanelContainer" parent="Overlay"]
+visible = false
+layout_mode = 0
+offset_left = 46.0
+offset_top = 128.0
+offset_right = 328.0
+offset_bottom = 128.0
+theme_override_styles/panel = SubResource("picker_panel")
+
+[node name="Content" type="VBoxContainer" parent="Overlay/Picker"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Overlay/Picker/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 21
+
+[node name="Options" type="VBoxContainer" parent="Overlay/Picker/Content"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="Description" type="Label" parent="Overlay/Picker/Content"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.73, 0.8, 0.8, 1)
+theme_override_font_sizes/font_size = 14
+autowrap_mode = 3

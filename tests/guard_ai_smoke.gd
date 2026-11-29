@@ -13,12 +13,25 @@ func _run() -> void:
 	var lab := scene.instantiate()
 	root.add_child(lab)
 	current_scene = lab
-	# This headless suite checks ballistics, not the asynchronous MP3 mixer.
-	for audio: Node in lab.find_children("*", "AudioStreamPlayer3D", true, false):
-		(audio as AudioStreamPlayer3D).stream = null
-	for frame in range(120):
+	for frame in 30:
+		if lab.guards.size() == 2:
+			break
 		await physics_frame
 	check(lab.guards.size() == 2, "Two existing guard skins spawn")
+	if lab.guards.size() != 2:
+		quit(1)
+		return
+	for guard: CharacterBody3D in lab.guards:
+		check(guard.persona.get_node(^"Armor") is CombatArmor, "Standalone lab guard retains its test vest")
+	# Keep the target alive across the independent perception and stance checks.
+	# Only the guard under test should be able to affect the damage assertion.
+	for audio: Node in lab.find_children("*", "AudioStreamPlayer3D", true, false):
+		(audio as AudioStreamPlayer3D).stream = null
+	lab.player._health = 10000.0
+	lab.guards[1].set_physics_process(false)
+	lab.guards[0]._rng.seed = 1911
+	for frame in range(120):
+		await physics_frame
 	var guard: CharacterBody3D = lab.guards[0]
 	var player: CharacterBody3D = lab.player
 	var initial_guard_position := guard.global_position
@@ -47,6 +60,31 @@ func _run() -> void:
 	check(not guard.can_see_target(), "Solid cover blocks vision")
 	guard.hear_noise(player.global_position, 24.0)
 	check(guard.state == guard.State.INVESTIGATE, "Nearby sound triggers investigation")
+	var original_weapon := player._pistol as PistolWeapon
+	var hk := preload("res://scenes/objects/hk416_weapon.tscn").instantiate() as HK416Weapon
+	player.equip_pistol(hk)
+	hk.shot_audio.stream = null
+	var player_position := player.global_position
+	player.global_position = guard.global_position + Vector3.BACK * 12.0
+	var shot := Transform3D(Basis.looking_at(Vector3.UP, Vector3.RIGHT), player.global_position + Vector3.UP * 1.5)
+	guard.state = guard.State.PATROL
+	guard.suspicion = 0.0
+	player.server_set_weapon_module(HK416Model.Module.SUPPRESSOR, true)
+	hk._on_fired(shot)
+	check(guard.state == guard.State.PATROL, "A distant suppressed shot stays outside guard hearing")
+	player.server_set_weapon_module(HK416Model.Module.SUPPRESSOR, false)
+	hk._on_fired(shot)
+	check(guard.state == guard.State.INVESTIGATE, "The same guard hears the stock muzzle")
+	player.global_position = guard.global_position + Vector3.BACK * 27.0
+	shot.origin = player.global_position + Vector3.UP * 1.5
+	guard.state = guard.State.PATROL
+	hk._on_fired(shot)
+	check(guard.state == guard.State.PATROL, "The stock shot stays outside hearing at the longer distance")
+	player.server_set_weapon_module(HK416Model.Module.MUZZLE_BRAKE, true)
+	hk._on_fired(shot)
+	check(guard.state == guard.State.INVESTIGATE, "The muzzle brake draws attention from farther away")
+	player._draw_weapon(original_weapon)
+	player.global_position = player_position
 	guard.suspicion = 1.0
 	guard.state = guard.State.COMBAT
 	var previous_health := float(player.get("_health"))
@@ -59,10 +97,7 @@ func _run() -> void:
 	for frame in range(720):
 		await physics_frame
 	check(guard.shots_fired > 0, "Guard fires at confirmed target")
-	check(float(player.get("_health")) < 100.0, "Shots damage player")
-	# The firing phase may already have killed the player. Restore a live
-	# visible threat before testing the stance decision independently.
-	player.set("_is_dead", false)
+	check(float(player.get("_health")) < previous_health, "Shots damage player")
 	guard.state = guard.State.COMBAT
 	guard.set("_visible", true)
 	guard.last_known = player.global_position
@@ -82,12 +117,17 @@ func _run() -> void:
 	var controller := guard.persona.get_node("DamageHitboxes") as HumanoidHitboxController
 	var head := controller.get_hitbox_by_part("head")
 	var skeleton := controller.get_skeleton()
-	var head_position := skeleton.global_transform * skeleton.get_bone_global_pose(head.bone_index).origin
-	var origin := head_position + Vector3(0, 0, 2)
-	var shot := Transform3D(Basis.looking_at(head_position - origin), origin)
+	var head_pose := skeleton.global_transform * skeleton.get_bone_global_pose(head.bone_index)
+	var shape := head.get_node("Shape") as CollisionShape3D
+	var head_position := head_pose * shape.transform * shape.shape.get_debug_mesh().get_aabb().get_center()
 	var weapon := player.get("_pistol") as PistolWeapon
-	for index in range(6):
-		weapon.call("_on_fired", shot)
+	# The rig's bone pivot can fall behind the forearm in the crouched aim pose.
+	for side: Vector3 in [Vector3.BACK, Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD]:
+		var origin := head_position + side * 0.65
+		var surface := controller.intersect_shot(origin, head_position - side * 0.1)
+		if surface.get("collider") == head:
+			weapon.call("_on_fired", Transform3D(Basis.looking_at(-side), origin))
+			break
 	check(bool(guard.persona.call("is_dead")), "Player weapon ray kills guard through movement capsule")
 	for frame in range(10):
 		await physics_frame

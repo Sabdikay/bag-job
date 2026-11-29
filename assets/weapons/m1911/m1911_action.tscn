@@ -1,0 +1,79 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/modular_sidearm_action.gd" id="action"]
+[ext_resource type="PackedScene" path="res://assets/weapons/m1911/m1911.glb" id="model"]
+[ext_resource type="AnimationLibrary" path="res://assets/weapons/m1911/action.tres" id="clips"]
+[ext_resource type="Script" path="res://scripts/presentation/ar15_muzzle_flash.gd" id="flash"]
+[ext_resource type="PackedScene" path="res://assets/weapons/beretta_92fs/suppressor.tscn" id="suppressor"]
+[ext_resource type="PackedScene" path="res://assets/weapons/beretta_92fs/underbarrel_flashlight.tscn" id="flashlight"]
+[ext_resource type="PackedScene" path="res://assets/weapons/beretta_92fs/underbarrel_laser.tscn" id="laser"]
+[ext_resource type="PackedScene" path="res://assets/weapons/m1911/extended_magazine.glb" id="extended"]
+
+[sub_resource type="StandardMaterial3D" id="sleeve_material"]
+albedo_color = Color(0.055, 0.061, 0.069, 1)
+metallic = 0.68
+roughness = 0.47
+
+[sub_resource type="CylinderMesh" id="sleeve"]
+material = SubResource("sleeve_material")
+top_radius = 0.0055
+bottom_radius = 0.0055
+height = 0.034
+radial_segments = 32
+rings = 0
+
+[node name="M1911" type="Node3D"]
+script = ExtResource("action")
+magazine_size = 7
+reload_speed = 0.94
+suppressor_path = NodePath("Model/Suppressor")
+extended_magazine_capacity = 10
+
+[node name="Model" parent="." instance=ExtResource("model")]
+
+[node name="Suppressor" parent="Model" instance=ExtResource("suppressor")]
+visible = false
+position = Vector3(0, 0.07645, -0.1757)
+
+[node name="MuzzleSleeve" type="MeshInstance3D" parent="Model/Suppressor"]
+position = Vector3(0, 0, 0.014)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("sleeve")
+
+[node name="AccessoryMount" type="Marker3D" parent="Model/Frame"]
+position = Vector3(0, 0.0428, -0.137)
+
+[node name="UnderbarrelFlashlight" parent="Model/Frame/AccessoryMount" instance=ExtResource("flashlight")]
+visible = false
+
+[node name="Housing" parent="Model/Frame/AccessoryMount/UnderbarrelFlashlight" index="0"]
+scale = Vector3(0.69, 1, 1)
+
+[node name="UnderbarrelLaser" parent="Model/Frame/AccessoryMount" instance=ExtResource("laser")]
+visible = false
+
+[node name="Housing" parent="Model/Frame/AccessoryMount/UnderbarrelLaser" index="0"]
+scale = Vector3(0.69, 1, 1)
+
+[node name="ExtendedMagazine" parent="Model/Magazine" instance=ExtResource("extended")]
+visible = false
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries/ = ExtResource("clips")
+
+[node name="Muzzle" type="Marker3D" parent="."]
+position = Vector3(0, 0.07645, -0.179)
+
+[node name="Flash" type="Node3D" parent="Muzzle"]
+scale = Vector3(0.38, 0.38, 0.38)
+
+[node name="Burst" type="Node3D" parent="Muzzle/Flash"]
+script = ExtResource("flash")
+
+[node name="ShellEject" type="Marker3D" parent="."]
+position = Vector3(0.011, 0.077, -0.050)
+
+[editable path="Model"]
+[editable path="Model/Suppressor"]
+[editable path="Model/Frame/AccessoryMount/UnderbarrelFlashlight"]
+[editable path="Model/Frame/AccessoryMount/UnderbarrelLaser"]

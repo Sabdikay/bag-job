@@ -1,0 +1,70 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/vector_weapon.gd" id="weapon"]
+[ext_resource type="Script" path="res://scripts/presentation/weapon_motion_controller.gd" id="motion"]
+[ext_resource type="PackedScene" path="res://assets/weapons/kriss_vector/vector_model.tscn" id="model"]
+[ext_resource type="Resource" path="res://assets/weapons/profiles/vector.tres" id="profile"]
+[ext_resource type="Script" path="res://scripts/presentation/ar15_muzzle_flash.gd" id="flash"]
+[ext_resource type="AudioStream" path="res://assets/audio/vector/vector_shot.wav" id="shot"]
+[ext_resource type="AudioStream" path="res://assets/audio/pistol/pistol_cocking.wav" id="cocking"]
+[ext_resource type="AudioStream" path="res://assets/audio/pistol/pistol_loading.wav" id="loading"]
+
+[node name="VectorWeapon" type="Node3D"]
+script = ExtResource("weapon")
+profile = ExtResource("profile")
+kind = 5
+display_name = "KRISS Vector"
+grip_root = NodePath("Recoil/Vector")
+rounds_per_minute = 1100
+magazine_capacity = 25
+shot_range = 48.0
+spray_scale = 0.4
+reload_travel = 0.108
+reload_hand_offset = Vector3(-0.03, -0.025, 0.019)
+
+[node name="Recoil" type="Node3D" parent="."]
+script = ExtResource("motion")
+weapon_mass = 2.45
+position_spring_stiffness = 440.0
+position_spring_damping = 39.0
+rotation_spring_stiffness = 550.0
+rotation_spring_damping = 45.0
+movement_inertia = 1.16
+sway_amount = 0.58
+inertia_position_limits = Vector3(0.061, 0.04, 0.052)
+stock_rear_point = Vector3(0, 0.04, 0.305)
+stock_half_width = 0.018
+stock_clearance = 0.17
+recoil_impulse = 2.40
+recoil_lift_impulse = 0.40
+recoil_pitch_impulse = 145.0
+recoil_yaw_randomness = 50.0
+recoil_roll_impulse = 20.0
+recoil_stiffness = 860.0
+recoil_damping = 50.0
+camera_kick = 18.0
+
+[node name="Vector" parent="Recoil" instance=ExtResource("model")]
+
+[node name="Flash" type="Node3D" parent="Recoil/Vector/Muzzle"]
+script = ExtResource("flash")
+
+[node name="ShotAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("shot")
+volume_db = -5.0
+max_db = -7.0
+max_distance = 33.0
+unit_size = 1.5
+attenuation_filter_db = 0.0
+max_polyphony = 5
+
+[node name="CockingAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("cocking")
+pitch_scale = 1.1
+max_distance = 20.0
+
+[node name="LoadingAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("loading")
+max_distance = 20.0
+
+[editable path="Recoil/Vector"]

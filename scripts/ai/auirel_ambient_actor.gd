@@ -373,8 +373,8 @@ func flee_from(threat: Vector3) -> void:
 	_go_to(escape)
 
 
-func react_to_shot(origin: Vector3) -> void:
-	if mode == &"dead" or persona.is_knocked_out() or global_position.distance_to(origin) > 18.0:
+func react_to_shot(origin: Vector3, noise_scale: float = 1.0) -> void:
+	if mode == &"dead" or persona.is_knocked_out() or global_position.distance_to(origin) > 18.0 * noise_scale:
 		return
 	_stop_speaking()
 	if role in [&"citizen", &"citizen2"]:

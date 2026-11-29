@@ -10,6 +10,21 @@ const ICONS: Array[Texture2D] = [
 ]
 const KEYS := ["1", "2", "3", "Q"]
 const LABELS := ["AR-15", "PISTOL", "GRENADES", "JOINT", "CIGAR"]
+const PRIMARY_LABELS := {
+	PistolWeapon.Kind.AR15: "AR-15",
+	PistolWeapon.Kind.HK416: "HK416",
+	PistolWeapon.Kind.SCAR_L: "FN SCAR-H",
+	PistolWeapon.Kind.AK103: "AK-103",
+	PistolWeapon.Kind.VECTOR: "KRISS VECTOR",
+	PistolWeapon.Kind.MP5: "HK MP5",
+	PistolWeapon.Kind.REMINGTON_870: "REMINGTON 870",
+	PistolWeapon.Kind.AA12: "AA-12",
+}
+const SIDEARM_LABELS := {
+	PistolWeapon.Kind.PISTOL: "BERETTA 92FS",
+	PistolWeapon.Kind.M1911: "M1911",
+	PistolWeapon.Kind.DESERT_EAGLE: "DESERT EAGLE",
+}
 const CARD_SIZE := Vector2(96, 60)
 const GAP := 6.0
 const BAR_WIDTH := 402.0
@@ -63,10 +78,24 @@ func _draw_bar() -> void:
 		return
 	var mask: int = _last_state[0]
 	var selected: int = _last_state[1]
-	var rifle := int(PistolWeapon.Kind.AR15)
-	var pistol := int(PistolWeapon.Kind.PISTOL)
-	_draw_slot(0, 0, (mask & (1 << rifle)) != 0, selected == rifle)
-	_draw_slot(1, 1, (mask & (1 << pistol)) != 0, selected == pistol)
+	var primary := PistolWeapon.Kind.AR15
+	var has_primary := false
+	for kind in PistolWeapon.PRIMARY_ORDER:
+		if (mask & (1 << kind)) == 0:
+			continue
+		if not has_primary or selected == kind:
+			primary = kind
+		has_primary = true
+	_draw_slot(0, 0, has_primary, selected in PistolWeapon.PRIMARY_ORDER, 0, PRIMARY_LABELS[primary])
+	var sidearm := PistolWeapon.Kind.PISTOL
+	var has_sidearm := false
+	for kind in PistolWeapon.SIDEARM_ORDER:
+		if (mask & (1 << kind)) == 0:
+			continue
+		if not has_sidearm or selected == kind:
+			sidearm = kind
+		has_sidearm = true
+	_draw_slot(1, 1, has_sidearm, selected in PistolWeapon.SIDEARM_ORDER, 0, SIDEARM_LABELS[sidearm])
 	_draw_slot(2, 2, false, false)
 	var kind: int = _last_state[2]
 	var count: int = _last_state[3] if kind == 3 else _last_state[4]
@@ -75,7 +104,7 @@ func _draw_bar() -> void:
 	_draw_slot(3, icon, count > 0 or smoking, smoking, count)
 
 
-func _draw_slot(index: int, icon: int, occupied: bool, active: bool, count: int = 0) -> void:
+func _draw_slot(index: int, icon: int, occupied: bool, active: bool, count: int = 0, title: String = "") -> void:
 	var origin := Vector2(index * (CARD_SIZE.x + GAP), 0.0)
 	var box := StyleBoxFlat.new()
 	box.set_corner_radius_all(5)
@@ -97,6 +126,8 @@ func _draw_slot(index: int, icon: int, occupied: bool, active: bool, count: int 
 	var icon_color := Color(INK, 1.0 if active else (0.78 if occupied else 0.24))
 	_bar.draw_texture_rect(ICONS[icon], Rect2(origin + Vector2(25, 11), Vector2(62, 21)), false, icon_color)
 	var label: String = LABELS[icon] if index < 3 or occupied else "SMOKING"
+	if not title.is_empty():
+		label = title
 	_bar.draw_string(ThemeDB.fallback_font, origin + Vector2(8, 49), label,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(INK, 0.92 if occupied else 0.56))
 	if index == 3 and count > 0:

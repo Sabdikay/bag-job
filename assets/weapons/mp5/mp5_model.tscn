@@ -1,0 +1,103 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/weapons/mp5/mp5.glb" id="model"]
+[ext_resource type="Script" path="res://scripts/presentation/smg_model.gd" id="modules"]
+[ext_resource type="PackedScene" path="res://assets/weapons/cartoon_ar15/ar15_mount_parts.glb" id="mount_parts"]
+[ext_resource type="Shader" path="res://assets/weapons/hk416/lens.gdshader" id="reticle"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/reflex_sight.tscn" id="reflex"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/scope_2x.tscn" id="scope"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/suppressor.tscn" id="suppressor"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/side_flashlight.tscn" id="flashlight"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/side_laser.tscn" id="laser"]
+
+[sub_resource type="ShaderMaterial" id="lens_material"]
+shader = ExtResource("reticle")
+
+[sub_resource type="QuadMesh" id="lens_mesh"]
+size = Vector2(0.052, 0.037)
+
+[node name="MP5" type="Node3D"]
+script = ExtResource("modules")
+
+[node name="Model" parent="." instance=ExtResource("model")]
+
+[node name="Muzzle" type="Marker3D" parent="."]
+position = Vector3(0, 0.08384, -0.4832)
+
+[node name="Ejection" type="Marker3D" parent="."]
+position = Vector3(0.028, 0.109, -0.087)
+
+[node name="IronSight" type="Marker3D" parent="."]
+position = Vector3(0, 0.1536, 0.032)
+
+[node name="FrontSightPost" type="Marker3D" parent="."]
+position = Vector3(0, 0.1536, -0.4224)
+
+[node name="RightHandGrip" type="Marker3D" parent="."]
+transform = Transform3D(0.9198252, -0.27353692, 0.28124595, -0.30390793, -0.043420732, 0.9517115, -0.24811631, -0.960881, -0.12306952, 0.043578163, -0.03575623, 0.0527578)
+
+[node name="LeftHandGrip" type="Marker3D" parent="."]
+transform = Transform3D(-0.2547401, 0.9088963, -0.33017418, 0.9652952, 0.21868469, -0.14276616, -0.057555586, -0.35508382, -0.93306106, -0.047717623, 0.018379152, -0.22178622)
+
+[node name="MountParts" parent="." instance=ExtResource("mount_parts")]
+
+[node name="HolographicSight" parent="MountParts" index="0"]
+visible = false
+position = Vector3(0, 0.0005, 0.062)
+
+[node name="VerticalForegrip" parent="MountParts" index="1"]
+visible = false
+position = Vector3(0, -0.0245, 0.017)
+
+[node name="Lens" type="MeshInstance3D" parent="."]
+visible = false
+position = Vector3(0, 0.19529, -0.049585)
+cast_shadow = 0
+mesh = SubResource("lens_mesh")
+material_override = SubResource("lens_material")
+
+[node name="ReflexSight" parent="." instance=ExtResource("reflex")]
+visible = false
+position = Vector3(0, 0.152, -0.077)
+
+[node name="Scope2X" parent="." instance=ExtResource("scope")]
+visible = false
+position = Vector3(0, 0.1493, -0.064)
+
+[node name="VerticalGripPose" type="Marker3D" parent="."]
+transform = Transform3D(0.97719168, 0.19610914, 0.08147394, -0.09678339, 0.06977817, 0.99285701, 0.18902396, -0.97809618, 0.08716675, -0.04121323, -0.0015, -0.204)
+
+[node name="Suppressor" parent="." instance=ExtResource("suppressor")]
+visible = false
+position = Vector3(0, 0.08384, -0.495)
+scale = Vector3(0.9, 0.9, 0.9)
+
+[node name="AccessoryMounts" type="Node3D" parent="."]
+
+[node name="Muzzle" type="Marker3D" parent="AccessoryMounts"]
+position = Vector3(0, 0.08384, -0.4832)
+
+[node name="Optic" type="Marker3D" parent="AccessoryMounts"]
+position = Vector3(0, 0.14848, -0.07744)
+
+[node name="Grip" type="Marker3D" parent="AccessoryMounts"]
+position = Vector3(0, 0.04608, -0.28544)
+rotation = Vector3(0, 0, 3.1415927)
+
+[node name="LeftRail" type="Marker3D" parent="AccessoryMounts"]
+position = Vector3(-0.03776, 0.07936, -0.329)
+rotation = Vector3(0, 0, 1.5707963)
+
+[node name="Side" type="Marker3D" parent="AccessoryMounts"]
+position = Vector3(0.03776, 0.07936, -0.32256)
+rotation = Vector3(0, 0, -1.5707963)
+
+[node name="SideFlashlight" parent="AccessoryMounts/Side" instance=ExtResource("flashlight")]
+visible = false
+rotation = Vector3(0, 0, 3.1415927)
+
+[node name="SideLaser" parent="AccessoryMounts/LeftRail" instance=ExtResource("laser")]
+visible = false
+rotation = Vector3(0, 0, 3.1415927)
+
+[editable path="MountParts"]

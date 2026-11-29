@@ -94,8 +94,10 @@ func _check_scale(level: Node3D, player: CharacterBody3D) -> void:
 	var capsule := player.get_node("CollisionShape3D") as CollisionShape3D
 	_check((road.shape as BoxShape3D).size.is_equal_approx(Vector3(149.4, 0.504, 90.0)),
 		"District is 50% wider and deeper")
-	_check((shop.shape as BoxShape3D).size.is_equal_approx(Vector3(31.392, 0.0192, 20.646)),
-		"Shop floor matches the enlarged building")
+	var shop_slab := shop.shape as BoxShape3D
+	_check(is_equal_approx(shop_slab.size.x, 31.392) and is_equal_approx(shop_slab.size.z, 20.646)
+		and is_equal_approx(shop.position.y + shop_slab.size.y * 0.5, 0.1608),
+		"Shop floor collision matches the visible footprint and tile elevation")
 	_check(checkout.global_basis.get_scale().is_equal_approx(Vector3.ONE),
 		"Checkout keeps its original model scale")
 	_check(is_equal_approx((glass.shape as BoxShape3D).size.x, 2.674),

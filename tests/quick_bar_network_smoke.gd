@@ -2,6 +2,13 @@ extends SceneTree
 ## Run in two processes with -- --quick-host and -- --quick-client.
 
 const PORT := 17954
+const MP5_PICKUP := ^"Props/SMGWeaponWall/UpperRight/PickupAnchor/MP5Pickup"
+const AR_LOADOUT := HK416Model.Module.REFLEX | HK416Model.Module.FOREGRIP | HK416Model.Module.COMPENSATOR | HK416Model.Module.EXTENDED_MAGAZINE
+const HK_COMMON_MODULES := (HK416Model.Module.SCOPE_2X | HK416Model.Module.ANGLED_GRIP
+	| HK416Model.Module.EXTENDED_MAGAZINE | HK416Model.Module.LASER)
+const HK_LOADOUT := HK_COMMON_MODULES | HK416Model.Module.FLASH_HIDER
+const HK_STOP_LOADOUT := (HK_LOADOUT & ~(HK416Model.GRIPS | HK416Model.SIDE_MODULES)
+	| HK416Model.Module.HAND_STOP | HK416Model.Module.FLASHLIGHT)
 
 
 func _initialize() -> void:
@@ -28,22 +35,127 @@ func _run() -> void:
 				guest = actor
 		if guest != null:
 			if host and stage == 0:
-				var pistol := world.get_node("Props/PistolStand") as PistolPickup
-				var rifle := world.get_node("Props/MiddleDisplay/AR15Pickup") as PistolPickup
-				if not pistol.interact(guest) or not rifle.interact(guest):
-					_finish(false, "Host could not grant both pickups to guest")
+				var pistol := world.get_node("Props/WeaponWall/PistolPickup") as PistolPickup
+				var rifle := world.get_node("Props/WeaponWall/AR15Pickup") as PistolPickup
+				var colt := world.get_node("Props/WeaponWall/M1911Pickup") as PistolPickup
+				var hk := world.get_node("Props/WeaponWall/HK416Pickup") as PistolPickup
+				var eagle := world.get_node("Props/WeaponWall/DesertEaglePickup") as PistolPickup
+				var mp5 := world.get_node(MP5_PICKUP) as PistolPickup
+				if (not eagle.interact(guest) or not pistol.interact(guest) or not colt.interact(guest)
+						or not hk.interact(guest) or not mp5.interact(guest) or not rifle.interact(guest)):
+					_finish(false, "Host could not grant the five wall weapons and MP5 to guest")
 					return
-				guest.pocket_cash = 20
-				guest.buy_smoke(3, 20)
 				stage = 1
-			elif not host and stage == 0 and guest.weapon_inventory_mask == 3 and guest.joint_stock == 1 and guest._pistol is AR15Weapon:
+			elif not host and stage == 0 and guest.weapon_inventory_mask == (31 | (1 << PistolWeapon.Kind.MP5)) and guest.pistol_drawn and is_instance_valid(guest._pistol) and guest._pistol.kind == PistolWeapon.Kind.AR15:
+				if not _wall_weapons_visible(world, false):
+					await process_frame
+					continue
+				guest._request_weapon_module(HK416Model.Module.REFLEX, true)
+				guest._request_weapon_module(HK416Model.Module.FOREGRIP, true)
+				guest._request_weapon_module(HK416Model.Module.COMPENSATOR, true)
+				guest._request_weapon_module(HK416Model.Module.EXTENDED_MAGAZINE, true)
+				guest._request_weapon_module(HK416Model.Module.LASER, true)
+				stage = 12
+			elif not host and stage == 12 and _has_ar_loadout(guest):
+				world.request_weapon_module(PistolWeapon.Kind.HK416, HK416Model.Module.SUPPRESSOR, true)
+				guest._request_quick_slot(1)
+				stage = 5
+			elif not host and stage == 5 and is_instance_valid(guest._pistol) and guest._pistol.kind == PistolWeapon.Kind.HK416:
+				if not guest._body_rifle_model.is_visible_in_tree() or not world.get_node("Props/WeaponWall/HK416Pickup").taken:
+					_finish(false, "Missing replicated HK416 body or pickup state")
+					return
+				if guest._pistol.model.module_mask != HK416Model.STANDARD:
+					_finish(false, "Changing AR-15 modules also changed the HK416")
+					return
+				guest._request_weapon_module(HK416Model.Module.SCOPE_2X, true)
+				guest._request_weapon_module(HK416Model.Module.ANGLED_GRIP, true)
+				guest._request_weapon_module(HK416Model.Module.EXTENDED_MAGAZINE, true)
+				guest._request_weapon_module(HK416Model.Module.LASER, true)
+				guest._request_weapon_module(HK416Model.Module.SUPPRESSOR, true)
+				stage = 7
+			elif not host and stage == 7 and guest._pistol is HK416Weapon and guest._pistol.model.module_mask == (HK_COMMON_MODULES | HK416Model.Module.SUPPRESSOR):
+				guest._request_weapon_module(HK416Model.Module.MUZZLE_BRAKE, true)
+				stage = 8
+			elif not host and stage == 8 and guest._pistol is HK416Weapon and guest._pistol.model.module_mask == (HK_COMMON_MODULES | HK416Model.Module.MUZZLE_BRAKE):
+				guest._request_weapon_module(HK416Model.Module.COMPENSATOR, true)
+				stage = 9
+			elif not host and stage == 9 and guest._pistol is HK416Weapon and guest._pistol.model.module_mask == (HK_COMMON_MODULES | HK416Model.Module.COMPENSATOR):
+				guest._request_weapon_module(HK416Model.Module.FLASH_HIDER, true)
+				stage = 10
+			elif not host and stage == 10 and guest._pistol is HK416Weapon and guest._pistol.model.module_mask == HK_LOADOUT and guest._body_rifle_model.module_mask == HK_LOADOUT:
+				for part: String in ["Scope2X", "FlashHider", "AngledForegrip", "Model/MagazinePivot/ExtendedMagazine", "SideLaser"]:
+					if not guest._pistol.model.get_node(part).is_visible_in_tree() or not guest._body_rifle_model.get_node(part).is_visible_in_tree():
+						_finish(false, "Guest is missing replicated " + part)
+						return
+				guest._request_weapon_module(HK416Model.Module.HAND_STOP, true)
+				guest._request_weapon_module(HK416Model.Module.FLASHLIGHT, true)
+				stage = 11
+			elif not host and stage == 11 and guest._pistol is HK416Weapon and guest._pistol.model.module_mask == HK_STOP_LOADOUT and guest._body_rifle_model.module_mask == HK_STOP_LOADOUT:
+				for model: HK416Model in [guest._pistol.model, guest._body_rifle_model]:
+					if not model.get_node("HandStop").is_visible_in_tree() or model.get_node("AngledForegrip").visible:
+						_finish(false, "Guest hand stop did not replace the angled grip")
+						return
+				if not is_equal_approx(guest.pistol_mount._ads_entry_time_scale, 0.8):
+					_finish(false, "Guest did not apply the hand stop's ADS bonus")
+					return
+				if (not guest._pistol.model.get_node(^"SideFlashlight/Light").is_visible_in_tree()
+						or not guest._body_rifle_model.get_node(^"SideFlashlight").is_visible_in_tree()
+						or guest._body_rifle_model.get_node(^"SideFlashlight/Light").is_visible_in_tree()
+						or guest._pistol.model.get_node(^"SideLaser").visible):
+					_finish(false, "The guest flashlight should replace the laser and cast one local beam")
+					return
+				guest._request_quick_slot(1)
+				stage = 15
+			elif not host and stage == 15 and guest._pistol is MP5Weapon:
+				if (not guest._pistol.is_visible_in_tree() or not guest._body_mp5_model.is_visible_in_tree()
+						or guest._body_hk416_model.is_visible_in_tree() or not world.get_node(MP5_PICKUP).taken):
+					_finish(false, "Missing replicated MP5 view, body or rack state")
+					return
+				guest._request_quick_slot(1)
+				stage = 13
+			elif not host and stage == 13 and _has_ar_loadout(guest):
 				guest._request_quick_slot(2)
 				stage = 1
 			elif not host and stage == 1 and is_instance_valid(guest._pistol) and guest._pistol.kind == PistolWeapon.Kind.PISTOL:
+				guest._request_quick_slot(2)
+				stage = 4
+			elif host and stage == 1 and guest.equipped_weapon_kind == PistolWeapon.Kind.M1911:
+				var hk416 := guest._owned_weapons[PistolWeapon.Kind.HK416] as HK416Weapon
+				var ar15 := guest._owned_weapons[PistolWeapon.Kind.AR15] as HK416Weapon
+				if (hk416.model.module_mask != HK_STOP_LOADOUT or hk416.get_magazine_capacity() != 40
+						or ar15.model.module_mask != AR_LOADOUT or ar15.get_magazine_capacity() != 40):
+					_finish(false, "Host did not keep separate loadouts for the guest's rifles")
+					return
+				# Pocketing cash temporarily holsters the weapon. Run the purchase
+				# after the rifle/sidearm cycle so the scenarios stay independent.
+				guest.pocket_cash = 20
+				stage = 16
+			elif host and stage == 16 and guest._is_pistol_drawn():
+				# Publish the purchase once the host can process another weapon cycle.
+				guest.buy_smoke(3, 20)
+				stage = 6
+			elif not host and stage == 4 and guest.joint_stock == 1 and guest.pistol_drawn and is_instance_valid(guest._pistol) and guest._pistol.kind == PistolWeapon.Kind.M1911:
+				if not guest._body_m1911.is_visible_in_tree() or not world.get_node("Props/WeaponWall/M1911Pickup").taken:
+					_finish(false, "Missing replicated Colt body or pickup state")
+					return
+				var npc := world.get_node("Officer")
+				var region := npc.get_node("DamageHitboxes/Head") as DamageHitbox
+				var shot := WeaponHit.new(guest._pistol.profile, {"collider": region, "position": region.global_position}, Vector3.FORWARD)
+				var hp: float = npc.get_health()
+				if PistolWeapon.DAMAGE_RULES.apply_hit(npc, shot) != 0.0 or npc.get_health() != hp:
+					_finish(false, "Guest applied local damage")
+					return
+				guest._request_quick_slot(2)
+				stage = 14
+			elif not host and stage == 14 and is_instance_valid(guest._pistol) and guest._pistol.kind == PistolWeapon.Kind.DESERT_EAGLE:
+				if (not guest._body_desert_eagle.is_visible_in_tree() or guest._body_m1911.is_visible_in_tree()
+						or not world.get_node("Props/WeaponWall/DesertEaglePickup").taken):
+					_finish(false, "Missing replicated Desert Eagle body or pickup state")
+					return
 				guest._request_quick_slot(4)
 				stage = 2
-			elif host and stage == 1 and guest.inventory_smoking:
-				if guest._pistol.kind != PistolWeapon.Kind.PISTOL or guest.joint_stock != 0:
+			elif host and stage == 6 and guest.inventory_smoking:
+				if guest._pistol.kind != PistolWeapon.Kind.DESERT_EAGLE or guest.joint_stock != 0:
 					_finish(false, "Host did not validate guest selection and consumption")
 					return
 				stage = 2
@@ -57,8 +169,9 @@ func _run() -> void:
 				stage = 3
 			elif stage == 3 and world.round_generation == 1:
 				var cleared: bool = guest.weapon_inventory_mask == 0 and guest.joint_stock == 0 and guest._pistol == null
-				if host:
-					await create_timer(1.0).timeout
+				cleared = cleared and _wall_weapons_visible(world, true)
+				# Keep the guest registered long enough for both processes to inspect its reset.
+				await create_timer(1.0 if host else 0.5).timeout
 				world.leave_session(false)
 				world.queue_free()
 				await process_frame
@@ -66,6 +179,25 @@ func _run() -> void:
 				return
 		await create_timer(0.016).timeout
 	_finish(false, "Quick bar network scenario timed out at stage %d" % stage)
+
+
+func _has_ar_loadout(guest: CharacterBody3D) -> bool:
+	var rifle := guest._pistol as HK416Weapon
+	return (is_instance_valid(rifle) and rifle.kind == PistolWeapon.Kind.AR15
+		and rifle.model.module_mask == AR_LOADOUT and guest._body_rifle_model.module_mask == AR_LOADOUT
+		and rifle.get_magazine_capacity() == 40
+		and rifle._magazine.get_node(^"ExtendedMagazine").is_visible_in_tree()
+		and guest._body_rifle_model.get_node(^"Model/MagazinePivot/ExtendedMagazine").is_visible_in_tree())
+
+
+func _wall_weapons_visible(world: NetworkWorld, available: bool) -> bool:
+	for stand in world._weapon_stands:
+		var collected := stand.weapon.kind in [PistolWeapon.Kind.PISTOL, PistolWeapon.Kind.AR15,
+			PistolWeapon.Kind.M1911, PistolWeapon.Kind.HK416, PistolWeapon.Kind.DESERT_EAGLE, PistolWeapon.Kind.MP5]
+		var stand_available := available or not collected
+		if stand.taken == stand_available or stand.weapon.is_visible_in_tree() != stand_available:
+			return false
+	return world._weapon_stands.size() == PistolWeapon.Kind.size()
 
 
 func _finish(passed: bool, message: String) -> void:

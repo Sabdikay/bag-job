@@ -1,0 +1,53 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/objects/rifle_base.tscn" id="base"]
+[ext_resource type="Script" path="res://scripts/gameplay/ak103_weapon.gd" id="script"]
+[ext_resource type="PackedScene" path="res://assets/weapons/ak103/ak103_model.tscn" id="model"]
+[ext_resource type="Script" path="res://scripts/presentation/ar15_muzzle_flash.gd" id="flash"]
+[ext_resource type="Resource" path="res://assets/weapons/profiles/ak103.tres" id="profile"]
+[ext_resource type="AudioStream" path="res://assets/audio/hk416/hk416_shot.wav" id="shot"]
+
+[node name="AK103Weapon" instance=ExtResource("base")]
+script = ExtResource("script")
+kind = 10
+profile = ExtResource("profile")
+display_name = "AK-103"
+grip_root = NodePath("Recoil/AK103")
+rounds_per_minute = 600
+magazine_capacity = 30
+shot_range = 110.0
+spray_scale = 1.28
+sprint_to_fire_time = 0.0
+
+[node name="Recoil" parent="." index="0"]
+weapon_mass = 3.62
+stock_rear_point = Vector3(0, 0.087, 0.351)
+stock_half_width = 0.0235
+stock_clearance = 0.10
+position_spring_stiffness = 440.0
+position_spring_damping = 40.0
+rotation_spring_stiffness = 525.0
+rotation_spring_damping = 42.0
+movement_inertia = 1.50
+sway_amount = 0.69
+sway_response = 20.0
+recoil_impulse = 5.65
+recoil_lift_impulse = 0.78
+recoil_pitch_impulse = 617.0
+recoil_yaw_randomness = 91.0
+recoil_roll_impulse = 43.0
+recoil_stiffness = 730.0
+recoil_damping = 36.0
+camera_kick = 32.0
+
+[node name="AK103" parent="Recoil" instance=ExtResource("model")]
+
+[node name="Flash" type="Node3D" parent="Recoil/AK103/Muzzle"]
+script = ExtResource("flash")
+
+[node name="ShotAudio" parent="." index="1"]
+stream = ExtResource("shot")
+pitch_scale = 0.88
+volume_db = -5.5
+
+[editable path="Recoil/AK103"]

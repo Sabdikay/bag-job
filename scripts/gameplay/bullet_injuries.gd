@@ -22,6 +22,8 @@ func _on_hit(part: String, _multiplier: float, point: Vector3, normal: Vector3, 
 	if not multiplayer.is_server() or float(get_parent().get("_health")) <= 0.0:
 		return
 	_recorded_hit = true
+	if part == "vest":
+		return
 	_add_wound(hitbox, point, normal, part == "neck", not hitbox.get_parent() is HumanoidHitboxController)
 
 
@@ -37,7 +39,7 @@ func _add_wound(hitbox: DamageHitbox, point: Vector3, normal: Vector3, neck: boo
 	_wounds.append(wound)
 
 
-func damage_health(health: float, damage: float, part: String) -> float:
+func damage_health(health: float, damage: float, part: String, defer_fatal_neck_hit: bool = false) -> float:
 	# AI damage can arrive without a surface ray. Place its effect on a real
 	# damage region rather than omitting player feedback entirely.
 	if not _recorded_hit:
@@ -51,11 +53,13 @@ func damage_health(health: float, damage: float, part: String) -> float:
 					_add_wound(hitbox, shape.global_transform * (bounds.get_center() + Vector3(0, 0, bounds.size.z * 0.5)), shape.global_basis.z.normalized(), part == "neck")
 					break
 	_recorded_hit = false
+	var health_after_hit := maxf(health - damage, 0.0)
 	if part == "neck" and damage > 0.0:
-		if remaining <= 0.0:
+		if defer_fatal_neck_hit:
+			health_after_hit = maxf(health_after_hit, 1.0)
+		if health_after_hit > 0.0 and remaining <= 0.0:
 			remaining = randf_range(MIN_BLEED_TIME, MAX_BLEED_TIME)
-		return maxf(health - damage, 1.0)
-	return maxf(health - damage, 0.0)
+	return health_after_hit
 
 
 func _physics_process(delta: float) -> void:

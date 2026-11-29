@@ -5,6 +5,7 @@ const HIP_POSITION := Vector3(0.28, -0.28, -0.62)
 const HIP_ROLL := deg_to_rad(7.0)
 const RIFLE_HIP_POSITION := Vector3(0.23, -0.265, -0.36)
 const RIFLE_HIP_ROLL := deg_to_rad(4.0)
+const SHOTGUN_HIP_POSITION := Vector3(0.185, -0.223, -0.344)
 const ADS_SIGHT_POSITION := Vector3(0.0, 0.0, -0.39)
 const RIFLE_ADS_SIGHT_POSITION := Vector3(0.0, 0.0, -0.32)
 const ADS_FOV_REDUCTION := 8.0
@@ -35,11 +36,19 @@ const OBSTRUCTION_RADIUS := 0.085
 const EXTEND_RESPONSE := 12.0
 const TUCKED_GRIP := Vector3(0.12, -0.13, -0.28)
 const TUCKED_ANGLES := Vector3(12.0, 48.0, -5.0) * (PI / 180.0)
+const RIFLE_INSPECTION_POSITION := Vector3(0.105, -0.154, -0.53)
+const RIFLE_INSPECTION_DIRECTION := Vector3(-0.83, 0.48, -0.29)
+const SIDEARM_INSPECTION_POSITION := Vector3(0.075, -0.100, -0.34)
+const SIDEARM_INSPECTION_DIRECTION := Vector3(-0.91, 0.38, -0.25)
+const INSPECTION_RESPONSE := 15.0
 
 @export_range(0.0, 30.0) var free_aim_pitch_limit_degrees := 8.0
 
+var inspecting_weapon := false
+
 @onready var _camera: Camera3D = get_parent() as Camera3D
 @onready var _base_fov: float = _camera.fov
+@onready var _ads_fov: float = _base_fov - ADS_FOV_REDUCTION
 
 var _aim_target := Vector2.ZERO
 var _free_aim_yaw_target := 0.0
@@ -55,6 +64,7 @@ var _support_grip_point := Vector3.ZERO
 var _muzzle_point := Vector3.ZERO
 var _is_rifle: bool = false
 var _motion: WeaponMotionController
+var _mounted_weapon: PistolWeapon
 var _obstruction_query := PhysicsShapeQueryParameters3D.new()
 var _extended_pose := Transform3D.IDENTITY
 var _required_pullback := 0.0
@@ -62,7 +72,11 @@ var _pullback := 0.0
 var _barrel_response := PISTOL_BARREL_RESPONSE
 var _grip_response := PISTOL_GRIP_RESPONSE
 var _ads_weight: float = 0.0
+var _ads_entry_time_scale := 1.0
+var _magnified_sight: MagnifiedSight
+var _inspection_weight := 0.0
 var _ads_position := Vector3.ZERO
+var _ads_target_position := Vector3.ZERO
 var _hip_position := HIP_POSITION
 var _hip_roll := HIP_ROLL
 var _world_shadow_modes: Dictionary[GeometryInstance3D, int] = {}
@@ -86,6 +100,7 @@ func mount_weapon(weapon: PistolWeapon) -> void:
 		previous_parent.remove_child(weapon)
 	add_child(weapon)
 	weapon.transform = Transform3D.IDENTITY
+	_mounted_weapon = weapon
 	_motion = weapon.motion
 	for part: GeometryInstance3D in weapon.find_children("*", "GeometryInstance3D", true, false):
 		_world_shadow_modes[part] = part.cast_shadow
@@ -94,24 +109,53 @@ func mount_weapon(weapon: PistolWeapon) -> void:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if part is MeshInstance3D:
 			_view_materials.bind(part)
-	var rifle := weapon.kind == PistolWeapon.Kind.AR15
+	var rifle := PistolWeapon.uses_long_gun_pose(weapon.kind)
 	_is_rifle = rifle
-	var sight_position := RIFLE_ADS_SIGHT_POSITION if rifle else ADS_SIGHT_POSITION
-	_ads_position = sight_position - weapon.to_local(weapon.iron_sight.global_position)
+	refresh_weapon_markers(weapon)
+	_ads_position = _ads_target_position
 	_grip_pivot = weapon.to_local(weapon.right_hand_grip.global_position)
 	_motion.grip_pivot = _grip_pivot
-	_support_grip_point = weapon.to_local(weapon.left_hand_grip.global_position)
-	var muzzle := weapon.find_child("Muzzle", true, false) as Node3D
-	_muzzle_point = weapon.to_local(muzzle.global_position if muzzle != null else weapon.iron_sight.global_position)
 	_barrel_response = RIFLE_BARREL_RESPONSE if rifle else PISTOL_BARREL_RESPONSE
 	_grip_response = RIFLE_GRIP_RESPONSE if rifle else PISTOL_GRIP_RESPONSE
 	_hip_position = RIFLE_HIP_POSITION if rifle else HIP_POSITION
 	_hip_roll = RIFLE_HIP_ROLL if rifle else HIP_ROLL
+	if PistolWeapon.is_shotgun(weapon.kind):
+		_hip_position = SHOTGUN_HIP_POSITION
 	reset_aim()
 	visible = true
 
 
+func refresh_weapon_markers(weapon: PistolWeapon) -> void:
+	if _motion != weapon.motion:
+		return
+	_ads_entry_time_scale = weapon.get_ads_entry_time_scale()
+	var sight_position := RIFLE_ADS_SIGHT_POSITION if _is_rifle else ADS_SIGHT_POSITION
+	if PistolWeapon.is_smg(weapon.kind):
+		sight_position.z = -0.37
+	var next_sight := weapon.get_magnified_sight()
+	if is_instance_valid(_magnified_sight) and _magnified_sight != next_sight:
+		_magnified_sight.hide_view()
+	_magnified_sight = next_sight
+	_ads_fov = _base_fov - ADS_FOV_REDUCTION
+	if is_instance_valid(_magnified_sight):
+		sight_position.z = -_magnified_sight.eye_distance
+		_ads_fov = _base_fov
+	_motion.sight_pivot = _motion.to_local(weapon.get_ads_sight().global_position)
+	var forward_iron_sight := weapon.kind in [PistolWeapon.Kind.SCAR_L, PistolWeapon.Kind.AK103] \
+		and not is_instance_valid(_magnified_sight)
+	if PistolWeapon.is_smg(weapon.kind) or PistolWeapon.is_shotgun(weapon.kind) or forward_iron_sight:
+		# The stock still needs room below the sight when the optic sits farther forward.
+		sight_position.z = minf(sight_position.z, _motion.sight_pivot.z - _motion.stock_rear_point.z - 0.10)
+	_ads_target_position = sight_position - _motion.sight_pivot
+	_support_grip_point = _motion.to_local(weapon.left_hand_grip.global_position)
+	var muzzle := weapon.get_view_muzzle()
+	_muzzle_point = _motion.to_local(muzzle.global_position) if muzzle != null else _motion.sight_pivot
+
+
 func restore_weapon_shadows() -> void:
+	if is_instance_valid(_magnified_sight):
+		_magnified_sight.hide_view()
+	_magnified_sight = null
 	_view_materials.restore()
 	for part: GeometryInstance3D in _world_shadow_modes:
 		if is_instance_valid(part):
@@ -123,7 +167,8 @@ func restore_weapon_shadows() -> void:
 
 func apply_look(look_delta: Vector2, aiming: bool) -> Vector2:
 	if aiming:
-		var ads_turn := look_delta * ADS_SENSITIVITY
+		var magnification := _magnified_sight.magnification if is_instance_valid(_magnified_sight) else 1.0
+		var ads_turn := look_delta * (ADS_SENSITIVITY / magnification)
 		_sway_motion -= ads_turn * ADS_SWAY_TIME
 		return ads_turn
 	var next_aim := _aim_target + look_delta
@@ -189,9 +234,11 @@ func get_aim_direction(offset: Vector2) -> Vector3:
 func update_pose(delta: float, aiming: bool, following_camera: bool = true, reload_weight: float = 0.0) -> void:
 	if delta <= 0.0:
 		return
-	var blend := 1.0 - exp(-ADS_BLEND_SPEED * delta)
+	var ads_delta := delta / _ads_entry_time_scale if aiming else delta
+	var blend := 1.0 - exp(-ADS_BLEND_SPEED * ads_delta)
 	_ads_weight = lerpf(_ads_weight, 1.0 if aiming else 0.0, blend)
-	_camera.fov = _base_fov - ADS_FOV_REDUCTION * _ads_weight
+	_ads_position = _ads_position.lerp(_ads_target_position, blend)
+	_camera.fov = lerpf(_base_fov, _ads_fov, _ads_weight)
 	# Use the total mouse travel this frame to estimate turn speed.
 	var sway_limit := ADS_SWAY_LIMIT if aiming else HIP_SWAY_LIMIT
 	var sway_target := (_sway_motion / delta).limit_length(sway_limit)
@@ -228,17 +275,43 @@ func update_pose(delta: float, aiming: bool, following_camera: bool = true, relo
 		_motion.update_motion(delta, _ads_weight, _camera_turn, _camera.global_basis, global_basis)
 		if _is_rifle:
 			# Bring the magazine well into view while the support hand works.
-			_motion.position += basis.inverse() * Vector3(0, 0.14 * reload_weight, 0)
+			_motion.position += basis.inverse() * Vector3(0, _mounted_weapon.get_reload_view_lift() * reload_weight, 0)
 		_frame_weapon(yaw_limit)
 		_extended_pose = transform * _motion.transform
 		# Follow contact immediately, then ease the hands back to full reach.
 		_pullback = maxf(_required_pullback, lerpf(_pullback, _required_pullback, 1.0 - exp(-EXTEND_RESPONSE * delta)))
 		_apply_pullback()
+		_update_inspection_pose(delta)
+		_motion.transform *= _mounted_weapon.get_view_action_pose()
+		if is_instance_valid(_magnified_sight):
+			var scope_weight := smoothstep(0.75, 0.99, _ads_weight)
+			if scope_weight > 0.0 and not inspecting_weapon and _pullback < 0.15:
+				_magnified_sight.show_view(_camera, _motion.get_aim_recoil_basis(), scope_weight)
+			else:
+				_magnified_sight.hide_view()
 	_camera_turn = Vector2.ZERO
+
+
+func _update_inspection_pose(delta: float) -> void:
+	var target_weight := 1.0 if inspecting_weapon else 0.0
+	_inspection_weight = lerpf(_inspection_weight, target_weight, 1.0 - exp(-INSPECTION_RESPONSE * delta))
+	if _inspection_weight < 0.001:
+		_inspection_weight = 0.0
+		return
+	# Move only the first-person render pose, keeping the shot and obstruction poses intact.
+	var inspection_origin := RIFLE_INSPECTION_POSITION if _is_rifle else SIDEARM_INSPECTION_POSITION
+	var direction := RIFLE_INSPECTION_DIRECTION if _is_rifle else SIDEARM_INSPECTION_DIRECTION
+	var pose := Transform3D(Basis.looking_at(direction), inspection_origin)
+	var current_pose := transform * _motion.transform
+	_motion.transform = transform.affine_inverse() * current_pose.interpolate_with(pose, _inspection_weight)
 
 
 func get_pullback() -> float:
 	return _pullback
+
+
+func get_inspection_weight() -> float:
+	return _inspection_weight
 
 
 func _apply_pullback() -> void:
@@ -316,6 +389,9 @@ func _frame_weapon(yaw_limit: float) -> void:
 	var left_correction := minf(minf(muzzle_correction, grip_correction), minf(support_correction, 0.0))
 	var right_correction := maxf(maxf(muzzle_correction, grip_correction), maxf(support_correction, 0.0))
 	var correction := left_correction + right_correction
+	# Let the grips leave the frame when a magnified sight is centered on the camera.
+	if is_instance_valid(_magnified_sight):
+		correction *= 1.0 - _ads_weight
 	_motion.position += basis.inverse() * Vector3(correction, 0.0, -forward)
 
 
@@ -333,6 +409,8 @@ func _frame_depth_correction(point: Vector3, half_height_per_meter: float) -> fl
 
 
 func reset_aim() -> void:
+	if is_instance_valid(_magnified_sight):
+		_magnified_sight.hide_view()
 	_aim_target = Vector2.ZERO
 	_free_aim_yaw_target = 0.0
 	_steering_free_aim_yaw = false
@@ -343,6 +421,7 @@ func reset_aim() -> void:
 	_barrel_aim = Vector2.ZERO
 	_grip_aim = Vector2.ZERO
 	_ads_weight = 0.0
+	_inspection_weight = 0.0
 	_pullback = 0.0
 	_view_materials.set_pullback(0.0)
 	_required_pullback = 0.0

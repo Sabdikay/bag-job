@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/pistol_pickup.gd" id="pickup"]
+[ext_resource type="PackedScene" path="res://scenes/objects/m1911_weapon.tscn" id="weapon"]
+
+[sub_resource type="BoxShape3D" id="shape"]
+size = Vector3(0.31, 0.2, 0.14)
+
+[node name="M1911Pickup" type="Area3D"]
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+script = ExtResource("pickup")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+shape = SubResource("shape")
+
+[node name="Weapon" parent="." instance=ExtResource("weapon")]
+displayed_on_stand = true
+rotation_degrees = Vector3(0, 90, 0)
+position = Vector3(0.069, -0.025, 0)

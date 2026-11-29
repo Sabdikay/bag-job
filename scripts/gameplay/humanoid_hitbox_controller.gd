@@ -5,6 +5,7 @@ extends Node3D
 @export var skeleton_path: NodePath
 @export var active: bool = true
 
+var armor: CombatArmor
 var _skeleton: Skeleton3D
 var _hitboxes: Array[DamageHitbox] = []
 var _bone_indices: Dictionary = {} # DamageHitbox -> int
@@ -158,7 +159,7 @@ func clear_injury_effects() -> void:
 	_wound_pool.clear()
 
 
-func spawn_injury_effect(impact_position: Vector3, normal: Vector3, hitbox: DamageHitbox) -> void:
+func spawn_injury_effect(impact_position: Vector3, normal: Vector3, hitbox: DamageHitbox, covered: bool = false) -> void:
 	if hitbox == null:
 		return
 
@@ -172,6 +173,7 @@ func spawn_injury_effect(impact_position: Vector3, normal: Vector3, hitbox: Dama
 		mark = MeshInstance3D.new()
 		mark.mesh = _wound_mesh
 		mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mark.set_instance_shader_parameter("fabric_impact", covered)
 	var skin := hitbox.body_part in ["head", "neck"]
 	# Cloth can move slightly across the fitted triangle at joints.
 	hitbox.attach_impact_mark(mark, impact_position, normal, 0.004 if skin else 0.009)
@@ -183,7 +185,12 @@ func intersect_shot(from: Vector3, to: Vector3) -> Dictionary:
 	if not active or _skeleton == null:
 		return {}
 	var nearest: Dictionary = {}
-	var distance: float = INF
+	if armor != null:
+		var pose := _skeleton.global_transform * _current_bone_pose(armor.chest.bone_index) * armor.visual.transform
+		nearest = _surface_hit(armor.chest, armor.surface, armor.faces, pose, from, to)
+		if not nearest.is_empty():
+			nearest["armor_covered"] = true
+	var distance := from.distance_squared_to(nearest.position) if not nearest.is_empty() else INF
 	for hitbox: DamageHitbox in _hitboxes:
 		var shape: Shape3D = (hitbox.get_node("Shape") as CollisionShape3D).shape
 		# Unweighted regions can retain their authored collision shape without
@@ -195,23 +202,29 @@ func intersect_shot(from: Vector3, to: Vector3) -> Dictionary:
 			continue
 		# Sample the current skeleton pose directly, not last physics frame's area.
 		var pose: Transform3D = _skeleton.global_transform * _current_bone_pose(hitbox.bone_index)
-		var inverse: Transform3D = pose.affine_inverse()
-		var hit: Dictionary = {}
-		if surface.has_method("intersect_segment"):
-			hit = surface.call("intersect_segment", inverse * from, inverse * to)
-		else:
-			hit = _intersect_faces(shape.get_meta("hit_faces", PackedVector3Array()), inverse * from, inverse * to)
-		if hit.is_empty():
-			continue
-		var point: Vector3 = pose * (hit.position as Vector3)
-		var candidate: float = from.distance_squared_to(point)
-		if candidate < distance:
-			distance = candidate
-			var normal: Vector3 = (pose.basis.inverse().transposed() * (hit.normal as Vector3)).normalized()
-			if normal.dot(to - from) > 0.0:
-				normal = -normal
-			nearest = {"collider": hitbox, "position": point, "normal": normal}
+		var hit := _surface_hit(hitbox, surface, shape.get_meta("hit_faces"), pose, from, to)
+		if not hit.is_empty():
+			var candidate := from.distance_squared_to(hit.position)
+			if candidate < distance:
+				distance = candidate
+				nearest = hit
 	return nearest
+
+
+func _surface_hit(hitbox: DamageHitbox, surface: TriangleMesh, faces: PackedVector3Array,
+		pose: Transform3D, from: Vector3, to: Vector3) -> Dictionary:
+	var inverse := pose.affine_inverse()
+	var hit: Dictionary
+	if surface.has_method("intersect_segment"):
+		hit = surface.call("intersect_segment", inverse * from, inverse * to)
+	else:
+		hit = _intersect_faces(faces, inverse * from, inverse * to)
+	if hit.is_empty():
+		return {}
+	var normal := (pose.basis.inverse().transposed() * (hit.normal as Vector3)).normalized()
+	if normal.dot(to - from) > 0.0:
+		normal = -normal
+	return {"collider": hitbox, "position": pose * (hit.position as Vector3), "normal": normal}
 
 
 func _intersect_faces(faces: PackedVector3Array, from: Vector3, to: Vector3) -> Dictionary:

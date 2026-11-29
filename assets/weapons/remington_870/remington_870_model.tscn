@@ -1,0 +1,72 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/remington_870_model.gd" id="model"]
+[ext_resource type="PackedScene" path="res://assets/weapons/remington_870/remington_870.glb" id="geometry"]
+[ext_resource type="PackedScene" path="res://assets/weapons/remington_870/shell.glb" id="shell"]
+[ext_resource type="PackedScene" path="res://assets/weapons/remington_870/moe_fore_end.glb" id="moe"]
+[ext_resource type="PackedScene" path="res://assets/weapons/remington_870/shell_carrier.tscn" id="carrier"]
+[ext_resource type="PackedScene" path="res://assets/weapons/beretta_92fs/reflex_sight.tscn" id="reflex"]
+
+[sub_resource type="StandardMaterial3D" id="optic_metal"]
+albedo_color = Color(0.17, 0.18, 0.19, 1)
+metallic = 0.58
+roughness = 0.66
+
+[sub_resource type="BoxMesh" id="optic_plate"]
+material = SubResource("optic_metal")
+size = Vector3(0.037, 0.006, 0.055)
+
+[node name="Remington870" type="Node3D"]
+script = ExtResource("model")
+
+[node name="Geometry" parent="." instance=ExtResource("geometry")]
+
+[node name="MOEForeEnd" parent="Geometry/Pump" instance=ExtResource("moe")]
+visible = false
+
+[node name="RightHandGrip" type="Marker3D" parent="."]
+transform = Transform3D(0.921, -0.358, 0.154, -0.218, -0.151, 0.964, -0.322, -0.921, -0.217, 0.03997194, -0.06967282, 0.01227517)
+
+[node name="LeftHandGrip" type="Marker3D" parent="."]
+transform = Transform3D(-0.136068955, 0.964921176, -0.224527463, 0.989789724, 0.142116964, 0.0109210908, 0.0424472429, -0.220748827, -0.97440666, -0.04784, -0.065, -0.36342)
+
+[node name="IronSight" type="Marker3D" parent="."]
+position = Vector3(0, 0.02950, -0.24519)
+
+[node name="FrontSightPost" type="Marker3D" parent="."]
+position = Vector3(0, 0.02950, -0.64102)
+
+[node name="Muzzle" type="Marker3D" parent="."]
+position = Vector3(0, 0.006323, -0.67025)
+
+[node name="Ejection" type="Marker3D" parent="."]
+position = Vector3(0.03735, 0.00168, -0.17711)
+rotation_degrees = Vector3(72, 0, 0)
+
+[node name="LoadingPort" type="Marker3D" parent="."]
+position = Vector3(0, -0.04589, -0.16283)
+
+[node name="LoadingShell" parent="." instance=ExtResource("shell")]
+visible = false
+
+[node name="ForeEndMount" type="Marker3D" parent="."]
+position = Vector3(0.031, -0.021, -0.403)
+
+[node name="ShellCarrier" parent="." instance=ExtResource("carrier")]
+visible = false
+position = Vector3(-0.0254, -0.013, -0.136)
+
+[node name="OpticMount" type="Node3D" parent="."]
+visible = false
+position = Vector3(0, 0.025, -0.158)
+
+[node name="MountingPlate" type="MeshInstance3D" parent="OpticMount"]
+position = Vector3(0, -0.003, 0)
+mesh = SubResource("optic_plate")
+
+[node name="ReflexSight" parent="OpticMount" instance=ExtResource("reflex")]
+
+[node name="ReflexAim" type="Marker3D" parent="OpticMount"]
+position = Vector3(0, 0.0275, -0.021)
+
+[editable path="Geometry"]

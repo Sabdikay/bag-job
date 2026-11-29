@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="WeaponProfile" format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/weapon_profile.gd" id="profile"]
+
+[resource]
+resource_name = "HK MP5"
+script = ExtResource("profile")
+weapon_id = &"mp5"
+caliber = "9×19 mm"
+base_damage = 34.0
+armor_penetration = 42.0
+armor_damage = 8.0
+falloff_start = 16.0
+falloff_end = 48.0
+distant_health_multiplier = 0.78

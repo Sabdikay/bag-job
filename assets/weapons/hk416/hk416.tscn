@@ -1,0 +1,116 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/hk416.glb" id="1_model"]
+
+[ext_resource type="Script" path="res://assets/weapons/hk416/magazine_visual.gd" id="2_magazine"]
+[ext_resource type="Script" path="res://assets/weapons/hk416/modules.gd" id="modules"]
+[ext_resource type="Shader" path="res://assets/weapons/hk416/lens.gdshader" id="reticle"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/reflex_sight.tscn" id="reflex"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/acog.tscn" id="acog"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/scope_2x.tscn" id="scope_2x"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/suppressor.tscn" id="suppressor"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/muzzle_brake.tscn" id="brake"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/compensator.tscn" id="compensator"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/flash_hider.tscn" id="flash_hider"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/angled_grip.glb" id="angled_grip"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/hand_stop.glb" id="hand_stop"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/extended_magazine.glb" id="extended_magazine"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/side_laser.tscn" id="side_laser"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/side_flashlight.tscn" id="side_flashlight"]
+
+[sub_resource type="ShaderMaterial" id="lens_mat"]
+shader = ExtResource("reticle")
+
+[sub_resource type="QuadMesh" id="glass"]
+size = Vector2(0.052, 0.037)
+
+[node name="HK416" type="Node3D"]
+script = ExtResource("modules")
+
+[node name="Lens" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.19479, -0.111585)
+cast_shadow = 0
+mesh = SubResource("glass")
+material_override = SubResource("lens_mat")
+
+[node name="ReflexSight" parent="." instance=ExtResource("reflex")]
+visible = false
+position = Vector3(0, 0.148, -0.12)
+
+[node name="ACOG" parent="." instance=ExtResource("acog")]
+visible = false
+position = Vector3(0, 0.148, -0.108)
+
+[node name="Scope2X" parent="." instance=ExtResource("scope_2x")]
+visible = false
+position = Vector3(0, 0.148, -0.108)
+
+[node name="VerticalGripPose" type="Marker3D" parent="."]
+transform = Transform3D(0.97719168, 0.19610914, 0.08147394, -0.09678339, 0.06977817, 0.99285701, 0.18902396, -0.97809618, 0.08716675, -0.04121323, 0.02292434, -0.21602250)
+
+[node name="AngledGripPose" type="Marker3D" parent="."]
+transform = Transform3D(-0.14854984, 0.95805784, -0.24506690, 0.89710878, 0.02628692, -0.44102727, -0.41608708, -0.28536595, -0.86338730, -0.05279810, 0.02633147, -0.26290551)
+
+[node name="HandStopPose" type="Marker3D" parent="."]
+transform = Transform3D(-0.10172444, 0.85788616, -0.50367001, 0.90391691, -0.13172225, -0.40691948, -0.41543513, -0.49666949, -0.76205844, -0.05341504, 0.04199518, -0.25015513)
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+
+[node name="MagazinePivot" type="Node3D" parent="Model"]
+
+[node name="ExtendedMagazine" parent="Model/MagazinePivot" instance=ExtResource("extended_magazine")]
+visible = false
+
+[node name="AngledForegrip" parent="." instance=ExtResource("angled_grip")]
+visible = false
+position = Vector3(0, 0.0665, -0.273)
+
+[node name="HandStop" parent="." instance=ExtResource("hand_stop")]
+visible = false
+position = Vector3(0, 0.0665, -0.279)
+
+[node name="SideLaser" parent="." instance=ExtResource("side_laser")]
+visible = false
+position = Vector3(-0.044, 0.104, -0.383)
+rotation_degrees = Vector3(0, 0, -90)
+
+[node name="SideFlashlight" parent="." instance=ExtResource("side_flashlight")]
+visible = false
+position = Vector3(-0.044, 0.104, -0.383)
+rotation_degrees = Vector3(0, 0, -90)
+
+[node name="Muzzle" type="Marker3D" parent="."]
+position = Vector3(0, 0.105135, -0.572)
+
+[node name="Suppressor" parent="." instance=ExtResource("suppressor")]
+visible = false
+position = Vector3(0, 0.105135, -0.572)
+
+[node name="MuzzleBrake" parent="." instance=ExtResource("brake")]
+visible = false
+position = Vector3(0, 0.105135, -0.572)
+
+[node name="Compensator" parent="." instance=ExtResource("compensator")]
+visible = false
+position = Vector3(0, 0.105135, -0.572)
+
+[node name="FlashHider" parent="." instance=ExtResource("flash_hider")]
+visible = false
+position = Vector3(0, 0.105135, -0.572)
+
+[node name="Ejection" type="Marker3D" parent="."]
+position = Vector3(0.030, 0.112, -0.098)
+
+[node name="IronSight" type="Marker3D" parent="."]
+position = Vector3(0, 0.185115, -0.023865)
+
+[node name="RightHandGrip" type="Marker3D" parent="."]
+transform = Transform3D(0.907338321, -0.292544663, 0.301918507, -0.317015767, -0.00443711272, 0.948409915, -0.276112616, -0.956241548, -0.0967672244, 0.050, 0.0076, 0.0468)
+
+[node name="LeftHandGrip" type="Marker3D" parent="."]
+transform = Transform3D(-0.136068955, 0.964921176, -0.224527463, 0.989789724, 0.142116964, 0.0109210908, 0.0424472429, -0.220748827, -0.97440666, -0.043, 0.049, -0.2195)
+
+[node name="MagazineVisual" type="Node3D" parent="."]
+script = ExtResource("2_magazine")
+
+[editable path="Model"]

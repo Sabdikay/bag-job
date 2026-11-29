@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/sidearm_action.gd" id="action"]
+[ext_resource type="PackedScene" path="res://assets/weapons/desert_eagle/desert_eagle.glb" id="model"]
+[ext_resource type="AnimationLibrary" path="res://assets/weapons/desert_eagle/action.tres" id="clips"]
+[ext_resource type="Script" path="res://scripts/presentation/ar15_muzzle_flash.gd" id="flash"]
+
+[node name="DesertEagle" type="Node3D"]
+script = ExtResource("action")
+magazine_size = 7
+
+[node name="Model" parent="." instance=ExtResource("model")]
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries/ = ExtResource("clips")
+
+[node name="Muzzle" type="Marker3D" parent="."]
+position = Vector3(0, 0.09725, -0.1825)
+
+[node name="Flash" type="Node3D" parent="Muzzle"]
+scale = Vector3(0.46, 0.46, 0.46)
+
+[node name="Burst" type="Node3D" parent="Muzzle/Flash"]
+script = ExtResource("flash")
+
+[node name="ShellEject" type="Marker3D" parent="."]
+position = Vector3(0.008, 0.111, -0.035)

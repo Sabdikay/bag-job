@@ -1,7 +1,8 @@
-# Pistol prototype
+# Beretta 92FS
 
-Look at the pistol stand near the jewelry display and press **E** to equip
-the pistol. Small mouse movements aim the barrel while the camera stays still
+Look at the Beretta 92FS on the weapon rack and press **E** to equip it.
+It holds 15 rounds of 9×19 mm ammunition.
+Small mouse movements aim the barrel while the camera stays still
 within roughly 1.25 degrees horizontally and 0.85 degrees vertically.
 As the barrel moves farther from center, the camera follows it faster. A sharp
 flick can send the muzzle to either side of the frame while the camera picks
@@ -17,8 +18,9 @@ is hidden while the pistol is drawn.
 The first-person view uses CoolGuy's hands and sleeves. The finger pose and
 wrist targets come from the Blender grip and use the model's original scale.
 The right hand grips the pistol and the left supports it through free aim,
-aiming down sights and recoil. During the supplied reload animation both hands
-follow the frame while the magazine animates. Carrying the diamond or safe
+aiming down sights and recoil. During reload, the right hand follows the frame
+and the left follows the magazine. An empty reload adds a slide cycle after
+insertion. Carrying the diamond or safe
 stows the pistol and frees both hands. The pistol returns when the carry ends.
 
 The full body plays the Blender `Walk_pistol` cycle while armed. The pistol
@@ -33,30 +35,63 @@ The host shares the drawn state, movement animation, aim and stand availability.
 A guest who picks up the pistol sees the first-person grip and can aim. The
 stand gets its pistol back if the holder leaves the session.
 
-- **Left mouse** — fire, or hold for automatic fire after toggling the mode
-- **Right mouse** — hold to line up the iron sights with a slight zoom, then
+- **Left mouse** — fire one pistol shot per press
+- **Right mouse** — hold to line up the equipped sight with a slight zoom, then
   release to return to free aim
+- **T** — open the weapon modules menu
 - **R** — reload with the pistol drawn, otherwise reset
-- **F** — toggle semi-automatic/automatic mode with the pistol drawn
+- **F** — switch fire mode on a rifle
 
-The host's pistol uses the supplied `Idle`, `Shoot`, `ShootRapid`, `Reload`,
-and `DryFire` clips, muzzle flash and shell ejection. Firing performs
+### Beretta reflex sight
+
+With the Beretta drawn, press **T** and choose **Прицел → Коллиматор**.
+Choose **Механический** in the same menu to return to the original iron sights.
+The choice is kept when changing weapons or travelling between Test Room and
+Auirel. In co-op the host validates the choice and shares it with both views.
+
+The reflex has its own housing, glass and adapter mesh. The adapter rides on
+the animated slide in both views. The first-person ADS pose uses the sight's
+position with the slide at rest. The shader draws the dot only through the
+glass along the same direction as the game's first-person hit ray. The
+existing recoil springs and muzzle-cover checks still apply.
+
+### Beretta suppressor
+
+With the Beretta drawn, press **T** and choose **Дульная насадка → Глушитель**.
+The suppressor works with either sight. It uses the filtered shot audio bus,
+removes the muzzle flash, and cuts the distance at which NPCs hear the shot
+by 60%. Tracers and the wall checks use the attachment's tip. Choose
+**Штатная** to restore the original muzzle behavior. The attachment is saved
+with the weapon and synchronized in co-op.
+
+### Beretta flashlight and laser
+
+With the Beretta drawn, press **T** and choose **Подствольный модуль**.
+**Фонарь** casts a white spotlight with shadows. **Лазер** projects a green
+beam and a spot where it meets a surface. The effects follow the pistol and
+stay on while the corresponding module is installed and the pistol is drawn.
+The slot accepts one module at a time. **Без модуля** clears the slot. Either
+module can be used with the suppressor and with either sight.
+
+The host's pistol uses authored `Idle`, `Shoot`, `Reload`,
+`ReloadEmpty` and `DryFire` clips, muzzle flash and shell ejection. Firing performs
 a local host-authoritative raycast against the existing character damage
 hitboxes and displays the hit body part. Guest firing, ammo and damage
 replication are separate work.
 
 Audio uses the supplied clips in [assets/audio/pistol](../assets/audio/pistol):
 the shot plays on firing, reload starts with the cocking sound and follows with
-the loading sound, and changing semi/automatic mode plays the cocking sound.
+the loading sound.
 Each shot also shows a short visible tracer and leaves a dark impact mark on
 non-character collision surfaces. The pistol's slide animation cues one
 world-space casing, and the rifle ejects a casing on each shot. Impact marks
 are capped at 24 and casings are capped at 8 active objects and removed after
 12 seconds.
 
-Character targets have 100 health: torso and leg hits deal 20 damage, while a
-headshot deals 100 damage. A defeated character's hitboxes and movement
-collision are disabled and its body performs a controlled fall to the ground.
+Standard NPCs have 100 HP. Firearm hits deal 40 HP to exposed torso, 22 to
+arms, 26 to legs and 200 to the head. The combat guards' visible vests absorb
+damage according to the firing profile and remaining durability. Fatal hits
+activate the existing ragdoll. [Colt, armor and balance settings](weapon_armor.md)
 
 ## Weapon motion
 
@@ -90,30 +125,57 @@ The `Recoil` node exposes these settings in the Inspector.
 | `recoil_strength`, `hip_recoil_multiplier` | Recoil strength scales both impulses. The hip multiplier scales the weapon model's kick. |
 | `recoil_impulse`, `recoil_lift_impulse` | Set backward and upward weapon kick in meters per second per unit of weapon mass. |
 | `recoil_pitch_impulse`, `recoil_yaw_randomness`, `recoil_roll_impulse` | Set upward pitch and the maximum yaw and roll impulse in degrees per second per unit of weapon mass. |
+| `recoil_position_limits`, `recoil_angle_limits_degrees` | Set the soft limits for weapon travel and rotation during recoil. |
 | `recoil_stiffness`, `recoil_damping`, `recoil_recovery_speed` | Set the weapon's return force, rebound and overall recovery rate. |
 | `camera_kick`, `camera_yaw_randomness` | Set the camera pitch and maximum random yaw impulse in degrees per second. |
 | `camera_recoil_stiffness`, `camera_recoil_damping`, `camera_recoil_recovery_speed` | Tune how the camera settles separately from the gun. |
 
 ### ADS check in the greybox
 
-1. Run `scenes/greybox_test_room.tscn` with **F6**. Press **E** at the pistol
-   stand by the jewelry display or at the rifle plinth just past Route A.
+1. Run `scenes/greybox_test_room.tscn` with **F6**. Take a pistol or rifle with
+   **E** from the rack on the divider between Route A and Route B.
 2. Face a wall and hold **right click** until the sights center. Tap **left
    click** and watch the front sight and the scene behind it. The weapon should
    rise and move toward you, the scenery should shift less, and the sight
    should settle back to center. Check that the casing clears to the right.
-3. Press **F** for automatic fire. Hold **left click** for a short burst, then
+3. With a rifle drawn, press **F** for automatic fire. Hold **left click** for a short burst, then
    release and keep the mouse still. Repeat while releasing and re-entering ADS
    during the burst. Compare with a burst from the hip.
 
+## Beretta 92FS and Colt M1911
+
+Beretta uses the full-size 9×19 mm, 15-round configuration. Colt uses the
+.45 ACP Government configuration with a 7-round magazine. [Beretta technical data](https://dam.beretta.com/content/dam/beretta/manuals/pistols/92-series/new/Serie%2090%20004%20ING%20A4.pdf) · [Colt specifications](https://www.colt.com/wp-content/uploads/2023/02/governmentmodelmkivseries70modelo.pdf)
+
+Beretta has the lighter first-person recoil. Its reload clip plays for 1.05 s
+with rounds remaining or 1.29 s empty. Colt kicks farther up and back, and
+uses a 1.22 s reload clip in both cases. Completion is sampled on game frames.
+
+With the Colt drawn, press **T** to choose its suppressor, underbarrel
+flashlight or laser, and magazine. The suppressor uses the same shot effects
+as Beretta's. The underbarrel slot takes one module at a time. Colt always
+aims through its iron sights. Its extended magazine holds 10 rounds and uses
+the existing reload animation. Press **R** after fitting it to fill the
+additional capacity. Returning to the stock magazine caps the loaded count
+at 7. The Beretta keeps its standard 15-round magazine.
+
+## Desert Eagle
+
+Desert Eagle uses a dedicated standing pose from `Desert_Eagle_free_pose.blend`.
+Walking keeps the authored grip with the shared gait. The first-person view
+uses the same finger pose and wrist targets relative to the Desert Eagle model.
+Press **T** to inspect the Desert Eagle and **T** or **Esc** to close the view.
+The Desert Eagle has no attachment slots.
+Its first-person recoil drives both wrists sharply upward and back, with a
+smaller camera kick and stronger weapon movement from the hip than in ADS.
+
 ## Asset provenance
 
-Runtime files were copied from the user-provided
-`Cartoon_Pistol_Godot.zip` package on 2026-11-05. The package README identifies
-the asset as a generic cartoon pistol and includes its Godot integration,
-controller, animations, effects, and API documentation. The original package
-was not committed; the copied runtime files are under
-`assets/weapons/cartoon_pistol/`.
+The Beretta game mesh was built from the reference photo with
+`assets/weapons/beretta_92fs/build_model.py` and exported to GLB. The pickup,
+first-person view and body attachment share this model. The sidearms still use
+the animation-timed action controller adapted from the user-provided
+`Cartoon_Pistol_Godot.zip` package.
 
 The three pistol sound clips were copied from the user-provided files on
 2026-11-06 and renamed into the `assets/audio/pistol/` folder. The cocking and
@@ -134,3 +196,14 @@ redistribution rights before external release.
    the armed body shadow.
 4. Disconnect the guest while armed. Check that the host can pick up the pistol
    from the stand again.
+5. With both builds connected, have the guest take the Beretta, press **T**,
+   and install the reflex and suppressor. Check that the guest sees the dot
+   while aiming and the host sees both attachments. Have the guest remove the
+   suppressor first and check that the reflex stays equipped, then switch
+   back to the iron sights.
+6. Have the guest equip the laser and point it at a wall. Check that the
+   guest and host each see one beam ending at the surface. Switch to the
+   flashlight and check that the beam disappears and the light follows the pistol.
+7. Switch to the Colt, fit its extended magazine and flashlight, then switch
+   back to the Beretta. Check that each sidearm keeps its own modules and
+   that the Colt shows its extended magazine in both views when drawn again.

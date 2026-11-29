@@ -1,0 +1,64 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/m1911_weapon.gd" id="weapon"]
+[ext_resource type="PackedScene" path="res://assets/weapons/m1911/m1911_action.tscn" id="model"]
+[ext_resource type="Resource" path="res://assets/weapons/profiles/m1911.tres" id="profile"]
+[ext_resource type="AudioStream" path="res://assets/audio/pistol/m1911_shot.wav" id="shot"]
+[ext_resource type="AudioStream" path="res://assets/audio/pistol/pistol_cocking.wav" id="cock"]
+[ext_resource type="AudioStream" path="res://assets/audio/pistol/pistol_loading.wav" id="load"]
+[ext_resource type="Script" path="res://scripts/presentation/weapon_motion_controller.gd" id="motion"]
+
+[node name="M1911Weapon" type="Node3D"]
+script = ExtResource("weapon")
+kind = 2
+profile = ExtResource("profile")
+display_name = "Colt M1911"
+action_path = NodePath("M1911")
+grip_root = NodePath("Recoil")
+mount_grips_to_frame = false
+
+[node name="Recoil" type="Node3D" parent="."]
+script = ExtResource("motion")
+weapon_mass = 1.1
+movement_inertia = 1.20
+recoil_strength = 1.2
+recoil_impulse = 2.3
+recoil_lift_impulse = 0.57
+recoil_pitch_impulse = 280.0
+recoil_angle_limits_degrees = Vector3(12, 2.8, 1.8)
+recoil_stiffness = 620.0
+recoil_damping = 39.0
+recoil_recovery_speed = 0.95
+camera_kick = 30.0
+
+[node name="M1911" parent="Recoil" instance=ExtResource("model")]
+
+[node name="IronSight" type="Marker3D" parent="Recoil"]
+position = Vector3(0, 0.092, 0.030)
+
+[node name="RightHandGrip" type="Marker3D" parent="Recoil"]
+
+[node name="LeftHandGrip" type="Marker3D" parent="Recoil"]
+
+[node name="InspectionMounts" type="Node3D" parent="Recoil"]
+
+[node name="Side" type="Marker3D" parent="Recoil/InspectionMounts"]
+position = Vector3(0, 0.0428, -0.105)
+
+[node name="Magazine" type="Marker3D" parent="Recoil/InspectionMounts"]
+position = Vector3(0, -0.0572, 0.0474)
+
+[node name="ShotAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("shot")
+volume_db = 3.0
+max_db = -1.0
+max_distance = 30.0
+unit_size = 1.5
+
+[node name="CockingAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("cock")
+max_distance = 20.0
+
+[node name="LoadingAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("load")
+max_distance = 20.0

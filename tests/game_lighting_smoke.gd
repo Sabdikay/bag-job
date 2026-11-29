@@ -8,7 +8,7 @@ const WORLD_SCENES: Array[String] = [
 ]
 const LATER_MODELS: Array[String] = [
 	"res://assets/weapons/cartoon_ar15/cartoon_ar15.glb",
-	"res://assets/weapons/cartoon_pistol/cartoon_pistol.glb",
+	"res://assets/weapons/beretta_92fs/beretta_92fs.glb",
 	"res://assets/characters/cool_guy/character.glb",
 	"res://assets/characters/officer/police_officer.glb",
 	"res://assets/characters/security_guard/security_guard.glb",

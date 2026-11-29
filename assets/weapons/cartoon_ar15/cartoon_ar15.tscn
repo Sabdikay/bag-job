@@ -1,12 +1,21 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="PackedScene" path="res://assets/weapons/cartoon_ar15/cartoon_ar15.glb" id="1_model"]
+[ext_resource type="PackedScene" path="res://assets/weapons/cartoon_ar15/stock_magazine.glb" id="stock_magazine"]
 
 [ext_resource type="Script" path="res://scripts/presentation/ar15_magazine_visual.gd" id="2_magazine"]
 
 [node name="CartoonAR15" type="Node3D"]
 
 [node name="Model" parent="." instance=ExtResource("1_model")]
+
+[node name="Magazine" parent="Model" index="3"]
+visible = false
+
+[node name="MagazinePivot" type="Node3D" parent="Model"]
+position = Vector3(0, 0.016, -0.156)
+
+[node name="Magazine" parent="Model/MagazinePivot" instance=ExtResource("stock_magazine")]
 
 [node name="Muzzle" type="Marker3D" parent="."]
 position = Vector3(0, 0.108, -0.642)
@@ -25,3 +34,5 @@ transform = Transform3D(-0.136068955, 0.964921176, -0.224527463, 0.989789724, 0.
 
 [node name="MagazineVisual" type="Node3D" parent="."]
 script = ExtResource("2_magazine")
+
+[editable path="Model"]

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="WeaponProfile" format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/weapon_profile.gd" id="1"]
+
+[resource]
+resource_name = "Beretta 92FS"
+script = ExtResource("1")
+weapon_id = &"pistol"
+caliber = "9×19 mm"
+base_damage = 34.0
+armor_penetration = 42.0
+armor_damage = 8.0
+falloff_end = 40.0
+distant_health_multiplier = 0.72

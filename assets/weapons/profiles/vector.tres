@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="WeaponProfile" format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/weapon_profile.gd" id="profile"]
+
+[resource]
+resource_name = "KRISS Vector"
+script = ExtResource("profile")
+weapon_id = &"vector"
+caliber = ".45 ACP"
+base_damage = 40.0
+armor_penetration = 45.0
+armor_damage = 11.0
+falloff_end = 38.0
+distant_health_multiplier = 0.66

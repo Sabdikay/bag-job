@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="AA12Profile" format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/aa12_profile.gd" id="profile"]
+
+[resource]
+resource_name = "AA-12"
+script = ExtResource("profile")
+weapon_id = &"aa12"
+caliber = "12 gauge"
+base_damage = 20.0
+armor_penetration = 32.0
+armor_damage = 6.0
+falloff_start = 4.0
+falloff_end = 22.0
+distant_health_multiplier = 0.4
+capacity = 12
+rounds_per_minute = 360
+shot_range = 34.0
+pellet_count = 6
+spread_degrees = 3.4
+spray_scale = 1.15
+reload_duration = 1.88
+reload_recovery = 0.30
+draw_duration = 0.53
+stow_duration = 0.42
+ads_entry_scale = 1.60

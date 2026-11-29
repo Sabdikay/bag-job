@@ -1,0 +1,38 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/aa12_model.gd" id="model"]
+[ext_resource type="PackedScene" path="res://assets/weapons/aa12/aa12.glb" id="geometry"]
+
+[node name="AA12" type="Node3D"]
+script = ExtResource("model")
+
+[node name="Model" parent="." instance=ExtResource("geometry")]
+
+[node name="RightHandGrip" type="Marker3D" parent="."]
+transform = Transform3D(0.9198252, -0.27353692, 0.28124595, -0.30390793, -0.043420732, 0.9517115, -0.24811631, -0.960881, -0.12306952, 0.044, -0.117, 0.036)
+
+[node name="LeftHandGrip" type="Marker3D" parent="."]
+transform = Transform3D(-0.2547401, 0.9088963, -0.33017418, 0.9652952, 0.21868469, -0.14276616, -0.057555586, -0.35508382, -0.93306106, -0.065, -0.067, -0.240)
+
+[node name="SupportHandoff" type="Marker3D" parent="."]
+transform = Transform3D(-0.2547401, 0.9088963, -0.33017418, 0.9652952, 0.21868469, -0.14276616, -0.057555586, -0.35508382, -0.93306106, -0.143, -0.129, -0.263)
+
+[node name="DrumGrip" type="Marker3D" parent="."]
+position = Vector3(-0.104, -0.169, -0.177)
+rotation_degrees = Vector3(-12, 28, -77)
+
+[node name="IronSight" type="Marker3D" parent="."]
+position = Vector3(0, 0.124, 0.012)
+
+[node name="FrontSightPost" type="Marker3D" parent="."]
+position = Vector3(0, 0.124, -0.512)
+
+[node name="Muzzle" type="Marker3D" parent="."]
+position = Vector3(0, -0.003, -0.665)
+
+[node name="Ejection" type="Marker3D" parent="."]
+position = Vector3(0.059, 0.004, -0.134)
+rotation_degrees = Vector3(73, 0, 0)
+
+[node name="FinishPoint" type="Marker3D" parent="."]
+position = Vector3(0.049, 0.004, -0.301)

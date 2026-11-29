@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/objects/rifle_base.tscn" id="base"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/hk416.tscn" id="model"]
+[ext_resource type="Script" path="res://scripts/presentation/ar15_muzzle_flash.gd" id="flash"]
+[ext_resource type="Resource" path="res://assets/weapons/profiles/hk416.tres" id="profile"]
+[ext_resource type="AudioStream" path="res://assets/audio/hk416/hk416_shot.wav" id="shot"]
+
+[node name="HK416Weapon" instance=ExtResource("base")]
+kind = 3
+profile = ExtResource("profile")
+display_name = "HK416"
+grip_root = NodePath("Recoil/HK416")
+rounds_per_minute = 850
+
+[node name="Recoil" parent="." index="0"]
+stock_rear_point = Vector3(0, 0.058, 0.287)
+stock_half_width = 0.028
+
+[node name="HK416" parent="Recoil" instance=ExtResource("model")]
+
+[node name="Flash" type="Node3D" parent="Recoil/HK416/Muzzle"]
+script = ExtResource("flash")
+
+[node name="ShotAudio" parent="." index="1"]
+stream = ExtResource("shot")
+volume_db = -6.0
+
+[editable path="Recoil/HK416"]

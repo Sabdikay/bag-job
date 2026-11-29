@@ -39,6 +39,8 @@ extends Node3D
 @export_range(0.0, 650.0, 1.0, "suffix:°/s") var recoil_pitch_impulse: float = 135.0
 @export_range(0.0, 150.0, 1.0, "suffix:°/s") var recoil_yaw_randomness: float = 30.0
 @export_range(0.0, 90.0, 1.0, "suffix:°/s") var recoil_roll_impulse: float = 14.0
+@export var recoil_position_limits := Vector3(0.0, 0.025, 0.075)
+@export var recoil_angle_limits_degrees := Vector3(8.0, 2.0, 1.0)
 @export_range(1.0, 1.6, 0.01) var hip_recoil_multiplier: float = 1.28
 @export_range(100.0, 1600.0, 5.0) var recoil_stiffness: float = 760.0
 @export_range(8.0, 80.0, 0.5) var recoil_damping: float = 40.0
@@ -59,6 +61,8 @@ var sight_pivot := Vector3.ZERO
 var grip_pivot := Vector3.ZERO
 var ads_weight: float = 0.0
 var aim_recoil := Vector2.ZERO
+var recoil_scale := Vector2.ONE
+var rear_recoil_scale := 1.0
 var _sway := PoseSpring.new()
 var _movement := PoseSpring.new()
 var _bob := PoseSpring.new()
@@ -100,11 +104,18 @@ func add_recoil() -> void:
 	var side := _recoil_random.randf_range(-1.0, 1.0)
 	var impulse := recoil_strength * lerpf(hip_recoil_multiplier, 1.0, ads_weight)
 	var weapon_impulse := impulse / weapon_mass
-	_recoil.position.velocity += Vector3(0.0, recoil_lift_impulse, recoil_impulse) * weapon_impulse
+	var translation_scale := Vector3(recoil_scale.x, recoil_scale.y, rear_recoil_scale)
+	var rotation_scale := Vector3(recoil_scale.y, recoil_scale.x, recoil_scale.x)
+	_recoil.position.velocity += Vector3(0.0, recoil_lift_impulse, recoil_impulse) * translation_scale * weapon_impulse
 	var weapon_angles := Vector3(recoil_pitch_impulse, side * recoil_yaw_randomness, -side * recoil_roll_impulse)
-	_recoil.rotation.velocity += weapon_angles * (PI / 180.0) * weapon_impulse
+	_recoil.rotation.velocity += weapon_angles * rotation_scale * (PI / 180.0) * weapon_impulse
 	var camera_angles := Vector3(camera_kick, side * camera_yaw_randomness, 0.0)
-	_camera_recoil.velocity += camera_angles * (PI / 180.0) * recoil_strength
+	_camera_recoil.velocity += camera_angles * rotation_scale * (PI / 180.0) * recoil_strength
+
+
+func add_handling_impulse(translation_velocity: Vector3, angular_velocity: Vector3) -> void:
+	_recoil.position.velocity += translation_velocity
+	_recoil.rotation.velocity += angular_velocity
 
 
 func get_aim_recoil_basis() -> Basis:
@@ -116,7 +127,7 @@ func get_camera_recoil_basis() -> Basis:
 
 
 func get_recoil_translation() -> Vector3:
-	return _soft_limit_axes(_recoil.position.value, Vector3(0.0, 0.025, 0.075))
+	return _soft_limit_axes(_recoil.position.value, recoil_position_limits)
 
 
 func update_motion(delta: float, ads: float, camera_turn: Vector2, view_basis: Basis, weapon_basis: Basis) -> void:
@@ -168,7 +179,8 @@ func update_motion(delta: float, ads: float, camera_turn: Vector2, view_basis: B
 	var angles := rotation_offset * Vector3(hip, hip, lerpf(0.2, 1.0, hip))
 	var pivot := grip_pivot.lerp(sight_pivot, ads)
 	var handling_turn := Basis.from_euler(angles)
-	var recoil_turn := Basis.from_euler(_soft_limit_axes(_recoil.rotation.value, Vector3(8.0, 2.0, 1.0) * (PI / 180.0)))
+	var recoil_angles := _soft_limit_axes(_recoil.rotation.value, recoil_angle_limits_degrees * (PI / 180.0))
+	var recoil_turn := Basis.from_euler(recoil_angles)
 	# Pitch lifts the sights around the hands, or around the rifle's stock in ADS.
 	var recoil_pivot := grip_pivot
 	if not stock_rear_point.is_zero_approx():

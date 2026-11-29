@@ -48,7 +48,7 @@ func _run() -> void:
 		safe.opening_time = safe._clip_length
 		var loot := props.get_node("MoneyBag") as CarryableLoot
 		loot.position = Vector3(4, 3, 3)
-		var stand := world.get_node("Props/PistolStand") as PistolPickup
+		var stand := world.get_node("Props/WeaponWall/PistolPickup") as PistolPickup
 		_check(stand.interact(actor), "Weapon can be equipped before restart %d" % cycle)
 		actor.position = Vector3(3, 0, 2)
 		actor.set_server_input(Vector2.ONE, true, true, 1.0, 0.5, Vector2.ZERO, true, true)
@@ -86,7 +86,7 @@ func _run() -> void:
 		_check(not actor._is_dead and actor._health == actor.maximum_health and not actor._collision_shape().disabled, "Player revives with movement collision")
 		_check(not actor.is_crouching and actor._server_movement == Vector2.ZERO and not actor._server_interacting, "Crouch and held input are cleared")
 		_check(not actor.loot_carrier.has_load() and not actor._hands_occupied, "Restart clears carried loot and grip state")
-		_check(actor._pistol == null and not world.get_node("Props/PistolStand").taken, "Weapon is returned to the fresh stand")
+		_check(actor._pistol == null and not world.get_node("Props/WeaponWall/PistolPickup").taken, "Weapon is returned to the fresh stand")
 		_check(actor.global_position.distance_to(world._spawn_transform(0).origin) < 0.01, "Player returns to the assigned spawn")
 		_check(not officer.call("is_dead") and officer.call("get_health") == officer.get("maximum_health"),
 			"Wounded NPC is healed after restart")

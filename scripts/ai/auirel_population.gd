@@ -232,5 +232,6 @@ func start_customer_conversation(customer: AuirelAmbientActor) -> bool:
 
 
 func _on_shot(origin: Vector3) -> void:
+	var noise_scale := _weapon.get_shot_noise_scale()
 	for actor: AuirelAmbientActor in actors.values():
-		actor.react_to_shot(origin)
+		actor.react_to_shot(origin, noise_scale)

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="WeaponProfile" format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/weapon_profile.gd" id="profile"]
+
+[resource]
+resource_name = "Desert Eagle"
+script = ExtResource("profile")
+weapon_id = &"desert_eagle"
+caliber = ".50 AE"
+base_damage = 48.0
+armor_penetration = 55.0
+armor_damage = 14.0
+falloff_start = 12.0
+falloff_end = 45.0
+distant_health_multiplier = 0.72

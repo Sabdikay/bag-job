@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/muzzle_brake.glb" id="model"]
+
+[node name="MuzzleBrake" type="Node3D"]
+
+[node name="Housing" parent="." instance=ExtResource("model")]
+
+[node name="Tip" type="Marker3D" parent="."]
+position = Vector3(0, 0, -0.063)

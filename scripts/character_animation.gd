@@ -2,6 +2,9 @@ extends Node3D
 ## Plays an animation from an imported character GLB without changing its library.
 
 signal died
+# DamageCalculator emits this after applying damage to a leg.
+@warning_ignore("unused_signal")
+signal leg_hit(hit: WeaponHit)
 
 @export var animation_name: StringName = &"Idle"
 @export var maximum_health: float = 100.0
@@ -12,6 +15,15 @@ signal died
 @export var patrol_animation: StringName = &"Walk_loop"
 
 var _injuries: BulletInjuries
+# Both names share the HP used by injuries, death and round restart.
+var max_health: float:
+	get:
+		return maximum_health
+	set(value):
+		maximum_health = value
+var current_health: float:
+	get:
+		return _health
 var _health: float
 var _dead: bool = false
 var _knocked_out: bool = false
@@ -246,6 +258,9 @@ func reset_for_round(authored_transform: Transform3D) -> void:
 	_dead = false
 	_knocked_out = false
 	_health = maximum_health
+	var armor := get_node_or_null("Armor") as CombatArmor
+	if armor != null:
+		armor.reset()
 	global_transform = authored_transform
 	_patrol_corner = 0
 	_patrol_target = _patrol_point(_patrol_corner)

@@ -66,7 +66,7 @@ func _run() -> void:
 	player._unhandled_input(f)
 	player._unhandled_input(f)
 	assert(player._smoke_state == SmokingVisual.PINNED and visual._mouth.visible, "Double F leaves the joint in the mouth")
-	var stand := world.get_node("Props/PistolStand") as PistolPickup
+	var stand := world.get_node("Props/WeaponWall/PistolPickup") as PistolPickup
 	player.equip_pistol(stand.weapon)
 	var gun: PistolWeapon = player._pistol
 	gun.shot_audio.stream = null
@@ -89,7 +89,7 @@ func _run() -> void:
 	player._last_smoke_tap_ms = -1000
 	player._unhandled_input(f)
 	assert(player._smoke_state == SmokingVisual.HAND, "Pistol allows taking the cigar out")
-	var rifle_pickup := world.get_node("Props/MiddleDisplay/AR15Pickup") as PistolPickup
+	var rifle_pickup := world.get_node("Props/WeaponWall/AR15Pickup") as PistolPickup
 	player.unequip_pistol(gun)
 	player.equip_pistol(rifle_pickup.weapon)
 	player._update_pistol_presentation(0.016)

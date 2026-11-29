@@ -18,9 +18,16 @@ func _run() -> void:
 	player.set_process_unhandled_input(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var camera := player.get_node("Camera3D") as Camera3D
-	var pickup := room.get_node("Props/MiddleDisplay/AR15Pickup") as PistolPickup
-	var rifle := pickup.weapon as AR15Weapon
-	var pistol := room.get_node("Props/PistolStand") as PistolPickup
+	var pickup := room.get_node("Props/WeaponWall/AR15Pickup") as PistolPickup
+	var rifle := pickup.weapon as HK416Weapon
+	var hk416 := room.get_node("Props/WeaponWall/HK416Pickup/Weapon") as HK416Weapon
+	_check(rifle.kind == PistolWeapon.Kind.AR15 and rifle.profile.weapon_id == &"ar15",
+		"AR-15 keeps its weapon identity and profile")
+	var original_mesh := "res://assets/weapons/cartoon_ar15/cartoon_ar15.glb"
+	_check(rifle.model.get_node("Model").scene_file_path == original_mesh
+		and rifle.model.module_mask == 0 and rifle.motion.recoil_scale == Vector2.ONE,
+		"The stand uses the original AR-15 with iron sights and stock recoil")
+	var pistol := room.get_node("Props/WeaponWall/PistolPickup") as PistolPickup
 	var mount := camera.get_node("PistolMount") as PistolAim
 	player.call("server_interact", pickup)
 	_check(not pickup.taken, "The host rejects the rifle pickup from across the room")
@@ -29,7 +36,7 @@ func _run() -> void:
 	await physics_frame
 	var interaction_ray := camera.get_node("InteractionRay") as RayCast3D
 	interaction_ray.force_raycast_update()
-	_check(interaction_ray.get_collider() == pickup, "The player's interaction ray sees the rifle on the plinth")
+	_check(interaction_ray.get_collider() == pickup, "The player's interaction ray sees the rifle on the wall")
 	player.call("_request_interaction")
 	_check(pickup.taken and rifle.get_parent() == mount, "The normal interaction equips the rifle")
 	if not pickup.taken:
@@ -42,14 +49,18 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_check(animator.current_animation == &"ar15/Idle", "Equipping uses the authored rifle stance")
+	var crosshair := room.get_node("HUD/Overlay/Crosshair") as Control
+	_check(not crosshair.visible, "Drawing the rifle hides the interaction crosshair")
 	player.set("locomotion_animation", &"Walk_loop")
 	await process_frame
 	await process_frame
 	_check(animator.current_animation == &"ar15/Walk" and is_equal_approx(animator.current_animation_length, 1.2),
 		"Moving uses the authored 1.2-second rifle walk")
 	var body := player.find_child("BodyAR15", true, false) as BoneAttachment3D
-	_check(body.visible and not (player.find_child("BodyPistol", true, false) as Node3D).visible,
-		"The full body displays the equipped weapon")
+	_check(body.get_node("CartoonAR15").is_visible_in_tree()
+		and body.get_node("CartoonAR15/Model").scene_file_path == original_mesh
+		and not body.get_node("HK416").is_visible_in_tree(),
+		"The full body displays the original AR-15")
 	await _check_body_grip(body)
 	await _check_view_grip(camera, rifle, "free aim")
 	mount.apply_look(Vector2(1.0, -1.0), false)
@@ -105,11 +116,13 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	_check(rifle.ammo == AR15Weapon.MAGAZINE_SIZE - 1, "A semi-auto tap consumes one round")
+	_check(rifle.shot_audio.playing and rifle.shot_audio.stream.resource_path == "res://assets/audio/ar15/ar15_shot.wav",
+		"A shot plays the supplied AR-15 audio")
 	_check(flash.visible and recoil.position.z > 0.0, "The shot triggers a flash and recoil")
 	var casing := room.get_node_or_null("AR15ShellCasing") as RigidBody3D
 	_check(casing != null and casing.linear_velocity.dot(camera.global_basis.x) > 1.0,
 		"The rifle casing clears the sights to the right")
-	_check(hits == [torso.body_part] and is_equal_approx(float(officer.call("get_health")), health_before - 20.0 * torso.damage_multiplier),
+	_check(hits == [torso.body_part] and is_equal_approx(float(officer.call("get_health")), health_before - rifle.profile.base_damage),
 		"The rifle damages the NPC torso under the camera aim point")
 	_check(torso.get_child_count() > 1, "The rifle attaches the new injury effect to the NPC")
 	if "--capture" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
@@ -159,6 +172,7 @@ func _run() -> void:
 	_check(remaining <= AR15Weapon.MAGAZINE_SIZE - 3 and remaining == rifle.ammo,
 		"Automatic fire cycles while held and stops on release")
 	await _check_spray(room, player, camera, mount, rifle, muzzle)
+	await _check_module_models(player, camera, rifle, hk416)
 	var safe := room.get_node("Props/Safe") as CarryableSafe
 	var handle := safe.get_handle(&"RightHandle")
 	player.global_position = handle.global_position - Vector3.UP
@@ -261,9 +275,42 @@ func _check_view_grip(camera: Camera3D, rifle: AR15Weapon, mode: String) -> void
 	_check(errors.size() == 2 and errors.max() < 0.015, "Both first-person wrists reach the rifle grips in %s (%s)" % [mode, errors])
 
 
+func _check_module_models(player: CharacterBody3D, camera: Camera3D, rifle: HK416Weapon, hk416: HK416Weapon) -> void:
+	var parts := {
+		HK416Model.Module.HOLOGRAPHIC: ^"MountParts/HolographicSight",
+		HK416Model.Module.REFLEX: ^"ReflexSight",
+		HK416Model.Module.ACOG: ^"ACOG",
+		HK416Model.Module.SCOPE_2X: ^"Scope2X",
+		HK416Model.Module.FOREGRIP: ^"MountParts/VerticalForegrip",
+		HK416Model.Module.ANGLED_GRIP: ^"AngledForegrip",
+		HK416Model.Module.HAND_STOP: ^"HandStop",
+		HK416Model.Module.SUPPRESSOR: ^"Suppressor",
+		HK416Model.Module.MUZZLE_BRAKE: ^"MuzzleBrake",
+		HK416Model.Module.COMPENSATOR: ^"Compensator",
+		HK416Model.Module.FLASH_HIDER: ^"FlashHider",
+	}
+	for flag: int in parts:
+		player.server_set_weapon_module(flag, true)
+		var path: NodePath = parts[flag]
+		var part := rifle.model.get_node(path) as Node3D
+		var body_part := player._body_rifle_model.get_node(path) as Node3D
+		_check(part.is_visible_in_tree() and body_part.is_visible_in_tree()
+			and part.transform.is_equal_approx(body_part.transform), "%s fits both views" % path)
+		if flag & HK416Model.MUZZLES:
+			var tip := part.get_node("Tip") as Marker3D
+			_check(rifle._muzzle.global_position.is_equal_approx(tip.global_position),
+				"%s places the muzzle marker at its tip" % path)
+		if flag & HK416Model.GRIPS:
+			await _check_view_grip(camera, rifle, String(part.name))
+		player.server_set_weapon_module(flag, false)
+		_check(not part.visible and not body_part.visible, "%s can be removed" % path)
+	_check(rifle.model.module_mask == 0 and hk416.model.module_mask == HK416Model.STANDARD,
+		"Removing AR-15 modules restores its default and leaves the other loadout independent")
+
+
 func _check_body_grip(body: BoneAttachment3D) -> void:
 	var skeleton := body.get_parent() as Skeleton3D
-	var model := body.get_node("CartoonAR15") as Node3D
+	var model := body.get_node("CartoonAR15") as HK416Model
 	var support := model.get_node("LeftHandGrip") as Marker3D
 	var errors: Array[float] = []
 	skeleton.skeleton_updated.connect(func() -> void:
@@ -273,7 +320,7 @@ func _check_body_grip(body: BoneAttachment3D) -> void:
 	, CONNECT_ONE_SHOT)
 	await process_frame
 	await process_frame
-	_check(not errors.is_empty() and errors[0] < 0.015, "The baked walk keeps the support hand on the fore-end (%s)" % [errors])
+	_check(not errors.is_empty() and errors[0] < 0.015, "The rifle walk keeps the support hand on the handguard (%s)" % [errors])
 
 
 func _check(condition: bool, message: String) -> void:

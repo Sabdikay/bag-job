@@ -12,7 +12,7 @@ func _run() -> void:
 	room.play_offline()
 	var player := room.get_node("TestPlayer") as CharacterBody3D
 	player.set_physics_process(false)
-	var stand := room.get_node("Props/PistolStand") as PistolPickup
+	var stand := room.get_node("Props/WeaponWall/PistolPickup") as PistolPickup
 	player.equip_pistol(stand.weapon)
 	var gun: PistolWeapon = player._pistol
 	gun.shot_audio.stream = null

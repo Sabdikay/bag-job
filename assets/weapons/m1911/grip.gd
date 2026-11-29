@@ -1,0 +1,18 @@
+class_name M1911Grip
+extends RefCounted
+## Wrist targets in Colt model space and local bone rotation changes from the Blender pose.
+
+const RIGHT_HAND := Transform3D(
+	Vector3(0.87073167, -0.22469708, -0.43742163),
+	Vector3(-0.40230483, 0.18605354, -0.89640110),
+	Vector3(0.28280274, 0.95650148, 0.07160601),
+	Vector3(0.04933308, -0.01237428, 0.04711646))
+const LEFT_HAND := Transform3D(
+	Vector3(0.97612138, 0.20114750, 0.08202011),
+	Vector3(0.10275615, -0.09490054, -0.99016937),
+	Vector3(-0.19138604, 0.97495318, -0.11330372),
+	Vector3(-0.02168784, -0.01557584, 0.06677646))
+
+const FOREARM_ROTATION := Quaternion(-0.03278841, -0.03173731, -0.03160600, 0.99845813)
+const WRIST_ROTATION := Quaternion(0.08867069, -0.03842230, 0.12585301, 0.98733086)
+const INDEX_ROTATION := Quaternion(-0.24310195, 0.05304018, 0.05655340, 0.96689703)

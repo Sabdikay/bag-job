@@ -38,8 +38,9 @@ func _run() -> void:
 		var shot := controller.intersect_shot(neck_center + Vector3.BACK, neck_center + Vector3.FORWARD)
 		assert(shot.get("collider") == neck, "Actual surface ray identifies a neck hit")
 		neck.register_hit(shot.position, shot.normal)
-		actor.apply_weapon_damage(10000.0, "neck")
-		assert(not _dead(actor) and actor._health == 1.0, "Neck hit cannot immediately kill")
+		var health_before: float = actor._health
+		actor.apply_weapon_damage(20.0, "neck")
+		assert(not _dead(actor) and actor._health == health_before - 20.0, "A nonlethal neck hit subtracts HP")
 		assert(injuries.remaining >= 10.0 and injuries.remaining <= 15.0, "Fatal bleed delay is 10–15 seconds")
 		if actor is CharacterBody3D:
 			assert(actor._damage_feedback._strength > 0.0, "Local player receives hit feedback")
@@ -61,6 +62,14 @@ func _run() -> void:
 		for frame: int in 910:
 			await physics_frame
 		assert(not _dead(actor), "A cancelled bleed cannot kill the restarted character")
+		actor.apply_weapon_damage(10000.0, "neck")
+		if actor is CharacterBody3D:
+			assert(not _dead(actor) and actor._health == 1.0, "Player neck hits still defer death to the bleed clock")
+		else:
+			assert(_dead(actor) and actor._health == 0.0 and injuries.remaining == 0.0,
+				"Fatal NPC neck damage kills without waiting for the bleed clock")
+			await physics_frame
+		_reset(actor)
 		for hit: int in 24:
 			neck.register_hit(neck.global_position, Vector3.BACK)
 			actor.apply_weapon_damage(0.1, "neck")

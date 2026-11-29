@@ -1,0 +1,71 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/mp5_weapon.gd" id="weapon"]
+[ext_resource type="Script" path="res://scripts/presentation/weapon_motion_controller.gd" id="motion"]
+[ext_resource type="PackedScene" path="res://assets/weapons/mp5/mp5_model.tscn" id="model"]
+[ext_resource type="Resource" path="res://assets/weapons/profiles/mp5.tres" id="profile"]
+[ext_resource type="Script" path="res://scripts/presentation/ar15_muzzle_flash.gd" id="flash"]
+[ext_resource type="AudioStream" path="res://assets/audio/mp5/mp5_shot.wav" id="shot"]
+[ext_resource type="AudioStream" path="res://assets/audio/pistol/pistol_cocking.wav" id="cocking"]
+[ext_resource type="AudioStream" path="res://assets/audio/pistol/pistol_loading.wav" id="loading"]
+
+[node name="MP5Weapon" type="Node3D"]
+script = ExtResource("weapon")
+kind = 6
+profile = ExtResource("profile")
+display_name = "HK MP5"
+grip_root = NodePath("Recoil/MP5")
+rounds_per_minute = 800
+magazine_capacity = 30
+shot_range = 52.0
+spray_scale = 0.48
+muzzle_flash_intensity = 0.65
+reload_travel = 0.134
+reload_hand_offset = Vector3(-0.031, -0.089, -0.014)
+
+[node name="Recoil" type="Node3D" parent="."]
+script = ExtResource("motion")
+weapon_mass = 2.7
+position_spring_stiffness = 460.0
+position_spring_damping = 40.0
+rotation_spring_stiffness = 570.0
+rotation_spring_damping = 46.0
+movement_inertia = 1.22
+sway_amount = 0.6
+sway_response = 24.0
+inertia_position_limits = Vector3(0.061, 0.04, 0.055)
+stock_rear_point = Vector3(0, 0.028, 0.2496)
+stock_half_width = 0.021
+stock_clearance = 0.17
+recoil_impulse = 2.35
+recoil_lift_impulse = 0.34
+recoil_pitch_impulse = 130.0
+recoil_yaw_randomness = 47.0
+recoil_roll_impulse = 18.0
+recoil_stiffness = 825.0
+recoil_damping = 47.0
+camera_kick = 15.0
+
+[node name="MP5" parent="Recoil" instance=ExtResource("model")]
+
+[node name="Flash" type="Node3D" parent="Recoil/MP5/Muzzle"]
+script = ExtResource("flash")
+
+[node name="ShotAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("shot")
+volume_db = -6.0
+max_db = -12.0
+max_distance = 33.0
+unit_size = 1.5
+attenuation_filter_db = 0.0
+max_polyphony = 5
+
+[node name="CockingAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("cocking")
+max_distance = 20.0
+
+[node name="LoadingAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("loading")
+max_distance = 20.0
+
+[editable path="Recoil/MP5"]

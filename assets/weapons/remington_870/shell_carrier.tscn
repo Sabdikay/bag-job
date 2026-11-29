@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/weapons/remington_870/shell_carrier.glb" id="carrier"]
+[ext_resource type="PackedScene" path="res://assets/weapons/remington_870/shell.glb" id="shell"]
+
+[node name="ShellCarrier" type="Node3D"]
+
+[node name="Clips" parent="." instance=ExtResource("carrier")]
+
+[node name="Shell1" parent="." instance=ExtResource("shell")]
+position = Vector3(-0.015, -0.005, -0.052)
+rotation = Vector3(0, 0, 3.1415927)
+
+[node name="Shell2" parent="." instance=ExtResource("shell")]
+position = Vector3(-0.015, -0.006, -0.026)
+rotation = Vector3(0, 0, 3.1415927)
+
+[node name="Shell3" parent="." instance=ExtResource("shell")]
+position = Vector3(-0.015, -0.005, 0)
+rotation = Vector3(0, 0, 3.1415927)
+
+[node name="Shell4" parent="." instance=ExtResource("shell")]
+position = Vector3(-0.015, -0.004, 0.026)
+rotation = Vector3(0, 0, 3.1415927)
+
+[node name="Shell5" parent="." instance=ExtResource("shell")]
+position = Vector3(-0.015, -0.005, 0.052)
+rotation = Vector3(0, 0, 3.1415927)

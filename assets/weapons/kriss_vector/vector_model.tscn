@@ -1,0 +1,88 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/weapons/kriss_vector/kriss_vector.glb" id="mesh"]
+[ext_resource type="Script" path="res://assets/weapons/kriss_vector/modules.gd" id="modules"]
+[ext_resource type="PackedScene" path="res://assets/weapons/cartoon_ar15/ar15_mount_parts.glb" id="mount_parts"]
+[ext_resource type="Shader" path="res://assets/weapons/hk416/lens.gdshader" id="reticle"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/reflex_sight.tscn" id="reflex"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/scope_2x.tscn" id="scope"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/suppressor.tscn" id="suppressor"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/flash_hider.tscn" id="flash_hider"]
+
+[sub_resource type="ShaderMaterial" id="lens_mat"]
+shader = ExtResource("reticle")
+
+[sub_resource type="QuadMesh" id="glass"]
+size = Vector2(0.052, 0.037)
+
+[node name="Vector" type="Node3D"]
+script = ExtResource("modules")
+folding_sights = NodePath("Model/Sights")
+
+[node name="Model" parent="." instance=ExtResource("mesh")]
+
+[node name="Muzzle" type="Marker3D" parent="."]
+position = Vector3(0, 0.095, -0.386)
+
+[node name="Ejection" type="Marker3D" parent="."]
+position = Vector3(0.027, 0.104, -0.121)
+
+[node name="IronSight" type="Marker3D" parent="."]
+position = Vector3(0, 0.147, 0.041)
+
+[node name="RightHandGrip" type="Marker3D" parent="."]
+transform = Transform3D(0.89566344, -0.3102475, 0.3186432, -0.29382426, 0.12503976, 0.9476457, -0.3338478, -0.9423967, 0.020835299, 0.039696738, 0.033959568, 0.058043294)
+
+[node name="LeftHandGrip" type="Marker3D" parent="."]
+transform = Transform3D(-0.13606907, 0.96492106, -0.22452746, 0.9897896, 0.1421172, 0.010921228, 0.042447332, -0.22074889, -0.97440654, -0.03934861, 0.013186097, -0.2043471)
+
+[node name="MountParts" parent="." instance=ExtResource("mount_parts")]
+
+[node name="HolographicSight" parent="MountParts" index="0"]
+visible = false
+position = Vector3(0, -0.011, 0.02)
+
+[node name="VerticalForegrip" parent="MountParts" index="1"]
+visible = false
+position = Vector3(0, -0.028, 0.061)
+
+[node name="Lens" type="MeshInstance3D" parent="."]
+visible = false
+position = Vector3(0, 0.18379, -0.091585)
+cast_shadow = 0
+mesh = SubResource("glass")
+material_override = SubResource("lens_mat")
+
+[node name="ReflexSight" parent="." instance=ExtResource("reflex")]
+visible = false
+position = Vector3(0, 0.14, -0.083)
+
+[node name="Scope2X" parent="." instance=ExtResource("scope")]
+visible = false
+position = Vector3(0, 0.138, -0.086)
+
+[node name="VerticalGripPose" type="Marker3D" parent="."]
+transform = Transform3D(0.97719168, 0.19610914, 0.08147394, -0.09678339, 0.06977817, 0.99285701, 0.18902396, -0.97809618, 0.08716675, -0.04121323, -0.005, -0.16)
+
+[node name="Suppressor" parent="." instance=ExtResource("suppressor")]
+visible = false
+position = Vector3(0, 0.095, -0.4)
+scale = Vector3(0.84, 0.84, 0.84)
+
+[node name="FlashHider" parent="." instance=ExtResource("flash_hider")]
+visible = false
+position = Vector3(0, 0.095, -0.393)
+scale = Vector3(0.84, 0.84, 0.84)
+
+[node name="AccessoryMounts" type="Node3D" parent="."]
+
+[node name="Muzzle" type="Marker3D" parent="AccessoryMounts"]
+position = Vector3(0, 0.095, -0.386)
+
+[node name="Optic" type="Marker3D" parent="AccessoryMounts"]
+position = Vector3(0, 0.137, -0.083)
+
+[node name="Grip" type="Marker3D" parent="AccessoryMounts"]
+position = Vector3(0, 0.043, -0.234)
+
+[editable path="MountParts"]

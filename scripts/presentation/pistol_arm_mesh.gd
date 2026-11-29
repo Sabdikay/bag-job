@@ -4,6 +4,8 @@ extends SkeletonModifier3D
 const SLEEVE_BONES: Array[StringName] = [
 	&"LeftUpperArm", &"LeftLowerArm", &"LeftHand",
 	&"RightUpperArm", &"RightLowerArm", &"RightHand",
+	# The sweater's cuffs share skin weights with the base of each thumb.
+	&"LeftThumbMetacarpal", &"RightThumbMetacarpal",
 ]
 const PISTOL_REACH_RESERVE := 0.014
 

@@ -23,9 +23,10 @@ func get_damage_multiplier() -> float:
 	return damage_multiplier
 
 
-func register_hit(impact_position: Vector3 = Vector3.ZERO, impact_normal: Vector3 = Vector3.UP) -> void:
-	hit_registered.emit(body_part, damage_multiplier)
-	hit_detailed.emit(body_part, damage_multiplier, impact_position, impact_normal)
+func register_hit(impact_position: Vector3 = Vector3.ZERO, impact_normal: Vector3 = Vector3.UP, covered: bool = false) -> void:
+	var part := "vest" if covered else body_part
+	hit_registered.emit(part, damage_multiplier)
+	hit_detailed.emit(part, damage_multiplier, impact_position, impact_normal)
 
 
 func attach_impact_mark(mark: Node3D, world_position: Vector3, world_normal: Vector3, surface_offset: float = 0.003) -> void:

@@ -1,9 +1,0 @@
-[gd_scene load_steps=3 format=3]
-
-[ext_resource type="Script" path="res://assets/weapons/cartoon_pistol/cartoon_pistol.gd" id="1_script"]
-[ext_resource type="PackedScene" path="res://assets/weapons/cartoon_pistol/cartoon_pistol.glb" id="2_model"]
-
-[node name="CartoonPistol" type="Node3D"]
-script = ExtResource("1_script")
-
-[node name="Model" parent="." instance=ExtResource("2_model")]

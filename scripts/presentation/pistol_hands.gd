@@ -3,10 +3,27 @@ extends Node3D
 ## Camera-relative arms built from the player's existing skin and meshes.
 
 const ArmMesh := preload("res://scripts/presentation/pistol_arm_mesh.gd")
+const BERETTA_GRIP := preload("res://assets/weapons/beretta_92fs/grip.gd")
+const DESERT_EAGLE_GRIP := preload("res://assets/weapons/desert_eagle/grip.gd")
 const RIFLE_LOCOMOTION := preload("res://assets/characters/cool_guy/ar15_locomotion.tres")
+const VECTOR_LOCOMOTION := preload("res://assets/weapons/kriss_vector/locomotion.tres")
+const MP5_LOCOMOTION := preload("res://assets/weapons/mp5/locomotion.tres")
+const REMINGTON_870_LOCOMOTION := preload("res://assets/weapons/remington_870/locomotion.tres")
+const HK416_POSE := preload("res://assets/weapons/hk416/grip_pose.gd")
+const AK103_POSE := preload("res://assets/weapons/ak103/body_grip.gd")
 const PISTOL_RIGHT_ELBOW := Vector3(-0.37, 0.74, 0.15)
 const PISTOL_LEFT_ELBOW := Vector3(0.37, 0.74, 0.15)
+# The Vector's right elbow is authored in the right wrist marker's space.
+const VECTOR_RIGHT_ELBOW := Vector3(0.060164, -0.195254, -0.067157)
+# Down and outward from the MP5's camera-relative shoulder.
+const MP5_RIGHT_ELBOW_DIRECTION := Vector3(-0.2, -1.0, -0.15)
+# The view rig uses its own support elbow pole to match the camera-relative shoulder.
+const RIFLE_LEFT_ELBOW := Vector3(0.40, 0.82, 0.22)
+const SHOTGUN_LEFT_ELBOW := Vector3(0.45, 0.71, 0.20)
 const PISTOL_SHOULDER_SHIFT := 0.07
+const RIFLE_INSPECTION_SHOULDER_SHIFT := Vector3(0.04, -0.24, 0.10)
+const SIDEARM_INSPECTION_SHOULDER_SHIFT := Vector3(0.04, 0.095, -0.11)
+const INSPECTION_SUPPORT_DROP := Vector3(-0.08, -0.73, 0.10)
 const FINGER_JOINTS: Array[String] = [
 	"ThumbMetacarpal", "ThumbProximal", "ThumbDistal",
 	"IndexProximal", "IndexIntermediate", "IndexDistal",
@@ -60,10 +77,16 @@ var _body_sweater: MeshInstance3D
 var _sleeves: MeshInstance3D
 var _right_ik: SkeletonIK3D
 var _left_ik: SkeletonIK3D
+var _right_shoulder := Vector3.ZERO
+var _right_arm_length := 0.0
+var _right_forearm_length := 0.0
+var _hk_arm_pose := preload("res://scripts/presentation/hk416_arm_pose.gd").new()
 var _sleeve_bend: ArmMesh
 var _weapon_kind := PistolWeapon.Kind.PISTOL
 var _view_materials := WeaponViewMaterials.new()
-var _rifle_left_fingers: Array[Quaternion] = []
+var _rifle_left_fingers: Array[Transform3D] = []
+var _foregrip_fingers: Array[Transform3D] = []
+var _angled_grip_fingers: Array[Transform3D] = []
 
 
 func setup(source: Skeleton3D, body_hands: MeshInstance3D, body_sweater: MeshInstance3D) -> void:
@@ -87,6 +110,11 @@ func setup(source: Skeleton3D, body_hands: MeshInstance3D, body_sweater: MeshIns
 	_pose_fingers("Left", LEFT_FINGERS)
 	_right_ik = _add_ik("Right", PISTOL_RIGHT_ELBOW)
 	_left_ik = _add_ik("Left", PISTOL_LEFT_ELBOW)
+	_right_shoulder = _skeleton.get_bone_global_rest(_skeleton.find_bone(&"RightUpperArm")).origin
+	_right_arm_length = _skeleton.get_bone_rest(_skeleton.find_bone(&"RightLowerArm")).origin.length()
+	_right_forearm_length = _skeleton.get_bone_rest(_skeleton.find_bone(&"RightHand")).origin.length()
+	_hk_arm_pose.active = false
+	_skeleton.add_child(_hk_arm_pose)
 	# Skeleton modifiers run in child order, so the sleeves use the solved pose.
 	_skeleton.add_child(_sleeve_bend)
 
@@ -98,19 +126,32 @@ func set_drawn(drawn: bool) -> void:
 	_body_sweater.layers = body_layer
 	_right_ik.active = drawn
 	_left_ik.active = drawn
+	if not drawn:
+		_hk_arm_pose.active = false
 	_sleeve_bend.active = drawn
 
 
-func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
+func follow(weapon: PistolWeapon, pullback: float = 0.0, inspection_weight: float = 0.0) -> void:
 	_view_materials.set_pullback(pullback)
 	if weapon.kind != _weapon_kind:
 		_set_grip(weapon.kind)
+	var rifle := PistolWeapon.uses_long_gun_pose(_weapon_kind)
 	var camera := get_parent() as Camera3D
 	var center := camera.to_local(weapon.motion.global_position)
-	weapon.sync_hand_grips()
+	var reload_weight := weapon.get_reload_hand_weight()
+	_hk_arm_pose.active = weapon.kind == PistolWeapon.Kind.HK416
+	if _hk_arm_pose.active:
+		_hk_arm_pose.model = (weapon as HK416Weapon).model
+		_hk_arm_pose.grip_weight = (1.0 - reload_weight) * (1.0 - pullback)
 	# Keep the sleeves below the view and the two wrists within arm's reach.
-	if _weapon_kind == PistolWeapon.Kind.AR15:
+	if rifle:
 		position = Vector3(center.x * 0.76, center.y - 1.12, center.z + 0.10)
+		if _weapon_kind in [PistolWeapon.Kind.HK416, PistolWeapon.Kind.SCAR_L, PistolWeapon.Kind.AK103]:
+			# Let the hands lift the long magazine while the elbows stay below the camera.
+			position.y -= 0.085 * reload_weight
+		elif PistolWeapon.is_shotgun(_weapon_kind):
+			position.z -= 0.10 + 0.085 * weapon.motion.ads_weight
+			position.y -= 0.23 * weapon.motion.ads_weight
 	else:
 		position = Vector3(center.x * 0.68, center.y - 1.18, center.z + 0.30)
 		position.z += _sleeve_bend.limit_pistol_shoulder_shift(PISTOL_SHOULDER_SHIFT,
@@ -118,11 +159,20 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 	# Let the wrists come back toward the shoulders instead of carrying the
 	# whole arm rig backward with them. The existing elbow poles guide the bend.
 	position.z -= 0.065 * pullback
+	var inspection_shift := RIFLE_INSPECTION_SHOULDER_SHIFT if rifle else SIDEARM_INSPECTION_SHOULDER_SHIFT
+	position += inspection_shift * inspection_weight
 	_right_ik.target = weapon.right_hand_grip.global_transform.orthonormalized()
-	var reload_weight := weapon.get_reload_hand_weight()
-	_left_ik.target = weapon.left_hand_grip.global_transform.orthonormalized().interpolate_with(
+	if _weapon_kind in [PistolWeapon.Kind.MP5, PistolWeapon.Kind.SCAR_L, PistolWeapon.Kind.AK103] or PistolWeapon.is_shotgun(_weapon_kind):
+		_right_ik.magnet = _lower_right_elbow(_skeleton.to_local(_right_ik.target.origin))
+	elif _weapon_kind == PistolWeapon.Kind.VECTOR:
+		_right_ik.magnet = _skeleton.to_local(_right_ik.target * VECTOR_RIGHT_ELBOW)
+	var support_target := weapon.left_hand_grip.global_transform.orthonormalized().interpolate_with(
 		weapon.get_reload_hand_target(), reload_weight)
-	if _weapon_kind == PistolWeapon.Kind.PISTOL:
+	# Release the support hand and lower it below the camera during inspection.
+	support_target.origin += camera.global_basis * (INSPECTION_SUPPORT_DROP * inspection_weight)
+	_left_ik.target = support_target
+	_hk_arm_pose.support_target = support_target
+	if not rifle:
 		# Start from the authored finger pose every frame so repeated reloads
 		# cannot accumulate curl, and cancellation restores the support grip.
 		_pose_fingers("Left", LEFT_FINGERS)
@@ -132,24 +182,45 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0) -> void:
 				var pose := _skeleton.get_bone_pose_rotation(bone)
 				_skeleton.set_bone_pose_rotation(bone, pose * Quaternion(Vector3.RIGHT, -0.18 * reload_weight))
 	else:
+		var grip := weapon.get_module_mask() & HK416Model.GRIPS
 		for joint: int in FINGER_JOINTS.size():
-			var bone := _skeleton.find_bone("Left" + FINGER_JOINTS[joint])
+			var bone_name := "Left" + FINGER_JOINTS[joint]
+			var bone := _skeleton.find_bone(bone_name)
 			var curl := -0.25 if joint >= 3 else 0.08
-			_skeleton.set_bone_pose_rotation(bone, _rifle_left_fingers[joint] * Quaternion(Vector3.RIGHT, curl * reload_weight))
+			var pose := _rifle_left_fingers[joint]
+			var grip_pose := pose
+			match grip:
+				HK416Model.Module.FOREGRIP: grip_pose = _foregrip_fingers[joint]
+				HK416Model.Module.ANGLED_GRIP: grip_pose = _angled_grip_fingers[joint]
+				HK416Model.Module.HAND_STOP: grip_pose = HK416_POSE.HAND_STOP_FINGERS[bone_name]
+			if grip != 0:
+				pose = grip_pose.interpolate_with(pose, reload_weight)
+			pose.basis *= Basis(Vector3.RIGHT, curl * reload_weight)
+			_skeleton.set_bone_pose(bone, pose)
 
 
 func _set_grip(kind: PistolWeapon.Kind) -> void:
 	_weapon_kind = kind
-	var is_pistol := kind == PistolWeapon.Kind.PISTOL
-	_sleeve_bend.use_pistol_sleeves = is_pistol
-	_sleeves.mesh = _sleeve_bend.pistol_sleeves if is_pistol else _sleeve_bend.rifle_sleeves
+	var is_pistol := not PistolWeapon.uses_long_gun_pose(kind)
+	var is_smg := PistolWeapon.is_smg(kind)
+	var smooth_cuffs := is_pistol or is_smg or PistolWeapon.is_shotgun(kind)
+	_sleeve_bend.use_pistol_sleeves = smooth_cuffs
+	_sleeves.mesh = _sleeve_bend.pistol_sleeves if smooth_cuffs else _sleeve_bend.rifle_sleeves
 	if is_pistol:
 		_pose_fingers("Right", RIGHT_FINGERS)
 		_pose_fingers("Left", LEFT_FINGERS)
 		_right_ik.magnet = PISTOL_RIGHT_ELBOW
 		_left_ik.magnet = PISTOL_LEFT_ELBOW
 		return
-	var pose: Animation = RIFLE_LOCOMOTION.get_animation(&"Idle")
+	var library := RIFLE_LOCOMOTION
+	match kind:
+		PistolWeapon.Kind.VECTOR: library = VECTOR_LOCOMOTION
+		PistolWeapon.Kind.MP5: library = MP5_LOCOMOTION
+		PistolWeapon.Kind.REMINGTON_870: library = REMINGTON_870_LOCOMOTION
+	var pose := library.get_animation(&"Idle")
+	_rifle_left_fingers.clear()
+	_foregrip_fingers.clear()
+	_angled_grip_fingers.clear()
 	for side in ["Left", "Right"]:
 		for joint in FINGER_JOINTS:
 			var bone_name: String = side + joint
@@ -159,11 +230,38 @@ func _set_grip(kind: PistolWeapon.Kind) -> void:
 			var position_track := pose.find_track(path, Animation.TYPE_POSITION_3D)
 			_skeleton.set_bone_pose_rotation(index, pose.track_get_key_value(rotation_track, 0))
 			_skeleton.set_bone_pose_position(index, pose.track_get_key_value(position_track, 0))
+			var base := _skeleton.get_bone_pose(index)
+			if kind == PistolWeapon.Kind.AK103:
+				base *= AK103_POSE.OFFSETS.get(bone_name, Transform3D.IDENTITY)
+			var authored := base
+			if HK416_POSE.OFFSETS.has(bone_name):
+				authored = base * HK416_POSE.OFFSETS[bone_name]
+			if side == "Left":
+				_rifle_left_fingers.append(base)
+				_foregrip_fingers.append(SMGModel.vertical_grip_fingers[bone_name] if is_smg else authored)
+				var grip_rotation: Quaternion = HK416_POSE.ANGLED_FINGERS[bone_name]
+				_angled_grip_fingers.append(Transform3D(base.basis * Basis(grip_rotation), base.origin))
+			else:
+				if kind == PistolWeapon.Kind.SCAR_L and bone_name == "RightThumbMetacarpal":
+					base.basis *= Basis(SCARLModel.THUMB_WRAP)
+				_skeleton.set_bone_pose(index, authored if kind == PistolWeapon.Kind.HK416 else base)
 	_right_ik.magnet = Vector3(-0.43, 0.72, -0.02)
-	_left_ik.magnet = Vector3(0.40, 0.82, 0.22)
-	_rifle_left_fingers.clear()
-	for joint: String in FINGER_JOINTS:
-		_rifle_left_fingers.append(_skeleton.get_bone_pose_rotation(_skeleton.find_bone("Left" + joint)))
+	_left_ik.magnet = SHOTGUN_LEFT_ELBOW if PistolWeapon.is_shotgun(kind) else RIFLE_LEFT_ELBOW
+
+
+func _lower_right_elbow(wrist: Vector3) -> Vector3:
+	# Place the IK pole at the reachable joint on the lower side of the arm's bend plane.
+	var reach := wrist - _right_shoulder
+	var axis := reach.normalized()
+	var distance := clampf(reach.length(), absf(_right_arm_length - _right_forearm_length) + 0.001,
+		_right_arm_length + _right_forearm_length - 0.001)
+	var arm_squared := _right_arm_length * _right_arm_length
+	var along := (arm_squared - _right_forearm_length * _right_forearm_length + distance * distance) / (2.0 * distance)
+	var bend := MP5_RIGHT_ELBOW_DIRECTION.slide(axis)
+	if bend.length_squared() < 0.0001:
+		bend = Vector3.LEFT.slide(axis)
+	var height := sqrt(maxf(0.0, arm_squared - along * along))
+	return _right_shoulder + axis * along + bend.normalized() * height
 
 
 func _add_mesh(source: MeshInstance3D, mesh: Mesh, skin: Skin, source_skeleton: Skeleton3D) -> MeshInstance3D:
@@ -184,11 +282,18 @@ func _pose_fingers(side: String, offsets: Array[Quaternion]) -> void:
 	for joint in FINGER_JOINTS.size():
 		var bone_name := side + FINGER_JOINTS[joint]
 		var bone := _skeleton.find_bone(bone_name)
+		if _weapon_kind == PistolWeapon.Kind.DESERT_EAGLE:
+			_skeleton.set_bone_pose(bone, DESERT_EAGLE_GRIP.bone_pose(bone_name))
+			continue
 		var rest := _skeleton.get_bone_rest(bone)
-		_skeleton.set_bone_pose_rotation(bone, rest.basis.get_rotation_quaternion() * offsets[joint])
-		if FINGER_POSITION_OFFSETS.has(bone_name):
-			var offset: Vector3 = FINGER_POSITION_OFFSETS[bone_name]
-			_skeleton.set_bone_pose_position(bone, rest * offset)
+		var rotation_offset := offsets[joint]
+		if _weapon_kind == PistolWeapon.Kind.M1911 and bone_name == "RightIndexProximal":
+			rotation_offset *= M1911Grip.INDEX_ROTATION
+		_skeleton.set_bone_pose_rotation(bone, rest.basis.get_rotation_quaternion() * rotation_offset)
+		var offset: Vector3 = FINGER_POSITION_OFFSETS.get(bone_name, Vector3.ZERO)
+		_skeleton.set_bone_pose_position(bone, rest * offset)
+		if _weapon_kind == PistolWeapon.Kind.PISTOL and BERETTA_GRIP.FINGER_OFFSETS.has(bone_name):
+			_skeleton.set_bone_pose(bone, _skeleton.get_bone_pose(bone) * BERETTA_GRIP.FINGER_OFFSETS[bone_name])
 
 
 func _add_ik(side: String, elbow_pole: Vector3) -> SkeletonIK3D:

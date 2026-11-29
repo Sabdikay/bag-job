@@ -1,0 +1,172 @@
+[gd_resource type="AnimationLibrary" format=3]
+
+[sub_resource type="Animation" id="RESET"]
+resource_name = "RESET"
+length = 0.1
+tracks/0/type = "value"
+tracks/0/path = NodePath("Model/Slide:position")
+tracks/0/interp = 1
+tracks/0/keys = {"times": PackedFloat32Array(0), "transitions": PackedFloat32Array(1), "update": 0, "values": [Vector3(0, 0, 0)]}
+tracks/1/type = "value"
+tracks/1/path = NodePath("Model/Hammer:rotation_degrees")
+tracks/1/interp = 1
+tracks/1/keys = {"times": PackedFloat32Array(0), "transitions": PackedFloat32Array(1), "update": 0, "values": [Vector3(0, 0, 0)]}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Model/Trigger:rotation_degrees")
+tracks/2/interp = 1
+tracks/2/keys = {"times": PackedFloat32Array(0), "transitions": PackedFloat32Array(1), "update": 0, "values": [Vector3(0, 0, 0)]}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Model/Magazine:position")
+tracks/3/interp = 1
+tracks/3/keys = {"times": PackedFloat32Array(0), "transitions": PackedFloat32Array(1), "update": 0, "values": [Vector3(0, -0.02625, 0.01625)]}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Model/Magazine:rotation_degrees")
+tracks/4/interp = 1
+tracks/4/keys = {"times": PackedFloat32Array(0), "transitions": PackedFloat32Array(1), "update": 0, "values": [Vector3(0, 0, 0)]}
+tracks/5/type = "value"
+tracks/5/path = NodePath("Model/Magazine:visible")
+tracks/5/interp = 1
+tracks/5/keys = {"times": PackedFloat32Array(0), "transitions": PackedFloat32Array(1), "update": 1, "values": [true]}
+tracks/6/type = "value"
+tracks/6/path = NodePath("Model:rotation_degrees")
+tracks/6/interp = 1
+tracks/6/keys = {"times": PackedFloat32Array(0), "transitions": PackedFloat32Array(1), "update": 0, "values": [Vector3(0, 0, 0)]}
+
+[sub_resource type="Animation" id="Idle"]
+resource_name = "Idle"
+length = 0.15
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/path = NodePath("Model/Slide:position")
+tracks/0/interp = 1
+tracks/0/keys = {"times": PackedFloat32Array(0), "transitions": PackedFloat32Array(1), "update": 0, "values": [Vector3(0, 0, 0)]}
+tracks/1/type = "value"
+tracks/1/path = NodePath("Model/Hammer:rotation_degrees")
+tracks/1/interp = 1
+tracks/1/keys = {"times": PackedFloat32Array(0), "transitions": PackedFloat32Array(1), "update": 0, "values": [Vector3(0, 0, 0)]}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Model/Trigger:rotation_degrees")
+tracks/2/interp = 1
+tracks/2/keys = {"times": PackedFloat32Array(0), "transitions": PackedFloat32Array(1), "update": 0, "values": [Vector3(0, 0, 0)]}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Model/Magazine:position")
+tracks/3/interp = 1
+tracks/3/keys = {"times": PackedFloat32Array(0), "transitions": PackedFloat32Array(1), "update": 0, "values": [Vector3(0, -0.02625, 0.01625)]}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Model/Magazine:rotation_degrees")
+tracks/4/interp = 1
+tracks/4/keys = {"times": PackedFloat32Array(0), "transitions": PackedFloat32Array(1), "update": 0, "values": [Vector3(0, 0, 0)]}
+tracks/5/type = "value"
+tracks/5/path = NodePath("Model/Magazine:visible")
+tracks/5/interp = 1
+tracks/5/keys = {"times": PackedFloat32Array(0), "transitions": PackedFloat32Array(1), "update": 1, "values": [true]}
+tracks/6/type = "value"
+tracks/6/path = NodePath("Model:rotation_degrees")
+tracks/6/interp = 1
+tracks/6/keys = {"times": PackedFloat32Array(0), "transitions": PackedFloat32Array(1), "update": 0, "values": [Vector3(0, 0, 0)]}
+
+[sub_resource type="Animation" id="Shoot"]
+resource_name = "Shoot"
+length = 0.208
+tracks/0/type = "value"
+tracks/0/path = NodePath("Model/Slide:position")
+tracks/0/interp = 1
+tracks/0/keys = {"times": PackedFloat32Array(0, 0.045, 0.06, 0.095, 0.113, 0.125, 0.162, 0.202), "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1), "update": 0, "values": [Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0.007), Vector3(0, 0, 0.0336), Vector3(0, 0, 0.0308), Vector3(0, 0, 0.0238), Vector3(0, 0, 0), Vector3(0, 0, 0)]}
+tracks/1/type = "value"
+tracks/1/path = NodePath("Model/Hammer:rotation_degrees")
+tracks/1/interp = 1
+tracks/1/keys = {"times": PackedFloat32Array(0, 0.045, 0.06, 0.095, 0.113, 0.125, 0.162, 0.202), "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1), "update": 0, "values": [Vector3(0, 0, 0), Vector3(9, 0, 0), Vector3(-8, 0, 0), Vector3(-29, 0, 0), Vector3(-25, 0, 0), Vector3(-19, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0)]}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Model/Trigger:rotation_degrees")
+tracks/2/interp = 1
+tracks/2/keys = {"times": PackedFloat32Array(0, 0.045, 0.06, 0.095, 0.113, 0.125, 0.162, 0.202), "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1), "update": 0, "values": [Vector3(0, 0, 0), Vector3(-7, 0, 0), Vector3(-8, 0, 0), Vector3(-8, 0, 0), Vector3(-6, 0, 0), Vector3(-5, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0)]}
+
+[sub_resource type="Animation" id="DryFire"]
+resource_name = "DryFire"
+length = 0.21
+tracks/0/type = "value"
+tracks/0/path = NodePath("Model/Slide:position")
+tracks/0/interp = 1
+tracks/0/keys = {"times": PackedFloat32Array(0, 0.043, 0.08, 0.19), "transitions": PackedFloat32Array(1, 1, 1, 1), "update": 0, "values": [Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0)]}
+tracks/1/type = "value"
+tracks/1/path = NodePath("Model/Hammer:rotation_degrees")
+tracks/1/interp = 1
+tracks/1/keys = {"times": PackedFloat32Array(0, 0.043, 0.08, 0.19), "transitions": PackedFloat32Array(1, 1, 1, 1), "update": 0, "values": [Vector3(0, 0, 0), Vector3(11, 0, 0), Vector3(-5, 0, 0), Vector3(0, 0, 0)]}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Model/Trigger:rotation_degrees")
+tracks/2/interp = 1
+tracks/2/keys = {"times": PackedFloat32Array(0, 0.043, 0.08, 0.19), "transitions": PackedFloat32Array(1, 1, 1, 1), "update": 0, "values": [Vector3(0, 0, 0), Vector3(-7, 0, 0), Vector3(-7, 0, 0), Vector3(0, 0, 0)]}
+
+[sub_resource type="Animation" id="Reload"]
+resource_name = "Reload"
+length = 1.16
+tracks/0/type = "value"
+tracks/0/path = NodePath("Model/Magazine:position")
+tracks/0/interp = 1
+tracks/0/keys = {"times": PackedFloat32Array(0, 0.14, 0.29, 0.47, 0.55, 0.68, 0.8, 0.85, 1.15), "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1), "update": 0, "values": [Vector3(0, -0.02625, 0.01625), Vector3(0, -0.02625, 0.01625), Vector3(-0.00535, -0.0722262, 0.0297716), Vector3(-0.08453, -0.192126, 0.0978116), Vector3(-0.07811, -0.181226, 0.0826916), Vector3(-0.01498, -0.0940262, 0.0438116), Vector3(0.00214, -0.0318962, 0.0178916), Vector3(0, -0.02625, 0.01625), Vector3(0, -0.02625, 0.01625)]}
+tracks/1/type = "value"
+tracks/1/path = NodePath("Model/Magazine:rotation_degrees")
+tracks/1/interp = 1
+tracks/1/keys = {"times": PackedFloat32Array(0, 0.14, 0.29, 0.47, 0.55, 0.68, 0.8, 0.85), "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1), "update": 0, "values": [Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(3, 1, -7), Vector3(8, 15, -27), Vector3(2, -8, -17), Vector3(-4, -4, -5), Vector3(1, 0, 1), Vector3(0, 0, 0)]}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Model/Magazine:visible")
+tracks/2/interp = 1
+tracks/2/keys = {"times": PackedFloat32Array(0, 0.455, 0.545), "transitions": PackedFloat32Array(1, 1, 1), "update": 1, "values": [true, false, true]}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Model/Slide:position")
+tracks/3/interp = 1
+tracks/3/keys = {"times": PackedFloat32Array(0), "transitions": PackedFloat32Array(1), "update": 0, "values": [Vector3(0, 0, 0)]}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Model/Hammer:rotation_degrees")
+tracks/4/interp = 1
+tracks/4/keys = {"times": PackedFloat32Array(0), "transitions": PackedFloat32Array(1), "update": 0, "values": [Vector3(0, 0, 0)]}
+tracks/5/type = "value"
+tracks/5/path = NodePath("Model/Trigger:rotation_degrees")
+tracks/5/interp = 1
+tracks/5/keys = {"times": PackedFloat32Array(0), "transitions": PackedFloat32Array(1), "update": 0, "values": [Vector3(0, 0, 0)]}
+tracks/6/type = "value"
+tracks/6/path = NodePath("Model:rotation_degrees")
+tracks/6/interp = 1
+tracks/6/keys = {"times": PackedFloat32Array(0, 0.15, 0.37, 0.72, 0.88, 1.16), "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1), "update": 0, "values": [Vector3(0, 0, 0), Vector3(-5.6, 3, 8.8), Vector3(-10.08, 5, 23.1), Vector3(-8.96, 4, 19.8), Vector3(-4.48, 1, 11), Vector3(0, 0, 0)]}
+
+[sub_resource type="Animation" id="ReloadEmpty"]
+resource_name = "ReloadEmpty"
+length = 1.42
+tracks/0/type = "value"
+tracks/0/path = NodePath("Model/Magazine:position")
+tracks/0/interp = 1
+tracks/0/keys = {"times": PackedFloat32Array(0, 0.14, 0.29, 0.47, 0.55, 0.68, 0.8, 0.85, 1.15), "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1), "update": 0, "values": [Vector3(0, -0.02625, 0.01625), Vector3(0, -0.02625, 0.01625), Vector3(-0.00535, -0.0722262, 0.0297716), Vector3(-0.08453, -0.192126, 0.0978116), Vector3(-0.07811, -0.181226, 0.0826916), Vector3(-0.01498, -0.0940262, 0.0438116), Vector3(0.00214, -0.0318962, 0.0178916), Vector3(0, -0.02625, 0.01625), Vector3(0, -0.02625, 0.01625)]}
+tracks/1/type = "value"
+tracks/1/path = NodePath("Model/Magazine:rotation_degrees")
+tracks/1/interp = 1
+tracks/1/keys = {"times": PackedFloat32Array(0, 0.14, 0.29, 0.47, 0.55, 0.68, 0.8, 0.85), "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1), "update": 0, "values": [Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(3, 1, -7), Vector3(8, 15, -27), Vector3(2, -8, -17), Vector3(-4, -4, -5), Vector3(1, 0, 1), Vector3(0, 0, 0)]}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Model/Magazine:visible")
+tracks/2/interp = 1
+tracks/2/keys = {"times": PackedFloat32Array(0, 0.455, 0.545), "transitions": PackedFloat32Array(1, 1, 1), "update": 1, "values": [true, false, true]}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Model/Slide:position")
+tracks/3/interp = 1
+tracks/3/keys = {"times": PackedFloat32Array(0, 1.01, 1.14, 1.21, 1.23, 1.36), "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1), "update": 0, "values": [Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0.0322), Vector3(0, 0, 0.0336), Vector3(0, 0, 0), Vector3(0, 0, 0)]}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Model/Hammer:rotation_degrees")
+tracks/4/interp = 1
+tracks/4/keys = {"times": PackedFloat32Array(0, 1.01, 1.14, 1.21, 1.23, 1.36), "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1), "update": 0, "values": [Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(-24, 0, 0), Vector3(-27, 0, 0), Vector3(-4, 0, 0), Vector3(0, 0, 0)]}
+tracks/5/type = "value"
+tracks/5/path = NodePath("Model/Trigger:rotation_degrees")
+tracks/5/interp = 1
+tracks/5/keys = {"times": PackedFloat32Array(0, 1.01, 1.14, 1.21, 1.23, 1.36), "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1), "update": 0, "values": [Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0)]}
+tracks/6/type = "value"
+tracks/6/path = NodePath("Model:rotation_degrees")
+tracks/6/interp = 1
+tracks/6/keys = {"times": PackedFloat32Array(0, 0.15, 0.37, 0.72, 0.88, 1.03, 1.23, 1.42), "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1), "update": 0, "values": [Vector3(0, 0, 0), Vector3(-5.6, 3, 8.8), Vector3(-10.08, 5, 23.1), Vector3(-8.96, 4, 19.8), Vector3(-4.48, 1, 11), Vector3(-6.72, -3, 16.5), Vector3(-3.36, 0, 6.6), Vector3(0, 0, 0)]}
+
+[resource]
+_data = {
+&"RESET": SubResource("RESET"),
+&"Idle": SubResource("Idle"),
+&"Shoot": SubResource("Shoot"),
+&"DryFire": SubResource("DryFire"),
+&"Reload": SubResource("Reload"),
+&"ReloadEmpty": SubResource("ReloadEmpty")
+}

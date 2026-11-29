@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/pistol_pickup.gd" id="pickup"]
+[ext_resource type="PackedScene" path="res://scenes/objects/aa12_weapon.tscn" id="weapon"]
+
+[sub_resource type="BoxShape3D" id="shape"]
+size = Vector3(1.046, 0.38, 0.218)
+
+[node name="AA12Pickup" type="Area3D"]
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+script = ExtResource("pickup")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+position = Vector3(0, -0.057, 0)
+shape = SubResource("shape")
+
+[node name="Weapon" parent="." instance=ExtResource("weapon")]
+position = Vector3(-0.153, 0, 0)
+rotation_degrees = Vector3(0, -90, 0)
+displayed_on_stand = true

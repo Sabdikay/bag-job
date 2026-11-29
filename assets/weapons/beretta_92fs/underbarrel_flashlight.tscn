@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/weapons/beretta_92fs/underbarrel_flashlight.glb" id="housing"]
+[ext_resource type="Script" path="res://scripts/presentation/weapon_flashlight.gd" id="projection"]
+
+[node name="UnderbarrelFlashlight" type="Node3D"]
+
+[node name="Housing" parent="." instance=ExtResource("housing")]
+
+[node name="Light" type="SpotLight3D" parent="."]
+position = Vector3(0, -0.01513, -0.03485)
+light_color = Color(0.93, 0.965, 1, 1)
+light_energy = 4.8
+light_size = 0.035
+light_cull_mask = 524291
+shadow_enabled = true
+shadow_bias = 0.025
+spot_range = 15.0
+spot_attenuation = 1.13
+spot_angle = 24.0
+spot_angle_attenuation = 1.65
+script = ExtResource("projection")

@@ -38,27 +38,44 @@ func _ready() -> void:
 		body.angular_damp = 1.5
 		_simulator.add_child(body)
 		body.set("bone_name", hitbox.bone_name)
-		var center: Vector3 = original.transform * original.shape.get_debug_mesh().get_aabb().get_center()
+		var bounds := original.shape.get_debug_mesh().get_aabb()
+		var center: Vector3 = original.transform * bounds.get_center()
 		body.body_offset = Transform3D(Basis.IDENTITY, center)
 		body.joint_offset = body.body_offset.affine_inverse()
-		body.joint_type = PhysicalBone3D.JOINT_TYPE_CONE
-		body.set("joint_constraints/swing_span", 55.0)
-		body.set("joint_constraints/twist_span", 25.0)
 		var shape := CollisionShape3D.new()
-		shape.shape = original.shape
-		shape.transform = body.body_offset.affine_inverse() * original.transform
+		# Preserve the fitted skin for shots. Rounded shapes give moving limbs
+		# a stable contact patch against tiles, furniture and other corpses.
+		var axis := bounds.size.max_axis_index()
+		var capsule := CapsuleShape3D.new()
+		capsule.radius = 0.5 * minf(bounds.size[(axis + 1) % 3], bounds.size[(axis + 2) % 3])
+		capsule.height = bounds.size[axis]
+		shape.shape = capsule
+		shape.basis = original.basis
+		if axis == Vector3.AXIS_X:
+			shape.rotate_object_local(Vector3.FORWARD, PI * 0.5)
+		elif axis == Vector3.AXIS_Z:
+			shape.rotate_object_local(Vector3.RIGHT, PI * 0.5)
 		body.add_child(shape)
 		_bodies.append(body)
 		_bone_bodies[hitbox.bone_index] = body
-	# Adjacent/overlapping skin envelopes must not fight the skeleton joints.
-	for first: PhysicalBone3D in _bodies:
-		for second: PhysicalBone3D in _bodies:
-			if first != second:
-				first.add_collision_exception_with(second)
+	# Neighboring capsules can already overlap in an animated pose. Keep the
+	# forearms and hands outside the head and torso as the character settles.
+	for first: int in _bodies.size():
+		for second: int in range(first + 1, _bodies.size()):
+			var a := hitboxes[first]
+			var b := hitboxes[second]
+			if _arm_against_trunk(a, b) or _arm_against_trunk(b, a):
+				continue
+			_bodies[first].add_collision_exception_with(_bodies[second])
+			_bodies[second].add_collision_exception_with(_bodies[first])
 	_simulator.physical_bones_stop_simulation()
 	_remote_pose = preload("res://scripts/gameplay/corpse_pose.gd").new()
 	_remote_pose.name = "RemoteCorpsePose"
 	_skeleton.add_child(_remote_pose)
+
+
+func _arm_against_trunk(arm: DamageHitbox, trunk: DamageHitbox) -> bool:
+	return arm.sub_part in ["forearm", "hand"] and (trunk.body_part == "head" or trunk.body_part.ends_with("_torso"))
 
 
 func get_bone_pose(bone_index: int) -> Transform3D:
@@ -87,6 +104,13 @@ func start() -> void:
 		body.collision_mask = 1 | 4 | CORPSE_LAYER
 		body.collision_layer = CORPSE_LAYER
 	_simulator.physical_bones_start_simulation()
+	# Bind the joint frames in the pose where physics takes over. The actor
+	# may have turned, moved and changed animation since the bones were built.
+	for body: PhysicalBone3D in _bodies:
+		PhysicsServer3D.body_set_enable_continuous_collision_detection(body.get_rid(), true)
+		body.joint_type = PhysicalBone3D.JOINT_TYPE_CONE
+		body.set("joint_constraints/swing_span", 55.0)
+		body.set("joint_constraints/twist_span", 25.0)
 	# A small backward impulse breaks a perfectly balanced standing pose.
 	_bodies[0].apply_central_impulse(-_actor.global_basis.z * 1.5)
 
@@ -98,6 +122,7 @@ func stop() -> void:
 	_simulator.active = true
 	_simulator.physical_bones_stop_simulation()
 	for body: PhysicalBone3D in _bodies:
+		body.joint_type = PhysicalBone3D.JOINT_TYPE_NONE
 		body.collision_layer = 0
 		body.collision_mask = 0
 		body.linear_velocity = Vector3.ZERO

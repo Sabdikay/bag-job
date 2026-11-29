@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/combat_armor.gd" id="1"]
+
+[ext_resource type="Mesh" path="res://assets/characters/combat_vest/carrier.obj" id="mesh"]
+
+[node name="Armor" type="Node"]
+script = ExtResource("1")
+carrier_mesh = ExtResource("mesh")
+armor_rating = 60.0
+max_armor_durability = 100.0

@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/reflex_sight.glb" id="model"]
+[ext_resource type="Shader" path="res://assets/weapons/hk416/lens.gdshader" id="reticle"]
+
+[sub_resource type="ShaderMaterial" id="glass"]
+shader = ExtResource("reticle")
+shader_parameter/dot_only = true
+
+[node name="ReflexSight" instance=ExtResource("model")]
+
+[node name="Lens" parent="." index="1"]
+cast_shadow = 0
+material_override = SubResource("glass")

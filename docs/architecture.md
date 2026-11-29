@@ -56,7 +56,7 @@ The full Auirel walkthrough is a separate offline scene at
 `scenes/levels/auirel.tscn`. Choose **Auirel · Прогулка** in the startup menu
 or **Esc → Игра и Звук → Перейти в Auirel** while playing Test Room.
 The settings overlay loads the destination asynchronously and
-offers a return trip. Both quick-bar weapons, their magazine ammo and fire
+offers a return trip. All three quick-bar weapons, their magazine ammo and fire
 modes, and unused smoke stock carry over in both directions. Both entrances
 start closed. Aim at a leaf and press E
 to open or close it. A shot can shatter the glass in either front leaf. The
@@ -151,6 +151,9 @@ falls back to a faster walk when no run clip is available. The CoolGuy geometry
 casts the shadow from the animated full-body pose.
 
 Character damage volumes live under each persona's `DamageHitboxes` node.
+The player and combat AI resolve a host-validated WeaponHit through the shared
+DamageCalculator. A combat guard's visible vest competes with skin in the
+same nearest-surface query and owns its durability. [Balance and testing](weapon_armor.md)
 `DamageHitbox` areas use collision layer 2 and expose a body-part name plus
 damage multiplier for host-authoritative weapon queries. They are
 separate from movement collision and do not apply damage themselves; weapon

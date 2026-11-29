@@ -8,6 +8,7 @@ enum State { PATROL, INVESTIGATE, COMBAT, SEARCH, DEAD }
 @export var reaction_time: float = 0.65
 @export var search_duration: float = 18.0
 @export var weapon_draw_time: float = 0.6
+@export var weapon_profile: WeaponProfile = preload("res://assets/weapons/profiles/pistol.tres")
 var weapon_draw_weight: float = 0.0
 var _unarmed_idle: StringName
 var _unarmed_walk: StringName
@@ -26,7 +27,7 @@ var _rng := RandomNumberGenerator.new()
 var target: CharacterBody3D
 var persona: Node3D
 var agent: NavigationAgent3D
-var gun: CartoonPistol
+var gun: PistolAction
 var weapon_mount: Node3D
 var status: Label3D
 var _animation: AnimationPlayer
@@ -72,7 +73,7 @@ func _ready() -> void:
 		skeleton.add_child(attachment)
 		attachment.visible = false
 		weapon_mount = attachment
-		gun = attachment.get_child(0) as CartoonPistol
+		gun = attachment.get_child(0) as PistolAction
 		gun.fired.connect(_fire)
 		_body_aim = preload("res://scripts/ai/guard_pose.gd").new() as PistolBodyAim
 		skeleton.add_child(_body_aim)
@@ -81,7 +82,7 @@ func _ready() -> void:
 		weapon_mount = Node3D.new()
 		weapon_mount.position = Vector3(0.25, 1.25, 0.35)
 		add_child(weapon_mount)
-		gun = preload("res://assets/weapons/cartoon_pistol/cartoon_pistol.tscn").instantiate() as CartoonPistol
+		gun = preload("res://assets/weapons/beretta_92fs/beretta_action.tscn").instantiate() as PistolAction
 		weapon_mount.add_child(gun)
 		gun.fired.connect(_fire)
 	_animation = persona.get("_animation_player") as AnimationPlayer
@@ -296,14 +297,14 @@ func _fire(muzzle: Transform3D) -> void:
 	if hit.get("collider") == target:
 		var controller := target.get_node_or_null("DamageHitboxes") as HumanoidHitboxController
 		if controller == null:
-			target.call("apply_weapon_damage", 12.0, "torso")
 			return
 		var surface := controller.intersect_shot(query.from, query.to)
 		if not surface.is_empty():
 			var region := surface.collider as DamageHitbox
-			controller.spawn_injury_effect(surface.position, surface.normal, region)
-			region.register_hit(surface.position, surface.normal)
-			target.call("apply_weapon_damage", 12.0 * region.get_damage_multiplier(), region.body_part)
+			var shot := WeaponHit.new(weapon_profile, surface, query.to - query.from, query.from)
+			controller.spawn_injury_effect(surface.position, surface.normal, region, shot.covered)
+			region.register_hit(surface.position, surface.normal, shot.covered)
+			PistolWeapon.DAMAGE_RULES.apply_hit(target, shot)
 
 func apply_weapon_damage(damage: float, body_part: String) -> void:
 	# Makes the outer movement capsule recognizable to the shared weapon tracer.

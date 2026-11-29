@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="Remington870Profile" format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/remington_870_profile.gd" id="profile"]
+
+[resource]
+resource_name = "Remington 870"
+script = ExtResource("profile")
+weapon_id = &"remington_870"
+caliber = "12 gauge"
+base_damage = 20.0
+armor_penetration = 32.0
+armor_damage = 6.0
+falloff_start = 6.0
+falloff_end = 28.0
+distant_health_multiplier = 0.45
+capacity = 6
+shot_range = 42.0
+pellet_count = 7
+spread_degrees = 2.8
+pump_duration = 0.56
+moe_pump_duration_scale = 0.9
+shell_duration = 0.76
+carrier_shell_duration_scale = 0.85
+reload_recovery = 0.19
+draw_duration = 0.35
+stow_duration = 0.26
+ads_entry_scale = 1.32

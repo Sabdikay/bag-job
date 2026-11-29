@@ -13,6 +13,7 @@ func _run() -> void:
 		await physics_frame
 	var room := world.get_node("Props/GuardRoom")
 	_check(room.guards.size() == 2, "Embedded room spawns both guards")
+	_check(world.find_children("Armor", "", true, false).is_empty(), "Test Room patrols and annex guards have no armor")
 	for guard: CharacterBody3D in room.guards:
 		_check(guard.target == world.get_node("TestPlayer"), "Guards target the existing player")
 		_check(guard.patrol_points[0].x > 12.0, "Patrol points are in the annex, not the showroom")
@@ -38,6 +39,7 @@ func _run() -> void:
 		await physics_frame
 	room = world.get_node("Props/GuardRoom")
 	_check(room.guards.size() == 2, "Restart rebuilds guards without duplicates")
+	_check(world.find_children("Armor", "", true, false).is_empty(), "Restart keeps Test Room guards unarmored")
 	print("Guard room failures: ", failures)
 	world.queue_free()
 	await process_frame

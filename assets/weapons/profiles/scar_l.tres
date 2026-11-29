@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="WeaponProfile" format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/weapon_profile.gd" id="profile"]
+
+[resource]
+resource_name = "FN SCAR-H"
+script = ExtResource("profile")
+weapon_id = &"scar_l"
+caliber = "7.62×51 mm NATO (.308)"
+base_damage = 60.0
+armor_penetration = 85.0
+armor_damage = 28.0

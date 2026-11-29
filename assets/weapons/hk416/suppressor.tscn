@@ -1,0 +1,101 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="body_material"]
+albedo_color = Color(0.048, 0.054, 0.061, 1)
+metallic = 0.52
+roughness = 0.57
+
+[sub_resource type="StandardMaterial3D" id="collar_material"]
+albedo_color = Color(0.033, 0.039, 0.046, 1)
+metallic = 0.73
+roughness = 0.43
+
+[sub_resource type="StandardMaterial3D" id="recess_material"]
+albedo_color = Color(0.008, 0.010, 0.012, 1)
+roughness = 0.87
+
+[sub_resource type="CylinderMesh" id="body_mesh"]
+material = SubResource("body_material")
+top_radius = 0.0215
+bottom_radius = 0.0215
+height = 0.14
+radial_segments = 40
+rings = 0
+
+[sub_resource type="CylinderMesh" id="mount_mesh"]
+material = SubResource("collar_material")
+top_radius = 0.015
+bottom_radius = 0.0228
+height = 0.014
+radial_segments = 40
+rings = 0
+
+[sub_resource type="CylinderMesh" id="band_mesh"]
+material = SubResource("collar_material")
+top_radius = 0.0228
+bottom_radius = 0.0228
+height = 0.007
+radial_segments = 40
+rings = 0
+
+[sub_resource type="CylinderMesh" id="cap_mesh"]
+material = SubResource("collar_material")
+top_radius = 0.0215
+bottom_radius = 0.0185
+height = 0.012
+radial_segments = 40
+rings = 0
+
+[sub_resource type="CylinderMesh" id="recess_mesh"]
+material = SubResource("recess_material")
+top_radius = 0.0062
+bottom_radius = 0.0062
+height = 0.0006
+radial_segments = 24
+rings = 0
+
+[node name="Suppressor" type="Node3D"]
+
+[node name="Body" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, -0.062)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("body_mesh")
+
+[node name="Mount" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, 0.033)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("mount_mesh")
+
+[node name="RearBand" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, 0.023)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("band_mesh")
+
+[node name="MiddleBand" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, 0.005)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("band_mesh")
+
+[node name="Coupler" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, 0.014)
+rotation_degrees = Vector3(90, 0, 0)
+scale = Vector3(0.93, 2.4, 0.93)
+mesh = SubResource("band_mesh")
+
+[node name="FrontBand" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, -0.126)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("band_mesh")
+
+[node name="EndCap" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, -0.137)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("cap_mesh")
+
+[node name="MuzzleDetail" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, -0.1431)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("recess_mesh")
+
+[node name="Tip" type="Marker3D" parent="."]
+position = Vector3(0, 0, -0.144)

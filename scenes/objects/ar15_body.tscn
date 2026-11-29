@@ -1,10 +1,82 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://assets/weapons/cartoon_ar15/cartoon_ar15.tscn" id="1_model"]
+[ext_resource type="PackedScene" path="res://assets/weapons/cartoon_ar15/ar15_modules.tscn" id="ar15"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/hk416.tscn" id="hk416"]
+[ext_resource type="PackedScene" path="res://assets/weapons/scar_l/scar_l.tscn" id="scar_l"]
+[ext_resource type="PackedScene" path="res://assets/weapons/ak103/ak103_model.tscn" id="ak103"]
+[ext_resource type="PackedScene" path="res://assets/weapons/kriss_vector/vector_model.tscn" id="vector"]
+[ext_resource type="PackedScene" path="res://assets/weapons/mp5/mp5_model.tscn" id="mp5"]
+[ext_resource type="PackedScene" path="res://assets/weapons/remington_870/remington_870_model.tscn" id="remington"]
+[ext_resource type="PackedScene" path="res://assets/weapons/aa12/aa12_model.tscn" id="aa12"]
+[ext_resource type="Script" path="res://scripts/presentation/ar15_muzzle_flash.gd" id="flash"]
+[ext_resource type="AudioStream" path="res://assets/audio/aa12/shot.wav" id="shot"]
+[ext_resource type="AudioStream" path="res://assets/audio/hk416/hk416_shot.wav" id="rifle_shot"]
 
 [node name="BodyAR15" type="BoneAttachment3D"]
 visible = false
 bone_name = "RightHand"
 
-[node name="CartoonAR15" parent="." instance=ExtResource("1_model")]
+[node name="CartoonAR15" parent="." instance=ExtResource("ar15")]
 transform = Transform3D(0.907338321, -0.317015767, -0.276112616, -0.292544663, -0.00443711272, -0.956241548, 0.301918507, 0.948409915, -0.0967672244, -0.0429633432, 0.0462551037, -0.0079424876)
+
+[node name="HK416" parent="." instance=ExtResource("hk416")]
+visible = false
+
+[node name="SCARL" parent="." instance=ExtResource("scar_l")]
+visible = false
+
+[node name="Flash" type="Node3D" parent="SCARL/Muzzle"]
+script = ExtResource("flash")
+
+[node name="ShotAudio" type="AudioStreamPlayer3D" parent="SCARL"]
+stream = ExtResource("rifle_shot")
+volume_db = -6.5
+pitch_scale = 0.93
+max_polyphony = 5
+max_distance = 40.0
+bus = &"SFX"
+
+[node name="Vector" parent="." instance=ExtResource("vector")]
+visible = false
+
+[node name="AK103" parent="." instance=ExtResource("ak103")]
+visible = false
+
+[node name="LeftHandGrip" parent="AK103" index="6"]
+position = Vector3(-0.046, 0.053, -0.162)
+
+[node name="Flash" type="Node3D" parent="AK103/Muzzle"]
+script = ExtResource("flash")
+
+[node name="ShotAudio" type="AudioStreamPlayer3D" parent="AK103"]
+stream = ExtResource("rifle_shot")
+pitch_scale = 0.88
+volume_db = -5.5
+max_polyphony = 5
+max_distance = 40.0
+unit_size = 1.6
+bus = &"SFX"
+
+[node name="MP5" parent="." instance=ExtResource("mp5")]
+visible = false
+
+[node name="Remington870" parent="." instance=ExtResource("remington")]
+visible = false
+
+[node name="AA12" parent="." instance=ExtResource("aa12")]
+visible = false
+
+[node name="Flash" type="Node3D" parent="AA12/Muzzle"]
+script = ExtResource("flash")
+
+[node name="ShotAudio" type="AudioStreamPlayer3D" parent="AA12"]
+stream = ExtResource("shot")
+volume_db = -2.0
+max_polyphony = 4
+max_distance = 44.0
+unit_size = 1.8
+bus = &"SFX"
+
+[editable path="AA12"]
+[editable path="SCARL"]
+[editable path="AK103"]

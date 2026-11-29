@@ -1,0 +1,283 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/pistol_pickup.gd" id="pickup"]
+[ext_resource type="PackedScene" path="res://scenes/objects/pistol_weapon.tscn" id="pistol"]
+[ext_resource type="PackedScene" path="res://scenes/objects/ar15_pickup.tscn" id="ar15"]
+[ext_resource type="PackedScene" path="res://scenes/objects/hk416_pickup.tscn" id="hk416"]
+[ext_resource type="PackedScene" path="res://scenes/objects/scar_l_pickup.tscn" id="scar_l"]
+[ext_resource type="PackedScene" path="res://scenes/objects/ak103_pickup.tscn" id="ak103"]
+[ext_resource type="PackedScene" path="res://scenes/objects/m1911_pickup.tscn" id="m1911"]
+[ext_resource type="PackedScene" path="res://scenes/objects/desert_eagle_pickup.tscn" id="desert_eagle"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_frame"]
+albedo_color = Color(0.118, 0.15, 0.17, 1)
+metallic = 0.25
+roughness = 0.68
+
+[sub_resource type="StandardMaterial3D" id="Mat_insert"]
+albedo_color = Color(0.49, 0.53, 0.55, 1)
+roughness = 0.94
+
+[sub_resource type="StandardMaterial3D" id="Mat_accent"]
+albedo_color = Color(0.88, 0.52, 0.24, 1)
+roughness = 0.64
+
+[sub_resource type="BoxMesh" id="Mesh_frame"]
+material = SubResource("Mat_frame")
+size = Vector3(2.45, 2.14, 0.045)
+
+[sub_resource type="BoxShape3D" id="Shape_frame"]
+size = Vector3(2.45, 2.14, 0.045)
+
+[sub_resource type="BoxMesh" id="Mesh_rifle_insert"]
+material = SubResource("Mat_insert")
+size = Vector3(1.34, 0.404, 0.012)
+
+[sub_resource type="BoxMesh" id="Mesh_pistol_insert"]
+material = SubResource("Mat_insert")
+size = Vector3(0.92, 0.85, 0.012)
+
+[sub_resource type="BoxMesh" id="Mesh_accent"]
+material = SubResource("Mat_accent")
+size = Vector3(2.28, 0.016, 0.013)
+
+[sub_resource type="BoxMesh" id="Mesh_bracket"]
+material = SubResource("Mat_frame")
+size = Vector3(0.034, 0.025, 0.11)
+
+[sub_resource type="BoxMesh" id="Mesh_bracket_tip"]
+material = SubResource("Mat_frame")
+size = Vector3(0.034, 0.031, 0.018)
+
+[sub_resource type="BoxShape3D" id="Shape_pistol"]
+size = Vector3(0.31, 0.208, 0.14)
+
+[node name="WeaponWall" type="Node3D"]
+
+[node name="Backing" type="StaticBody3D" parent="."]
+position = Vector3(0, 0.005, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Backing"]
+mesh = SubResource("Mesh_frame")
+
+[node name="Collision" type="CollisionShape3D" parent="Backing"]
+shape = SubResource("Shape_frame")
+
+[node name="AK103Bay" type="MeshInstance3D" parent="."]
+position = Vector3(-0.472, 0.557, 0.028)
+mesh = SubResource("Mesh_rifle_insert")
+
+[node name="TopRifleBay" type="MeshInstance3D" parent="."]
+position = Vector3(-0.472, 0.111, 0.028)
+mesh = SubResource("Mesh_rifle_insert")
+
+[node name="MiddleRifleBay" type="MeshInstance3D" parent="."]
+position = Vector3(-0.472, -0.335, 0.028)
+mesh = SubResource("Mesh_rifle_insert")
+
+[node name="BottomRifleBay" type="MeshInstance3D" parent="."]
+position = Vector3(-0.472, -0.781, 0.028)
+mesh = SubResource("Mesh_rifle_insert")
+
+[node name="SidearmBay" type="MeshInstance3D" parent="."]
+position = Vector3(0.684, -0.112, 0.028)
+mesh = SubResource("Mesh_pistol_insert")
+
+[node name="Accent" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.807, 0.027)
+mesh = SubResource("Mesh_accent")
+
+[node name="Title" type="Label3D" parent="."]
+position = Vector3(0, 0.922, 0.03)
+pixel_size = 0.0031
+modulate = Color(0.93, 0.94, 0.91, 1)
+double_sided = false
+text = "WEAPON RACK"
+font_size = 48
+outline_size = 0
+
+[node name="AK103Label" type="Label3D" parent="."]
+position = Vector3(-0.996, 0.706, 0.036)
+pixel_size = 0.0018
+modulate = Color(0.08, 0.1, 0.11, 1)
+double_sided = false
+text = "AK-103"
+font_size = 30
+outline_size = 0
+
+[node name="HK416Label" type="Label3D" parent="."]
+position = Vector3(-0.996, 0.245, 0.036)
+pixel_size = 0.0018
+modulate = Color(0.08, 0.1, 0.11, 1)
+double_sided = false
+text = "HK416"
+font_size = 30
+outline_size = 0
+
+[node name="AR15Label" type="Label3D" parent="."]
+position = Vector3(-0.996, -0.201, 0.036)
+pixel_size = 0.0018
+modulate = Color(0.08, 0.1, 0.11, 1)
+double_sided = false
+text = "AR-15"
+font_size = 30
+outline_size = 0
+
+[node name="PistolLabel" type="Label3D" parent="."]
+position = Vector3(0.684, 0.245, 0.036)
+pixel_size = 0.0018
+modulate = Color(0.08, 0.1, 0.11, 1)
+double_sided = false
+text = "BERETTA 92FS"
+font_size = 30
+outline_size = 0
+
+[node name="SCARLLabel" type="Label3D" parent="."]
+position = Vector3(-0.972, -0.608, 0.036)
+pixel_size = 0.0018
+modulate = Color(0.08, 0.1, 0.11, 1)
+double_sided = false
+text = "FN SCAR-H"
+font_size = 30
+outline_size = 0
+
+[node name="M1911Label" type="Label3D" parent="."]
+position = Vector3(0.684, -0.233, 0.036)
+pixel_size = 0.0018
+modulate = Color(0.08, 0.1, 0.11, 1)
+double_sided = false
+text = "COLT M1911"
+font_size = 26
+outline_size = 0
+
+[node name="DesertEagleLabel" type="Label3D" parent="."]
+position = Vector3(0.684, -0.012, 0.036)
+pixel_size = 0.0018
+modulate = Color(0.08, 0.1, 0.11, 1)
+double_sided = false
+text = "DESERT EAGLE"
+font_size = 26
+outline_size = 0
+
+[node name="Hooks" type="Node3D" parent="."]
+
+[node name="AK103ForeEnd" type="MeshInstance3D" parent="Hooks"]
+position = Vector3(-0.598, 0.589, 0.086)
+mesh = SubResource("Mesh_bracket")
+
+[node name="Tip" type="MeshInstance3D" parent="Hooks/AK103ForeEnd"]
+position = Vector3(0, 0.017, 0.051)
+mesh = SubResource("Mesh_bracket_tip")
+
+[node name="AK103Stock" type="MeshInstance3D" parent="Hooks"]
+position = Vector3(-0.119, 0.554, 0.086)
+mesh = SubResource("Mesh_bracket")
+
+[node name="Tip" type="MeshInstance3D" parent="Hooks/AK103Stock"]
+position = Vector3(0, 0.017, 0.051)
+mesh = SubResource("Mesh_bracket_tip")
+
+[node name="HK416ForeEnd" type="MeshInstance3D" parent="Hooks"]
+position = Vector3(-0.753, 0.108, 0.086)
+mesh = SubResource("Mesh_bracket")
+
+[node name="Tip" type="MeshInstance3D" parent="Hooks/HK416ForeEnd"]
+position = Vector3(0, 0.017, 0.051)
+mesh = SubResource("Mesh_bracket_tip")
+
+[node name="HK416Stock" type="MeshInstance3D" parent="Hooks"]
+position = Vector3(-0.123, 0.032, 0.086)
+mesh = SubResource("Mesh_bracket")
+
+[node name="Tip" type="MeshInstance3D" parent="Hooks/HK416Stock"]
+position = Vector3(0, 0.017, 0.051)
+mesh = SubResource("Mesh_bracket_tip")
+
+[node name="AR15ForeEnd" type="MeshInstance3D" parent="Hooks"]
+position = Vector3(-0.739, -0.337, 0.086)
+mesh = SubResource("Mesh_bracket")
+
+[node name="Tip" type="MeshInstance3D" parent="Hooks/AR15ForeEnd"]
+position = Vector3(0, 0.017, 0.051)
+mesh = SubResource("Mesh_bracket_tip")
+
+[node name="AR15Stock" type="MeshInstance3D" parent="Hooks"]
+position = Vector3(-0.126, -0.366, 0.086)
+mesh = SubResource("Mesh_bracket")
+
+[node name="Tip" type="MeshInstance3D" parent="Hooks/AR15Stock"]
+position = Vector3(0, 0.017, 0.051)
+mesh = SubResource("Mesh_bracket_tip")
+
+[node name="PistolHook" type="MeshInstance3D" parent="Hooks"]
+position = Vector3(0.625, 0.068, 0.084)
+mesh = SubResource("Mesh_bracket")
+
+[node name="Tip" type="MeshInstance3D" parent="Hooks/PistolHook"]
+position = Vector3(0, 0.017, 0.051)
+mesh = SubResource("Mesh_bracket_tip")
+
+[node name="SCARLForeEnd" type="MeshInstance3D" parent="Hooks"]
+position = Vector3(-0.717, -0.765, 0.086)
+mesh = SubResource("Mesh_bracket")
+
+[node name="Tip" type="MeshInstance3D" parent="Hooks/SCARLForeEnd"]
+position = Vector3(0, 0.017, 0.051)
+mesh = SubResource("Mesh_bracket_tip")
+
+[node name="SCARLStock" type="MeshInstance3D" parent="Hooks"]
+position = Vector3(-0.146, -0.774, 0.086)
+mesh = SubResource("Mesh_bracket")
+
+[node name="Tip" type="MeshInstance3D" parent="Hooks/SCARLStock"]
+position = Vector3(0, 0.017, 0.051)
+mesh = SubResource("Mesh_bracket_tip")
+
+[node name="DesertEagleHook" type="MeshInstance3D" parent="Hooks"]
+position = Vector3(0.625, -0.155, 0.084)
+mesh = SubResource("Mesh_bracket")
+
+[node name="Tip" type="MeshInstance3D" parent="Hooks/DesertEagleHook"]
+position = Vector3(0, 0.017, 0.051)
+mesh = SubResource("Mesh_bracket_tip")
+
+[node name="M1911Hook" type="MeshInstance3D" parent="Hooks"]
+position = Vector3(0.625, -0.341, 0.084)
+mesh = SubResource("Mesh_bracket")
+
+[node name="Tip" type="MeshInstance3D" parent="Hooks/M1911Hook"]
+position = Vector3(0, 0.017, 0.051)
+mesh = SubResource("Mesh_bracket_tip")
+
+[node name="PistolPickup" type="Area3D" parent="."]
+position = Vector3(0.684, 0.103, 0.094)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+script = ExtResource("pickup")
+
+[node name="Collision" type="CollisionShape3D" parent="PistolPickup"]
+shape = SubResource("Shape_pistol")
+
+[node name="Weapon" parent="PistolPickup" instance=ExtResource("pistol")]
+position = Vector3(0.059, -0.035, 0)
+rotation_degrees = Vector3(0, 90, 0)
+displayed_on_stand = true
+
+[node name="AR15Pickup" parent="." instance=ExtResource("ar15")]
+position = Vector3(-0.472, -0.331, 0.094)
+
+[node name="M1911Pickup" parent="." instance=ExtResource("m1911")]
+position = Vector3(0.684, -0.348, 0.094)
+
+[node name="DesertEaglePickup" parent="." instance=ExtResource("desert_eagle")]
+position = Vector3(0.684, -0.124, 0.094)
+
+[node name="HK416Pickup" parent="." instance=ExtResource("hk416")]
+position = Vector3(-0.472, 0.1, 0.094)
+
+[node name="SCARLPickup" parent="." instance=ExtResource("scar_l")]
+position = Vector3(-0.472, -0.780, 0.094)
+
+[node name="AK103Pickup" parent="." instance=ExtResource("ak103")]
+position = Vector3(-0.472, 0.546, 0.094)

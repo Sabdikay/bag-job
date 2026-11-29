@@ -13,8 +13,11 @@ A wooden jewelry stand on `Props/NearDisplay`, to the left after Route B,
 fills twelve measured slits with random decorative rings on each room creation.
 See [Jewelry stand](JEWELRY_STAND.md) for placement, configuration and checks.
 
-The AR-15 is on the middle plinth to the right after the wide Route A doorway.
-Aim at the rifle and press **E** to equip it.
+The weapon rack is on the start side of the divider between Route A and Route B.
+Aim at a weapon and press **E** to equip it. The FN SCAR-H is on the bottom
+rifle mount below the AR-15.
+The adjacent shotgun rack holds the Remington 870 and has one free mount.
+See [Remington 870](remington_870.md) for its controls, tuning and checks.
 
 The eastern display, to the right after Route B, spawns one random decorative
 necklace: emerald, diamond, ruby or sapphire. Each room creation draws again
@@ -54,6 +57,8 @@ safe using their original walk animations. Patrol movement is slowed and turns
 at collision-layer-1 obstacles instead of passing through them. The patrol
 script accepts both the raw `Walk_loop` name and the Godot-facing `Walk` name.
 It also repairs stale imported bone-track paths to the NPC's own skeleton.
+Officers and security guards in Test Room have no armor, including the two
+guards in the eastern combat annex.
 
 The safe contains the carryable diamond and a carryable money bag, with the
 diamond positioned above the bag. A separate stand in the security room holds
@@ -71,12 +76,17 @@ loose inside.
 
 ## AR-15
 
-The rifle shares the pistol controls. Press **1** for the rifle and **2** for
-the pistol after picking them up.
+The rifle shares the pistol controls. Press **1** to draw or cycle the rifles
+and **2** to draw or cycle the sidearms after picking them up.
 Left click fires, right click aims down sights, **R** changes the magazine,
 and **F** toggles semi-automatic and automatic fire. Automatic fire cycles at
-800 rounds per minute. The magazine holds 20 rounds.
+800 rounds per minute. The magazine holds 30 rounds.
 Carrying the diamond or safe stows the equipped weapon until it is released.
+
+The AR-15 starts with its iron sights and 30-round magazine. Press **T** with either rifle drawn
+to choose optics, a foregrip, a muzzle attachment, or a 40-round magazine. Each
+rifle keeps its selection when you switch. The HK416 also has a laser on its
+side rail.
 
 The full-body stance and 1.2-second walk come from the adjusted Blender rig.
 The first-person hands use the same grip points and follow the recoil pivot.
@@ -85,12 +95,15 @@ in the same repeatable pattern from the hip and down sights. The weapon model
 visually kicks more from the hip.
 The pattern settles back to the starting point after a short pause.
 The flash, light, tracer, casing and impact play locally on host shots.
-The rifle varies its shot sound between two clips and uses the pistol clips for
-the reload and cocking sounds.
+The AR-15 plays `assets/audio/ar15/ar15_shot.wav` and uses the pistol clips for
+reload and cocking sounds.
 
 In packaged LAN builds, host a session on one PC and join on the other.
-Have each peer pick up the rifle in turn. Check the empty display and armed walk
-from the other PC, then check that the rifle returns when the holder leaves.
+Have each peer take a weapon off the rack with **E**. Check the empty mounts and
+armed walk from the other PC. Check that the departing player's weapon returns
+to its mount, and that restarting restores all five weapons.
+Equip different modules on each rifle with **T**, then cycle them with **1**.
+Check that the other PC sees the selected attachments for each rifle.
 Fire on the host to check the muzzle flash and damage. Guest firing is outside
 the current weapon prototype.
 
@@ -106,8 +119,8 @@ that both views return to the ready pose.
 
 ## Offline pistol
 
-The pistol stand is near the jewelry display. Aim at it and press **E** to
-equip the pistol. Small mouse movements aim the barrel on screen. Keep moving
+Aim at the pistol on the weapon rack and press **E** to equip it.
+Small mouse movements aim the barrel on screen. Keep moving
 the mouse past the edge of that range to turn the camera. Hold **right click**
 to line up the iron sights with a slight zoom, then release to return to free
 aim. **Left click** fires along the barrel, **R** reloads, and **F** toggles

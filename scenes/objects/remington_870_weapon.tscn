@@ -1,0 +1,104 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/remington_870_weapon.gd" id="weapon"]
+[ext_resource type="Script" path="res://scripts/presentation/weapon_motion_controller.gd" id="motion"]
+[ext_resource type="PackedScene" path="res://assets/weapons/remington_870/remington_870_model.tscn" id="model"]
+[ext_resource type="Resource" path="res://assets/weapons/profiles/remington_870.tres" id="profile"]
+[ext_resource type="Script" path="res://scripts/presentation/ar15_muzzle_flash.gd" id="flash"]
+[ext_resource type="AudioStream" path="res://assets/audio/remington_870/shot.wav" id="shot"]
+[ext_resource type="AudioStream" path="res://assets/audio/remington_870/pump_back.wav" id="back"]
+[ext_resource type="AudioStream" path="res://assets/audio/remington_870/pump_forward.wav" id="forward"]
+[ext_resource type="AudioStream" path="res://assets/audio/remington_870/eject.wav" id="eject"]
+[ext_resource type="AudioStream" path="res://assets/audio/remington_870/insert.wav" id="insert"]
+[ext_resource type="AudioStream" path="res://assets/audio/remington_870/equip.wav" id="equip"]
+[ext_resource type="AudioStream" path="res://assets/audio/remington_870/dry.wav" id="dry"]
+
+[node name="Remington870Weapon" type="Node3D"]
+script = ExtResource("weapon")
+kind = 7
+profile = ExtResource("profile")
+display_name = "Remington 870"
+grip_root = NodePath("Recoil/Remington870")
+
+[node name="Recoil" type="Node3D" parent="."]
+script = ExtResource("motion")
+weapon_mass = 3.6
+position_spring_stiffness = 385.0
+position_spring_damping = 36.0
+rotation_spring_stiffness = 496.0
+rotation_spring_damping = 42.0
+movement_inertia = 1.47
+sway_amount = 0.89
+sway_response = 18.0
+sway_position_limit = 0.030
+sway_angle_limit = 2.8
+inertia_position_limits = Vector3(0.071, 0.046, 0.064)
+backward_inertia_limit = 0.031
+inertia_angle_limits = Vector3(3.4, 3.6, 2.5)
+hip_visual_yaw_limit = 38.0
+stock_rear_point = Vector3(0, -0.10672, 0.27618)
+stock_half_width = 0.02944
+stock_clearance = 0.19
+bob_amplitude = 0.012
+bob_response = 16.0
+recoil_strength = 1.34
+recoil_impulse = 5.9
+recoil_lift_impulse = 0.92
+recoil_pitch_impulse = 620.0
+recoil_yaw_randomness = 57.0
+recoil_roll_impulse = 38.0
+recoil_position_limits = Vector3(0, 0.026, 0.084)
+recoil_angle_limits_degrees = Vector3(10, 2, 1.4)
+hip_recoil_multiplier = 1.3
+recoil_stiffness = 560.0
+recoil_damping = 34.0
+recoil_recovery_speed = 0.9
+camera_kick = 47.0
+camera_yaw_randomness = 4.5
+
+[node name="Remington870" parent="Recoil" instance=ExtResource("model")]
+
+[node name="Flash" type="Node3D" parent="Recoil/Remington870/Muzzle"]
+script = ExtResource("flash")
+
+[node name="ShotAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("shot")
+volume_db = -2.0
+max_distance = 46.0
+unit_size = 1.9
+
+[node name="CockingAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("back")
+volume_db = -4.0
+max_distance = 16.0
+
+[node name="PumpForwardAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("forward")
+volume_db = -4.0
+max_distance = 16.0
+bus = &"SFX"
+
+[node name="EjectAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("eject")
+volume_db = -7.0
+max_distance = 12.0
+bus = &"SFX"
+
+[node name="LoadingAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("insert")
+volume_db = -5.0
+max_distance = 12.0
+
+[node name="EquipAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("equip")
+volume_db = -6.0
+max_distance = 12.0
+bus = &"SFX"
+
+[node name="DryAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("dry")
+volume_db = -3.0
+max_distance = 10.0
+bus = &"SFX"
+
+[editable path="Recoil/Remington870"]

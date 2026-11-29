@@ -1,0 +1,85 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/aa12_weapon.gd" id="weapon"]
+[ext_resource type="Script" path="res://scripts/presentation/weapon_motion_controller.gd" id="motion"]
+[ext_resource type="PackedScene" path="res://assets/weapons/aa12/aa12_model.tscn" id="model"]
+[ext_resource type="Resource" path="res://assets/weapons/profiles/aa12.tres" id="profile"]
+[ext_resource type="Script" path="res://scripts/presentation/ar15_muzzle_flash.gd" id="flash"]
+[ext_resource type="AudioStream" path="res://assets/audio/aa12/shot.wav" id="shot"]
+[ext_resource type="AudioStream" path="res://assets/audio/aa12/drum_out.wav" id="drum_out"]
+[ext_resource type="AudioStream" path="res://assets/audio/aa12/drum_in.wav" id="drum_in"]
+[ext_resource type="AudioStream" path="res://assets/audio/aa12/handling.wav" id="handling"]
+
+[node name="AA12Weapon" type="Node3D"]
+script = ExtResource("weapon")
+kind = 8
+profile = ExtResource("profile")
+display_name = "AA-12"
+grip_root = NodePath("Recoil/AA12")
+
+[node name="Recoil" type="Node3D" parent="."]
+script = ExtResource("motion")
+weapon_mass = 5.1
+position_spring_stiffness = 330.0
+position_spring_damping = 35.0
+rotation_spring_stiffness = 420.0
+rotation_spring_damping = 39.0
+movement_inertia = 1.68
+sway_amount = 1.14
+sway_response = 15.5
+sway_position_limit = 0.036
+sway_angle_limit = 3.4
+inertia_position_limits = Vector3(0.073, 0.052, 0.069)
+inertia_angle_limits = Vector3(4.0, 4.3, 2.7)
+backward_inertia_limit = 0.033
+hip_visual_yaw_limit = 33.0
+stock_rear_point = Vector3(0, -0.035, 0.356)
+stock_half_width = 0.046
+stock_clearance = 0.20
+bob_amplitude = 0.014
+bob_frequency = 0.53
+bob_response = 12.0
+recoil_strength = 1.50
+recoil_impulse = 5.25
+recoil_lift_impulse = 0.78
+recoil_pitch_impulse = 445.0
+recoil_yaw_randomness = 44.0
+recoil_roll_impulse = 32.0
+recoil_position_limits = Vector3(0.012, 0.031, 0.079)
+recoil_angle_limits_degrees = Vector3(8.5, 2.8, 1.8)
+hip_recoil_multiplier = 1.29
+recoil_stiffness = 545.0
+recoil_damping = 29.0
+recoil_recovery_speed = 0.87
+camera_kick = 38.0
+camera_yaw_randomness = 4.4
+
+[node name="AA12" parent="Recoil" instance=ExtResource("model")]
+
+[node name="Flash" type="Node3D" parent="Recoil/AA12/Muzzle"]
+script = ExtResource("flash")
+
+[node name="ShotAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("shot")
+volume_db = -2.0
+max_polyphony = 4
+max_distance = 44.0
+unit_size = 1.8
+
+[node name="CockingAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("drum_out")
+volume_db = -4.0
+max_distance = 14.0
+
+[node name="LoadingAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("drum_in")
+volume_db = -3.0
+max_distance = 14.0
+
+[node name="EquipAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("handling")
+volume_db = -7.0
+max_distance = 12.0
+bus = &"SFX"
+
+[editable path="Recoil/AA12"]

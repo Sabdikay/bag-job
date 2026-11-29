@@ -1,81 +1,26 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/gameplay/ar15_weapon.gd" id="1_weapon"]
-[ext_resource type="PackedScene" path="res://assets/weapons/cartoon_ar15/cartoon_ar15.tscn" id="2_model"]
-[ext_resource type="Script" path="res://scripts/presentation/ar15_muzzle_flash.gd" id="3_flash"]
-[ext_resource type="AudioStream" path="res://assets/audio/ar15/ar15_shot_04.wav" id="4_shot"]
-[ext_resource type="AudioStream" path="res://assets/audio/pistol/pistol_cocking.wav" id="5_cocking"]
-[ext_resource type="AudioStream" path="res://assets/audio/pistol/pistol_loading.wav" id="6_loading"]
-[ext_resource type="Script" path="res://scripts/presentation/weapon_motion_controller.gd" id="7_motion"]
-[ext_resource type="AudioStream" path="res://assets/audio/ar15/ar15_shot_01.wav" id="8_shot"]
+[ext_resource type="PackedScene" path="res://scenes/objects/rifle_base.tscn" id="base"]
+[ext_resource type="PackedScene" path="res://assets/weapons/cartoon_ar15/ar15_modules.tscn" id="model"]
+[ext_resource type="Script" path="res://scripts/presentation/ar15_muzzle_flash.gd" id="flash"]
+[ext_resource type="Resource" path="res://assets/weapons/profiles/ar15.tres" id="profile"]
+[ext_resource type="AudioStream" path="res://assets/audio/ar15/ar15_shot.wav" id="shot"]
 
-[sub_resource type="AudioStreamRandomizer" id="AudioStreamRandomizer_shots"]
-resource_local_to_scene = true
-playback_mode = 1
-streams_count = 2
-stream_0/stream = ExtResource("4_shot")
-stream_0/weight = 2.0
-stream_1/stream = ExtResource("8_shot")
-stream_1/weight = 1.0
-
-[node name="AR15Weapon" type="Node3D"]
-script = ExtResource("1_weapon")
+[node name="AR15Weapon" instance=ExtResource("base")]
 kind = 1
+profile = ExtResource("profile")
 display_name = "AR-15"
 grip_root = NodePath("Recoil/CartoonAR15")
+sprint_to_fire_time = 0.0
 
-[node name="Recoil" type="Node3D" parent="."]
-script = ExtResource("7_motion")
-weapon_mass = 3.0
-position_spring_stiffness = 490.0
-position_spring_damping = 43.0
-rotation_spring_stiffness = 620.0
-rotation_spring_damping = 49.0
-movement_inertia = 1.24
-sway_amount = 0.62
-sway_response = 22.0
-sway_position_limit = 0.023
-sway_angle_limit = 2.0
-inertia_position_limits = Vector3(0.067, 0.04, 0.062)
-backward_inertia_limit = 0.033
-inertia_angle_limits = Vector3(2.6, 3.0, 1.55)
-hip_visual_yaw_limit = 44.0
-stock_rear_point = Vector3(0, 0.06, 0.231)
-stock_half_width = 0.037
-stock_clearance = 0.2
-bob_amplitude = 0.011
-bob_response = 18.0
-recoil_impulse = 4.1
-recoil_lift_impulse = 0.67
-recoil_pitch_impulse = 460.0
-recoil_yaw_randomness = 75.0
-recoil_roll_impulse = 32.0
-hip_recoil_multiplier = 1.22
-recoil_stiffness = 650.0
-recoil_damping = 36.0
-camera_kick = 24.0
-camera_yaw_randomness = 5.0
-
-[node name="CartoonAR15" parent="Recoil" instance=ExtResource("2_model")]
+[node name="CartoonAR15" parent="Recoil" instance=ExtResource("model")]
 
 [node name="Flash" type="Node3D" parent="Recoil/CartoonAR15/Muzzle"]
-script = ExtResource("3_flash")
+script = ExtResource("flash")
 
-[node name="ShotAudio" type="AudioStreamPlayer3D" parent="."]
-stream = SubResource("AudioStreamRandomizer_shots")
-max_db = -1.0
-max_distance = 40.0
-unit_size = 1.6
-max_polyphony = 5
-
-[node name="CockingAudio" type="AudioStreamPlayer3D" parent="."]
-stream = ExtResource("5_cocking")
-pitch_scale = 0.9
-max_distance = 20.0
-
-[node name="LoadingAudio" type="AudioStreamPlayer3D" parent="."]
-stream = ExtResource("6_loading")
-pitch_scale = 0.9
-max_distance = 20.0
+[node name="ShotAudio" parent="." index="1"]
+stream = ExtResource("shot")
+volume_db = -9.0
+max_polyphony = 12
 
 [editable path="Recoil/CartoonAR15"]

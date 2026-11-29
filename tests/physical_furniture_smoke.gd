@@ -33,7 +33,7 @@ func _run() -> void:
 
 
 func _check_chair(world: NetworkWorld, player: CharacterBody3D, chair: PhysicalFurniture) -> void:
-	var stand := world.get_node("Props/PistolStand") as PistolPickup
+	var stand := world.get_node("Props/WeaponWall/PistolPickup") as PistolPickup
 	stand.interact(player)
 	await _grab(player, chair, Vector3.BACK, 0.88)
 	_check(chair.global_position.y < 0.13, "The chair starts from the floor without a teleport")

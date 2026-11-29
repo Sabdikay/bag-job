@@ -94,6 +94,8 @@ func _create_player() -> void:
 	player.name = "TestPlayer"
 	player.position = Vector3(0, 0.1, 9)
 	add_child(player)
+	for scene: PackedScene in [preload("res://scenes/objects/ar15_weapon.tscn"), preload("res://scenes/objects/m1911_weapon.tscn")]:
+		player.equip_pistol(scene.instantiate() as PistolWeapon)
 	var pickup := preload("res://scenes/objects/pistol_stand.tscn").instantiate()
 	add_child(pickup)
 	pickup.call("interact", player)
@@ -105,6 +107,8 @@ func _spawn_guards() -> void:
 		guard.set_script(preload("res://scripts/ai/guard_controller.gd"))
 		var skin: PackedScene = load("res://scenes/characters/security_guard.tscn" if index == 0 else "res://scenes/characters/officer.tscn")
 		var persona := skin.instantiate()
+		if not embedded:
+			persona.add_child(preload("res://scenes/characters/combat_armor.tscn").instantiate())
 		persona.set("patrol_enabled", false)
 		guard.add_child(persona)
 		guard.position = Vector3(-5 if index == 0 else 5, 0.05, -7)
@@ -112,10 +116,8 @@ func _spawn_guards() -> void:
 		guard.set("patrol_points", PackedVector3Array([to_global(guard.position), to_global(Vector3(guard.position.x, 0, 7))]))
 		add_child(guard)
 		guards.append(guard)
-	var player_weapon := player.get("_pistol") as PistolWeapon
-	if player_weapon != null and player_weapon.pistol != null:
-		if not player_weapon.pistol.fired.is_connected(_on_player_shot):
-			player_weapon.pistol.fired.connect(_on_player_shot)
+	if not player.weapon_shot.is_connected(_on_player_shot):
+		player.weapon_shot.connect(_on_player_shot)
 	if embedded:
 		return
 	hud = Label.new()
@@ -126,20 +128,21 @@ func _spawn_guards() -> void:
 	player.health_changed.connect(func(health: float, _maximum: float) -> void: _update_hud(health))
 	_update_hud(100.0)
 
-func _on_player_shot(_at: Transform3D) -> void:
+func _on_player_shot(_at: Vector3) -> void:
+	var weapon: PistolWeapon = player._pistol
+	var hearing_radius := 24.0 * weapon.get_shot_noise_scale()
 	for guard: CharacterBody3D in guards:
 		if is_instance_valid(guard):
-			guard.call("hear_noise", player.global_position, 24.0)
+			guard.call("hear_noise", player.global_position, hearing_radius)
 
 func _exit_tree() -> void:
 	if not is_instance_valid(player):
 		return
-	var weapon := player.get("_pistol") as PistolWeapon
-	if is_instance_valid(weapon) and is_instance_valid(weapon.pistol) and weapon.pistol.fired.is_connected(_on_player_shot):
-		weapon.pistol.fired.disconnect(_on_player_shot)
+	if player.weapon_shot.is_connected(_on_player_shot):
+		player.weapon_shot.disconnect(_on_player_shot)
 
 func _update_hud(health: float) -> void:
-	hud.text = "GUARD COMBAT LAB | Health: %d | F6: restart | C: crouch | R: reload\nLMB: fire | RMB: aim. Walls block sight and bullets." % int(health)
+	hud.text = "GUARD COMBAT LAB | Health %d | F6 restart | 1 rifle | 2 cycle pistols\nLMB fire | RMB aim | R reload | C crouch" % int(health)
 	if health <= 0:
 		hud.text += "\nYOU DIED — press F6 to retry"
 

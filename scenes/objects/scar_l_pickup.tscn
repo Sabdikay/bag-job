@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/pistol_pickup.gd" id="pickup"]
+[ext_resource type="PackedScene" path="res://scenes/objects/scar_l_weapon.tscn" id="weapon"]
+
+[sub_resource type="BoxShape3D" id="Shape_pickup"]
+size = Vector3(0.95, 0.35, 0.16)
+
+[node name="SCARLPickup" type="Area3D"]
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+script = ExtResource("pickup")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+shape = SubResource("Shape_pickup")
+
+[node name="Weapon" parent="." instance=ExtResource("weapon")]
+position = Vector3(0.074, -0.038, 0)
+rotation_degrees = Vector3(0, 90, 0)
+displayed_on_stand = true

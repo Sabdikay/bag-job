@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/weapons/kriss_vector/smg_rack_hook.glb" id="hook"]
+
+[node name="SMGRackSlot" type="Node3D"]
+
+[node name="FrontSupport" parent="." instance=ExtResource("hook")]
+position = Vector3(-0.253, 0.011, 0.066)
+
+[node name="RearSupport" parent="." instance=ExtResource("hook")]
+position = Vector3(0.303, -0.079, 0.066)
+
+[node name="PickupAnchor" type="Marker3D" parent="."]
+position = Vector3(0, 0, 0.143)

@@ -1,0 +1,70 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/weapons/kriss_vector/smg_rack_panel.glb" id="panel"]
+[ext_resource type="PackedScene" path="res://scenes/objects/smg_rack_slot.tscn" id="slot"]
+[ext_resource type="PackedScene" path="res://scenes/objects/vector_pickup.tscn" id="vector"]
+[ext_resource type="PackedScene" path="res://scenes/objects/mp5_pickup.tscn" id="mp5"]
+
+[sub_resource type="BoxShape3D" id="backing"]
+size = Vector3(2.42, 1.28, 0.059)
+
+[node name="SMGWeaponWall" type="Node3D"]
+
+[node name="Backing" type="StaticBody3D" parent="."]
+
+[node name="Panel" parent="Backing" instance=ExtResource("panel")]
+
+[node name="Collision" type="CollisionShape3D" parent="Backing"]
+shape = SubResource("backing")
+
+[node name="Title" type="Label3D" parent="."]
+position = Vector3(0, 0.548, 0.037)
+pixel_size = 0.0031
+modulate = Color(0.93, 0.94, 0.91, 1)
+double_sided = false
+text = "SMG RACK"
+font_size = 42
+outline_size = 0
+
+[node name="UpperLeft" parent="." instance=ExtResource("slot")]
+position = Vector3(-0.55, 0.133, 0)
+
+[node name="VectorPickup" parent="UpperLeft/PickupAnchor" instance=ExtResource("vector")]
+
+[node name="VectorLabel" type="Label3D" parent="UpperLeft"]
+position = Vector3(0, 0.213, 0.074)
+pixel_size = 0.002
+modulate = Color(0.87, 0.88, 0.87, 1)
+double_sided = false
+text = "KRISS VECTOR"
+font_size = 28
+outline_size = 0
+
+[node name="UpperRight" parent="." instance=ExtResource("slot")]
+position = Vector3(0.55, 0.133, 0)
+
+[node name="FrontSupport" parent="UpperRight" index="0"]
+position = Vector3(-0.217, 0.046, 0.066)
+
+[node name="RearSupport" parent="UpperRight" index="1"]
+position = Vector3(0.261, 0.06, 0.066)
+
+[node name="MP5Pickup" parent="UpperRight/PickupAnchor" instance=ExtResource("mp5")]
+
+[node name="MP5Label" type="Label3D" parent="UpperRight"]
+position = Vector3(0, 0.236, 0.074)
+pixel_size = 0.002
+modulate = Color(0.87, 0.88, 0.87, 1)
+double_sided = false
+text = "HK MP5"
+font_size = 28
+outline_size = 0
+
+[node name="LowerLeft" parent="." instance=ExtResource("slot")]
+position = Vector3(-0.55, -0.332, 0)
+
+[node name="LowerRight" parent="." instance=ExtResource("slot")]
+position = Vector3(0.55, -0.332, 0)
+
+[editable path="UpperLeft"]
+[editable path="UpperRight"]

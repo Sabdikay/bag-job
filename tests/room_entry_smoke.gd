@@ -16,7 +16,10 @@ func _run() -> void:
 		assert(world != null and not world.is_waiting_for_session_choice(), "Room starts with an active session controller")
 		var player := world.get_node("TestPlayer") as CharacterBody3D
 		assert(player._is_local_player and player.camera.current, "Local playable character owns the camera")
-		assert(world.get_node("Props/PistolStand").interact(player), "Weapon interaction works without travelling")
+		assert(world.get_node("Props/WeaponWall/PistolPickup").interact(player), "Weapon interaction works without travelling")
+		# Let the pistol rigs finish sampling their rest poses before switching scenes.
+		await process_frame
+		await process_frame
 		if DisplayServer.get_name() != "headless":
 			# Editor/desktop focus may release capture; the normal recapture click
 			# must work without selecting a different map.

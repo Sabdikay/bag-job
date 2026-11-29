@@ -23,12 +23,12 @@ weapon firing and general combat replication remain separate work.
 
 ## Bullet injuries
 
-Player and NPC damage now share `BulletInjuries`. A damaging neck hit starts a
-host-owned random 10–15 second bleed clock, keeps health at least 1 for that
-hit, and causes death at expiry. Repeat neck hits do not extend the clock.
-Other lethal hits still kill immediately. Death stops droplet emission; round
-restart clears all wound nodes and the clock. NPC recovery also clears them.
-This is a game rule, not a physiological simulation or a treatment mechanic.
+Player and NPC damage share `BulletInjuries`. A neck hit that leaves an NPC
+alive starts a host-owned random 10–15 second bleed clock. The NPC dies when
+its HP reaches zero or the clock expires. Repeated hits leave the clock at its
+current time. Player neck hits retain the 1 HP minimum during the bleed delay.
+Death stops droplet emission. Round restart and NPC recovery clear the wound
+nodes and clock.
 
 `BulletWound` adds a small irregular surface stain and short gravity-driven
 blood droplets at the actual impact. Neck wounds pulse until death. Each actor
@@ -43,7 +43,8 @@ Damage remains host-owned. Existing limitations on guest firing and replicated
 player health, death and wound cosmetics remain; this slice does not add them.
 
 Verification: `tests/bullet_injuries_smoke.gd` checks every persona and the player,
-neck survival, delayed death, repeat hits, reset cancellation and other lethal hits.
+nonlethal neck hits, immediate NPC death at zero HP, delayed death, repeated
+hits and reset cancellation.
 
 ## Implementation
 
@@ -53,8 +54,8 @@ Weapons exclude their shooter from both physics raycasts and custom triangle
 surface queries. Close downward shots at corpses cannot hit the shooter’s own
 skin or start self-injuries. `corpse_shooting_smoke.gd` covers both pistol and
 AR-15 angles that cross the shooter’s skin before reaching a corpse.
-Player-mounted weapons use the camera aim point at all ranges. Hip fire shows
-a center reticle, and rifle spray uses the same pattern in hip fire and ADS.
+Player-mounted weapons use the camera aim point at all ranges. Drawing a weapon
+hides the interaction crosshair. Rifle spray uses the same pattern in hip fire and ADS.
 Cover can block the sight ray or the portion of the barrel before the target.
 The rendered gun still sways, transitions into ADS, and kicks on a shot.
 Weapons query fitted triangle surfaces in the current bone pose. The impact
@@ -73,9 +74,12 @@ officer and security guard.
 `humanoid_ragdoll.gd` owns physical bones, bounded drag impulses and authoritative
 snapshots. `corpse_bone.gd` exposes interaction through the existing player
 ray/host request route. Layer 4 (bit value 8) is used for corpse interaction;
-standing damage areas retain layer 2. Bones within one corpse ignore each other
-to prevent overlapping skin envelopes from fighting their joints. Floor/world
-collision stays active. Limbs may overlap one another in a collapsed pose.
+standing damage areas retain layer 2. Joints bind in the pose at the moment
+of death. Rounded capsules with continuous collision detection handle floor
+and furniture contacts. Forearms and hands collide with the torso and head.
+Other bones on the same body ignore one another where the volumes overlap.
+`tests/auirel_ragdoll_smoke.gd` checks joint lengths during two successive
+falls in the showroom and verifies that both bodies settle above the tiles.
 
 `npc_eye_motion.gd` is a skeleton modifier that applies only the imported Idle
 eye tracks during Walk. It leaves other bone animation and ragdoll poses alone.

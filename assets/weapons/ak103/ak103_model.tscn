@@ -1,0 +1,125 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/weapons/ak103/ak103.glb" id="geometry"]
+[ext_resource type="Script" path="res://scripts/presentation/ak103_model.gd" id="script"]
+[ext_resource type="PackedScene" path="res://assets/weapons/cartoon_ar15/ar15_mount_parts.glb" id="mount_parts"]
+[ext_resource type="Shader" path="res://assets/weapons/hk416/lens.gdshader" id="reticle"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/reflex_sight.tscn" id="reflex"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/acog.tscn" id="acog"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/scope_2x.tscn" id="scope"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/suppressor.tscn" id="suppressor"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/muzzle_brake.tscn" id="brake"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/compensator.tscn" id="compensator"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/flash_hider.tscn" id="flash_hider"]
+
+[sub_resource type="ShaderMaterial" id="lens_mat"]
+shader = ExtResource("reticle")
+
+[sub_resource type="QuadMesh" id="lens_quad"]
+size = Vector2(0.052, 0.037)
+
+[node name="AK103" type="Node3D"]
+script = ExtResource("script")
+default_modules = 0
+holographic_path = NodePath("MountParts/HolographicSight")
+foregrip_path = NodePath("")
+fixed_iron_sights = true
+inspection_mounts = Dictionary[StringName, Vector3]({
+&"Muzzle": Vector3(-0.016, 0.11125, -0.55),
+&"Optic": Vector3(-0.023, 0.172, -0.020),
+&"Magazine": Vector3(-0.024, -0.065, -0.137)
+})
+
+[node name="Model" parent="." instance=ExtResource("geometry")]
+
+[node name="Muzzle" type="Marker3D" parent="."]
+position = Vector3(0, 0.11125, -0.5954)
+
+[node name="Ejection" type="Marker3D" parent="."]
+position = Vector3(0.041, 0.122, -0.101)
+
+[node name="IronSight" type="Marker3D" parent="."]
+position = Vector3(0, 0.1567, -0.127)
+
+[node name="FrontSightPost" type="Marker3D" parent="."]
+position = Vector3(0, 0.1567, -0.499)
+
+[node name="RightHandGrip" type="Marker3D" parent="."]
+transform = Transform3D(0.907338, -0.292545, 0.301919, -0.317016, -0.004437, 0.948410, -0.276113, -0.956242, -0.096767, 0.041, -0.006, 0.090)
+
+[node name="LeftHandGrip" type="Marker3D" parent="."]
+transform = Transform3D(-0.136069, 0.964921, -0.224527, 0.989790, 0.142117, 0.010921, 0.042447, -0.220749, -0.974407, -0.046, 0.052, -0.240)
+
+[node name="Mounts" type="Node3D" parent="."]
+
+[node name="Optic" type="Marker3D" parent="Mounts"]
+position = Vector3(0, 0.1716, -0.020)
+
+[node name="MuzzleDevice" type="Marker3D" parent="Mounts"]
+position = Vector3(0, 0.11125, -0.55)
+
+[node name="Magazine" type="Marker3D" parent="Mounts"]
+position = Vector3(0, 0.0807, -0.0648)
+
+[node name="Foregrip" type="Marker3D" parent="Mounts"]
+position = Vector3(0, 0.083, -0.249)
+rotation_degrees = Vector3(0, 0, 180)
+
+[node name="Handguard" type="Marker3D" parent="Mounts"]
+position = Vector3(0, 0.1053, -0.1579)
+
+[node name="Stock" type="Marker3D" parent="Mounts"]
+position = Vector3(0, 0.0986, 0.1088)
+
+[node name="MountParts" parent="." instance=ExtResource("mount_parts")]
+
+[node name="HolographicSight" parent="MountParts" index="0"]
+visible = false
+position = Vector3(0, 0.0209, 0.096)
+
+[node name="VerticalForegrip" parent="MountParts" index="1"]
+visible = false
+
+[node name="Lens" type="MeshInstance3D" parent="."]
+visible = false
+position = Vector3(0, 0.21569, -0.015585)
+cast_shadow = 0
+mesh = SubResource("lens_quad")
+material_override = SubResource("lens_mat")
+
+[node name="ReflexSight" parent="." instance=ExtResource("reflex")]
+visible = false
+position = Vector3(0, 0.1686, -0.024)
+
+[node name="ACOG" parent="." instance=ExtResource("acog")]
+visible = false
+position = Vector3(0, 0.16945, -0.028)
+
+[node name="Scope2X" parent="." instance=ExtResource("scope")]
+visible = false
+position = Vector3(0, 0.16937, -0.028)
+
+[node name="Suppressor" parent="." instance=ExtResource("suppressor")]
+visible = false
+position = Vector3(0, 0.11125, -0.55)
+
+[node name="MuzzleBrake" parent="." instance=ExtResource("brake")]
+visible = false
+position = Vector3(0, 0.11125, -0.55)
+
+[node name="Compensator" parent="." instance=ExtResource("compensator")]
+visible = false
+position = Vector3(0, 0.11125, -0.55)
+
+[node name="FlashHider" parent="." instance=ExtResource("flash_hider")]
+visible = false
+position = Vector3(0, 0.11125, -0.55)
+
+[node name="ExtendedMagazine" parent="Model/MagazinePivot" index="1"]
+visible = false
+
+[node name="OpticRail" parent="Model" index="15"]
+visible = false
+
+[editable path="Model"]
+[editable path="MountParts"]

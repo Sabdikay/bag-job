@@ -1,0 +1,51 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/modular_sidearm_action.gd" id="action"]
+[ext_resource type="PackedScene" path="res://assets/weapons/beretta_92fs/beretta_92fs.glb" id="model"]
+[ext_resource type="AnimationLibrary" path="res://assets/weapons/beretta_92fs/action.tres" id="clips"]
+[ext_resource type="Script" path="res://scripts/presentation/ar15_muzzle_flash.gd" id="flash"]
+[ext_resource type="PackedScene" path="res://assets/weapons/beretta_92fs/reflex_sight.tscn" id="reflex"]
+[ext_resource type="PackedScene" path="res://assets/weapons/beretta_92fs/suppressor.tscn" id="suppressor"]
+[ext_resource type="PackedScene" path="res://assets/weapons/beretta_92fs/underbarrel_flashlight.tscn" id="flashlight"]
+[ext_resource type="PackedScene" path="res://assets/weapons/beretta_92fs/underbarrel_laser.tscn" id="laser"]
+
+[node name="Beretta92FS" type="Node3D"]
+script = ExtResource("action")
+magazine_size = 15
+reload_speed = 1.1
+
+[node name="Model" parent="." instance=ExtResource("model")]
+
+[node name="ReflexSight" parent="Model/Slide" instance=ExtResource("reflex")]
+visible = false
+position = Vector3(0, 0.0908, 0.004)
+
+[node name="Suppressor" parent="Model/Barrel" instance=ExtResource("suppressor")]
+visible = false
+position = Vector3(0, 0.08126, -0.158)
+
+[node name="AccessoryMount" type="Marker3D" parent="Model/Frame"]
+position = Vector3(0, 0.0503, -0.113)
+
+[node name="UnderbarrelFlashlight" parent="Model/Frame/AccessoryMount" instance=ExtResource("flashlight")]
+visible = false
+
+[node name="UnderbarrelLaser" parent="Model/Frame/AccessoryMount" instance=ExtResource("laser")]
+visible = false
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries/ = ExtResource("clips")
+
+[node name="Muzzle" type="Marker3D" parent="."]
+position = Vector3(0, 0.08126, -0.1615)
+
+[node name="Flash" type="Node3D" parent="Muzzle"]
+scale = Vector3(0.36, 0.36, 0.36)
+
+[node name="Burst" type="Node3D" parent="Muzzle/Flash"]
+script = ExtResource("flash")
+
+[node name="ShellEject" type="Marker3D" parent="."]
+position = Vector3(0.0045, 0.0905, -0.039)
+
+[editable path="Model"]

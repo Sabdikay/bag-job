@@ -2,7 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://lighting/game_lighting.tscn" id="1_rig"]
 [ext_resource type="PackedScene" path="res://assets/characters/cool_guy/character.glb" id="2_character"]
-[ext_resource type="PackedScene" path="res://assets/weapons/cartoon_pistol/cartoon_pistol.glb" id="3_prop"]
+[ext_resource type="PackedScene" path="res://assets/weapons/beretta_92fs/beretta_92fs.glb" id="3_prop"]
 [ext_resource type="Script" path="res://lighting/lighting_test.gd" id="4_preview"]
 
 [sub_resource type="StandardMaterial3D" id="FloorMaterial"]

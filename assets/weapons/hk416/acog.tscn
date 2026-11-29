@@ -1,0 +1,38 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/weapons/hk416/acog.glb" id="model"]
+[ext_resource type="Shader" path="res://assets/weapons/hk416/scope_lens.gdshader" id="lens"]
+[ext_resource type="Script" path="res://scripts/presentation/magnified_sight.gd" id="scope"]
+
+[sub_resource type="ShaderMaterial" id="ocular_material"]
+resource_local_to_scene = true
+shader = ExtResource("lens")
+
+[sub_resource type="ShaderMaterial" id="objective_material"]
+shader = ExtResource("lens")
+shader_parameter/reticle_style = 0
+
+[sub_resource type="QuadMesh" id="ocular_mesh"]
+size = Vector2(0.029, 0.029)
+
+[sub_resource type="QuadMesh" id="objective_mesh"]
+size = Vector2(0.038, 0.037)
+
+[node name="ACOG" type="Node3D"]
+
+[node name="Housing" parent="." instance=ExtResource("model")]
+
+[node name="Ocular" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.0459, 0.0578)
+cast_shadow = 0
+mesh = SubResource("ocular_mesh")
+material_override = SubResource("ocular_material")
+script = ExtResource("scope")
+magnification = 4.0
+
+[node name="Objective" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.0459, -0.0452)
+rotation = Vector3(0, 3.1415927, 0)
+cast_shadow = 0
+mesh = SubResource("objective_mesh")
+material_override = SubResource("objective_material")

@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/weapons/beretta_92fs/reflex_sight.glb" id="model"]
+[ext_resource type="Shader" path="res://assets/weapons/beretta_92fs/reflex_lens.gdshader" id="coating"]
+[ext_resource type="Script" path="res://scripts/presentation/reflex_sight.gd" id="sight"]
+
+[sub_resource type="ShaderMaterial" id="glass"]
+shader = ExtResource("coating")
+
+[node name="ReflexSight" instance=ExtResource("model")]
+script = ExtResource("sight")
+
+[node name="Lens" parent="." index="1"]
+cast_shadow = 0
+material_override = SubResource("glass")
