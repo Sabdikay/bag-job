@@ -71,6 +71,7 @@ func _run() -> void:
 	_check(_action() == Action.READY and _weapon.automatic and _weapon.ammo == _weapon.tuning.capacity,
 		"AA-12 draws loaded in automatic mode")
 	_player.set_process(true)
+	await _frames(20)
 	await _check_body_pose(&"Idle_loop")
 	await _check_body_pose(&"Walk_loop")
 	_player.locomotion_animation = &"Idle_loop"

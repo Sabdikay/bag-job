@@ -37,6 +37,7 @@ var _cooldown: float = 0.0
 var _reload: Tween
 var _magazine_handoff := ReloadHandoff.new()
 var _magazine_shift := Vector3.ZERO
+var _box_reload_wrist := Transform3D.IDENTITY
 const RELOAD_DURATION := 1.16
 const RELOAD_GRIP_BASIS := Basis(
 	Vector3(0.9868067, 0.1360673, 0.0877395),
@@ -96,6 +97,8 @@ func _cancel_reload() -> void:
 	_reload = null
 	if kind == Kind.AR15:
 		sync_hand_grips()
+	elif _uses_box_handoff():
+		(_grips as AnimatedWeaponModel).reset_box_magazine()
 	else:
 		_magazine.position = _magazine_rest
 	_flash.clear()
@@ -126,14 +129,9 @@ func reload() -> void:
 		_reload.tween_callback(loading_audio.play)
 		_reload.tween_interval(RELOAD_DURATION - ReloadHandoff.RIFLE.z)
 	else:
-		_reload.tween_interval(0.10) # Reach the magazine before it leaves the well.
-		_reload.tween_property(_magazine, "position", _magazine_rest + Vector3.DOWN * reload_travel, 0.20).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		_reload.tween_interval(0.18)
+		_reload.tween_interval(AnimatedWeaponModel.BOX_STAGES.z)
 		_reload.tween_callback(loading_audio.play)
-		if _magazine_detail != null:
-			_reload.tween_callback(func() -> void: _magazine_detail.set_round_count(capacity))
-		_reload.tween_property(_magazine, "position", _magazine_rest, 0.19).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		_reload.tween_interval(0.10) # Release the seated magazine and recover support.
+		_reload.tween_interval(AnimatedWeaponModel.BOX_RELOAD_END - AnimatedWeaponModel.BOX_STAGES.z)
 	_reload.tween_callback(_finish_reload)
 
 
@@ -141,7 +139,7 @@ func get_reload_hand_weight() -> float:
 	var time := get_magazine_reload_time()
 	if kind == Kind.AR15:
 		return rifle_magazine_hand_weight(time)
-	return smoothstep(0.0, 0.10, time) * (1.0 - smoothstep(0.67, 0.77, time))
+	return AnimatedWeaponModel.box_reload_weight(time)
 
 
 func get_reload_hand_target() -> Transform3D:
@@ -149,8 +147,7 @@ func get_reload_hand_target() -> Transform3D:
 		var target := _nominal_magazine_wrist()
 		target.origin += _magazine_shift
 		return target
-	return Transform3D((_grips.global_basis * RELOAD_GRIP_BASIS).orthonormalized(),
-		_magazine.global_transform * reload_hand_offset)
+	return (_grips.global_transform * _box_reload_wrist).orthonormalized()
 
 
 func get_magazine_reload_time() -> float:
@@ -164,9 +161,15 @@ func sample_remote_reload(time: float) -> void:
 
 
 func sync_hand_grips(pocket: Vector3 = Vector3.INF) -> void:
+	var time := get_magazine_reload_time()
+	if _uses_box_handoff():
+		var model := _grips as AnimatedWeaponModel
+		_box_reload_wrist = model.fit_box_magazine(model.global_transform, pocket, time, reload_travel, reload_hand_offset)
+		if _magazine_detail != null:
+			_magazine_detail.set_round_count(get_magazine_capacity() if time >= AnimatedWeaponModel.BOX_STAGES.y else ammo)
+		return
 	if kind != Kind.AR15:
 		return
-	var time := get_magazine_reload_time()
 	if time < 0.0 and _magazine_handoff._last_time < 0.0:
 		return
 	_magazine.position = _magazine_rest + Vector3.DOWN * magazine_drop(time)
@@ -177,6 +180,17 @@ func sync_hand_grips(pocket: Vector3 = Vector3.INF) -> void:
 		_grips.global_basis.inverse() * _magazine_shift, time, ReloadHandoff.RIFLE)
 	if _magazine_detail != null:
 		_magazine_detail.set_round_count(get_magazine_capacity() if time >= ReloadHandoff.RIFLE.y else ammo)
+
+
+func _uses_box_handoff() -> bool:
+	return kind in [Kind.HK416, Kind.VECTOR, Kind.MP5]
+
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	if _reload != null and _uses_box_handoff():
+		# The player can refine this sample with the belt position when its rig updates.
+		sync_hand_grips()
 
 
 static func rifle_magazine_hand_weight(time: float) -> float:
@@ -264,6 +278,8 @@ func _reset_spray() -> void:
 
 func _finish_reload() -> void:
 	_reload = null
+	if _uses_box_handoff():
+		sync_hand_grips()
 	var capacity := get_magazine_capacity()
 	ammo = capacity
 	ammo_changed.emit(ammo, capacity)

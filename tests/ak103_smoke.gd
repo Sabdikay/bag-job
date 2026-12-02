@@ -331,8 +331,10 @@ func _check_body_stance() -> void:
 	_player.camera.rotation = Vector3.ZERO
 	_mount.reset_aim()
 	_player.set_process(true)
-	await process_frame
-	await process_frame
+	# Manual view samples advance the gun's draw, but the actor's slot raise
+	# only advances while the player processes.
+	for frame: int in 20:
+		await process_frame
 	var skeleton := _player._skeleton as Skeleton3D
 	var body := _player._body_ak103_model as AK103Model
 	var wrist_gaps: Array[float] = []

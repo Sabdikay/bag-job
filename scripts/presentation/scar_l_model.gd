@@ -17,6 +17,7 @@ const THUMB_WRAP := Quaternion(-0.163450, 0.000002, -0.040205, 0.985732)
 var _bolt_cycle: Tween
 var _shot_serial := -1
 var _reload_time := -1.0
+var _nominal_magazine := Transform3D.IDENTITY
 
 
 func sample_pose(handling: float, reload_time: float) -> void:
@@ -35,6 +36,10 @@ func sample_pose(handling: float, reload_time: float) -> void:
 	magazine.rotation.z = -0.09 * incoming
 	magazine.visible = reload_time < MAG_REMOVED or reload_time >= MAG_RETURN
 
+	_nominal_magazine = magazine.transform
+	if reload_time < 0.0:
+		_reload_handoff.clear()
+
 
 static func reload_hand_weight(time: float) -> float:
 	return smoothstep(0.0, 0.10, time) * (1.0 - smoothstep(MAG_SEATED, AR15Weapon.RELOAD_DURATION, time))
@@ -42,6 +47,17 @@ static func reload_hand_weight(time: float) -> float:
 
 func get_reload_pose() -> Transform3D:
 	return Transform3D(AR15Weapon.RELOAD_GRIP_BASIS, magazine.transform * RELOAD_HAND_OFFSET)
+
+
+func fit_reload_pose(weapon_pose: Transform3D, pocket: Vector3) -> Transform3D:
+	magazine.transform = _nominal_magazine
+	return _reload_handoff.fit_magazine(magazine, self, weapon_pose, _nominal_magazine,
+		get_reload_pose(), pocket, _reload_time, Vector3(MAG_REMOVED, MAG_RETURN, MAG_SEATED))
+
+
+func fit_support_pose(weapon_pose: Transform3D, pocket: Vector3) -> Transform3D:
+	var reload_pose := fit_reload_pose(weapon_pose, pocket)
+	return super.get_support_pose().interpolate_with(reload_pose, reload_hand_weight(_reload_time))
 
 
 func get_support_pose() -> Transform3D:

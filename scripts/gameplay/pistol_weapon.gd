@@ -227,6 +227,14 @@ func get_magazine_reload_time() -> float:
 	return pistol.anim.current_animation_position if pistol != null and pistol.is_reloading() else _remote_reload_time
 
 
+func uses_empty_reload() -> bool:
+	return false
+
+
+func sample_sidearm_reload(time: float, _empty: bool) -> void:
+	sample_remote_reload(time)
+
+
 func sample_remote_reload(time: float) -> void:
 	_remote_reload_time = time
 

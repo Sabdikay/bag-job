@@ -11,8 +11,6 @@ const MAX_YAW := deg_to_rad(24.0)
 # with the fore-end crossing the chest toward the support hand.
 const CHEST_GRIP := Vector3(-0.085, -0.005, 0.165)
 const CHEST_BORE := Vector3(0.95, -0.11, 0.29)
-const BERETTA_GRIP := preload("res://assets/weapons/beretta_92fs/grip.gd")
-const DESERT_EAGLE_GRIP := preload("res://assets/weapons/desert_eagle/grip.gd")
 const HK416_POSE := preload("res://assets/weapons/hk416/grip_pose.gd")
 const AK103_BODY_GRIP := preload("res://assets/weapons/ak103/body_grip.gd")
 const PISTOL_SPRINT_GRIP := Vector3(-0.08, -0.09, 0.155)
@@ -23,10 +21,9 @@ const RIFLE_SPRINT_BORE := Vector3(0.75, -0.47, 0.46)
 var aim_direction := Vector3.FORWARD
 var neutral_aim_direction := Vector3.BACK
 var pullback := 0.0
-var use_beretta_grip: bool = false
-var use_desert_eagle_grip: bool = false
-var desert_eagle_walking: bool = false
-var use_m1911_grip: bool = false
+var sidearm: SidearmAction
+var sidearm_kind: int
+var sidearm_empty_reload := false
 var use_hk416_grip: bool = false
 var support_grip_model: Node3D
 var sprint_weight := 0.0
@@ -57,7 +54,7 @@ var _rifle_magazine: Node3D
 var _rifle_magazine_rest: Vector3
 var _rifle_magazine_visual: Node3D
 var _rifle_flash: AR15MuzzleFlash
-var _use_world_grip := false
+var _world_sidearm: SidearmAction
 
 
 func setup(attachment: BoneAttachment3D, model: Node3D = null) -> void:
@@ -84,7 +81,7 @@ func setup(attachment: BoneAttachment3D, model: Node3D = null) -> void:
 func setup_world_pistol(attachment: BoneAttachment3D, weapon: PistolWeapon) -> void:
 	setup(attachment, weapon)
 	_support = weapon.left_hand_grip
-	_use_world_grip = true
+	_world_sidearm = weapon.pistol as SidearmAction
 
 
 func setup_revolver(model: CartoonRevolver, mount: Node3D = null) -> void:
@@ -127,27 +124,20 @@ func sample_weapon(reload_elapsed: float, fire_elapsed: float, capacity: int = A
 
 func _process_modification_with_delta(_delta: float) -> void:
 	var skeleton := get_skeleton()
-	if _use_world_grip:
+	if is_instance_valid(_world_sidearm):
 		_fit_world_grip(skeleton)
+		return
+	if is_instance_valid(sidearm):
+		_fit_animated_sidearm(skeleton)
 		return
 	var weapon_in_hand := _weapon_in_hand
 	var hand_stop := false
 	var ak103 := support_grip_model as AK103Model
-	if use_beretta_grip:
-		for joint: String in BERETTA_GRIP.SUPPORT_OFFSETS:
-			var index := skeleton.find_bone(joint)
-			var offset: Vector3 = BERETTA_GRIP.SUPPORT_OFFSETS[joint]
-			skeleton.set_bone_pose_position(index, skeleton.get_bone_pose(index) * offset)
-		for joint: String in BERETTA_GRIP.FINGER_OFFSETS:
-			var index := skeleton.find_bone(joint)
-			skeleton.set_bone_pose(index, skeleton.get_bone_pose(index) * BERETTA_GRIP.FINGER_OFFSETS[joint])
-	if use_desert_eagle_grip:
-		weapon_in_hand = DESERT_EAGLE_GRIP.WEAPON_IN_HAND
-		if desert_eagle_walking:
-			_pose_desert_eagle_arm(skeleton, _left_shoulder)
-			_pose_desert_eagle_arm(skeleton, _right_shoulder)
 	if ak103 != null:
 		weapon_in_hand = ak103.body_mount_transform
+		for joint: StringName in AK103_BODY_GRIP.OFFSETS:
+			var index := skeleton.find_bone(joint)
+			skeleton.set_bone_pose(index, skeleton.get_bone_pose(index) * AK103_BODY_GRIP.OFFSETS[joint])
 	elif support_grip_model != null:
 		weapon_in_hand = support_grip_model.transform
 	if support_grip_model is SCARLModel:
@@ -173,21 +163,15 @@ func _process_modification_with_delta(_delta: float) -> void:
 				var index := skeleton.find_bone(joint)
 				var bone_rotation := skeleton.get_bone_pose_rotation(index)
 				skeleton.set_bone_pose_rotation(index, bone_rotation * HK416_POSE.ANGLED_FINGERS[joint])
-	if use_m1911_grip:
-		var forearm := skeleton.get_bone_parent(_right_hand)
-		skeleton.set_bone_pose_rotation(forearm, skeleton.get_bone_pose_rotation(forearm) * M1911Grip.FOREARM_ROTATION)
-		skeleton.set_bone_pose_rotation(_right_hand, skeleton.get_bone_pose_rotation(_right_hand) * M1911Grip.WRIST_ROTATION)
-		skeleton.set_bone_pose_rotation(_right_index, skeleton.get_bone_pose_rotation(_right_index) * M1911Grip.INDEX_ROTATION)
-		weapon_in_hand = M1911Grip.RIGHT_HAND.inverse()
 	var left := skeleton.get_bone_global_pose(_left_shoulder)
 	var right := skeleton.get_bone_global_pose(_right_shoulder)
 	var weapon := skeleton.get_bone_global_pose(_right_hand) * weapon_in_hand
 	var target := (skeleton.global_basis.inverse() * aim_direction).normalized()
-	if _revolver != null or (_support != null and (not rifle or support_grip_model == null)):
+	if _revolver != null or (_support != null and support_grip_model == null):
 		_fit_shared_grip(skeleton, left, right, weapon, target)
 		return
 	# Apply look as an offset from the Desert Eagle's authored resting direction.
-	var neutral := neutral_aim_direction if use_desert_eagle_grip else -weapon.basis.z.normalized()
+	var neutral := -weapon.basis.z.normalized()
 	var turn := Basis(Quaternion(neutral, _limit_direction(target)))
 	turn = turn.slerp(Basis.IDENTITY, pullback)
 	# A shared pivot preserves the relative transform of both hands and the pistol.
@@ -203,21 +187,70 @@ func _process_modification_with_delta(_delta: float) -> void:
 	if support_grip_model != null:
 		var support_pose := support_grip_model.get_node("LeftHandGrip") as Marker3D
 		var grip_pose := support_pose.transform
+		var stock: Marker3D
 		if action_model != null:
-			grip_pose = action_model.get_support_pose()
 			var action_pose := action_model.get_body_pose()
-			if not action_pose.is_equal_approx(Transform3D.IDENTITY):
-				var hand := skeleton.get_bone_global_pose(_right_hand)
-				var target_hand := hand * weapon_in_hand * action_pose * weapon_in_hand.inverse()
-				_fold_arm(skeleton, _right_hand, target_hand, -1.0)
+			var hand := skeleton.get_bone_global_pose(_right_hand)
+			var target_hand := hand * weapon_in_hand * action_pose * weapon_in_hand.inverse()
+			stock = action_model.get_node_or_null(^"StockHeel") as Marker3D
+			if stock != null:
+				var upper := skeleton.get_bone_parent(skeleton.get_bone_parent(_right_hand))
+				var shoulder := skeleton.get_bone_global_pose(upper).origin
+				var relaxed := 1.0 - ads_weight
+				var bore := _limit_direction((target + Vector3.DOWN * (0.12 * relaxed)).normalized())
+				# At the hip the stock crosses inward. This brings a long
+				# fore-end to the left arm without rotating the wrist over it.
+				var hip_angle := 0.76 if action_model is Remington870Model or action_model is AA12Model else 0.46
+				var hip_turn := Basis(Vector3.UP, hip_angle * relaxed)
+				var gun_basis := Basis.looking_at(hip_turn * bore) * action_pose.basis
+				var heel := shoulder + Vector3(0.085, -0.045, 0.015) + action_pose.origin
+				var shoulder_pose := Transform3D(gun_basis, heel - gun_basis * stock.position)
+				target_hand = shoulder_pose * weapon_in_hand.affine_inverse()
+			if stock != null or not action_pose.is_equal_approx(Transform3D.IDENTITY):
+				_fold_arm(skeleton, _right_hand, target_hand, -1.0, 0.70)
 		var gun := skeleton.get_bone_global_pose(_right_hand) * weapon_in_hand
+		if action_model != null:
+			var gun_world := skeleton.global_transform * gun
+			var belt := ReloadHandoff.pocket(skeleton)
+			grip_pose = action_model.fit_support_pose(gun_world, belt)
+			if action_model is SMGModel or (action_model is HK416Model and use_hk416_grip):
+				var hand_offset := Vector3(-0.045, -0.045, 0.025)
+				var travel := 0.14
+				if action_model is VectorModel:
+					hand_offset = Vector3(-0.030, -0.025, 0.019)
+					travel = 0.108
+				elif action_model is SMGModel:
+					hand_offset = Vector3(-0.031, -0.089, -0.014)
+					travel = 0.134
+				elif action_model.module_mask & HK416Model.Module.EXTENDED_MAGAZINE:
+					hand_offset += Vector3(0, -0.025, 0.004)
+				var loading := action_model.fit_box_magazine(gun_world, belt, reload_time, travel, hand_offset)
+				grip_pose = grip_pose.interpolate_with(loading, AnimatedWeaponModel.box_reload_weight(reload_time))
 		var target_pose := gun * grip_pose
-		if hand_stop and use_hk416_grip:
+		# A longer fore-end or a magazine at the belt may be beyond the
+		# support arm's reach. Move both grips together instead of stretching it.
+		var shift_limit := 0.075 if stock != null and reload_time < 0.0 else 0.18
+		var correction := _support_reach_correction(skeleton, target_pose.origin).limit_length(shift_limit)
+		if not correction.is_zero_approx():
+			var trigger := skeleton.get_bone_global_pose(_right_hand)
+			trigger.origin += correction
+			_fold_arm(skeleton, _right_hand, trigger, -1.0, 0.7)
+			gun = skeleton.get_bone_global_pose(_right_hand) * weapon_in_hand
+			if action_model is AK103Model or action_model is SCARLModel or action_model is AA12Model:
+				grip_pose = action_model.fit_support_pose(skeleton.global_transform * gun, ReloadHandoff.pocket(skeleton))
+			target_pose = gun * grip_pose
+		if hand_stop and use_hk416_grip and AnimatedWeaponModel.box_reload_weight(reload_time) <= 0.0:
 			for joint: StringName in HK416_POSE.HAND_STOP_ARM_FRAMES:
 				skeleton.set_bone_global_pose(skeleton.find_bone(joint), gun * HK416_POSE.HAND_STOP_ARM_FRAMES[joint])
 			skeleton.set_bone_global_pose(_left_hand, target_pose)
 		else:
-			_fold_arm(skeleton, _left_hand, target_pose, 1.0)
+			var shortfall := _support_reach_correction(skeleton, target_pose.origin)
+			if not shortfall.is_zero_approx():
+				# Protract the support shoulder during the farther part of the reach.
+				var clavicle := skeleton.get_bone_global_pose(_left_shoulder)
+				clavicle.origin -= shortfall.limit_length(0.10)
+				skeleton.set_bone_global_pose(_left_shoulder, clavicle)
+			_fold_arm(skeleton, _left_hand, target_pose, 1.0, 0.70)
 	var tuck := maxf(pullback, sprint_weight)
 	if tuck > 0.0001:
 		var trigger := skeleton.get_bone_global_pose(_right_hand)
@@ -232,19 +265,36 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var grip_motion := Transform3D(fold, grip - fold * trigger.origin)
 		_fold_arm(skeleton, _right_hand, grip_motion * trigger, -1.0)
 		_fold_arm(skeleton, _left_hand, grip_motion * support, 1.0)
-	if ak103 != null:
-		# The authored forearm moves the hand while the weapon follows the solved pose.
-		var gun := skeleton.get_bone_global_pose(_right_hand) * weapon_in_hand
-		for joint: StringName in AK103_BODY_GRIP.OFFSETS:
-			var index := skeleton.find_bone(joint)
-			skeleton.set_bone_pose(index, skeleton.get_bone_pose(index) * AK103_BODY_GRIP.OFFSETS[joint])
-		ak103.transform = skeleton.get_bone_global_pose(_right_hand).affine_inverse() * gun
 
 
-func _pose_desert_eagle_arm(skeleton: Skeleton3D, index: int) -> void:
-	skeleton.set_bone_pose(index, DESERT_EAGLE_GRIP.bone_pose(skeleton.get_bone_name(index)))
-	for child in skeleton.get_bone_children(index):
-		_pose_desert_eagle_arm(skeleton, child)
+func _fit_animated_sidearm(skeleton: Skeleton3D) -> void:
+	var right := skeleton.get_bone_global_pose(_right_hand)
+	var firing := sidearm.grip_in_action(true).orthonormalized()
+	sidearm.transform = firing.affine_inverse()
+	var goal := _limit_direction(skeleton.global_basis.inverse() * aim_direction)
+	var tuck := maxf(pullback, sprint_weight)
+	var carry := CHEST_BORE.normalized().slerp(PISTOL_SPRINT_BORE.normalized(), sprint_weight)
+	var bore := goal.lerp(carry, tuck).normalized()
+	var weight := sidearm.reload_weight(reload_time, sidearm_empty_reload)
+	var tilted := Basis(Vector3.UP, -0.36 * weight) * Basis(Vector3.RIGHT, -0.12 * weight)
+	var desired := Basis.looking_at(bore) * tilted
+	var grip := right.origin
+	var chest := skeleton.get_bone_global_pose(_chest).origin
+	grip = grip.lerp(chest + CHEST_GRIP.lerp(PISTOL_SPRINT_GRIP, sprint_weight), tuck)
+	var sight_height := skeleton.get_bone_global_pose(_head).origin.y - 0.20
+	grip.y = lerpf(grip.y, sight_height, ads_weight * (1.0 - tuck))
+	grip = grip.lerp(chest + Vector3(-0.02, 0.13, 0.20), weight)
+	right = Transform3D(desired * firing.basis, grip)
+	if weight <= 0.0:
+		right.origin += _support_reach_correction(skeleton, (right * sidearm.transform * sidearm.grip_in_action(false)).origin)
+	_fold_arm(skeleton, _right_hand, right, -1.0, 0.80)
+	var gun := skeleton.get_bone_global_pose(_right_hand) * sidearm.transform
+	var wrist := sidearm.fit_reload_wrist(reload_time, sidearm_empty_reload,
+		skeleton.global_transform * gun, ReloadHandoff.pocket(skeleton))
+	var support := sidearm.grip_in_action(false).orthonormalized().interpolate_with(wrist.orthonormalized(), weight)
+	_fold_arm(skeleton, _left_hand, (gun * support).orthonormalized(), 1.0, 0.80)
+	PistolHands.pose_sidearm_fingers(skeleton, sidearm_kind, "Right", PistolHands.RIGHT_FINGERS)
+	PistolHands.pose_sidearm_fingers(skeleton, sidearm_kind, "Left", PistolHands.LEFT_FINGERS)
 
 
 func _fit_shared_grip(skeleton: Skeleton3D, left: Transform3D, right: Transform3D, weapon: Transform3D, target: Vector3) -> void:
@@ -309,7 +359,15 @@ func _fit_world_grip(skeleton: Skeleton3D) -> void:
 	var wrist_offset := Vector3(0.21, lerpf(-0.22, 0.05, ads_weight), forward)
 	wrist_offset.y += bore.y * 0.34 + reload_weight * 0.06
 	_fold_arm(skeleton, _right_hand, Transform3D(wrist_basis, shoulder + wrist_offset * arm_length), -1.0, 0.85)
-	_fit_support(skeleton, 0.85, reload_weight)
+	var gun := skeleton.get_bone_global_pose(_right_hand) * _weapon_in_hand
+	var empty := _world_sidearm.anim.current_animation == &"ReloadEmpty"
+	var loading := _world_sidearm.fit_reload_wrist(reload_time, empty, skeleton.global_transform * gun,
+		ReloadHandoff.pocket(skeleton))
+	var grip := _world_sidearm.grip_in_action(false).orthonormalized()
+	grip = grip.interpolate_with(loading.orthonormalized(), _world_sidearm.reload_weight(reload_time, empty))
+	_fold_arm(skeleton, _left_hand, (gun * grip).orthonormalized(), 1.0, 0.85)
+	PistolHands.pose_sidearm_fingers(skeleton, PistolWeapon.Kind.PISTOL, "Left", PistolHands.LEFT_FINGERS)
+	PistolHands.pose_sidearm_fingers(skeleton, PistolWeapon.Kind.PISTOL, "Right", PistolHands.RIGHT_FINGERS)
 
 
 func _reload_weight() -> float:

@@ -100,6 +100,15 @@ func bind_skeleton(skeleton: Skeleton3D) -> void:
 	_bind_pose_signal()
 
 
+func apply_after_weapon_grip() -> void:
+	_skeleton.move_child(_hand_ik, -1)
+	_skeleton.move_child(_grip, -1)
+
+
+func is_using_hand() -> bool:
+	return _state != OFF and _hand_weight > 0.001 and not hands_busy
+
+
 func _bind_pose_signal() -> void:
 	_left_wrist = _skeleton.find_bone(&"LeftHand")
 	_head_bone = _skeleton.find_bone(&"Head")

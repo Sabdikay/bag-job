@@ -10,6 +10,23 @@ var _discard_pose: Transform3D
 var _last_time := -1.0
 
 
+## Use the same loose magazine as the AR-15 and keep the replacement attached to the wrist.
+func fit_magazine(magazine: Node3D, model: Node3D, weapon_pose: Transform3D, nominal: Transform3D,
+		wrist: Transform3D, hip_pocket: Vector3, time: float, stages: Vector3) -> Transform3D:
+	var shift := Vector3.ZERO
+	if hip_pocket.is_finite():
+		shift = (weapon_pose.affine_inverse() * hip_pocket - wrist.origin) * reach(time, stages)
+	present(magazine, model, nominal, shift, time, stages, true)
+	wrist.origin += shift
+	return wrist
+
+
+func clear() -> void:
+	if is_instance_valid(_discarded):
+		_discarded.hide()
+	_last_time = -1.0
+
+
 static func pocket(skeleton: Skeleton3D) -> Vector3:
 	var hips := skeleton.get_bone_global_pose(skeleton.find_bone(&"Hips"))
 	return skeleton.to_global(hips.origin + Vector3(0.22, 0.10, 0.125))
@@ -20,13 +37,19 @@ static func reach(time: float, stages: Vector3) -> float:
 
 
 func present(
-	magazine: Node3D, model: Node3D, nominal: Transform3D, shift: Vector3, time: float, stages: Vector3
+	magazine: Node3D, model: Node3D, nominal: Transform3D, shift: Vector3, time: float, stages: Vector3,
+	refresh_copy: bool = false
 ) -> void:
 	if time < 0.0 and _last_time < 0.0:
 		return
 	magazine.transform = nominal
 	var dropped := time >= stages.x and time < stages.z + 0.2
 	if dropped and _last_time >= 0.0 and _last_time < stages.x:
+		if refresh_copy and is_instance_valid(_discarded):
+			# Modules can swap the magazine mesh between successive reloads.
+			_discarded.get_parent().remove_child(_discarded)
+			_discarded.queue_free()
+			_discarded = null
 		if not is_instance_valid(_discarded):
 			_discarded = magazine.duplicate(0) as Node3D
 			_discarded.name = "DiscardedMagazine"

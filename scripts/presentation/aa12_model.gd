@@ -21,6 +21,8 @@ const SHOT_CYCLE := 0.10
 @onready var _magazine_rest := magazine.transform
 @onready var _cover_rest := _cover.position
 
+var _drum_exchange := -1.0
+var _drum_nominal := Transform3D.IDENTITY
 var load_pose := Transform3D.IDENTITY
 var load_weight := 0.0
 var module_mask := 0
@@ -59,7 +61,11 @@ func sample(action: Action, progress: float, interrupted_at: float = 0.0) -> voi
 	elif action == Action.RECOVER:
 		var destination := 0.0 if interrupted_at < DRUM_SWAP else 1.0
 		reload_progress = lerpf(interrupted_at, destination, smoothstep(0.0, 1.0, progress))
+	_drum_exchange = reload_progress if action == Action.RELOAD else -1.0
 	_update_drum(reload_progress)
+	_drum_nominal = magazine.transform
+	if _drum_exchange < 0.0:
+		_reload_handoff.clear()
 
 	var lowered := 0.0
 	match action:
@@ -78,6 +84,17 @@ func sample(action: Action, progress: float, interrupted_at: float = 0.0) -> voi
 
 func get_support_pose() -> Transform3D:
 	return _support.transform.interpolate_with(load_pose, load_weight)
+
+
+func fit_reload_pose(weapon_pose: Transform3D, pocket: Vector3) -> Transform3D:
+	if _drum_exchange < 0.0:
+		return load_pose
+	return _reload_handoff.fit_magazine(magazine, self, weapon_pose, _drum_nominal,
+		load_pose, pocket, _drum_exchange, Vector3(DRUM_OUT_OF_VIEW, DRUM_BACK_IN_VIEW, DRUM_SEATED))
+
+
+func fit_support_pose(weapon_pose: Transform3D, pocket: Vector3) -> Transform3D:
+	return _support.transform.interpolate_with(fit_reload_pose(weapon_pose, pocket), load_weight)
 
 
 func play_shot() -> void:

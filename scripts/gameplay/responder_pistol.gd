@@ -1,4 +1,4 @@
-extends PistolWeapon
+extends BerettaWeapon
 ## World-mounted sidearm for the street officer and jewelry-store guard.
 
 var clear_aim: Callable

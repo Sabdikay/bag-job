@@ -3,12 +3,12 @@ extends HK416Weapon
 
 const DRAW_TIME := 0.32
 const STOW_TIME := 0.25
-const GRIP_POSE := preload("res://assets/weapons/ak103/body_grip.gd")
 
 @onready var _ak_model := _grips as AK103Model
 
 var _action: Tween
 var _stowing := false
+var _reload_wrist := Transform3D.IDENTITY
 var _shot_serial := 0
 var _handling := 0.0:
 	set(value):
@@ -18,12 +18,6 @@ var _reload_time := -1.0:
 	set(value):
 		_reload_time = value
 		_ak_model.sample_pose(_handling, _reload_time)
-
-
-func _ready() -> void:
-	right_hand_grip.transform = GRIP_POSE.RIGHT_WRIST
-	left_hand_grip.transform = GRIP_POSE.LEFT_WRIST
-	super._ready()
 
 
 func activate(actor: CharacterBody3D) -> void:
@@ -127,8 +121,12 @@ func get_reload_hand_weight() -> float:
 	return AK103Model.reload_hand_weight(_reload_time)
 
 
+func sync_hand_grips(pocket: Vector3 = Vector3.INF) -> void:
+	_reload_wrist = _ak_model.fit_reload_pose(_ak_model.global_transform, pocket)
+
+
 func get_reload_hand_target() -> Transform3D:
-	return (_ak_model.global_transform * _ak_model.get_reload_pose()).orthonormalized()
+	return (_ak_model.global_transform * _reload_wrist).orthonormalized()
 
 
 func get_action_sample() -> Vector3:

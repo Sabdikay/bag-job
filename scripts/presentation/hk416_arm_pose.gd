@@ -4,6 +4,7 @@ extends SkeletonModifier3D
 const POSE := preload("res://assets/weapons/hk416/grip_pose.gd")
 var model: HK416Model
 var grip_weight := 1.0
+var support_override := 0.0
 var support_target := Transform3D.IDENTITY
 
 
@@ -16,6 +17,9 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var hand_stop := bool(model.module_mask & HK416Model.Module.HAND_STOP)
 	var authored_support_arm := bool(model.module_mask & (HK416Model.Module.FOREGRIP | HK416Model.Module.HAND_STOP))
 	for side in ["Right", "Left"] if authored_support_arm else ["Right"]:
+		var weight: float = grip_weight * (1.0 - support_override) if side == "Left" else grip_weight
+		if weight <= 0.001:
+			continue
 		var upper_idx := sk.find_bone(side + "UpperArm")
 		var lower_idx := sk.find_bone(side + "LowerArm")
 		var use_hand_stop: bool = side == "Left" and hand_stop
@@ -30,7 +34,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 			hand = to_skeleton * support_target
 		# Follow the animated wrist throughout the reach for the magazine.
 		# Blending local arm transforms would pull the hand off its target.
-		lower.basis = sk.get_bone_global_pose(lower_idx).basis.slerp(lower.basis, grip_weight)
+		lower.basis = sk.get_bone_global_pose(lower_idx).basis.slerp(lower.basis, weight)
 		lower.origin = hand.origin - lower.basis * wrist_offset
 		# Point the open end of the sleeve back towards the camera rig's
 		# shoulder while keeping its length and the authored elbow position.

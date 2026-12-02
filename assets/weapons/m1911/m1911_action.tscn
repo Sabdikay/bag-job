@@ -25,6 +25,10 @@ rings = 0
 [node name="M1911" type="Node3D"]
 script = ExtResource("action")
 magazine_size = 7
+firing_grip = Transform3D(0.9023966, -0.2899573, 0.3187564, -0.3467145, -0.0493299, 0.9366727, -0.2558708, -0.9557678, -0.1450474, 0.0335, 0.002, 0.0735)
+support_grip = Transform3D(0.962643, 0.1031458, -0.250359, 0.2596213, -0.0889625, 0.9616042, 0.0769133, -0.99068, -0.1124181, -0.0220, -0.012, 0.071)
+magazine_hand_offset = Vector3(-0.017, -0.008, 0.004)
+magazine_stages = Vector3(0.48, 0.6, 0.86)
 reload_speed = 0.94
 suppressor_path = NodePath("Model/Suppressor")
 extended_magazine_capacity = 10

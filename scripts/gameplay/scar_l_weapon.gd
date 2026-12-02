@@ -8,6 +8,7 @@ const STOW_TIME := 0.22
 
 var _action: Tween
 var _stowing := false
+var _reload_wrist := Transform3D.IDENTITY
 var _shot_serial := 0
 var _handling := 0.0:
 	set(value):
@@ -101,13 +102,19 @@ func reload() -> void:
 	_reload_time = 0.0
 	_reload = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_parallel()
 	_reload.tween_property(self, ^"_reload_time", RELOAD_DURATION, RELOAD_DURATION)
-	_reload.tween_callback(loading_audio.play).set_delay(SCARLModel.MAG_RETURN)
+	_reload.tween_callback(_seat_magazine).set_delay(SCARLModel.MAG_SEATED)
 	_reload.chain().tween_callback(_finish_reload)
+
+
+func _seat_magazine() -> void:
+	loading_audio.play()
+	ammo = get_magazine_capacity()
+	ammo_changed.emit(ammo, get_magazine_capacity())
 
 
 func _finish_reload() -> void:
 	_reload_time = -1.0
-	super._finish_reload()
+	_reload = null
 
 
 func _cancel_reload() -> void:
@@ -119,8 +126,12 @@ func get_reload_hand_weight() -> float:
 	return SCARLModel.reload_hand_weight(_reload_time)
 
 
+func sync_hand_grips(pocket: Vector3 = Vector3.INF) -> void:
+	_reload_wrist = _scar_model.fit_reload_pose(_scar_model.global_transform, pocket)
+
+
 func get_reload_hand_target() -> Transform3D:
-	return (_scar_model.global_transform * _scar_model.get_reload_pose()).orthonormalized()
+	return (_scar_model.global_transform * _reload_wrist).orthonormalized()
 
 
 func get_action_sample() -> Vector3:
@@ -128,7 +139,7 @@ func get_action_sample() -> Vector3:
 
 
 func sample_remote_action(sample: Vector3) -> void:
-	if _reload_time >= 0.0 and _reload_time < SCARLModel.MAG_RETURN and sample.y >= SCARLModel.MAG_RETURN:
+	if _reload_time >= 0.0 and _reload_time < SCARLModel.MAG_SEATED and sample.y >= SCARLModel.MAG_SEATED:
 		loading_audio.play()
 	_handling = sample.x
 	_reload_time = sample.y

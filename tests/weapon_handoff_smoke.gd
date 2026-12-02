@@ -1,0 +1,171 @@
+extends SceneTree
+## Run with --headless --fixed-fps 60. Add -- --capture in Forward+ for player-camera views.
+
+const PLAYER := preload("res://scenes/player/test_player.tscn")
+const ReloadHandoff := preload("res://scripts/presentation/reload_handoff.gd")
+
+var _player: CharacterBody3D
+var _failures := 0
+var _capture := false
+
+
+func _initialize() -> void:
+	_capture = "--capture" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless"
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var world := Node3D.new()
+	root.add_child(world)
+	current_scene = world
+	if _capture:
+		world.add_child(preload("res://lighting/game_lighting.tscn").instantiate())
+	_player = PLAYER.instantiate()
+	world.add_child(_player)
+	_player.set_physics_process(false)
+	for avatar: int in [0, 1]:
+		_player._request_avatar(avatar)
+		_player._restart_input_blocked = false
+		await _frames(3)
+		for kind: int in _player.WEAPON_VIEWS:
+			if kind in [PistolWeapon.Kind.AR15, PistolWeapon.Kind.REVOLVER]:
+				continue
+			var weapon: PistolWeapon = _player.WEAPON_VIEWS[kind].instantiate()
+			_player.equip_pistol(weapon)
+			await _frames(48)
+			await _check_weapon(weapon, avatar)
+		_player.restart_for_round(Transform3D.IDENTITY)
+		await _frames(3)
+	world.queue_free()
+	await process_frame
+	print("Weapon handoff smoke: %d failures" % _failures)
+	quit(1 if _failures > 0 else 0)
+
+
+func _check_weapon(weapon: PistolWeapon, avatar: int) -> void:
+	var hands: PistolHands = _player._pistol_hands
+	var rig := hands._skeleton
+	var name := "%s, %s" % [_player._body_model.name, weapon.display_name]
+	var gaps: Array[Vector2] = []
+	var measure := func() -> void:
+		var left := rig.to_global(rig.get_bone_global_pose(rig.find_bone(&"LeftHand")).origin)
+		var right := rig.to_global(rig.get_bone_global_pose(rig.find_bone(&"RightHand")).origin)
+		gaps.append(Vector2(left.distance_to(hands._left_ik.target.origin), right.distance_to(hands._right_ik.target.origin)))
+	rig.skeleton_updated.connect(measure)
+	await _frames(3)
+	_check(not gaps.is_empty() and gaps.back().length() < 0.025, name + " reaches both ready grips")
+	var body_rig: Skeleton3D = _player._skeleton
+	var sidearm: SidearmAction = _player._body_pistol_aim.sidearm
+	var long_gun: Node3D = _player._body_ar15_aim.support_grip_model
+	var body_grip: Transform3D
+	var body_weapon: Node3D
+	if sidearm != null:
+		body_weapon = sidearm
+		body_grip = sidearm.grip_in_action(false)
+	else:
+		body_weapon = long_gun
+		body_grip = (long_gun.get_node(^"LeftHandGrip") as Node3D).transform
+	var body_gap: Array[float] = []
+	body_rig.skeleton_updated.connect(func() -> void:
+		var left := body_rig.get_bone_global_pose(body_rig.find_bone(&"LeftHand")).origin
+		var right := body_rig.get_bone_global_pose(body_rig.find_bone(&"RightHand"))
+		body_gap.append(left.distance_to(right * body_weapon.transform * body_grip.origin))
+	, CONNECT_ONE_SHOT)
+	await _frames(2)
+	_check(not body_gap.is_empty() and body_gap[0] < 0.025,
+		"%s shows the body support wrist on the grip (%s m)" % [name, body_gap])
+	await _photo(avatar, weapon, "ready")
+	_player.set_process(false)
+	var mount: PistolAim = _player.pistol_mount
+	mount.update_pose(0.85, true)
+	hands.follow(weapon)
+	await _frames(2)
+	_check(not gaps.is_empty() and gaps.back().length() < 0.025, name + " reaches both aimed grips")
+	await _photo(avatar, weapon, "aim")
+	mount.reset_aim()
+	_player.set_process(true)
+	if weapon.pistol != null:
+		weapon.pistol.ammo = 0
+	else:
+		weapon.ammo = weapon.get_magazine_capacity() - 1
+	weapon.reload()
+	var discarded := false
+	var body_discarded := false
+	var reached_belt := false
+	var peak_error := 0.0
+	for frame: int in 115:
+		await process_frame
+		var copy := weapon.find_child("DiscardedMagazine", true, false) as Node3D
+		var belt := ReloadHandoff.pocket(_player._skeleton)
+		if copy != null and copy.visible and not discarded:
+			discarded = true
+			await _photo(avatar, weapon, "drop")
+		var body_copy := body_weapon.find_child("DiscardedMagazine", true, false) as Node3D
+		body_discarded = body_discarded or (body_copy != null and body_copy.visible)
+		if weapon.get_reload_hand_weight() > 0.85 and not gaps.is_empty():
+			peak_error = maxf(peak_error, gaps.back().length())
+			if not reached_belt and hands._left_ik.target.origin.distance_to(belt) < 0.055:
+				reached_belt = true
+				await _photo(avatar, weapon, "belt")
+	rig.skeleton_updated.disconnect(measure)
+	_check(peak_error > 0.0 and peak_error < 0.07, "%s keeps reload wrist contact (%.3f m)" % [name, peak_error])
+	if weapon.kind != PistolWeapon.Kind.REMINGTON_870:
+		_check(discarded and body_discarded and reached_belt,
+			name + " shows the dropped magazine in both views and reaches for its replacement")
+	var ammo := weapon.capture_travel_state().ammo
+	var full := weapon.pistol.magazine_size if weapon.pistol != null else int(weapon.call("get_magazine_capacity"))
+	_check(ammo == full and weapon.get_reload_hand_weight() == 0.0, name + " finishes with both hands available")
+
+	_player._start_taunt(3, SmokingVisual.HAND)
+	await _frames(35)
+	if weapon.pistol != null:
+		_check(hands._left_ik.target.origin.distance_to(weapon.get_left_hand_target().origin) > 0.06
+			and hands._right_ik.target.is_equal_approx(weapon.get_right_hand_target()), name + " smokes with the support hand")
+		await _photo(avatar, weapon, "smoking")
+	else:
+		_check(_player._smoke_state == SmokingVisual.MOUTH and not _player._smoking_visual.is_using_hand()
+			and hands._left_ik.target.origin.distance_to(weapon.get_left_hand_target().origin) < 0.01,
+			name + " keeps both hands on the weapon with the smoking prop in the mouth")
+	_player._start_taunt(3, SmokingVisual.PINNED)
+	await _frames(36)
+	if avatar == 1:
+		if weapon.kind == PistolWeapon.Kind.HK416:
+			weapon.set_modules(weapon.get_module_mask() | HK416Model.Module.FOREGRIP)
+			await _frames(3)
+		_player.server_toggle_robber_mask()
+		await _frames(15)
+		var mask_gap: Array[float] = []
+		rig.skeleton_updated.connect(func() -> void:
+			var wrist := rig.get_bone_global_pose(rig.find_bone(&"LeftHand")).origin
+			mask_gap.append(rig.to_global(wrist).distance_to(hands._left_ik.target.origin))
+		, CONNECT_ONE_SHOT)
+		await _frames(2)
+		_check(hands._left_ik.target.origin.distance_to(weapon.get_left_hand_target().origin) > 0.06
+			and hands._right_ik.target.is_equal_approx(weapon.get_right_hand_target())
+			and not mask_gap.is_empty() and mask_gap[0] < 0.025,
+			name + " reaches the balaclava while the smoke stays at the mouth")
+		await _photo(avatar, weapon, "mask")
+		await _frames(32)
+	_check(hands._left_ik.target.origin.distance_to(weapon.get_left_hand_target().origin) < 0.01,
+		name + " returns to the support grip")
+	_player._start_taunt(3, SmokingVisual.OFF)
+
+
+func _photo(avatar: int, weapon: PistolWeapon, phase: String) -> void:
+	if _capture:
+		await RenderingServer.frame_post_draw
+		var path := "/tmp/bag-handoff-%d-%s-%s.png" % [avatar, PistolWeapon.Kind.keys()[weapon.kind], phase]
+		root.get_texture().get_image().save_png(path)
+
+
+func _frames(count: int) -> void:
+	for frame: int in count:
+		await process_frame
+
+
+func _check(passed: bool, message: String) -> void:
+	if passed:
+		print("PASS ", message)
+	else:
+		_failures += 1
+		push_error(message)

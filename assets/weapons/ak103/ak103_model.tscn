@@ -123,3 +123,6 @@ visible = false
 
 [editable path="Model"]
 [editable path="MountParts"]
+
+[node name="StockHeel" type="Marker3D" parent="."]
+position = Vector3(0, 0.063, 0.351)

@@ -66,8 +66,12 @@ func _run() -> void:
 	camera.rotation = Vector3.ZERO
 	await create_timer(0.44).timeout
 	player.set_process(true)
-	await _check_body_pose(player, shotgun, &"Idle_loop", &"remington_870/Idle")
-	await _check_body_pose(player, shotgun, &"Walk_loop", &"remington_870/Walk")
+	for frame: int in 20:
+		await process_frame
+	var idle := &"ArmedIdle" if player._robber != null else &"remington_870/Idle"
+	var walk := &"ArmedWalk" if player._robber != null else &"remington_870/Walk"
+	await _check_body_pose(player, shotgun, &"Idle_loop", idle)
+	await _check_body_pose(player, shotgun, &"Walk_loop", walk)
 	player.locomotion_animation = &"Idle_loop"
 	player.set_process(false)
 	var hands := player._pistol_hands as PistolHands

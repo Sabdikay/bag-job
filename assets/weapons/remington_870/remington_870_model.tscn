@@ -70,3 +70,6 @@ mesh = SubResource("optic_plate")
 position = Vector3(0, 0.0275, -0.021)
 
 [editable path="Geometry"]
+
+[node name="StockHeel" type="Marker3D" parent="."]
+position = Vector3(0, -0.10672, 0.27618)

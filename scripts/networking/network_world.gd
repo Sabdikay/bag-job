@@ -5,7 +5,7 @@ extends Node3D
 const PlayerSettings := preload("res://scripts/game_settings.gd")
 const MAX_PLAYERS: int = 4
 const DEVELOPMENT_APP_ID: int = 480
-const PROTOCOL: String = "bag-job-w2-v21"
+const PROTOCOL: String = "bag-job-w2-v22"
 const LOBBY_TYPE_FRIENDS_ONLY: int = 1
 const LOBBY_COMPARISON_EQUAL: int = 0
 const CHAT_ROOM_ENTER_SUCCESS: int = 1
@@ -812,7 +812,7 @@ func _attach_transform_synchronizer(player: CharacterBody3D, _peer_id: int = 1) 
 		NodePath(".:pocket_cash"), NodePath(".:furniture_path"), NodePath(".:hand_loot_path"),
 		NodePath(".:weapon_inventory_mask"), NodePath(".:revolver_ammo"), NodePath(".:joint_stock"), NodePath(".:cigar_stock"),
 		NodePath(".:revolver_pose"),
-		NodePath(".:weapon_reload_time"),
+		NodePath(".:weapon_reload_time"), NodePath(".:weapon_reload_empty"),
 		NodePath(".:avatar_kind"), NodePath(".:robber_mask_on"),
 		NodePath(".:robber_aiming"), NodePath(".:robber_fire_serial"),
 		NodePath(".:preferred_smoke_kind"), NodePath(".:inventory_smoking"),

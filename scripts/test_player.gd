@@ -70,7 +70,7 @@ const BODY_AR15 := preload("res://scenes/objects/ar15_body.tscn")
 const VIEW_AR15 := preload("res://scenes/objects/ar15_weapon.tscn")
 const VIEW_M1911 := preload("res://scenes/objects/m1911_weapon.tscn")
 const VECTOR_PICKUP := preload("res://scenes/objects/vector_pickup.tscn")
-const BODY_DESERT_EAGLE := preload("res://assets/weapons/desert_eagle/desert_eagle.glb")
+const BODY_DESERT_EAGLE := preload("res://assets/weapons/desert_eagle/desert_eagle_action.tscn")
 const DESERT_EAGLE_GRIP := preload("res://assets/weapons/desert_eagle/grip.gd")
 const BODY_REVOLVER := preload("res://scenes/objects/revolver_body.tscn")
 const VIEW_REVOLVER := preload("res://scenes/objects/revolver_weapon.tscn")
@@ -88,7 +88,7 @@ const WEAPON_VIEWS: Dictionary[PistolWeapon.Kind, PackedScene] = {
 }
 var _body_m1911: ModularSidearmAction
 var _body_original_pistol: ModularSidearmAction
-var _body_desert_eagle: Node3D
+var _body_desert_eagle: SidearmAction
 
 enum TauntHand { RIGHT, LEFT, BOTH }
 enum TauntTriggerMode { TIMED, HOLD }
@@ -180,6 +180,7 @@ var robber_aiming: bool = false
 var _robber_fire_time := -1.0
 var _body_shot_age := 1.0
 var weapon_reload_time := -1.0
+var weapon_reload_empty := false
 var _visual_reload_time := -1.0
 var _reload_after_smoking: Tween
 
@@ -531,14 +532,15 @@ func _setup_body() -> void:
 		_body_pistol.find_child("AnimationPlayer", true, false).name = "PistolAnimationPlayer"
 		_body_original_pistol = _body_pistol.get_child(0) as ModularSidearmAction
 		_body_m1911 = preload("res://assets/weapons/m1911/m1911_action.tscn").instantiate() as ModularSidearmAction
-		_body_m1911.transform = M1911Grip.RIGHT_HAND.inverse()
 		_body_m1911.hide()
 		_body_pistol.add_child(_body_m1911)
 		_body_m1911.anim.name = "M1911AnimationPlayer"
-		_body_desert_eagle = BODY_DESERT_EAGLE.instantiate() as Node3D
-		_body_desert_eagle.transform = DESERT_EAGLE_GRIP.WEAPON_IN_HAND
+		_body_desert_eagle = BODY_DESERT_EAGLE.instantiate() as SidearmAction
 		_body_desert_eagle.hide()
 		_body_pistol.add_child(_body_desert_eagle)
+		_body_desert_eagle.anim.name = "DesertEagleAnimationPlayer"
+		for sidearm: SidearmAction in [_body_original_pistol, _body_m1911, _body_desert_eagle]:
+			sidearm.anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		_body_ar15 = BODY_AR15.instantiate() as BoneAttachment3D
 		_body_ar15_model = _body_ar15.get_node("CartoonAR15") as HK416Model
 		_body_hk416_model = _body_ar15.get_node("HK416") as HK416Model
@@ -548,7 +550,6 @@ func _setup_body() -> void:
 		var scar_l_grip := _body_scar_l_model.get_node(^"RightHandGrip") as Marker3D
 		_body_scar_l_model.transform = scar_l_grip.transform.orthonormalized().inverse()
 		_body_ak103_model = _body_ar15.get_node(^"AK103") as AK103Model
-		_body_ak103_model.transform = _body_ak103_model.body_mount_transform
 		_body_vector_model = _body_ar15.get_node(^"Vector") as VectorModel
 		var vector_grip := _body_vector_model.get_node(^"RightHandGrip") as Marker3D
 		_body_vector_model.transform = vector_grip.transform.affine_inverse()
@@ -562,6 +563,7 @@ func _setup_body() -> void:
 		var aa12_grip := _body_aa12_model.get_node(^"RightHandGrip") as Marker3D
 		_body_aa12_model.transform = aa12_grip.transform.orthonormalized().inverse()
 		_skeleton.add_child(_body_ar15)
+		_body_ak103_model.transform = _body_ak103_model.body_mount_transform
 		_body_revolver = BODY_REVOLVER.instantiate() as BoneAttachment3D
 		_skeleton.add_child(_body_revolver)
 		var revolver_model := _body_revolver.get_child(0) as CartoonRevolver
@@ -573,6 +575,8 @@ func _setup_body() -> void:
 		_body_ar15_aim.rifle = true
 		_body_ar15_aim.setup_rifle_support(_body_ar15_model)
 		_update_body_pistol_shadows()
+	if _smoking_visual != null:
+		_smoking_visual.apply_after_weapon_grip()
 	if _robber != null:
 		# The mask gesture takes over the left arm after the weapon grip.
 		_skeleton.move_child(_left_hand_ik, -1)
@@ -694,11 +698,9 @@ func _process(delta: float) -> void:
 	_update_hand_ik(furniture, delta)
 	_update_arm_animation(delta)
 	if _smoking_visual != null:
-		var reloading_revolver := _body_revolver != null and _body_revolver.visible \
-			and (_body_revolver.get_child(0) as CartoonRevolver).is_reloading()
 		_smoking_visual.hands_busy = not _can_use_grenade_hand() or selected_weapon_slot == QuickSlot.GRENADES \
-			or _visual_reload_time >= 0.0 or reloading_revolver \
-			or (_is_pistol_drawn() and equipped_weapon_kind == PistolWeapon.Kind.AR15)
+			or _weapon_uses_support_hand() or _mask_hand_weight() > 0.0 \
+			or (_is_pistol_drawn() and PistolWeapon.uses_long_gun_pose(equipped_weapon_kind))
 
 
 func _held_furniture() -> PhysicalFurniture:
@@ -737,6 +739,7 @@ func _update_pistol_presentation(delta: float) -> void:
 	if multiplayer.is_server():
 		pistol_drawn = drawn
 		weapon_reload_time = _pistol.get_magazine_reload_time() if drawn else -1.0
+		weapon_reload_empty = drawn and _pistol.uses_empty_reload()
 		var shotgun := _pistol as Remington870Weapon
 		if shotgun != null:
 			shotgun.set_action_available(drawn)
@@ -807,7 +810,7 @@ func _update_pistol_presentation(delta: float) -> void:
 		_body_vector_model.visible = equipped_weapon_kind == PistolWeapon.Kind.VECTOR
 		_body_mp5_model.visible = equipped_weapon_kind == PistolWeapon.Kind.MP5
 		_body_shotgun_model.visible = equipped_weapon_kind == PistolWeapon.Kind.REMINGTON_870
-		if _body_shotgun_model.visible:
+		if is_instance_valid(_body_shotgun_model) and _body_shotgun_model.visible:
 			_body_shotgun_model.set_modules(shotgun_modules)
 			_body_shotgun_model.sample(int(shotgun_action.x) as Remington870Model.Action, shotgun_action.y, shotgun_action.z)
 		var aa12_was_visible := _body_aa12_model.visible
@@ -869,7 +872,7 @@ func _update_pistol_presentation(delta: float) -> void:
 		else:
 			_pistol.set_modules(rifle_modules if rifle else beretta_modules)
 		if not _pistol is RevolverWeapon:
-			_pistol.sample_remote_reload(_visual_reload_time)
+			_pistol.sample_sidearm_reload(_visual_reload_time, weapon_reload_empty)
 	if _module_menu != null and _module_menu.visible:
 		if not show_hands or _module_menu.weapon != _pistol or _is_dead or _restart_input_blocked:
 			_module_menu.close()
@@ -932,11 +935,20 @@ func _update_pistol_presentation(delta: float) -> void:
 		_smoking_visual.sidearm_hands = _pistol_hands if show_hands and not long_gun else null
 	if _body_pistol_aim != null:
 		_body_pistol_aim.active = _body_pistol.visible
-		_body_pistol_aim.use_beretta_grip = equipped_weapon_kind == PistolWeapon.Kind.PISTOL
-		_body_pistol_aim.use_desert_eagle_grip = equipped_weapon_kind == PistolWeapon.Kind.DESERT_EAGLE
-		_body_pistol_aim.desert_eagle_walking = _character_animation_player.current_animation == &"pistol/Walk"
-		_body_pistol_aim.use_m1911_grip = equipped_weapon_kind == PistolWeapon.Kind.M1911
+		if _body_pistol.visible:
+			var sidearm := _body_original_pistol as SidearmAction
+			match equipped_weapon_kind:
+				PistolWeapon.Kind.M1911: sidearm = _body_m1911
+				PistolWeapon.Kind.DESERT_EAGLE: sidearm = _body_desert_eagle
+			sidearm.sample_presentation(_visual_reload_time, weapon_reload_empty, _body_shot_age)
+			_body_pistol_aim.sidearm = sidearm
+			_body_pistol_aim.sidearm_kind = equipped_weapon_kind
+			_body_pistol_aim.reload_time = _visual_reload_time
+			_body_pistol_aim.sidearm_empty_reload = weapon_reload_empty
+		else:
+			_body_pistol_aim.sidearm = null
 		_body_ar15_aim.active = drawn and long_gun
+		_body_ar15_aim.reload_time = _visual_reload_time
 		_body_ar15_aim.use_hk416_grip = equipped_weapon_kind == PistolWeapon.Kind.HK416
 		var has_support_grip := _body_ar15_aim.use_hk416_grip or (rifle_modules & HK416Model.GRIPS) != 0
 		_body_ar15_aim.support_grip_model = _body_rifle_model if rifle and has_support_grip else null
@@ -1133,12 +1145,23 @@ func _update_hand_ik(furniture: PhysicalFurniture, delta: float) -> void:
 	_left_hand_ik.set_influence(1.0 if solo_safe_pull or safe_left_hand else 0.0)
 
 
+func _weapon_uses_support_hand() -> bool:
+	if not _is_pistol_drawn():
+		return false
+	if _visual_reload_time >= 0.0:
+		return true
+	if is_instance_valid(_body_shotgun_model) and _body_shotgun_model.visible and _body_shotgun_model.load_weight > 0.0:
+		return true
+	if is_instance_valid(_body_aa12_model) and _body_aa12_model.visible and _body_aa12_model.load_weight > 0.0:
+		return true
+	return is_instance_valid(_body_revolver) and _body_revolver.visible and (_body_revolver.get_child(0) as CartoonRevolver).is_reloading()
+
+
 func _mask_hand_weight() -> float:
 	if _robber == null or not _can_use_grenade_hand() or selected_weapon_slot == QuickSlot.GRENADES \
-			or _smoke_state != SmokingVisual.OFF or _visual_reload_time >= 0.0:
+			or _smoke_state == SmokingVisual.HAND or _weapon_uses_support_hand():
 		return 0.0
-	if _body_revolver != null and _body_revolver.visible \
-			and (_body_revolver.get_child(0) as CartoonRevolver).is_reloading():
+	if _smoking_visual != null and _smoking_visual.is_using_hand():
 		return 0.0
 	return _robber.mask_hand_weight()
 
@@ -2402,6 +2425,7 @@ func _holster_weapon() -> void:
 	_robber_fire_time = -1.0
 	_body_shot_age = 1.0
 	weapon_reload_time = -1.0
+	weapon_reload_empty = false
 	_visual_reload_time = -1.0
 
 
@@ -3335,6 +3359,7 @@ func restart_for_round(spawn: Transform3D) -> void:
 	_robber_fire_time = -1.0
 	_body_shot_age = 1.0
 	weapon_reload_time = -1.0
+	weapon_reload_empty = false
 	_visual_reload_time = -1.0
 	if _robber != null:
 		_robber.set_mask(false)

@@ -1,5 +1,5 @@
 class_name SMGModel
-extends Node3D
+extends AnimatedWeaponModel
 
 const OPTICS := HK416Model.Module.HOLOGRAPHIC | HK416Model.Module.REFLEX | HK416Model.Module.SCOPE_2X
 const MUZZLES := HK416Model.Module.FLASH_HIDER | HK416Model.Module.SUPPRESSOR

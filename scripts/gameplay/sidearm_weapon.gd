@@ -1,21 +1,23 @@
 extends PistolWeapon
 
-@export var magazine_hand_offset := Vector3(-0.026, -0.012, 0.012)
-@export var slide_hand_offset := Vector3(-0.032, 0.097, 0.011)
-@export var follow_magazine_rotation := false
-@export var mount_grips_to_frame := true
-
-@onready var _frame := pistol.get_node(^"Model/Frame") as Node3D
-@onready var _magazine := pistol.get_node(^"Model/Magazine") as Node3D
-@onready var _slide := pistol.get_node(^"Model/Slide") as Node3D
+@onready var _sidearm := pistol as SidearmAction
 @onready var _modular_action := pistol as ModularSidearmAction
+var _reload_wrist := Transform3D.IDENTITY
+var _remote_empty_reload := false
 
 
 func _ready() -> void:
+	right_hand_grip.transform = _sidearm.firing_grip
+	left_hand_grip.transform = _sidearm.support_grip
 	super._ready()
-	if mount_grips_to_frame:
-		right_hand_grip.reparent(_frame, false)
-		left_hand_grip.reparent(_frame, false)
+	var frame := pistol.get_node(^"Model/Frame")
+	right_hand_grip.reparent(frame, false)
+	left_hand_grip.reparent(frame, false)
+
+
+func deactivate() -> void:
+	super.deactivate()
+	_sidearm.fit_reload_wrist(-1.0, false, Transform3D.IDENTITY, Vector3.INF)
 
 
 func get_available_modules() -> int:
@@ -60,21 +62,22 @@ func _get_bore_start(muzzle: Vector3, direction: Vector3, eye: Vector3) -> Vecto
 
 
 func get_reload_hand_weight() -> float:
-	if not pistol.is_reloading():
-		return 0.0
-	var time := pistol.anim.current_animation_position
-	if pistol.anim.current_animation == &"ReloadEmpty" and time >= 0.98:
-		return smoothstep(0.98, 1.08, time) * (1.0 - smoothstep(1.18, 1.38, time))
-	return smoothstep(0.0, 0.16, time) * (1.0 - smoothstep(0.80, 0.98, time))
+	return _sidearm.reload_weight(get_magazine_reload_time(), uses_empty_reload())
 
 
 func get_reload_hand_target() -> Transform3D:
-	var hand := super.get_reload_hand_target()
-	if pistol.anim.current_animation == &"ReloadEmpty" and pistol.anim.current_animation_position >= 0.98:
-		hand.origin = _slide.to_global(slide_hand_offset)
-	else:
-		hand.origin = _magazine.to_global(magazine_hand_offset)
-		if follow_magazine_rotation:
-			var frame_basis := _frame.global_basis.orthonormalized()
-			hand.basis = _magazine.global_basis.orthonormalized() * frame_basis.inverse() * hand.basis
-	return hand
+	return (pistol.global_transform * _reload_wrist).orthonormalized()
+
+
+func uses_empty_reload() -> bool:
+	return pistol.anim.current_animation == &"ReloadEmpty" if is_active() else _remote_empty_reload
+
+
+func sample_sidearm_reload(time: float, empty: bool) -> void:
+	sample_remote_reload(time)
+	_remote_empty_reload = empty
+	_sidearm.sample_presentation(time, empty)
+
+
+func sync_hand_grips(pocket: Vector3 = Vector3.INF) -> void:
+	_reload_wrist = _sidearm.fit_reload_wrist(get_magazine_reload_time(), uses_empty_reload(), pistol.global_transform, pocket)

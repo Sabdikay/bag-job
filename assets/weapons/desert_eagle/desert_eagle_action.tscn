@@ -8,6 +8,11 @@
 [node name="DesertEagle" type="Node3D"]
 script = ExtResource("action")
 magazine_size = 7
+firing_grip = Transform3D(0.9023972, -0.2899571, 0.3187567, -0.3467150, -0.0493298, 0.9366731, -0.2558707, -0.9557672, -0.1450475, 0.0404099, 0.0182855, 0.0692069)
+support_grip = Transform3D(0.9728931, 0.0890189, -0.2134354, 0.2133473, 0.0106127, 0.9769187, 0.0892296, -0.9959738, -0.0086667, -0.0266269, 0.0128244, 0.0777610)
+magazine_hand_offset = Vector3(-0.029, -0.014, 0.013)
+slide_hand_offset = Vector3(-0.036, 0.116, 0.019)
+follow_magazine_rotation = true
 
 [node name="Model" parent="." instance=ExtResource("model")]
 

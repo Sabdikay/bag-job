@@ -93,3 +93,7 @@ func get_aim_transform() -> Transform3D:
 func _on_flash(shot: Transform3D) -> void:
 	if not suppressor.visible:
 		super._on_flash(shot)
+
+
+func _magazine_contact() -> Vector3:
+	return super._magazine_contact() + (Vector3(0, -0.026, 0.005) if has_extended_magazine() else Vector3.ZERO)

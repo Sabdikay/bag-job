@@ -15,7 +15,6 @@ profile = ExtResource("profile")
 display_name = "Colt M1911"
 action_path = NodePath("M1911")
 grip_root = NodePath("Recoil")
-mount_grips_to_frame = false
 
 [node name="Recoil" type="Node3D" parent="."]
 script = ExtResource("motion")

@@ -36,3 +36,6 @@ rotation_degrees = Vector3(73, 0, 0)
 
 [node name="FinishPoint" type="Marker3D" parent="."]
 position = Vector3(0.049, 0.004, -0.301)
+
+[node name="StockHeel" type="Marker3D" parent="."]
+position = Vector3(0, -0.035, 0.356)

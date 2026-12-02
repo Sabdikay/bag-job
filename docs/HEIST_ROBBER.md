@@ -39,7 +39,23 @@ keeps his red tracksuit and zipper, and CoolGuy keeps his black knit sweater.
 The hem follows the hips as the legs stride beneath it. Mirrors and other
 players see the full animated garment.
 
+Detachable magazines drop clear after extraction. The support hand reaches
+to the belt for the replacement and follows it into the magazine well.
+The Remington 870 loads through its shell port and the AA-12 handles its
+drum as a single piece. The Beretta, M1911 and Desert Eagle share their
+model-specific wrist and finger poses across the owner and body views,
+including the slide rack on a supported empty reload. A sidearm frees the
+support hand when it holds a smoking prop. A long gun keeps the prop at the
+mouth. A prop that's already at the mouth leaves the support hand available
+to move the balaclava. Reloading takes priority over that gesture.
+
 ## Verification
+
+- Run `tests/weapon_handoff_smoke.gd` headless with `--fixed-fps 60` for
+  both avatars, magazine drops in both views, wrist reach, sidearm smoking,
+  and mask transitions. In a packaged co-op session, watch a second player's
+  tactical and empty sidearm reloads, a rifle magazine drop, and mask and
+  smoking gestures. Confirm the held prop never takes the firing hand.
 
 - Run `tests/heist_robber_smoke.gd` headless with `--fixed-fps 60` for the
   character menu, mask gesture, animation selection, hitbox binding, and

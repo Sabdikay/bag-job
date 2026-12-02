@@ -8,6 +8,7 @@ const SHELL := preload("res://assets/weapons/remington_870/shell.glb")
 @onready var tuning := profile as AA12Profile
 @onready var _equip_audio: AudioStreamPlayer3D = $EquipAudio
 
+var _reload_wrist := Transform3D.IDENTITY
 var _action: Action = Action.READY
 var _progress := 0.0
 var _interrupted_at := 0.0
@@ -91,7 +92,11 @@ func get_reload_hand_weight() -> float:
 
 
 func get_reload_hand_target() -> Transform3D:
-	return (model.global_transform * model.load_pose).orthonormalized()
+	return (model.global_transform * _reload_wrist).orthonormalized()
+
+
+func sync_hand_grips(pocket: Vector3 = Vector3.INF) -> void:
+	_reload_wrist = model.fit_reload_pose(model.global_transform, pocket)
 
 
 func has_animated_stow() -> bool:

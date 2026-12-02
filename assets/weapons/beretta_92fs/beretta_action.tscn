@@ -12,6 +12,8 @@
 [node name="Beretta92FS" type="Node3D"]
 script = ExtResource("action")
 magazine_size = 15
+firing_grip = Transform3D(0.9023966, -0.2899573, 0.3187564, -0.3467145, -0.0493299, 0.9366727, -0.2558708, -0.9557678, -0.1450474, 0.0417085, 0.0037505, 0.0613789)
+support_grip = Transform3D(0.962643, 0.1031458, -0.250359, 0.2596213, -0.0889625, 0.9616042, 0.0769133, -0.99068, -0.1124181, -0.023466, -0.0110405, 0.0718692)
 reload_speed = 1.1
 
 [node name="Model" parent="." instance=ExtResource("model")]
