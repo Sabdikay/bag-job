@@ -29,8 +29,9 @@ bends and reloads. The first-person grip solver keeps each elbow on its
 own side while following the weapon grips and reload movements.
 Each first-person elbow follows its own glove below and behind the grip,
 including the nearer firing hand on the rifle. Redrawing a gun uses its
-authored sight and grip positions even after a switch against cover. The lower neck and
-mask hem are fitted inside the standing collar on the player model.
+authored sight and grip positions even after a switch against cover. Once
+aim is settled, mouse turns keep the sights on the camera centerline.
+The lower neck and mask hem are fitted inside the standing collar.
 When sprinting, holding a weapon, looking down in a deep crouch (or crouching
 as Heist Robber, whose raised collar otherwise sits at camera height), the
 local camera shows the front panels of the selected garment. The robber

@@ -36,9 +36,10 @@ func _run() -> void:
 	for frame: int in 30:
 		await process_frame
 	assert(gun.pistol.ammo == before - 1, "Left click fires the crouched pistol")
-	click.pressed = false
 	player._handle_fire_release()
-	assert(not gun.pistol._held, "Release clears the trigger")
+	for frame: int in 20:
+		await process_frame
+	assert(gun.pistol.ammo == before - 1, "Releasing the button does not fire a second shot")
 	Input.action_release(&"crouch")
 	print("Crouch fire smoke: PASS")
 	quit(0)

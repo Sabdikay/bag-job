@@ -16,13 +16,15 @@ func _run() -> void:
 	player.equip_pistol(stand.weapon)
 	var gun: PistolWeapon = player._pistol
 	var hands: PistolHands = player._pistol_hands
+	var magazine := gun.pistol.get_node(^"Model/Magazine") as Node3D
+	var seated_position := magazine.position
 	gun.pistol.ammo -= 2
 	gun.reload()
 	assert(gun.pistol.is_reloading(), "Reload begins")
 	var reached_magazine := false
 	var inserted_magazine := false
-	var dropped := false
-	var belt_pickup := false
+	var removed_magazine := false
+	var replacement_magazine := false
 	for frame: int in 100:
 		await process_frame
 		if not gun.pistol.is_reloading():
@@ -34,14 +36,13 @@ func _run() -> void:
 		if time > 0.2 and time < 0.7:
 			assert(hand_target.origin.distance_to(gun.get_reload_hand_target().origin) < 0.01, "Left hand follows the actual magazine")
 			reached_magazine = true
-		if time > 0.70 and time < 0.79:
-			inserted_magazine = true
-		var handoff := gun._magazine_handoff
-		dropped = dropped or (is_instance_valid(handoff._discarded) and handoff._discarded.visible and not gun._magazine_mesh.visible)
-		var pocket := gun.ReloadHandoff.pocket(player._skeleton)
-		belt_pickup = belt_pickup or (time >= 0.54 and time < 0.58 and gun._magazine_mesh.visible
-			and hand_target.origin.distance_to(pocket) < 0.02)
-	assert(reached_magazine and dropped and belt_pickup and inserted_magazine, "The pistol discards its old magazine and loads a fresh one from the belt")
+		removed_magazine = removed_magazine or not magazine.visible
+		if removed_magazine and magazine.visible:
+			var distance := magazine.position.distance_to(seated_position)
+			replacement_magazine = replacement_magazine or distance > 0.10
+			inserted_magazine = inserted_magazine or (replacement_magazine and distance < 0.01)
+	assert(reached_magazine and removed_magazine and replacement_magazine and inserted_magazine,
+		"The hand follows the magazine as the pistol replaces and seats it")
 	assert(not gun.pistol.is_reloading() and gun.pistol.ammo == gun.pistol.magazine_size, "Reload finishes and refills ammo")
 	hands.follow(gun)
 	assert(hands._left_ik.target.origin.distance_to(gun.left_hand_grip.global_position) < 0.005, "Left hand returns to support grip")

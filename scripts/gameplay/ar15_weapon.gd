@@ -1,6 +1,7 @@
 class_name AR15Weapon
 extends PistolWeapon
 
+const ReloadHandoff := preload("res://scripts/presentation/reload_handoff.gd")
 const MAGAZINE_SIZE := 30
 const SPRAY_STRENGTH := 0.70
 const SPRAY_RISE_TIME := 0.060
@@ -34,6 +35,8 @@ var _held: bool = false
 var _shot_requested: bool = false
 var _cooldown: float = 0.0
 var _reload: Tween
+var _magazine_handoff := ReloadHandoff.new()
+var _magazine_shift := Vector3.ZERO
 const RELOAD_DURATION := 1.16
 const RELOAD_GRIP_BASIS := Basis(
 	Vector3(0.9868067, 0.1360673, 0.0877395),

@@ -465,7 +465,7 @@ func _run() -> void:
 		mount.apply_look(Vector2(0.08, 0.06), true)
 		mount.update_pose(1.0 / 60.0, true)
 	sight = camera.to_local(rifle.iron_sight.global_position)
-	_check(Vector2(sight.x, sight.y).length() > 0.008, "Sights lag during a fast ADS turn")
+	_check(Vector2(sight.x, sight.y).length() < 0.002, "Sights stay centered during a fast ADS turn")
 	for i in 50:
 		mount.update_pose(1.0 / 60.0, true)
 	sight = camera.to_local(rifle.iron_sight.global_position)

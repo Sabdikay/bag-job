@@ -62,8 +62,6 @@ class SurfaceImpact extends RefCounted:
 
 var _owner: CharacterBody3D
 var _active: bool = false
-var _magazine_handoff := ReloadHandoff.new()
-var _magazine_shift := Vector3.ZERO
 var _remote_reload_time := -1.0
 var _impact_pool: Array[MeshInstance3D] = []
 var _surface_impacts: Dictionary[MeshInstance3D, SurfaceImpact] = {}
@@ -89,7 +87,6 @@ const BULLET_TRAVEL_TIME := 0.045
 const CASING_LIFETIME := 12.0
 const RIFLE_MUZZLE_TO_CHAMBER := 0.57
 const MAGAZINE_GRIP_PITCH := deg_to_rad(10.0)
-const ReloadHandoff := preload("res://scripts/presentation/reload_handoff.gd")
 const SUPPRESSED_NOISE_SCALE := 0.4
 
 
@@ -259,7 +256,7 @@ func toggle_fire_mode() -> String:
 	return ""
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	for mark: MeshInstance3D in _surface_impacts.keys():
 		var impact := _surface_impacts[mark]
 		if not is_instance_valid(impact.collider) or not impact.collider.is_inside_tree() \

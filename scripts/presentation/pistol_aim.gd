@@ -286,7 +286,9 @@ func update_pose(
 	var sway_rate := SWAY_RECOVERY if sway_target.is_zero_approx() else SWAY_RESPONSE
 	_turn_sway = _turn_sway.lerp(sway_target, 1.0 - exp(-sway_rate * delta))
 	var yaw_limit := _screen_yaw_limit()
-	var target := clamp_aim_offset(_aim_target + _turn_sway, yaw_limit)
+	# Fade the hip turn lag as the sights line up with the camera. The separate
+	# recoil spring can still move the weapon during a shot.
+	var target := clamp_aim_offset(_aim_target + _turn_sway, yaw_limit) * (1.0 - _ads_weight)
 	var barrel_response := lerpf(_barrel_response, WIDE_BARREL_RESPONSE, _wide_turn_weight(target.x, yaw_limit))
 	if not aiming:
 		var returning := not _steering_free_aim_yaw and absf(target.x) < absf(_free_aim_yaw_target)
@@ -539,9 +541,8 @@ func _apply_pose(yaw_limit: float) -> void:
 	var aim_basis := _aim_basis(_barrel_aim)
 	var barrel_basis := aim_basis * roll
 	var origin := _aim_basis(_grip_aim) * grip_position - barrel_basis * _grip_pivot
-	if not _is_rifle:
-		var sight_origin := _ads_position - barrel_basis * _sight_point + _sight_point
-		origin = origin.lerp(sight_origin, _ads_weight * _ads_weight)
+	var sight_origin := _ads_position - barrel_basis * _sight_point + _sight_point
+	origin = origin.lerp(sight_origin, _ads_weight * _ads_weight)
 	var wide_turn := _wide_turn_weight(_barrel_aim.x, yaw_limit)
 	# In a wide sweep, carry the muzzle around the camera while retaining the same two-hand grip.
 	var rest_muzzle := pose_position + roll * _muzzle_point

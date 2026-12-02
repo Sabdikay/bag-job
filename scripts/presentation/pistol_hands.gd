@@ -204,8 +204,6 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0, inspection_weight: floa
 		_right_ik.magnet = _lower_right_elbow(_skeleton.to_local(_right_ik.target.origin))
 	elif _weapon_kind == PistolWeapon.Kind.VECTOR:
 		_right_ik.magnet = _skeleton.to_local(_right_ik.target * VECTOR_RIGHT_ELBOW)
-	elif _tracksuit and rifle:
-		_right_ik.magnet = _grip_elbow(camera, right_target, _right_ik, RIFLE_RIGHT_ELBOW, 1.0, 1.0 - reload_weight)
 	var support_target := left_target
 	if not weapon is RevolverWeapon:
 		support_target = support_target.interpolate_with(weapon.get_reload_hand_target(), reload_weight)
@@ -221,8 +219,10 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0, inspection_weight: floa
 	support_target.origin += camera.global_basis * (INSPECTION_SUPPORT_DROP * inspection_weight)
 	_left_ik.target = support_target
 	_hk_arm_pose.support_target = support_target
-	if _tracksuit and rifle:
+	if _weapon_kind == PistolWeapon.Kind.AR15 or (_tracksuit and rifle):
 		_left_ik.magnet = _grip_elbow(camera, support_target, _left_ik, RIFLE_LEFT_ELBOW, -1.0, 1.0 - reload_weight)
+		if _weapon_kind in [PistolWeapon.Kind.AR15, PistolWeapon.Kind.HK416]:
+			_right_ik.magnet = _grip_elbow(camera, right_target, _right_ik, RIFLE_RIGHT_ELBOW, 1.0, 1.0 - reload_weight)
 	if weapon is RevolverWeapon:
 		RevolverGrip.apply(_skeleton, weapon.revolver.elapsed, reload_weight)
 		_right_ik.magnet = _grip_elbow(camera, right_target, _right_ik, _right_shoulder + REVOLVER_FIRING_ARM_BEND, 1.0, 1.0 - reload_weight)

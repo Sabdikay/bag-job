@@ -218,13 +218,17 @@ func _process_modification_with_delta(_delta: float) -> void:
 			skeleton.set_bone_global_pose(_left_hand, target_pose)
 		else:
 			_fold_arm(skeleton, _left_hand, target_pose, 1.0)
-	if pullback > 0.0001:
+	var tuck := maxf(pullback, sprint_weight)
+	if tuck > 0.0001:
 		var trigger := skeleton.get_bone_global_pose(_right_hand)
 		var support := skeleton.get_bone_global_pose(_left_hand)
 		var bore := -(trigger.basis * weapon_in_hand.basis).z.normalized()
-		var fold := Basis(Quaternion.IDENTITY.slerp(Quaternion(bore, CHEST_BORE.normalized()), pullback))
-		var chest_target := skeleton.get_bone_global_pose(_chest).origin + CHEST_GRIP
-		var grip := trigger.origin.lerp(chest_target, pullback)
+		var carry_bore := RIFLE_SPRINT_BORE if rifle else PISTOL_SPRINT_BORE
+		var carry_grip := RIFLE_SPRINT_GRIP if rifle else PISTOL_SPRINT_GRIP
+		var fold_bore := CHEST_BORE.normalized().slerp(carry_bore.normalized(), sprint_weight)
+		var fold := Basis(Quaternion.IDENTITY.slerp(Quaternion(bore, fold_bore), tuck))
+		var chest_target := skeleton.get_bone_global_pose(_chest).origin + CHEST_GRIP.lerp(carry_grip, sprint_weight)
+		var grip := trigger.origin.lerp(chest_target, tuck)
 		var grip_motion := Transform3D(fold, grip - fold * trigger.origin)
 		_fold_arm(skeleton, _right_hand, grip_motion * trigger, -1.0)
 		_fold_arm(skeleton, _left_hand, grip_motion * support, 1.0)

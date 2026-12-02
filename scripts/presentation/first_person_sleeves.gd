@@ -78,10 +78,10 @@ static func _get_or_build_mesh(garment: MeshInstance3D, rig: Skeleton3D, tracksu
 	return built
 
 
-static func _build_sleeve_bind_mask(skin: Skin, rig: Skeleton3D) -> PackedByteArray:
+static func _build_sleeve_bind_mask(garment_skin: Skin, rig: Skeleton3D) -> PackedByteArray:
 	var mask := PackedByteArray()
-	mask.resize(skin.get_bind_count())
-	var binds: Dictionary[StringName, int] = RobberSleeveMesh.arm_binds(skin, rig)
+	mask.resize(garment_skin.get_bind_count())
+	var binds: Dictionary[StringName, int] = RobberSleeveMesh.arm_binds(garment_skin, rig)
 	for bone_name: StringName in SLEEVE_BONES:
 		var bind_idx: int = binds.get(bone_name, -1)
 		if bind_idx >= 0 and bind_idx < mask.size():

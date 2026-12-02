@@ -92,8 +92,8 @@ func _run() -> void:
 		mount.update_pose(1.0 / 60.0, true)
 	var offset := mount.get_aim_offset()
 	sight = camera.to_local(rifle.iron_sight.global_position)
-	_check(offset.x < -0.02 and offset.y < -0.02 and Vector2(sight.x, sight.y).length() > 0.008,
-		"The rifle barrel and sights lag behind a fast diagonal ADS turn")
+	_check(offset.length() < 0.002 and Vector2(sight.x, sight.y).length() < 0.002,
+		"The rifle stays on the sightline during a fast diagonal ADS turn")
 	hands.follow(rifle)
 	await _check_view_grip(camera, rifle, "ADS during a turn")
 	for frame in 45:
