@@ -36,7 +36,7 @@ func setup(model: PackedScene, suv: bool, roster: Array, offset: float) -> void:
 	car.registration = "AU 902" if suv else "AU 901"
 	car.paint_index = -1
 	car.wheelbase = 3.06 if suv else 2.89
-	car.driving_bounds = Rect2(-72, -47, 145, 86.5)
+	car.driving_bounds = Rect2(-140, -124.4, 281.8, 241.6)
 	var visuals := car.get_node("Visuals") as StreetCarVisuals
 	visuals.replacement_model = model
 	_resize_shape(car.get_node("LowerBody"), Vector3(1.96, 0.80, 4.90) if suv else Vector3(1.88, 0.78, 4.80),

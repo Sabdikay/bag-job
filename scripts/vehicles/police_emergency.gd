@@ -56,7 +56,7 @@ func _spatial_audio(label: String, distance: float) -> AudioStreamPlayer3D:
 	emitter.bus = &"SFX"
 	emitter.unit_size = 14.0
 	emitter.max_distance = distance
-	emitter.volume_db = -4.0
+	emitter.volume_db = -10.0
 	add_child(emitter)
 	return emitter
 

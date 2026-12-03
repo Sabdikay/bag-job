@@ -46,6 +46,8 @@ func _check_weapon(weapon: PistolWeapon, avatar: int) -> void:
 	var hands: PistolHands = _player._pistol_hands
 	var rig := hands._skeleton
 	var name := "%s, %s" % [_player._body_model.name, weapon.display_name]
+	if weapon.kind in [PistolWeapon.Kind.PISTOL, PistolWeapon.Kind.HK416]:
+		_check_cuff_skinning(hands, name)
 	var gaps: Array[Vector2] = []
 	var measure := func() -> void:
 		var left := rig.to_global(rig.get_bone_global_pose(rig.find_bone(&"LeftHand")).origin)
@@ -153,6 +155,22 @@ func _check_weapon(weapon: PistolWeapon, avatar: int) -> void:
 	_check(hands._left_ik.target.origin.distance_to(weapon.get_left_hand_target().origin) < 0.01,
 		name + " returns to the support grip")
 	_player._start_taunt(3, SmokingVisual.OFF)
+
+
+func _check_cuff_skinning(hands: PistolHands, name: String) -> void:
+	var sleeves := hands._sleeves
+	var cuff := sleeves.mesh.surface_get_arrays(1)
+	var indices: PackedInt32Array = cuff[Mesh.ARRAY_INDEX]
+	var bones: PackedInt32Array = cuff[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = cuff[Mesh.ARRAY_WEIGHTS]
+	var forearms: Array[StringName] = [&"LeftLowerArm", &"RightLowerArm"]
+	var wrist_weight := 0.0
+	for vertex in indices:
+		for slot in range(vertex * 4, vertex * 4 + 4):
+			if sleeves.skin.get_bind_name(bones[slot]) not in forearms:
+				wrist_weight = maxf(wrist_weight, weights[slot])
+	_check(not indices.is_empty() and is_zero_approx(wrist_weight),
+		name + " keeps the visible cuffs on the forearms when the wrists turn")
 
 
 func _photo(avatar: int, weapon: PistolWeapon, phase: String) -> void:

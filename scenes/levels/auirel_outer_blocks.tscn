@@ -1,0 +1,619 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/auirel_outer_blocks.glb" id="1_model"]
+
+[sub_resource type="BoxShape3D" id="NorthStreetWestInnerSidewalk"]
+size = Vector3(86.85, 0.144, 3)
+
+[sub_resource type="BoxShape3D" id="NorthStreetWestOuterSidewalk"]
+size = Vector3(86.85, 0.144, 66.9)
+
+[sub_resource type="BoxShape3D" id="NorthStreetMiddleInnerSidewalk"]
+size = Vector3(81.99, 0.144, 3)
+
+[sub_resource type="BoxShape3D" id="NorthStreetMiddleOuterSidewalk"]
+size = Vector3(81.99, 0.144, 66.9)
+
+[sub_resource type="BoxShape3D" id="NorthStreetEastInnerSidewalk"]
+size = Vector3(95.472, 0.144, 3)
+
+[sub_resource type="BoxShape3D" id="NorthStreetEastOuterSidewalk"]
+size = Vector3(95.472, 0.144, 66.9)
+
+[sub_resource type="ConvexPolygonShape3D" id="NorthFacingRamp"]
+points = PackedVector3Array(-1.8, 0, 0, 1.8, 0, 0, 1.8, 0, -1.08, -1.8, 0, -1.08, -1.8, 0.144, 0, 1.8, 0.144, 0)
+
+[sub_resource type="ConvexPolygonShape3D" id="SouthFacingRamp"]
+points = PackedVector3Array(-1.8, 0, 0, 1.8, 0, 0, 1.8, 0, 1.08, -1.8, 0, 1.08, -1.8, 0.144, 0, 1.8, 0.144, 0)
+
+[sub_resource type="BoxShape3D" id="SouthStreetWestInnerSidewalk"]
+size = Vector3(86.85, 0.144, 3.99)
+
+[sub_resource type="BoxShape3D" id="SouthStreetWestOuterSidewalk"]
+size = Vector3(86.85, 0.144, 66)
+
+[sub_resource type="BoxShape3D" id="SouthStreetMiddleInnerSidewalk"]
+size = Vector3(81.99, 0.144, 3.99)
+
+[sub_resource type="BoxShape3D" id="SouthStreetMiddleOuterSidewalk"]
+size = Vector3(81.99, 0.144, 66)
+
+[sub_resource type="BoxShape3D" id="SouthStreetEastInnerSidewalk"]
+size = Vector3(95.472, 0.144, 3.99)
+
+[sub_resource type="BoxShape3D" id="SouthStreetEastOuterSidewalk"]
+size = Vector3(95.472, 0.144, 66)
+
+[sub_resource type="BoxShape3D" id="SideLotsSideBlockPaving"]
+size = Vector3(70.92, 0.144, 88.11)
+
+[sub_resource type="BoxShape3D" id="SideLotsBuildingShell"]
+size = Vector3(33, 10.656, 38)
+
+[sub_resource type="BoxShape3D" id="SideLotsBuildingShell2"]
+size = Vector3(35, 10.656, 38)
+
+[sub_resource type="BoxShape3D" id="NorthHouseBuildingShell"]
+size = Vector3(54, 9.556, 11.7)
+
+[sub_resource type="BoxShape3D" id="SouthHouseBuildingShell"]
+size = Vector3(58, 10.256, 11.5)
+
+[sub_resource type="BoxShape3D" id="NorthTerracesBuildingShell"]
+size = Vector3(30, 10.156, 17.2)
+
+[sub_resource type="BoxShape3D" id="NorthTerracesBuildingShell2"]
+size = Vector3(36, 10.956, 17.2)
+
+[sub_resource type="BoxShape3D" id="NorthTerracesBuildingShell3"]
+size = Vector3(34, 10.456, 17.2)
+
+[sub_resource type="BoxShape3D" id="NorthTerracesBuildingShell4"]
+size = Vector3(37, 11.056, 17.2)
+
+[sub_resource type="BoxShape3D" id="NorthTerracesBuildingShell5"]
+size = Vector3(20, 10.856, 32.9)
+
+[sub_resource type="BoxShape3D" id="NorthTerracesBuildingShell6"]
+size = Vector3(18, 10.856, 32.9)
+
+[sub_resource type="BoxShape3D" id="NorthTerracesBuildingShell7"]
+size = Vector3(16, 10.856, 32.9)
+
+[sub_resource type="BoxShape3D" id="DistrictBoundariesSideGardenWall"]
+size = Vector3(0.48, 1.806, 62.9)
+
+[sub_resource type="BoxShape3D" id="DistrictBoundariesSideGardenWall2"]
+size = Vector3(0.48, 1.806, 95.1)
+
+[sub_resource type="BoxShape3D" id="DistrictBoundariesSideGardenWall3"]
+size = Vector3(0.48, 1.806, 62)
+
+[sub_resource type="BoxShape3D" id="DistrictBoundariesRoadworkBarrier"]
+size = Vector3(0.7, 1.1, 10.8)
+
+[sub_resource type="BoxShape3D" id="DistrictBoundariesRearGardenWall"]
+size = Vector3(82.85, 1.806, 0.48)
+
+[sub_resource type="BoxShape3D" id="DistrictBoundariesRearGardenWall2"]
+size = Vector3(81.99, 1.806, 0.48)
+
+[sub_resource type="BoxShape3D" id="DistrictBoundariesRearGardenWall3"]
+size = Vector3(91.472, 1.806, 0.48)
+
+[sub_resource type="BoxShape3D" id="DistrictBoundariesRoadworkBarrier2"]
+size = Vector3(11.25, 1.1, 0.7)
+
+[sub_resource type="BoxShape3D" id="DistrictBoundariesRoadworkBarrier3"]
+size = Vector3(14.238, 1.1, 0.7)
+
+[sub_resource type="BoxShape3D" id="NorthFixturesTreePlanter"]
+size = Vector3(2.16, 0.636, 2.16)
+
+[sub_resource type="BoxShape3D" id="NorthFixturesLampFoot"]
+size = Vector3(0.38, 0.276, 0.38)
+
+[sub_resource type="BoxShape3D" id="NorthFixturesLampPole"]
+size = Vector3(0.17, 3.8, 0.17)
+
+[node name="OuterBlocks" type="Node3D"]
+
+[node name="Architecture" parent="." instance=ExtResource("1_model")]
+
+[node name="Collision" type="StaticBody3D" parent="."]
+
+[node name="NorthStreetWestInnerSidewalk" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-100.575, 0.072, -49.2)
+shape = SubResource("NorthStreetWestInnerSidewalk")
+
+[node name="NorthStreetWestOuterSidewalk" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-100.575, 0.072, -94.95)
+shape = SubResource("NorthStreetWestOuterSidewalk")
+
+[node name="NorthStreetMiddleInnerSidewalk" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-4.905, 0.072, -49.2)
+shape = SubResource("NorthStreetMiddleInnerSidewalk")
+
+[node name="NorthStreetMiddleOuterSidewalk" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-4.905, 0.072, -94.95)
+shape = SubResource("NorthStreetMiddleOuterSidewalk")
+
+[node name="NorthStreetEastInnerSidewalk" type="CollisionShape3D" parent="Collision"]
+position = Vector3(98.064, 0.072, -49.2)
+shape = SubResource("NorthStreetEastInnerSidewalk")
+
+[node name="NorthStreetEastOuterSidewalk" type="CollisionShape3D" parent="Collision"]
+position = Vector3(98.064, 0.072, -94.95)
+shape = SubResource("NorthStreetEastOuterSidewalk")
+
+[node name="NorthStreetRamp6" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-65, 0, -50.7)
+shape = SubResource("NorthFacingRamp")
+
+[node name="NorthStreetRamp7" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-65, 0, -61.5)
+shape = SubResource("SouthFacingRamp")
+
+[node name="NorthStreetRamp8" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-36, 0, -50.7)
+shape = SubResource("NorthFacingRamp")
+
+[node name="NorthStreetRamp9" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-36, 0, -61.5)
+shape = SubResource("SouthFacingRamp")
+
+[node name="NorthStreetRamp10" type="CollisionShape3D" parent="Collision"]
+position = Vector3(27, 0, -50.7)
+shape = SubResource("NorthFacingRamp")
+
+[node name="NorthStreetRamp11" type="CollisionShape3D" parent="Collision"]
+position = Vector3(27, 0, -61.5)
+shape = SubResource("SouthFacingRamp")
+
+[node name="NorthStreetRamp12" type="CollisionShape3D" parent="Collision"]
+position = Vector3(59, 0, -50.7)
+shape = SubResource("NorthFacingRamp")
+
+[node name="NorthStreetRamp13" type="CollisionShape3D" parent="Collision"]
+position = Vector3(59, 0, -61.5)
+shape = SubResource("SouthFacingRamp")
+
+[node name="SouthStreetWestInnerSidewalk" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-100.575, 0.072, 42.405)
+shape = SubResource("SouthStreetWestInnerSidewalk")
+
+[node name="SouthStreetWestOuterSidewalk" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-100.575, 0.072, 88.2)
+shape = SubResource("SouthStreetWestOuterSidewalk")
+
+[node name="SouthStreetMiddleInnerSidewalk" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-4.905, 0.072, 42.405)
+shape = SubResource("SouthStreetMiddleInnerSidewalk")
+
+[node name="SouthStreetMiddleOuterSidewalk" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-4.905, 0.072, 88.2)
+shape = SubResource("SouthStreetMiddleOuterSidewalk")
+
+[node name="SouthStreetEastInnerSidewalk" type="CollisionShape3D" parent="Collision"]
+position = Vector3(98.064, 0.072, 42.405)
+shape = SubResource("SouthStreetEastInnerSidewalk")
+
+[node name="SouthStreetEastOuterSidewalk" type="CollisionShape3D" parent="Collision"]
+position = Vector3(98.064, 0.072, 88.2)
+shape = SubResource("SouthStreetEastOuterSidewalk")
+
+[node name="SouthStreetRamp20" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-65, 0, 44.4)
+shape = SubResource("SouthFacingRamp")
+
+[node name="SouthStreetRamp21" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-65, 0, 55.2)
+shape = SubResource("NorthFacingRamp")
+
+[node name="SouthStreetRamp22" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-36, 0, 44.4)
+shape = SubResource("SouthFacingRamp")
+
+[node name="SouthStreetRamp23" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-36, 0, 55.2)
+shape = SubResource("NorthFacingRamp")
+
+[node name="SouthStreetRamp24" type="CollisionShape3D" parent="Collision"]
+position = Vector3(27, 0, 44.4)
+shape = SubResource("SouthFacingRamp")
+
+[node name="SouthStreetRamp25" type="CollisionShape3D" parent="Collision"]
+position = Vector3(27, 0, 55.2)
+shape = SubResource("NorthFacingRamp")
+
+[node name="SouthStreetRamp26" type="CollisionShape3D" parent="Collision"]
+position = Vector3(59, 0, 44.4)
+shape = SubResource("SouthFacingRamp")
+
+[node name="SouthStreetRamp27" type="CollisionShape3D" parent="Collision"]
+position = Vector3(59, 0, 55.2)
+shape = SubResource("NorthFacingRamp")
+
+[node name="SideLotsSideBlockPaving" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-108.54, 0.072, -3.645)
+shape = SubResource("SideLotsSideBlockPaving")
+
+[node name="SideLotsSideBlockPaving2" type="CollisionShape3D" parent="Collision"]
+position = Vector3(110.34, 0.072, -3.645)
+shape = SubResource("SideLotsSideBlockPaving")
+
+[node name="SideLotsBuildingShell" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-96.5, 5.472, -25)
+shape = SubResource("SideLotsBuildingShell")
+
+[node name="SideLotsBuildingShell2" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-96.5, 5.472, 19)
+shape = SubResource("SideLotsBuildingShell")
+
+[node name="SideLotsBuildingShell3" type="CollisionShape3D" parent="Collision"]
+position = Vector3(99.5, 5.472, -25)
+shape = SubResource("SideLotsBuildingShell2")
+
+[node name="SideLotsBuildingShell4" type="CollisionShape3D" parent="Collision"]
+position = Vector3(99.5, 5.472, 19)
+shape = SubResource("SideLotsBuildingShell2")
+
+[node name="NorthHouseBuildingShell" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-3, 4.922, -71.65)
+shape = SubResource("NorthHouseBuildingShell")
+
+[node name="SouthHouseBuildingShell" type="CollisionShape3D" parent="Collision"]
+position = Vector3(2, 5.272, 65.25)
+shape = SubResource("SouthHouseBuildingShell")
+
+[node name="NorthTerracesBuildingShell" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-116, 5.222, -74.6)
+shape = SubResource("NorthTerracesBuildingShell")
+
+[node name="NorthTerracesBuildingShell2" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-80, 5.622, -74.6)
+shape = SubResource("NorthTerracesBuildingShell2")
+
+[node name="NorthTerracesBuildingShell3" type="CollisionShape3D" parent="Collision"]
+position = Vector3(72, 5.372, -74.6)
+shape = SubResource("NorthTerracesBuildingShell3")
+
+[node name="NorthTerracesBuildingShell4" type="CollisionShape3D" parent="Collision"]
+position = Vector3(110.5, 5.672, -74.6)
+shape = SubResource("NorthTerracesBuildingShell4")
+
+[node name="NorthTerracesBuildingShell5" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-72, 5.572, -104.65)
+shape = SubResource("NorthTerracesBuildingShell5")
+
+[node name="NorthTerracesBuildingShell6" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-32, 5.572, -104.65)
+shape = SubResource("NorthTerracesBuildingShell6")
+
+[node name="NorthTerracesBuildingShell7" type="CollisionShape3D" parent="Collision"]
+position = Vector3(22, 5.572, -104.65)
+shape = SubResource("NorthTerracesBuildingShell7")
+
+[node name="NorthTerracesBuildingShell8" type="CollisionShape3D" parent="Collision"]
+position = Vector3(65, 5.572, -104.65)
+shape = SubResource("NorthTerracesBuildingShell5")
+
+[node name="SouthTerracesBuildingShell" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-116, 5.222, 68)
+shape = SubResource("NorthTerracesBuildingShell")
+
+[node name="SouthTerracesBuildingShell2" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-80, 5.622, 68)
+shape = SubResource("NorthTerracesBuildingShell2")
+
+[node name="SouthTerracesBuildingShell3" type="CollisionShape3D" parent="Collision"]
+position = Vector3(72, 5.372, 68)
+shape = SubResource("NorthTerracesBuildingShell3")
+
+[node name="SouthTerracesBuildingShell4" type="CollisionShape3D" parent="Collision"]
+position = Vector3(110.5, 5.672, 68)
+shape = SubResource("NorthTerracesBuildingShell4")
+
+[node name="SouthTerracesBuildingShell5" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-72, 5.572, 98.05)
+shape = SubResource("NorthTerracesBuildingShell5")
+
+[node name="SouthTerracesBuildingShell6" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-32, 5.572, 98.05)
+shape = SubResource("NorthTerracesBuildingShell6")
+
+[node name="SouthTerracesBuildingShell7" type="CollisionShape3D" parent="Collision"]
+position = Vector3(22, 5.572, 98.05)
+shape = SubResource("NorthTerracesBuildingShell7")
+
+[node name="SouthTerracesBuildingShell8" type="CollisionShape3D" parent="Collision"]
+position = Vector3(65, 5.572, 98.05)
+shape = SubResource("NorthTerracesBuildingShell5")
+
+[node name="DistrictBoundariesSideGardenWall" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-140, 1.047, -92.95)
+shape = SubResource("DistrictBoundariesSideGardenWall")
+
+[node name="DistrictBoundariesSideGardenWall2" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-140, 1.047, -3.15)
+shape = SubResource("DistrictBoundariesSideGardenWall2")
+
+[node name="DistrictBoundariesSideGardenWall3" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-140, 1.047, 86.2)
+shape = SubResource("DistrictBoundariesSideGardenWall3")
+
+[node name="DistrictBoundariesRoadworkBarrier" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-140, 0.55, -56.1)
+shape = SubResource("DistrictBoundariesRoadworkBarrier")
+
+[node name="DistrictBoundariesRoadworkBarrier2" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-140, 0.55, 49.8)
+shape = SubResource("DistrictBoundariesRoadworkBarrier")
+
+[node name="DistrictBoundariesSideGardenWall4" type="CollisionShape3D" parent="Collision"]
+position = Vector3(141.8, 1.047, -92.95)
+shape = SubResource("DistrictBoundariesSideGardenWall")
+
+[node name="DistrictBoundariesSideGardenWall5" type="CollisionShape3D" parent="Collision"]
+position = Vector3(141.8, 1.047, -3.15)
+shape = SubResource("DistrictBoundariesSideGardenWall2")
+
+[node name="DistrictBoundariesSideGardenWall6" type="CollisionShape3D" parent="Collision"]
+position = Vector3(141.8, 1.047, 86.2)
+shape = SubResource("DistrictBoundariesSideGardenWall3")
+
+[node name="DistrictBoundariesRoadworkBarrier3" type="CollisionShape3D" parent="Collision"]
+position = Vector3(141.8, 0.55, -56.1)
+shape = SubResource("DistrictBoundariesRoadworkBarrier")
+
+[node name="DistrictBoundariesRoadworkBarrier4" type="CollisionShape3D" parent="Collision"]
+position = Vector3(141.8, 0.55, 49.8)
+shape = SubResource("DistrictBoundariesRoadworkBarrier")
+
+[node name="DistrictBoundariesRearGardenWall" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-98.575, 1.047, -124.4)
+shape = SubResource("DistrictBoundariesRearGardenWall")
+
+[node name="DistrictBoundariesRearGardenWall2" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-4.905, 1.047, -124.4)
+shape = SubResource("DistrictBoundariesRearGardenWall2")
+
+[node name="DistrictBoundariesRearGardenWall3" type="CollisionShape3D" parent="Collision"]
+position = Vector3(96.064, 1.047, -124.4)
+shape = SubResource("DistrictBoundariesRearGardenWall3")
+
+[node name="DistrictBoundariesRoadworkBarrier5" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-51.525, 0.55, -124.4)
+shape = SubResource("DistrictBoundariesRoadworkBarrier2")
+
+[node name="DistrictBoundariesRoadworkBarrier6" type="CollisionShape3D" parent="Collision"]
+position = Vector3(43.209, 0.55, -124.4)
+shape = SubResource("DistrictBoundariesRoadworkBarrier3")
+
+[node name="DistrictBoundariesRearGardenWall4" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-98.575, 1.047, 117.2)
+shape = SubResource("DistrictBoundariesRearGardenWall")
+
+[node name="DistrictBoundariesRearGardenWall5" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-4.905, 1.047, 117.2)
+shape = SubResource("DistrictBoundariesRearGardenWall2")
+
+[node name="DistrictBoundariesRearGardenWall6" type="CollisionShape3D" parent="Collision"]
+position = Vector3(96.064, 1.047, 117.2)
+shape = SubResource("DistrictBoundariesRearGardenWall3")
+
+[node name="DistrictBoundariesRoadworkBarrier7" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-51.525, 0.55, 117.2)
+shape = SubResource("DistrictBoundariesRoadworkBarrier2")
+
+[node name="DistrictBoundariesRoadworkBarrier8" type="CollisionShape3D" parent="Collision"]
+position = Vector3(43.209, 0.55, 117.2)
+shape = SubResource("DistrictBoundariesRoadworkBarrier3")
+
+[node name="NorthFixturesTreePlanter" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-43, 0.462, -64.43)
+shape = SubResource("NorthFixturesTreePlanter")
+
+[node name="NorthFixturesTreePlanter2" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-18, 0.462, -64.43)
+shape = SubResource("NorthFixturesTreePlanter")
+
+[node name="NorthFixturesTreePlanter3" type="CollisionShape3D" parent="Collision"]
+position = Vector3(11, 0.462, -64.43)
+shape = SubResource("NorthFixturesTreePlanter")
+
+[node name="NorthFixturesTreePlanter4" type="CollisionShape3D" parent="Collision"]
+position = Vector3(35, 0.462, -64.43)
+shape = SubResource("NorthFixturesTreePlanter")
+
+[node name="NorthFixturesTreePlanter5" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-116, 0.462, -64.43)
+shape = SubResource("NorthFixturesTreePlanter")
+
+[node name="NorthFixturesTreePlanter6" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-87, 0.462, -64.43)
+shape = SubResource("NorthFixturesTreePlanter")
+
+[node name="NorthFixturesTreePlanter7" type="CollisionShape3D" parent="Collision"]
+position = Vector3(76, 0.462, -64.43)
+shape = SubResource("NorthFixturesTreePlanter")
+
+[node name="NorthFixturesTreePlanter8" type="CollisionShape3D" parent="Collision"]
+position = Vector3(112, 0.462, -64.43)
+shape = SubResource("NorthFixturesTreePlanter")
+
+[node name="NorthFixturesLampFoot" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-120, 0.282, -62.4)
+shape = SubResource("NorthFixturesLampFoot")
+
+[node name="NorthFixturesLampPole" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-120, 2.32, -62.4)
+shape = SubResource("NorthFixturesLampPole")
+
+[node name="NorthFixturesLampFoot2" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-104, 0.282, -62.4)
+shape = SubResource("NorthFixturesLampFoot")
+
+[node name="NorthFixturesLampPole2" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-104, 2.32, -62.4)
+shape = SubResource("NorthFixturesLampPole")
+
+[node name="NorthFixturesLampFoot3" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-81, 0.282, -62.4)
+shape = SubResource("NorthFixturesLampFoot")
+
+[node name="NorthFixturesLampPole3" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-81, 2.32, -62.4)
+shape = SubResource("NorthFixturesLampPole")
+
+[node name="NorthFixturesLampFoot4" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-25, 0.282, -62.4)
+shape = SubResource("NorthFixturesLampFoot")
+
+[node name="NorthFixturesLampPole4" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-25, 2.32, -62.4)
+shape = SubResource("NorthFixturesLampPole")
+
+[node name="NorthFixturesLampFoot5" type="CollisionShape3D" parent="Collision"]
+position = Vector3(0, 0.282, -62.4)
+shape = SubResource("NorthFixturesLampFoot")
+
+[node name="NorthFixturesLampPole5" type="CollisionShape3D" parent="Collision"]
+position = Vector3(0, 2.32, -62.4)
+shape = SubResource("NorthFixturesLampPole")
+
+[node name="NorthFixturesLampFoot6" type="CollisionShape3D" parent="Collision"]
+position = Vector3(24, 0.282, -62.4)
+shape = SubResource("NorthFixturesLampFoot")
+
+[node name="NorthFixturesLampPole6" type="CollisionShape3D" parent="Collision"]
+position = Vector3(24, 2.32, -62.4)
+shape = SubResource("NorthFixturesLampPole")
+
+[node name="NorthFixturesLampFoot7" type="CollisionShape3D" parent="Collision"]
+position = Vector3(71, 0.282, -62.4)
+shape = SubResource("NorthFixturesLampFoot")
+
+[node name="NorthFixturesLampPole7" type="CollisionShape3D" parent="Collision"]
+position = Vector3(71, 2.32, -62.4)
+shape = SubResource("NorthFixturesLampPole")
+
+[node name="NorthFixturesLampFoot8" type="CollisionShape3D" parent="Collision"]
+position = Vector3(98, 0.282, -62.4)
+shape = SubResource("NorthFixturesLampFoot")
+
+[node name="NorthFixturesLampPole8" type="CollisionShape3D" parent="Collision"]
+position = Vector3(98, 2.32, -62.4)
+shape = SubResource("NorthFixturesLampPole")
+
+[node name="NorthFixturesLampFoot9" type="CollisionShape3D" parent="Collision"]
+position = Vector3(122, 0.282, -62.4)
+shape = SubResource("NorthFixturesLampFoot")
+
+[node name="NorthFixturesLampPole9" type="CollisionShape3D" parent="Collision"]
+position = Vector3(122, 2.32, -62.4)
+shape = SubResource("NorthFixturesLampPole")
+
+[node name="SouthFixturesTreePlanter" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-37, 0.462, 58.08)
+shape = SubResource("NorthFixturesTreePlanter")
+
+[node name="SouthFixturesTreePlanter2" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-14, 0.462, 58.08)
+shape = SubResource("NorthFixturesTreePlanter")
+
+[node name="SouthFixturesTreePlanter3" type="CollisionShape3D" parent="Collision"]
+position = Vector3(15, 0.462, 58.08)
+shape = SubResource("NorthFixturesTreePlanter")
+
+[node name="SouthFixturesTreePlanter4" type="CollisionShape3D" parent="Collision"]
+position = Vector3(32, 0.462, 58.08)
+shape = SubResource("NorthFixturesTreePlanter")
+
+[node name="SouthFixturesTreePlanter5" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-116, 0.462, 58.08)
+shape = SubResource("NorthFixturesTreePlanter")
+
+[node name="SouthFixturesTreePlanter6" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-87, 0.462, 58.08)
+shape = SubResource("NorthFixturesTreePlanter")
+
+[node name="SouthFixturesTreePlanter7" type="CollisionShape3D" parent="Collision"]
+position = Vector3(76, 0.462, 58.08)
+shape = SubResource("NorthFixturesTreePlanter")
+
+[node name="SouthFixturesTreePlanter8" type="CollisionShape3D" parent="Collision"]
+position = Vector3(112, 0.462, 58.08)
+shape = SubResource("NorthFixturesTreePlanter")
+
+[node name="SouthFixturesLampFoot" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-120, 0.282, 56.2)
+shape = SubResource("NorthFixturesLampFoot")
+
+[node name="SouthFixturesLampPole" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-120, 2.32, 56.2)
+shape = SubResource("NorthFixturesLampPole")
+
+[node name="SouthFixturesLampFoot2" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-104, 0.282, 56.2)
+shape = SubResource("NorthFixturesLampFoot")
+
+[node name="SouthFixturesLampPole2" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-104, 2.32, 56.2)
+shape = SubResource("NorthFixturesLampPole")
+
+[node name="SouthFixturesLampFoot3" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-81, 0.282, 56.2)
+shape = SubResource("NorthFixturesLampFoot")
+
+[node name="SouthFixturesLampPole3" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-81, 2.32, 56.2)
+shape = SubResource("NorthFixturesLampPole")
+
+[node name="SouthFixturesLampFoot4" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-25, 0.282, 56.2)
+shape = SubResource("NorthFixturesLampFoot")
+
+[node name="SouthFixturesLampPole4" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-25, 2.32, 56.2)
+shape = SubResource("NorthFixturesLampPole")
+
+[node name="SouthFixturesLampFoot5" type="CollisionShape3D" parent="Collision"]
+position = Vector3(0, 0.282, 56.2)
+shape = SubResource("NorthFixturesLampFoot")
+
+[node name="SouthFixturesLampPole5" type="CollisionShape3D" parent="Collision"]
+position = Vector3(0, 2.32, 56.2)
+shape = SubResource("NorthFixturesLampPole")
+
+[node name="SouthFixturesLampFoot6" type="CollisionShape3D" parent="Collision"]
+position = Vector3(24, 0.282, 56.2)
+shape = SubResource("NorthFixturesLampFoot")
+
+[node name="SouthFixturesLampPole6" type="CollisionShape3D" parent="Collision"]
+position = Vector3(24, 2.32, 56.2)
+shape = SubResource("NorthFixturesLampPole")
+
+[node name="SouthFixturesLampFoot7" type="CollisionShape3D" parent="Collision"]
+position = Vector3(71, 0.282, 56.2)
+shape = SubResource("NorthFixturesLampFoot")
+
+[node name="SouthFixturesLampPole7" type="CollisionShape3D" parent="Collision"]
+position = Vector3(71, 2.32, 56.2)
+shape = SubResource("NorthFixturesLampPole")
+
+[node name="SouthFixturesLampFoot8" type="CollisionShape3D" parent="Collision"]
+position = Vector3(98, 0.282, 56.2)
+shape = SubResource("NorthFixturesLampFoot")
+
+[node name="SouthFixturesLampPole8" type="CollisionShape3D" parent="Collision"]
+position = Vector3(98, 2.32, 56.2)
+shape = SubResource("NorthFixturesLampPole")
+
+[node name="SouthFixturesLampFoot9" type="CollisionShape3D" parent="Collision"]
+position = Vector3(122, 0.282, 56.2)
+shape = SubResource("NorthFixturesLampFoot")
+
+[node name="SouthFixturesLampPole9" type="CollisionShape3D" parent="Collision"]
+position = Vector3(122, 2.32, 56.2)
+shape = SubResource("NorthFixturesLampPole")

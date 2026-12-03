@@ -64,17 +64,24 @@ func _run() -> void:
 	var music_reference: WeakRef = weakref(music)
 
 	_check_scale(level, player)
+	_check_outer_blocks(level)
 	await _check_mirror(level, player)
 	await _check_surveillance(level, player)
 	await _check_interior_doors(level, player)
 	_check_store_layout(level, player)
 	await _check_furniture_contact(level, player)
 	await _check_entrance_staff(level)
+	_check_player_boundaries(level, player)
 	await _check_storefront(level, player)
 	await _check_doors(level, player)
 	await _check_jewelry(level, player)
 	await _check_moving_furniture(level, player)
+	# Responding officers can open the doors used as fixed targets in this check.
+	var population := level.get_node("Population")
+	var dispatch := level.get_node("PoliceDispatch") as AuirelPoliceDispatch
+	population.gunfire_reported.disconnect(dispatch.report)
 	await _check_shooting_glass(level, player)
+	population.gunfire_reported.connect(dispatch.report)
 
 	settings.call("open_settings")
 	_check(button.visible and button.text == "Вернуться в Test Room", "Auirel exposes the return button")
@@ -118,8 +125,8 @@ func _check_scale(level: Node3D, player: CharacterBody3D) -> void:
 	var checkout := level.get_node("Furniture/Showroom/CashWrap") as AuirelMovableFurniture
 	var glass := level.get_node("Furniture/Showroom/WestRingIsland/GlassCollision") as CollisionShape3D
 	var capsule := player.get_node("CollisionShape3D") as CollisionShape3D
-	_check((road.shape as BoxShape3D).size.is_equal_approx(Vector3(149.4, 0.504, 90.0)),
-		"District is 50% wider and deeper")
+	_check((road.shape as BoxShape3D).size.is_equal_approx(Vector3(289.8, 0.504, 249.6)),
+		"One continuous ground collider covers the original district and both outer streets")
 	var shop_slab := shop.shape as BoxShape3D
 	_check(is_equal_approx(shop_slab.size.x, 31.392) and is_equal_approx(shop_slab.size.z, 20.646)
 		and is_equal_approx(shop.position.y + shop_slab.size.y * 0.5, 0.1608),
@@ -155,8 +162,73 @@ func _check_scale(level: Node3D, player: CharacterBody3D) -> void:
 			"Crosswalk curb has a continuous ramp from the road")
 
 
+func _check_outer_blocks(level: Node3D) -> void:
+	var space := level.get_world_3d().direct_space_state
+	var ground := PhysicsRayQueryParameters3D.new()
+	ground.collision_mask = 1
+	var car := level.get_node("Vehicles/ParkedCar") as StreetCar
+	var outer_collision := level.get_node("OuterBlocks/Collision") as StaticBody3D
+	for street_z: float in [-56.1, 49.8]:
+		var north := street_z < 0.0
+		var join_z := -48.6 if north else 41.4
+		for x: float in [-51.5, 43.2]:
+			for z: float in [join_z - 0.15, join_z + 0.15, street_z]:
+				ground.from = Vector3(x, 0.5, z)
+				ground.to = Vector3(x, -0.5, z)
+				var hit := space.intersect_ray(ground)
+				_check(not hit.is_empty() and absf((hit.position as Vector3).y) < 0.002
+					and car.driving_bounds.has_point(Vector2(x, z)),
+					"Each side road joins the outer street at road height within driving bounds")
+		ground.from = Vector3(0, 1.0, street_z)
+		ground.to = Vector3(0, -0.5, street_z)
+		var road_hit := space.intersect_ray(ground)
+		_check(not road_hit.is_empty() and absf((road_hit.position as Vector3).y) < 0.002,
+			"The outer street stays clear between the side roads")
+		ground.from = Vector3(-36, 1.0, -51.24 if north else 44.94)
+		ground.to = ground.from - Vector3.UP * 1.5
+		var ramp_hit := space.intersect_ray(ground)
+		_check(ramp_hit.get("collider") == outer_collision and absf((ramp_hit.position as Vector3).y - 0.072) < 0.002,
+			"The outer crosswalk ramps smoothly to sidewalk height")
+		ground.from = Vector3(0, 1.5, -63.0 if north else 57.0)
+		ground.to = Vector3(0, 1.5, -69.0 if north else 63.0)
+		var house_hit := space.intersect_ray(ground)
+		_check(house_hit.get("collider") == outer_collision
+			and is_equal_approx((house_hit.position as Vector3).z, -65.8 if north else 59.5),
+			"The residential facade across the outer street has solid collision")
+		for x: float in [-75.0, 72.0]:
+			ground.from = Vector3(x, 1.5, street_z)
+			ground.to = Vector3(x, 1.5, -70.0 if north else 65.0)
+			var terrace_hit := space.intersect_ray(ground)
+			_check(terrace_hit.get("collider") == outer_collision
+				and is_equal_approx((terrace_hit.position as Vector3).z, -66.0 if north else 59.4),
+				"The new building row aligns its collision to the street-facing facade")
+		for x: float in [-132.0, 133.0]:
+			ground.from = Vector3(x, 0.5, street_z)
+			ground.to = ground.from - Vector3.UP
+			var extension := space.intersect_ray(ground)
+			_check(not extension.is_empty() and absf((extension.position as Vector3).y) < 0.002
+				and car.driving_bounds.has_point(Vector2(x, street_z)),
+				"The cross street continues past the original west and east edges")
+			ground.from = Vector3(x, 0.5, street_z)
+			ground.to = Vector3(signf(x) * 146.0, 0.5, street_z)
+			_check(space.intersect_ray(ground).get("collider") == outer_collision,
+				"A roadwork barrier keeps vehicles on the playable west or east extension")
+		var far_z := -113.0 if north else 106.0
+		for x: float in [-51.5, 43.2]:
+			ground.from = Vector3(x, 0.5, far_z)
+			ground.to = ground.from - Vector3.UP
+			var extension := space.intersect_ray(ground)
+			_check(not extension.is_empty() and absf((extension.position as Vector3).y) < 0.002
+				and car.driving_bounds.has_point(Vector2(x, far_z)),
+				"The side road continues through the intersection toward the next block")
+			ground.from = Vector3(x, 0.5, far_z)
+			ground.to = Vector3(x, 0.5, -129.0 if north else 122.0)
+			_check(space.intersect_ray(ground).get("collider") == outer_collision,
+				"A roadwork barrier keeps vehicles on the playable north or south extension")
+
+
 func _check_entrance_staff(level: Node3D) -> void:
-	_check(not level.has_node("EntranceGuards"), "The two exterior guards are removed")
+	_check(not level.has_node("EntranceGuards"), "The population supplies the entrance staff without a duplicate guard group")
 	var population := level.get_node("Population")
 	if not population.ready_to_live:
 		await population.population_ready
@@ -166,12 +238,34 @@ func _check_entrance_staff(level: Node3D) -> void:
 	var west := population.actors[&"bouncer2"] as AuirelAmbientActor
 	var east := population.actors[&"bouncer"] as AuirelAmbientActor
 	_check(west.global_position.x < left.global_position.x and east.global_position.x > right.global_position.x,
-		"Indoor bouncers flank the doorway and leave its center clear")
+		"The bouncers flank the doorway and leave its center clear")
 	for bouncer: AuirelAmbientActor in [west, east]:
 		var body := bouncer.persona.get_node("CollisionBody") as StaticBody3D
-		_check(bouncer.global_position.z < front.global_position.z - 0.3 and bouncer.collision_layer == 1
+		_check(front.to_local(bouncer.global_position).z > 0.3 and bouncer.collision_layer == 1
 			and body.collision_layer == 0 and bouncer.persona.get_node_or_null("DamageHitboxes") is HumanoidHitboxController,
-			"%s works indoors with an active capsule and fitted hitboxes" % bouncer.name)
+			"%s guards the entrance from outside with an active capsule and fitted hitboxes" % bouncer.name)
+
+
+func _check_player_boundaries(level: Node3D, player: CharacterBody3D) -> void:
+	var boundaries := level.get_node("PlayerBoundaries") as StaticBody3D
+	var pedestrian := level.get_node("Population").actors[&"bouncer"] as AuirelAmbientActor
+	var crossings := {
+		"WestStreet": [Vector3(-44.1, 0.2, 4.65), Vector3.LEFT],
+		"EastStreet": [Vector3(35.7, 0.2, 4.65), Vector3.RIGHT],
+		"WestStreetNorthReturn": [Vector3(-43.2, 0.2, -6.05), Vector3.FORWARD],
+		"WestStreetSouthReturn": [Vector3(-43.2, 0.2, 15.28), Vector3.BACK],
+		"EastStreetNorthReturn": [Vector3(33.62, 0.2, -6.05), Vector3.FORWARD],
+		"EastStreetSouthReturn": [Vector3(33.62, 0.2, 15.28), Vector3.BACK],
+		"WestRearAlley": [Vector3(-16.69, 0.2, -39.2), Vector3.FORWARD],
+		"EastRearAlley": [Vector3(17.515, 0.2, -39.85), Vector3.FORWARD],
+	}
+	for name: String in crossings:
+		var pose := Transform3D(Basis.IDENTITY, crossings[name][0])
+		var motion: Vector3 = crossings[name][1] * 1.8
+		var hit := KinematicCollision3D.new()
+		_check(player.test_move(pose, motion, hit) and hit.get_collider() == boundaries,
+			"%s stops the player capsule" % name)
+		_check(not pedestrian.test_move(pose, motion), "%s lets an NPC walk through" % name)
 
 
 func _check_storefront(level: Node3D, player: CharacterBody3D) -> void:
@@ -728,7 +822,14 @@ func _check_shooting_glass(level: Node3D, player: CharacterBody3D) -> void:
 	_check(pistol != null and pistol.is_active(), "Auirel has a usable pistol stand")
 	if pistol == null:
 		return
-	await _check_armed_duffel(level, player, pistol)
+	# A pickup activates the weapon before its draw animation allows input.
+	var draw_timeout := create_timer(1.0)
+	while player.weapon_switch_phase != player.WeaponSwitch.READY and draw_timeout.time_left > 0.0:
+		await process_frame
+	var ready: bool = player.weapon_switch_phase == player.WeaponSwitch.READY
+	_check(ready, "The pistol finishes drawing after pickup")
+	if ready:
+		await _check_armed_duffel(level, player, pistol)
 	var display := level.get_node("Furniture/Showroom/EastRingIsland") as AuirelDisplayCase
 	var glass := display.get_node("GlassCollision") as CollisionShape3D
 	var start := glass.global_position + Vector3(0, 0.1, 0.9)
@@ -857,7 +958,11 @@ func _check_armed_duffel(level: Node3D, player: CharacterBody3D, pistol: PistolW
 	player.call("_unhandled_input", reload_input)
 	_check(pistol.pistol.is_reloading() and carrier.worn_duffel == bag,
 		"Reload input works while wearing the duffel")
-	await create_timer(1.6).timeout
+	var reload_timeout := create_timer(3.0)
+	while pistol.pistol.is_reloading() and reload_timeout.time_left > 0.0:
+		await process_frame
+	_check(pistol.pistol.ammo == pistol.pistol.magazine_size and carrier.worn_duffel == bag,
+		"The reload refills the magazine while the duffel stays on the back")
 	# Throw from open pavement clear of display cases and entrance guards.
 	player.global_position = THROW_POINT
 	camera.look_at(camera.global_position + Vector3.UP * 0.25 + Vector3.BACK)

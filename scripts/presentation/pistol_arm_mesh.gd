@@ -47,12 +47,11 @@ func build_sleeves(source: MeshInstance3D, skeleton: Skeleton3D, skin: Skin) -> 
 	for side in ["Left", "Right"]:
 		var upper_name := StringName(side + "UpperArm")
 		var lower_name := StringName(side + "LowerArm")
-		var hand_name := StringName(side + "Hand")
 		var arm := Arm.new()
 		arm.is_left = side == "Left"
 		arm.upper = skeleton.find_bone(upper_name)
 		arm.lower = skeleton.find_bone(lower_name)
-		arm.hand = skeleton.find_bone(hand_name)
+		arm.hand = skeleton.find_bone(side + "Hand")
 		if arm.upper >= 0 and arm.lower >= 0 and arm.hand >= 0:
 			arm.shoulder = skeleton.get_bone_global_rest(arm.upper).origin
 			arm.lower_rest = skeleton.get_bone_rest(arm.lower)
@@ -69,22 +68,18 @@ func build_sleeves(source: MeshInstance3D, skeleton: Skeleton3D, skin: Skin) -> 
 				upper_bind, elbow.bend_bind, 0.25))
 			_pistol_bends.append(_add_bend(skeleton, skin, side + "SleeveBendThreeQuarters", lower_name,
 				elbow.bend_bind, lower_bind, 0.75))
-		if bindings_by_name.has(lower_name) and bindings_by_name.has(hand_name):
-			_pistol_bends.append(_add_bend(skeleton, skin, side + "CuffBend", hand_name,
-				bindings_by_name[lower_name], bindings_by_name[hand_name]))
-	# Give the sweater closed shoulder ends for close-up poses. The tracksuit already
-	# has closed sleeves and cuffs as its last two surfaces.
-	if not tracksuit:
-		var cuff_surface := mini(1, source_mesh.get_surface_count() - 1)
-		source_mesh = ClosedSleeveMesh.build(skeleton, bindings_by_name,
-			source.get_active_material(0), source.get_active_material(cuff_surface))
-	var first_surface := source_mesh.get_surface_count() - 2 if tracksuit else 0
-	for surface_index in range(first_surface, source_mesh.get_surface_count()):
+	# The tracksuit's prepared sleeve cloth and cuff materials are its last two surfaces.
+	var surface_count := source_mesh.get_surface_count()
+	var cloth_surface := surface_count - 2 if tracksuit else 0
+	var cuff_surface := surface_count - 1 if tracksuit else mini(1, surface_count - 1)
+	source_mesh = ClosedSleeveMesh.build(skeleton, bindings_by_name,
+		source.get_active_material(cloth_surface), source.get_active_material(cuff_surface), true)
+	for surface_index in source_mesh.get_surface_count():
 		var arrays := source_mesh.surface_get_arrays(surface_index)
 		var format := source_mesh.surface_get_format(surface_index)
 		var flags := format & (Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS | (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT))
 		var weights_per_vertex := 8 if format & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS else 4
-		var material := source.get_active_material(surface_index) if tracksuit else source_mesh.surface_get_material(surface_index)
+		var material := source_mesh.surface_get_material(surface_index)
 		_apply_bend_weights(arrays, weights_per_vertex, _elbows)
 		if not tracksuit:
 			rifle_sleeves.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)

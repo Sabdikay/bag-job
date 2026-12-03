@@ -1,0 +1,52 @@
+[gd_scene format=3]
+
+[sub_resource type="BoxShape3D" id="StreetSpan"]
+size = Vector3(0.44, 10, 23.8)
+
+[sub_resource type="BoxShape3D" id="WestStreetReturn"]
+size = Vector3(4.05, 10, 0.64)
+
+[sub_resource type="BoxShape3D" id="EastStreetReturn"]
+size = Vector3(6.4, 10, 0.64)
+
+[sub_resource type="BoxShape3D" id="WestRearAlley"]
+size = Vector3(4.42, 10, 0.44)
+
+[sub_resource type="BoxShape3D" id="EastRearAlley"]
+size = Vector3(2.89, 10, 0.44)
+
+[node name="PlayerBoundaries" type="StaticBody3D"]
+collision_layer = 32
+collision_mask = 0
+
+[node name="WestStreet" type="CollisionShape3D" parent="."]
+position = Vector3(-45, 4.75, 4.6)
+shape = SubResource("StreetSpan")
+
+[node name="WestStreetNorthReturn" type="CollisionShape3D" parent="."]
+position = Vector3(-43.195, 4.75, -6.95)
+shape = SubResource("WestStreetReturn")
+
+[node name="WestStreetSouthReturn" type="CollisionShape3D" parent="."]
+position = Vector3(-43.195, 4.75, 16.18)
+shape = SubResource("WestStreetReturn")
+
+[node name="EastStreet" type="CollisionShape3D" parent="."]
+position = Vector3(36.6, 4.75, 4.6)
+shape = SubResource("StreetSpan")
+
+[node name="EastStreetNorthReturn" type="CollisionShape3D" parent="."]
+position = Vector3(33.62, 4.75, -6.95)
+shape = SubResource("EastStreetReturn")
+
+[node name="EastStreetSouthReturn" type="CollisionShape3D" parent="."]
+position = Vector3(33.62, 4.75, 16.18)
+shape = SubResource("EastStreetReturn")
+
+[node name="WestRearAlley" type="CollisionShape3D" parent="."]
+position = Vector3(-16.69, 4.75, -40.1)
+shape = SubResource("WestRearAlley")
+
+[node name="EastRearAlley" type="CollisionShape3D" parent="."]
+position = Vector3(17.515, 4.75, -40.75)
+shape = SubResource("EastRearAlley")

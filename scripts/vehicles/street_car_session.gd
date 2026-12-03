@@ -4,6 +4,7 @@ extends Node
 
 const EXIT_FOOT_CLEARANCE := 0.075
 const EXIT_MAX_FLOOR_STEP := 0.12
+const PLAYER_BOUNDARY_MASK := 1 << 5
 
 @onready var car: StreetCar = get_parent()
 @onready var driving_camera: StreetCarCamera = $DrivingCamera
@@ -30,6 +31,8 @@ func enter(actor: CharacterBody3D) -> bool:
 		return false
 	if not actor.has_method("begin_vehicle_drive") or not car.door_has_clearance("FL"):
 		return false
+	if _crosses_player_boundary(actor, actor.global_position + Vector3.UP, car.visuals.seat.global_position):
+		return false
 	var carrier: LootCarrier = actor.loot_carrier
 	if carrier != null and carrier.worn_duffel != null and not car.cargo.has_space():
 		actor.show_interaction_message("Both rear seats already have bags")
@@ -39,6 +42,7 @@ func enter(actor: CharacterBody3D) -> bool:
 	car.cargo.stow_for_driver(carrier)
 	occupant = actor
 	car.driver = actor
+	car.collision_mask |= actor.collision_mask & PLAYER_BOUNDARY_MASK
 	car.claim_for_player()
 	car.set_transition(true)
 	_transitioning = true
@@ -144,6 +148,7 @@ func _release(exit: Vector3) -> void:
 	_avatar.queue_free()
 	_avatar = null
 	car.driver = null
+	car.collision_mask &= ~PLAYER_BOUNDARY_MASK
 	car.visuals.update_driver_mirrors(null)
 	car.stop_engine()
 	car.set_transition(false)
@@ -237,9 +242,18 @@ func _find_exit(doors: Array[String] = ["FL", "FR"]) -> Vector3:
 				continue
 			var feet := Vector3(point.x, floor_height + EXIT_FOOT_CLEARANCE, point.z)
 			query.transform.origin = feet + Vector3.UP * (capsule.height * 0.5)
-			if space.intersect_shape(query, 1).is_empty():
+			if not _crosses_player_boundary(occupant, car.visuals.seat.global_position, query.transform.origin) \
+					and space.intersect_shape(query, 1).is_empty():
 				return feet
 	return Vector3.INF
+
+
+func _crosses_player_boundary(actor: CharacterBody3D, from: Vector3, to: Vector3) -> bool:
+	var mask := actor.collision_mask & PLAYER_BOUNDARY_MASK
+	if mask == 0:
+		return false
+	var ray := PhysicsRayQueryParameters3D.create(from, to, mask)
+	return not car.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
 func _supported_floor(space: PhysicsDirectSpaceState3D, point: Vector3, foot_radius: float,

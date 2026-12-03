@@ -95,8 +95,14 @@ jewelry duffels and release them through the rear doors. Chassis contacts
 determine collision damage and pass bounded momentum to the shared ragdoll
 simulation. See [Auirel driving](AUIREL_DRIVING.md) for controls and tests.
 
-Auirel's district is 149.4 × 90 m, with a 32.4 × 21.6 m shop. The front
-entrance opens into the showroom. Aim at a door and press E to open or close
+Auirel's district has a 289.8 × 249.6 m ground slab and a 32.4 × 21.6 m shop.
+The north and south streets cross the side roads and continue between
+residential blocks. Sidewalks and ramped crosswalks serve both streets.
+The roads continue visually into the surrounding city. Invisible boundaries
+at the two ends of the main shopping street and in the two rear passages stop
+the player. A driven car uses the player's boundary layer while its seat is
+occupied. Pedestrians and AI traffic can cross these boundaries.
+The front entrance opens into the showroom. Aim at a door and press E to open or close
 the staff corridor, office, manager's office, security room, restrooms, or
 individual restroom stalls. The manager's safe is reached through the office.
 A seated guard watches two live monitors showing the showroom and rear corridor.

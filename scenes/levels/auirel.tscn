@@ -23,6 +23,8 @@
 
 [ext_resource type="PackedScene" path="res://scenes/levels/auirel_vehicles.tscn" id="17_vehicles"]
 [ext_resource type="Script" path="res://scripts/ai/auirel_police_dispatch.gd" id="18_police"]
+[ext_resource type="PackedScene" path="res://scenes/levels/auirel_outer_blocks.tscn" id="19_outer_blocks"]
+[ext_resource type="PackedScene" path="res://scenes/levels/auirel_player_boundaries.tscn" id="20_player_boundaries"]
 
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial"]
@@ -52,6 +54,13 @@ ssil_enabled = true
 ssil_intensity = 0.65
 glow_enabled = true
 glow_intensity = 0.11
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.64, 0.72, 0.8, 1)
+fog_density = 0.8
+fog_sky_affect = 0.0
+fog_depth_begin = 105.0
+fog_depth_end = 290.0
 adjustment_enabled = true
 adjustment_contrast = 1.07
 adjustment_saturation = 1.09
@@ -88,6 +97,8 @@ position = Vector3(15.574, 1.65, -11.2)
 rotation_degrees = Vector3(0, -90, 0)
 
 [node name="WorldCollision" parent="." instance=ExtResource("2_collision")]
+
+[node name="OuterBlocks" parent="." instance=ExtResource("19_outer_blocks")]
 
 [node name="Furniture" parent="." instance=ExtResource("3_furniture")]
 playable = true
@@ -181,6 +192,7 @@ script = ExtResource("16_dealer_sales")
 
 [node name="TestPlayer" parent="." node_paths=PackedStringArray("interaction_crosshair") instance=ExtResource("5_player")]
 position = Vector3(-4.364, 0.184, -4.95)
+collision_mask = 37
 interaction_crosshair = NodePath("../HUD/Crosshair")
 starting_pocket_cash = 1000
 
@@ -375,6 +387,8 @@ theme_override_font_sizes/font_size = 20
 text = "+"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="PlayerBoundaries" parent="." instance=ExtResource("20_player_boundaries")]
 
 [editable path="PistolStand"]
 [editable path="ArmsDealer"]

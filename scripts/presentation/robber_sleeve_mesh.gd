@@ -18,13 +18,14 @@ static func arm_binds(skin: Skin, skeleton: Skeleton3D) -> Dictionary[StringName
 	return binds
 
 
-static func build(skeleton: Skeleton3D, binds: Dictionary[StringName, int], cloth: Material, rib: Material) -> ArrayMesh:
+static func build(skeleton: Skeleton3D, binds: Dictionary[StringName, int], cloth: Material, rib: Material,
+		first_person: bool = false) -> ArrayMesh:
 	var arrays := SleeveArrays.new()
 	for side: String in ["Left", "Right"]:
 		var upper := StringName(side + "UpperArm")
 		var lower := StringName(side + "LowerArm")
 		var hand := StringName(side + "Hand")
-		_add_arm(arrays, skeleton, [upper, lower, hand], Vector3i(binds[upper], binds[lower], binds[hand]))
+		_add_arm(arrays, skeleton, [upper, lower, hand], Vector3i(binds[upper], binds[lower], binds[hand]), first_person)
 	var mesh := ArrayMesh.new()
 	for cuff: bool in [false, true]:
 		var data := arrays.to_mesh_arrays(cuff)
@@ -33,7 +34,8 @@ static func build(skeleton: Skeleton3D, binds: Dictionary[StringName, int], clot
 	return mesh
 
 
-static func _add_arm(arrays: SleeveArrays, skeleton: Skeleton3D, chain: Array[StringName], binds: Vector3i) -> void:
+static func _add_arm(arrays: SleeveArrays, skeleton: Skeleton3D, chain: Array[StringName],
+		binds: Vector3i, first_person: bool) -> void:
 	var shoulder := skeleton.get_bone_global_rest(skeleton.find_bone(chain[0])).origin
 	var elbow := skeleton.get_bone_global_rest(skeleton.find_bone(chain[1])).origin
 	var wrist := skeleton.get_bone_global_rest(skeleton.find_bone(chain[2])).origin
@@ -41,7 +43,7 @@ static func _add_arm(arrays: SleeveArrays, skeleton: Skeleton3D, chain: Array[St
 	var up := Vector3.UP.slide(axis).normalized()
 	var around := axis.cross(up)
 	var start := shoulder - axis * 0.052
-	var finish := wrist + axis * 0.012
+	var finish := wrist if first_person else wrist + axis * 0.012
 	var length := start.distance_to(finish)
 	var elbow_at := (elbow - start).dot(axis)
 	var first := arrays.vertices.size()
@@ -55,7 +57,8 @@ static func _add_arm(arrays: SleeveArrays, skeleton: Skeleton3D, chain: Array[St
 		if ring >= CUFF_RING:
 			radius *= lerpf(0.97, 0.87, smoothstep(float(CUFF_RING) / ALONG, 1.0, along))
 		var lower_weight := smoothstep(elbow_at - 0.065, elbow_at + 0.065, distance)
-		var cuff_weight := smoothstep(length - 0.060, length - 0.006, distance)
+		# The camera cuff follows the forearm so a bent hand cannot fold it back over the wrist.
+		var cuff_weight := 0.0 if first_person else smoothstep(length - 0.060, length - 0.006, distance)
 		var weights := Vector3(1.0 - lower_weight, lower_weight - cuff_weight, cuff_weight)
 		for segment: int in range(AROUND + 1):
 			var fraction := float(segment) / AROUND
@@ -78,7 +81,8 @@ static func _add_arm(arrays: SleeveArrays, skeleton: Skeleton3D, chain: Array[St
 	var shoulder_cap := arrays.vertices.size()
 	arrays.add_vertex(start, -axis, up, Vector2.ZERO, binds, Vector3(1.0, 0.0, 0.0))
 	var cuff_cap := arrays.vertices.size()
-	arrays.add_vertex(finish, axis, up, Vector2.ZERO, binds, Vector3(0.0, 0.0, 1.0))
+	var cuff_weights := Vector3(0.0, 1.0, 0.0) if first_person else Vector3(0.0, 0.0, 1.0)
+	arrays.add_vertex(finish, axis, up, Vector2.ZERO, binds, cuff_weights)
 	var last := first + ALONG * stride
 	for segment: int in AROUND:
 		arrays.cloth_indices.append_array([shoulder_cap, first + segment, first + segment + 1])

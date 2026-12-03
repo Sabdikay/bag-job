@@ -10,9 +10,13 @@ func _initialize() -> void:
 
 func _run() -> void:
 	seed(418)
-	change_scene_to_file("res://scenes/levels/auirel.tscn")
-	await scene_changed
-	var level := current_scene as Node3D
+	var scene := load("res://scenes/levels/auirel.tscn") as PackedScene
+	var level := scene.instantiate() as Node3D
+	# The lane test supplies its own pedestrian so the obstruction is repeatable.
+	level.get_node("PoliceDispatch").free()
+	level.get_node("Population").free()
+	root.add_child(level)
+	current_scene = level
 	var actor := level.get_node("TestPlayer") as CharacterBody3D
 	var vehicles := level.get_node("Vehicles")
 	var parked := vehicles.get_node("ParkedCar") as StreetCar
@@ -86,6 +90,10 @@ func _check_player(level: Node3D, actor: CharacterBody3D, car: StreetCar) -> voi
 		_check(is_zero_approx(mesh.rotation.y), "%s latches shut" % door)
 	var traffic := level.get_node("Vehicles/DistrictLane/TrafficCar") as StreetCar
 	var traffic_paint: Color = traffic.visuals._mats[&"paint"].albedo_color
+	var boundary := level.get_node("PlayerBoundaries") as StaticBody3D
+	var crossing := Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-41.3, 0.2, 4.65))
+	var crossing_motion := Vector3.LEFT * 7.0
+	_check(not traffic.test_move(crossing, crossing_motion), "AI traffic can drive through the player boundary")
 	for index: int in StreetCarVisuals.COLORS.size():
 		car.visuals.set_paint(index)
 		_check(car.visuals._mats[&"paint"].albedo_color.is_equal_approx(StreetCarVisuals.COLORS[index]), "Paint variant %s applies" % StreetCarVisuals.COLOR_NAMES[index])
@@ -100,6 +108,9 @@ func _check_player(level: Node3D, actor: CharacterBody3D, car: StreetCar) -> voi
 		if not await _enter(actor, car):
 			return
 		await _frames(84)
+		var barrier_hit := KinematicCollision3D.new()
+		_check(car.test_move(crossing, crossing_motion, barrier_hit) and barrier_hit.get_collider() == boundary,
+			"The vehicle stops at the boundary while driven by avatar %d" % avatar)
 		var skeleton := session._avatar.find_child("Skeleton3D", true, false) as Skeleton3D
 		var wrist_errors: Array[float] = []
 		session._avatar_pose.modification_processed.connect(func() -> void:
@@ -133,6 +144,8 @@ func _check_player(level: Node3D, actor: CharacterBody3D, car: StreetCar) -> voi
 		_check(actor._health == 70.0 and not actor._vehicle_tumbling() and not actor._is_dead,
 			"Avatar %d exits without damage or a delayed impact from the same car" % avatar)
 		_check(actor.is_on_floor(), "Avatar %d stands on the road after exiting" % avatar)
+		_check((car.collision_mask & boundary.collision_layer) == 0,
+			"The car releases the player boundary mask after exit")
 		if is_instance_valid(curb) and session.occupant == null:
 			_check(car.to_local(actor.global_position).x > 1.97, "Exit skips the curb seam and uses firm ground on the driver side")
 			await _check_walk_away(actor, car)
