@@ -48,6 +48,8 @@ The Glock starts in **SEMI**. Press **F** to switch between **SEMI** and
 **BURST**. If F is assigned to smoking, use **Shift+F**. A burst fires up to
 three rounds per press, about 120 ms apart, with cumulative recoil. The mode
 is retained when switching weapons or travelling between levels.
+The optional suppressor follows the animated barrel during reloads in first
+and third person.
 
 ### Beretta reflex sight
 

@@ -94,6 +94,7 @@ func _run() -> void:
 	weapon.restore_travel_state(saved)
 	_check(weapon.get_module_mask() == (SUPPRESSOR | FLASHLIGHT) and light.is_visible_in_tree(),
 		"Travel state restores Glock module mask")
+	await _check_suppressed_reload(player, weapon, body_sup)
 	await _check_burst(player, weapon)
 
 	player.server_set_weapon_module(SUPPRESSOR, false)
@@ -108,6 +109,40 @@ func _run() -> void:
 	await process_frame
 	print("Glock smoke: %s" % ("PASS" if _failures == 0 else "FAIL"))
 	quit(0 if _failures == 0 else 1)
+
+
+func _check_suppressed_reload(player: CharacterBody3D, weapon: GlockWeapon, body_sup: Node3D) -> void:
+	await _frames(18) # Let the draw and preceding shot finish.
+	var view_mount := weapon._suppressor.get_node(^"MuzzleMount") as Node3D
+	var body_mount := body_sup.get_node(^"MuzzleMount") as Node3D
+	var body_action := player._body_glock.get_node(^"CartoonPistol") as CartoonPistol
+	var view_rig := weapon.pistol.find_child("Skeleton3D", true, false) as Skeleton3D
+	var body_rig := body_action.find_child("Skeleton3D", true, false) as Skeleton3D
+	var view_barrel := view_rig.find_bone(&"Barrel")
+	var body_barrel := body_rig.find_bone(&"Barrel")
+	var view_pose := view_rig.get_bone_global_pose(view_barrel)
+	var body_pose := body_rig.get_bone_global_pose(body_barrel)
+	var view_mount_rest := (view_rig.global_transform * view_pose).affine_inverse() * view_mount.global_transform
+	var body_mount_rest := (body_rig.global_transform * body_pose).affine_inverse() * body_mount.global_transform
+	_check(view_mount.global_transform.is_equal_approx(weapon.pistol.muzzle.global_transform)
+		and body_mount.global_transform.is_equal_approx(body_action.muzzle.global_transform)
+		and weapon.get_view_muzzle() == view_mount.get_node(^"Tip"),
+		"The suppressor points forward from the muzzle in both views")
+	player.server_reload_weapon()
+	var view_attached := true
+	var body_attached := true
+	var barrel_motion := 0.0
+	for frame in 96:
+		await process_frame
+		var current_view := view_rig.get_bone_global_pose(view_barrel)
+		var current_body := body_rig.get_bone_global_pose(body_barrel)
+		barrel_motion = maxf(barrel_motion, current_view.origin.distance_to(view_pose.origin))
+		view_attached = view_attached and view_mount.is_visible_in_tree() and view_mount.global_transform.is_equal_approx(
+			view_rig.global_transform * current_view * view_mount_rest)
+		body_attached = body_attached and body_mount.is_visible_in_tree() and body_mount.global_transform.is_equal_approx(
+			body_rig.global_transform * current_body * body_mount_rest)
+	_check(view_attached and body_attached and barrel_motion > 0.02 and weapon.pistol.ammo == weapon.pistol.magazine_size,
+		"The suppressor stays seated on the moving barrel throughout the reload in both views")
 
 
 func _check_burst(player: CharacterBody3D, weapon: GlockWeapon) -> void:

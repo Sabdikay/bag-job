@@ -13,8 +13,8 @@ const BURST_RECOIL_RECOVERY := 0.65
 @onready var _action := pistol as CartoonPistol
 @onready var _burst_shot_audio: AudioStreamPlayer3D = $BurstShotAudio
 @onready var _flashlight := _grips.get_node_or_null(^"InspectionMounts/Side/UnderbarrelFlashlight") as Node3D
-@onready var _suppressor := _grips.get_node_or_null(^"InspectionMounts/Muzzle/Suppressor") as Node3D
-@onready var _suppressed_tip := _suppressor.get_node_or_null(^"Tip") as Marker3D if _suppressor != null else null
+@onready var _suppressor := _grips.get_node_or_null(^"Suppressor") as BoneAttachment3D
+@onready var _suppressed_tip := _suppressor.get_node_or_null(^"MuzzleMount/Tip") as Marker3D if _suppressor != null else null
 @onready var _flash_nodes: Array[Node] = pistol.find_children("MuzzleFlashFX*", "Node3D", true, false)
 
 var _module_mask: int = 0
@@ -30,8 +30,8 @@ var _burst_recoil_hold := 0.0
 
 func _ready() -> void:
 	super._ready()
-	if _suppressed_tip != null and pistol != null and pistol.muzzle != null:
-		_suppressed_extension = maxf(0.0, to_local(pistol.muzzle.global_position).distance_to(to_local(_suppressed_tip.global_position)))
+	if _suppressed_tip != null:
+		_suppressed_extension = -_suppressed_tip.position.z
 	if pistol != null:
 		_pistol_rig = pistol.find_child("Skeleton3D", true, false) as Skeleton3D
 		if _pistol_rig != null:
