@@ -34,7 +34,8 @@ func _process_modification_with_delta(_delta: float) -> void:
 			hand = to_skeleton * support_target
 		# Follow the animated wrist throughout the reach for the magazine.
 		# Blending local arm transforms would pull the hand off its target.
-		lower.basis = sk.get_bone_global_pose(lower_idx).basis.slerp(lower.basis, weight)
+		var cur_basis := sk.get_bone_global_pose(lower_idx).basis.orthonormalized()
+		lower.basis = cur_basis.slerp(lower.basis.orthonormalized(), weight).orthonormalized()
 		lower.origin = hand.origin - lower.basis * wrist_offset
 		# Point the open end of the sleeve back towards the camera rig's
 		# shoulder while keeping its length and the authored elbow position.

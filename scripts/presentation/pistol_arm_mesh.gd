@@ -155,10 +155,10 @@ func _align_arm_roll(skeleton: Skeleton3D, arm: Arm) -> void:
 	var lower := skeleton.get_bone_global_pose(arm.lower)
 	var hand := skeleton.get_bone_global_pose(arm.hand)
 	# Carry the grip's roll through the sleeve while keeping the solved joint positions.
-	var forearm_roll := _align_to_child(lower, hand, arm.hand_rest)
-	lower.basis = lower.basis.slerp(forearm_roll, 0.7) if tracksuit else forearm_roll
-	var upper_roll := _align_to_child(upper, lower, arm.lower_rest)
-	upper.basis = upper.basis.slerp(upper_roll, 0.4) if tracksuit else upper_roll
+	var forearm_roll := _align_to_child(lower, hand, arm.hand_rest).orthonormalized()
+	lower.basis = lower.basis.orthonormalized().slerp(forearm_roll, 0.7).orthonormalized() if tracksuit else forearm_roll
+	var upper_roll := _align_to_child(upper, lower, arm.lower_rest).orthonormalized()
+	upper.basis = upper.basis.orthonormalized().slerp(upper_roll, 0.4).orthonormalized() if tracksuit else upper_roll
 	skeleton.set_bone_global_pose(arm.upper, upper)
 	skeleton.set_bone_global_pose(arm.lower, lower)
 	skeleton.set_bone_global_pose(arm.hand, hand)
