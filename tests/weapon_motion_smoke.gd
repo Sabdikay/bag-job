@@ -28,9 +28,35 @@ func _run() -> void:
 		await _check_obstruction(aim, weapon)
 		aim.restore_weapon_shadows()
 		weapon.free()
+	_check_freed_mesh_cleanup(aim)
 	camera.free()
 	print("Weapon motion smoke check: %s" % ("PASS" if _failures == 0 else "%d FAILURES" % _failures))
 	quit(0 if _failures == 0 else 1)
+
+
+func _check_freed_mesh_cleanup(aim: PistolAim) -> void:
+	var weapon := preload("res://scenes/objects/pistol_weapon.tscn").instantiate() as PistolWeapon
+	var original_material := StandardMaterial3D.new()
+	var transient := MeshInstance3D.new()
+	transient.mesh = BoxMesh.new()
+	transient.material_override = original_material
+	weapon.add_child(transient)
+	var retained := MeshInstance3D.new()
+	retained.mesh = BoxMesh.new()
+	retained.set_surface_override_material(0, original_material)
+	retained.layers = 2
+	retained.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+	weapon.add_child(retained)
+	aim.mount_weapon(weapon)
+	_check(retained.layers == PlayerViewLayers.FIRST_PERSON
+		and retained.get_surface_override_material(0) != original_material,
+		"Mounting applies first-person layers and copies the original material")
+	transient.free()
+	aim.restore_weapon_shadows()
+	_check(retained.layers == 2 and retained.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+		and retained.get_surface_override_material(0) == original_material,
+		"Holstering still restores the surviving mesh after a mounted mesh is freed")
+	weapon.free()
 
 
 func _check_springs() -> void:

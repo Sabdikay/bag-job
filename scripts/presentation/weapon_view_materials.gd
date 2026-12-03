@@ -5,12 +5,14 @@ extends RefCounted
 const DEPTH_PARAMETER := &"z_clip_scale"
 
 var _copies: Dictionary[Material, Material] = {}
-var _originals: Dictionary[MeshInstance3D, Array] = {}
+# Reload effects can free a mesh before the weapon is put away.
+var _originals: Dictionary[int, Array] = {}
 var _scale := 1.0
 
 
 func bind(part: MeshInstance3D) -> void:
-	if part.mesh == null or _originals.has(part):
+	var part_id := part.get_instance_id()
+	if part.mesh == null or _originals.has(part_id):
 		return
 	var original: Array[Material] = [part.material_override]
 	if _supports_view_depth(part.material_override):
@@ -21,7 +23,7 @@ func bind(part: MeshInstance3D) -> void:
 			var material := part.get_active_material(i)
 			if _supports_view_depth(material):
 				part.set_surface_override_material(i, _view_material(material))
-	_originals[part] = original
+	_originals[part_id] = original
 
 
 func _supports_view_depth(material: Material) -> bool:
@@ -55,12 +57,14 @@ func _set_depth_scale(material: Material, scale: float) -> void:
 
 
 func restore() -> void:
-	for part: MeshInstance3D in _originals:
-		if is_instance_valid(part):
-			var original: Array = _originals[part]
-			part.material_override = original[0]
-			for i in range(1, original.size()):
-				part.set_surface_override_material(i - 1, original[i])
+	for part_id: int in _originals:
+		var part := instance_from_id(part_id) as MeshInstance3D
+		if part == null:
+			continue
+		var original: Array = _originals[part_id]
+		part.material_override = original[0]
+		for i in range(1, original.size()):
+			part.set_surface_override_material(i - 1, original[i])
 	_originals.clear()
 	_copies.clear()
 	_scale = 1.0

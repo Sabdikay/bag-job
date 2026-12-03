@@ -95,8 +95,8 @@ var _ads_position := Vector3.ZERO
 var _ads_target_position := Vector3.ZERO
 var _hip_position := HIP_POSITION
 var _hip_roll := HIP_ROLL
-var _world_shadow_modes: Dictionary[GeometryInstance3D, int] = {}
-var _world_layers: Dictionary[GeometryInstance3D, int] = {}
+var _world_shadow_modes: Dictionary[int, int] = {}
+var _world_layers: Dictionary[int, int] = {}
 var _view_materials := WeaponViewMaterials.new()
 
 
@@ -118,8 +118,9 @@ func mount_weapon(weapon: PistolWeapon, raised: float = 1.0) -> void:
 	_mounted_weapon = weapon
 	_motion = weapon.motion
 	for part: GeometryInstance3D in weapon.find_children("*", "GeometryInstance3D", true, false):
-		_world_shadow_modes[part] = part.cast_shadow
-		_world_layers[part] = part.layers
+		var part_id := part.get_instance_id()
+		_world_shadow_modes[part_id] = part.cast_shadow
+		_world_layers[part_id] = part.layers
 		part.layers = PlayerViewLayers.FIRST_PERSON
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if part is MeshInstance3D:
@@ -182,10 +183,11 @@ func restore_weapon_shadows() -> void:
 		_magnified_sight.hide_view()
 	_magnified_sight = null
 	_view_materials.restore()
-	for part: GeometryInstance3D in _world_shadow_modes:
-		if is_instance_valid(part):
-			part.cast_shadow = _world_shadow_modes[part] as GeometryInstance3D.ShadowCastingSetting
-			part.layers = _world_layers[part]
+	for part_id: int in _world_shadow_modes:
+		var part := instance_from_id(part_id) as GeometryInstance3D
+		if part != null:
+			part.cast_shadow = _world_shadow_modes[part_id] as GeometryInstance3D.ShadowCastingSetting
+			part.layers = _world_layers[part_id]
 	_world_shadow_modes.clear()
 	_world_layers.clear()
 
