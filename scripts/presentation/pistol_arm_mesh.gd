@@ -150,20 +150,26 @@ func _align_arm_roll(skeleton: Skeleton3D, arm: Arm) -> void:
 	var lower := skeleton.get_bone_global_pose(arm.lower)
 	var hand := skeleton.get_bone_global_pose(arm.hand)
 	# Carry the grip's roll through the sleeve while keeping the solved joint positions.
-	var forearm_roll := _align_to_child(lower, hand, arm.hand_rest).orthonormalized()
-	lower.basis = lower.basis.orthonormalized().slerp(forearm_roll, 0.7).orthonormalized() if tracksuit else forearm_roll
-	var upper_roll := _align_to_child(upper, lower, arm.lower_rest).orthonormalized()
-	upper.basis = upper.basis.orthonormalized().slerp(upper_roll, 0.4).orthonormalized() if tracksuit else upper_roll
+	var forearm_roll := _align_to_child(lower, hand, arm.hand_rest)
+	lower.basis = _blend_roll(lower.basis, forearm_roll, 0.7 if tracksuit else 1.0)
+	var upper_roll := _align_to_child(upper, lower, arm.lower_rest)
+	upper.basis = _blend_roll(upper.basis, upper_roll, 0.4 if tracksuit else 1.0)
 	skeleton.set_bone_global_pose(arm.upper, upper)
 	skeleton.set_bone_global_pose(arm.lower, lower)
 	skeleton.set_bone_global_pose(arm.hand, hand)
 
 
-static func _align_to_child(parent: Transform3D, child: Transform3D, child_rest: Transform3D) -> Basis:
-	var aligned := child.basis * child_rest.basis.inverse()
+static func _blend_roll(current: Basis, target: Quaternion, weight: float) -> Basis:
+	# IK and held-prop poses can carry scale and slight shear through the bone chain.
+	var roll := current.get_rotation_quaternion().slerp(target, weight)
+	return Basis(roll).scaled_local(current.get_scale())
+
+
+static func _align_to_child(parent: Transform3D, child: Transform3D, child_rest: Transform3D) -> Quaternion:
+	var aligned := child.basis.get_rotation_quaternion() * child_rest.basis.get_rotation_quaternion().inverse()
 	var from := (aligned * child_rest.origin).normalized()
 	var to := (child.origin - parent.origin).normalized()
-	return Basis(Quaternion(from, to)) * aligned
+	return (Quaternion(from, to) * aligned).normalized()
 
 
 func _update_bend(skeleton: Skeleton3D, bend: Bend) -> void:

@@ -31,6 +31,7 @@ var rifle := false
 var ads_weight := 0.0
 var reload_time := -1.0
 var shot_age := 1.0
+var _fire_brace := 0.0
 
 var _left_shoulder: int
 var _right_shoulder: int
@@ -141,11 +142,13 @@ func sample_weapon(reload_elapsed: float, fire_elapsed: float, capacity: int = A
 			_rifle_flash.burst()
 
 
-func _process_modification_with_delta(_delta: float) -> void:
+func _process_modification_with_delta(delta: float) -> void:
 	var skeleton := get_skeleton()
 	if is_instance_valid(_world_sidearm):
 		_fit_world_grip(skeleton)
 		return
+	var brace := 1.0 - smoothstep(0.13, 0.30, shot_age)
+	_fire_brace = move_toward(_fire_brace, brace, delta * 24.0)
 	if is_instance_valid(sidearm):
 		_fit_animated_sidearm(skeleton)
 		return
@@ -189,9 +192,12 @@ func _process_modification_with_delta(_delta: float) -> void:
 	if _revolver != null or (_support != null and support_grip_model == null):
 		_fit_shared_grip(skeleton, left, right, weapon, target)
 		return
-	# Apply look as an offset from the Desert Eagle's authored resting direction.
+	# Steer and recoil from the authored hold before fitting the support hand.
 	var neutral := -weapon.basis.z.normalized()
-	var turn := Basis(Quaternion(neutral, _limit_direction(target)))
+	var aim_bore := _limit_direction(target)
+	var recoil := _shot_kick()
+	var hip_raise := _hip_fire_raise()
+	var turn := Basis(Vector3.RIGHT, -0.10 * recoil) * Basis(Quaternion(neutral, aim_bore))
 	turn = turn.slerp(Basis.IDENTITY, pullback)
 	# A shared pivot preserves the relative transform of both hands and the pistol.
 	var pivot := (left.origin + right.origin) * 0.5
@@ -215,17 +221,23 @@ func _process_modification_with_delta(_delta: float) -> void:
 			if stock != null:
 				var upper := skeleton.get_bone_parent(skeleton.get_bone_parent(_right_hand))
 				var shoulder := skeleton.get_bone_global_pose(upper).origin
-				var relaxed := 1.0 - ads_weight
+				var relaxed := 1.0 - ads_weight - hip_raise
 				var bore := _limit_direction((target + Vector3.DOWN * (0.12 * relaxed)).normalized())
 				# At the hip the stock crosses inward. This brings a long
 				# fore-end to the left arm without rotating the wrist over it.
 				var hip_angle := 0.76 if action_model is Remington870Model or action_model is AA12Model else 0.46
 				var hip_turn := Basis(Vector3.UP, hip_angle * relaxed)
-				var gun_basis := Basis.looking_at(hip_turn * bore) * action_pose.basis
+				var firing_bore := Basis(Vector3.RIGHT, -0.10 * recoil) * hip_turn * bore
+				var gun_basis := Basis.looking_at(firing_bore) * action_pose.basis
 				var heel := shoulder + Vector3(0.085, -0.045, 0.015) + action_pose.origin
+				heel -= bore * (0.024 * recoil)
 				var shoulder_pose := Transform3D(gun_basis, heel - gun_basis * stock.position)
 				target_hand = shoulder_pose * weapon_in_hand.affine_inverse()
-			if stock != null or not action_pose.is_equal_approx(Transform3D.IDENTITY):
+			else:
+				var sight_height := skeleton.get_bone_global_pose(_head).origin.y - 0.16
+				target_hand.origin.y = lerpf(target_hand.origin.y, sight_height, hip_raise)
+				target_hand.origin -= aim_bore * (0.024 * recoil)
+			if stock != null or hip_raise > 0.0 or recoil > 0.0 or not action_pose.is_equal_approx(Transform3D.IDENTITY):
 				_fold_arm(skeleton, _right_hand, target_hand, -1.0, 0.70)
 		var gun := skeleton.get_bone_global_pose(_right_hand) * weapon_in_hand
 		if action_model != null:
@@ -295,13 +307,15 @@ func _fit_animated_sidearm(skeleton: Skeleton3D) -> void:
 	var carry := CHEST_BORE.normalized().slerp(PISTOL_SPRINT_BORE.normalized(), sprint_weight)
 	var bore := goal.lerp(carry, tuck).normalized()
 	var weight := sidearm.reload_weight(reload_time, sidearm_empty_reload)
-	var tilted := Basis(Vector3.UP, -0.36 * weight) * Basis(Vector3.RIGHT, -0.12 * weight)
+	var recoil := _shot_kick() * (1.0 - tuck)
+	var tilted := Basis(Vector3.UP, -0.36 * weight) * Basis(Vector3.RIGHT, -0.12 * weight + 0.14 * recoil)
 	var desired := Basis.looking_at(bore) * tilted
 	var grip := right.origin
 	var chest := skeleton.get_bone_global_pose(_chest).origin
 	grip = grip.lerp(chest + CHEST_GRIP.lerp(PISTOL_SPRINT_GRIP, sprint_weight), tuck)
 	var sight_height := skeleton.get_bone_global_pose(_head).origin.y - 0.20
-	grip.y = lerpf(grip.y, sight_height, ads_weight * (1.0 - tuck))
+	grip.y = lerpf(grip.y, sight_height, (ads_weight + _hip_fire_raise()) * (1.0 - tuck))
+	grip -= bore * (0.035 * recoil)
 	grip = grip.lerp(chest + Vector3(-0.02, 0.13, 0.20), weight)
 	right = Transform3D(desired * firing.basis, grip)
 	if weight <= 0.0:
@@ -324,7 +338,7 @@ func _fit_shared_grip(skeleton: Skeleton3D, left: Transform3D, right: Transform3
 	var roll := clampf(actual_up.signed_angle_to(level, bore_goal), -0.40, 0.40)
 	turn = Basis(bore_goal, roll) * turn
 	var reload_weight := _reload_weight()
-	var kick := smoothstep(0.0, 0.045, shot_age) * (1.0 - smoothstep(0.045, 0.19, shot_age))
+	var kick := _shot_kick()
 	# Turn the side of the gun into view and keep the magazine above the belt.
 	turn = Basis(Vector3.UP, -0.54 * reload_weight) \
 		* Basis(Vector3.RIGHT, -0.18 * reload_weight - kick * (0.075 if rifle else 0.10)) * turn
@@ -335,7 +349,7 @@ func _fit_shared_grip(skeleton: Skeleton3D, left: Transform3D, right: Transform3
 	var shoulder_turn := Transform3D(turn, pivot - turn * pivot)
 	skeleton.set_bone_global_pose(_left_shoulder, shoulder_turn * left)
 	skeleton.set_bone_global_pose(_right_shoulder, shoulder_turn * right)
-	var aim_raise := ads_weight * (1.0 - tuck)
+	var aim_raise := (ads_weight + _hip_fire_raise()) * (1.0 - tuck)
 	if tuck > 0.0001 or reload_weight > 0.0 or aim_raise > 0.0001:
 		var trigger := skeleton.get_bone_global_pose(_right_hand)
 		var support := skeleton.get_bone_global_pose(_left_hand)
@@ -348,6 +362,7 @@ func _fit_shared_grip(skeleton: Skeleton3D, left: Transform3D, right: Transform3
 		var grip := trigger.origin.lerp(chest_target, tuck)
 		var sight_height := skeleton.get_bone_global_pose(_head).origin.y - (0.16 if rifle else 0.20)
 		grip.y = lerpf(grip.y, sight_height, aim_raise)
+		grip -= bore_goal * (0.025 * kick * (1.0 - tuck))
 		var reload_grip := Vector3(chest_target.x + 0.02, sight_height - 0.055, chest_target.z + 0.06)
 		grip = grip.lerp(reload_grip, reload_weight)
 		var grip_motion := Transform3D(fold, grip - fold * trigger.origin)
@@ -396,6 +411,15 @@ func _reload_weight() -> float:
 		return AR15Weapon.rifle_magazine_hand_weight(reload_time)
 	var time := _pistol.anim.current_animation_position if _pistol != null and _pistol.is_reloading() else reload_time
 	return smoothstep(0.0, 0.10, time) * (1.0 - smoothstep(0.80, 1.15, time))
+
+
+func _hip_fire_raise() -> float:
+	# Keep the arms up between consecutive shots, then return to the carry pose.
+	return (1.0 - ads_weight) * 0.70 * _fire_brace
+
+
+func _shot_kick() -> float:
+	return smoothstep(0.0, 0.04, shot_age) * (1.0 - smoothstep(0.04, 0.18, shot_age))
 
 
 func _fit_support(skeleton: Skeleton3D, tuck: float, reload_weight: float) -> void:
