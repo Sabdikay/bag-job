@@ -49,8 +49,15 @@ support hand when it holds a smoking prop. A long gun keeps the prop at the
 mouth. A prop that's already at the mouth leaves the support hand available
 to move the balaclava. Reloading takes priority over that gesture.
 
+After a hip-fire shot, the mirror and other players see the arms brace and
+the weapon recoil before the character returns to the carry pose. The firing
+pose uses the same confirmed shot event as the weapon animation.
+
 ## Verification
 
+- Run `tests/body_fire_pose_smoke.gd` headless with `--fixed-fps 60` for
+  sleeve rotation stability and visible hip-fire motion across both avatars
+  and every equipped weapon.
 - Run `tests/weapon_handoff_smoke.gd` headless with `--fixed-fps 60` for
   both avatars, magazine drops in both views, wrist reach, sidearm smoking,
   and mask transitions. In a packaged co-op session, watch a second player's

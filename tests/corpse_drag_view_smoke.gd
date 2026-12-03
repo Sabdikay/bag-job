@@ -3,6 +3,7 @@ extends SceneTree
 ## and performing other body-arm actions across steep look-down pitches and crouches.
 
 const Settings := preload("res://scripts/game_settings.gd")
+const ViewLayers := preload("res://scripts/presentation/player_view_layers.gd")
 const PLAYER := preload("res://scenes/player/test_player.tscn")
 const OFFICER := preload("res://scenes/characters/officer.tscn")
 const PISTOL := preload("res://scenes/objects/pistol_weapon.tscn")
@@ -67,7 +68,7 @@ func _test_avatar(world: Node3D, is_robber: bool) -> void:
 		await _frames(3)
 		return
 
-	_check(sleeves.layers == PlayerViewLayers.FIRST_PERSON
+	_check(sleeves.layers == ViewLayers.FIRST_PERSON
 		and sleeves.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		and sleeves.skin == top.skin
 		and sleeves.mesh != null and sleeves.mesh.get_surface_count() > 0,
@@ -142,7 +143,7 @@ func _test_avatar(world: Node3D, is_robber: bool) -> void:
 		and torso.visible
 		and not sleeves.visible
 		and (hands.layers & player.camera.cull_mask) == 0
-		and (hands.layers & PlayerViewLayers.FIRST_PERSON) == 0,
+		and (hands.layers & ViewLayers.FIRST_PERSON) == 0,
 		"%s unarmed crouch does not show first-person sleeves or body hands" % tag)
 
 	player._set_crouching(false)
@@ -186,7 +187,7 @@ func _test_avatar(world: Node3D, is_robber: bool) -> void:
 		"%s crouched look-down while reaching for cash" % tag)
 	player._cash_reach_time = 0.0
 	player._update_first_person_body_view()
-	_check(not sleeves.visible and (hands.layers & PlayerViewLayers.FIRST_PERSON) == 0,
+	_check(not sleeves.visible and (hands.layers & ViewLayers.FIRST_PERSON) == 0,
 		"%s clears sleeve and FIRST_PERSON hand bit when carry ends" % tag)
 	player._set_crouching(false)
 	await _phys_frames(15)
@@ -220,19 +221,19 @@ func _assert_drag_visibility(
 	var top_visible: bool = (top.layers & cull) != 0
 	var pants_visible: bool = (pants.layers & cull) != 0
 	var hands_visible: bool = (hands.layers & cull) != 0
-	var external_ok: bool = (top.layers & PlayerViewLayers.EXTERNAL_BODY) != 0 \
-		and (hands.layers & PlayerViewLayers.EXTERNAL_BODY) != 0 \
-		and (sleeves.layers & PlayerViewLayers.EXTERNAL_BODY) == 0
+	var external_ok: bool = (top.layers & ViewLayers.EXTERNAL_BODY) != 0 \
+		and (hands.layers & ViewLayers.EXTERNAL_BODY) != 0 \
+		and (sleeves.layers & ViewLayers.EXTERNAL_BODY) == 0
 	if expect_culled:
 		_check(not top_visible and torso.visible and pants_visible
 			and sleeves.visible and (sleeves.layers & cull) != 0
-			and hands_visible and (hands.layers & PlayerViewLayers.FIRST_PERSON) != 0
+			and hands_visible and (hands.layers & ViewLayers.FIRST_PERSON) != 0
 			and external_ok,
 			"%s shows tucked sleeves, body hands, torso, and mirrors cleanly" % label)
 	else:
 		_check(top_visible and not torso.visible and pants_visible
 			and not sleeves.visible and hands_visible
-			and (hands.layers & PlayerViewLayers.FIRST_PERSON) == 0
+			and (hands.layers & ViewLayers.FIRST_PERSON) == 0
 			and external_ok,
 			"%s uses regular upper body and hands when collar does not clip" % label)
 

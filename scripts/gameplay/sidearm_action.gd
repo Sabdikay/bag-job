@@ -40,14 +40,17 @@ func _on_flash(_muzzle: Transform3D) -> void:
 	_flash.burst()
 
 
-func sample_presentation(time: float, empty: bool, shot_age: float = 1.0) -> void:
+func sample_presentation(time: float, empty: bool, shot_age: float = 1.0, flash_shot: bool = false) -> void:
+	if flash_shot:
+		_flash.light_enabled = false # The owner's view weapon already lights the room.
+		_flash.burst()
 	if time < 0.0 and shot_age >= 0.20 and not _sampled_reload:
 		return
 	var clip := _reload_animation(empty) if time >= 0.0 else (&"Shoot" if shot_age < 0.20 else &"Idle")
 	if anim.current_animation != clip:
 		anim.play(clip)
 	# Body and guest copies sample the clip without executing firing events.
-	anim.seek(time if time >= 0.0 else shot_age, true, true)
+	anim.seek(time if time >= 0.0 else SHOT_TIME + shot_age, true, true)
 	_sampled_reload = time >= 0.0 or shot_age < 0.20
 
 
