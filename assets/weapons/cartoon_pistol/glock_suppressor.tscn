@@ -2,10 +2,16 @@
 
 [ext_resource type="PackedScene" path="res://assets/weapons/cartoon_pistol/glock_suppressor.glb" id="suppressor"]
 
-[node name="Suppressor" type="Node3D"]
+[node name="Suppressor" type="BoneAttachment3D"]
 visible = false
+bone_name = "Barrel"
+use_external_skeleton = true
+external_skeleton = NodePath("../CartoonPistol/Model/Pistol/Skeleton3D")
 
-[node name="Mesh" parent="." instance=ExtResource("suppressor")]
+[node name="MuzzleMount" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.0155, 0)
 
-[node name="Tip" type="Marker3D" parent="."]
+[node name="Mesh" parent="MuzzleMount" instance=ExtResource("suppressor")]
+
+[node name="Tip" type="Marker3D" parent="MuzzleMount"]
 position = Vector3(0, 0, -0.153)

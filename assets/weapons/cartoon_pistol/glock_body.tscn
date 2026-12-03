@@ -16,5 +16,3 @@ position = Vector3(0, 0.0235, -0.140)
 visible = false
 
 [node name="Suppressor" parent="." instance=ExtResource("3_suppressor")]
-position = Vector3(0, 0.0705, -0.1855)
-visible = false

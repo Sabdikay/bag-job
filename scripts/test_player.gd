@@ -1744,7 +1744,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("reload"):
 		if has_drawn_pistol:
 			_request_weapon_reload()
-	elif has_drawn_pistol and _pistol is RevolverWeapon and event.is_action_pressed("toggle_fire_mode") and not event.is_echo():
+	elif has_drawn_pistol and event.is_action_pressed("toggle_fire_mode") and not event.is_echo() \
+			and (_pistol is RevolverWeapon or (_pistol is GlockWeapon and event is InputEventKey and event.shift_pressed)):
 		_change_weapon_action()
 	elif event.is_action_pressed("taunt") and not event.is_echo():
 		var game_settings := get_node_or_null("/root/GameSettings")

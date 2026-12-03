@@ -94,15 +94,100 @@ func _run() -> void:
 	weapon.restore_travel_state(saved)
 	_check(weapon.get_module_mask() == (SUPPRESSOR | FLASHLIGHT) and light.is_visible_in_tree(),
 		"Travel state restores Glock module mask")
+	await _check_suppressed_reload(player, weapon, body_sup)
+	await _check_burst(player, weapon)
 
 	player.server_set_weapon_module(SUPPRESSOR, false)
 	_check(weapon.shot_audio.bus == &"SFX" and weapon.get_shot_noise_scale() == 1.0,
 		"Removing suppressor restores unsuppressed Glock audio and noise scale")
 	stand.reset_pickup()
-	_check(weapon.get_parent() == stand and weapon.get_module_mask() == 0,
-		"Resetting GlockStand returns Glock cleanly without modules")
+	_check(weapon.get_parent() == stand and weapon.get_module_mask() == 0
+		and not weapon.capture_travel_state().alternate_fire,
+		"Resetting GlockStand returns the stock Glock in semi-auto")
 	room.queue_free()
 	await process_frame
 	await process_frame
 	print("Glock smoke: %s" % ("PASS" if _failures == 0 else "FAIL"))
 	quit(0 if _failures == 0 else 1)
+
+
+func _check_suppressed_reload(player: CharacterBody3D, weapon: GlockWeapon, body_sup: Node3D) -> void:
+	await _frames(18) # Let the draw and preceding shot finish.
+	var view_mount := weapon._suppressor.get_node(^"MuzzleMount") as Node3D
+	var body_mount := body_sup.get_node(^"MuzzleMount") as Node3D
+	var body_action := player._body_glock.get_node(^"CartoonPistol") as CartoonPistol
+	var view_rig := weapon.pistol.find_child("Skeleton3D", true, false) as Skeleton3D
+	var body_rig := body_action.find_child("Skeleton3D", true, false) as Skeleton3D
+	var view_barrel := view_rig.find_bone(&"Barrel")
+	var body_barrel := body_rig.find_bone(&"Barrel")
+	var view_pose := view_rig.get_bone_global_pose(view_barrel)
+	var body_pose := body_rig.get_bone_global_pose(body_barrel)
+	var view_mount_rest := (view_rig.global_transform * view_pose).affine_inverse() * view_mount.global_transform
+	var body_mount_rest := (body_rig.global_transform * body_pose).affine_inverse() * body_mount.global_transform
+	_check(view_mount.global_transform.is_equal_approx(weapon.pistol.muzzle.global_transform)
+		and body_mount.global_transform.is_equal_approx(body_action.muzzle.global_transform)
+		and weapon.get_view_muzzle() == view_mount.get_node(^"Tip"),
+		"The suppressor points forward from the muzzle in both views")
+	player.server_reload_weapon()
+	var view_attached := true
+	var body_attached := true
+	var barrel_motion := 0.0
+	for frame in 96:
+		await process_frame
+		var current_view := view_rig.get_bone_global_pose(view_barrel)
+		var current_body := body_rig.get_bone_global_pose(body_barrel)
+		barrel_motion = maxf(barrel_motion, current_view.origin.distance_to(view_pose.origin))
+		view_attached = view_attached and view_mount.is_visible_in_tree() and view_mount.global_transform.is_equal_approx(
+			view_rig.global_transform * current_view * view_mount_rest)
+		body_attached = body_attached and body_mount.is_visible_in_tree() and body_mount.global_transform.is_equal_approx(
+			body_rig.global_transform * current_body * body_mount_rest)
+	_check(view_attached and body_attached and barrel_motion > 0.02 and weapon.pistol.ammo == weapon.pistol.magazine_size,
+		"The suppressor stays seated on the moving barrel throughout the reload in both views")
+
+
+func _check_burst(player: CharacterBody3D, weapon: GlockWeapon) -> void:
+	# Use the actual input path once the pickup's weapon draw has finished.
+	await _frames(18)
+	var settings := root.get_node(^"GameSettings")
+	var original_gesture: int = settings.taunt_hands
+	var original_key: int = settings.taunt_key
+	settings.taunt_hands = 2
+	settings.taunt_key = KEY_F
+	settings.apply_input_mapping()
+	var fire_mode_key := InputEventKey.new()
+	fire_mode_key.physical_keycode = KEY_F
+	fire_mode_key.pressed = true
+	player._unhandled_input(fire_mode_key)
+	var saved := weapon.capture_travel_state()
+	_check(saved.alternate_fire and player._interaction_message == "BURST", "F selects and displays BURST")
+	var shot_ticks: Array[int] = []
+	var on_shot := func(_origin: Vector3) -> void: shot_ticks.append(Engine.get_physics_frames())
+	weapon.shot_fired.connect(on_shot)
+	player._handle_captured_fire_press()
+	await _frames(22)
+	_check(shot_ticks.size() == 3 and weapon.pistol.ammo == saved.ammo - 3
+		and shot_ticks[1] - shot_ticks[0] in [7, 8] and shot_ticks[2] - shot_ticks[1] in [7, 8],
+		"A burst fires exactly three separate shots at the authored cadence")
+	_check(weapon._burst_shot_audio.bus == &"SuppressedShots" and weapon.motion.aim_recoil.y > 0.06,
+		"The three shots build recoil and use the suppressed burst audio bus")
+	await _frames(25)
+	player._handle_fire_release()
+	_check(shot_ticks.size() == 3, "Holding the trigger does not start a second burst")
+
+	settings.taunt_hands = 3
+	fire_mode_key.shift_pressed = true
+	player._unhandled_input(fire_mode_key)
+	_check(not weapon.capture_travel_state().alternate_fire and player._interaction_message == "SEMI",
+		"Shift+F switches to SEMI with smoking assigned to F")
+	weapon.restore_travel_state(saved)
+	_check(weapon.capture_travel_state().alternate_fire, "Travel state restores the selected burst mode")
+	weapon.pistol.ammo = 2
+	shot_ticks.clear()
+	player._handle_captured_fire_press()
+	player._handle_fire_release()
+	await _frames(28)
+	_check(shot_ticks.size() == 2 and weapon.pistol.ammo == 0, "A short magazine fires only the remaining rounds")
+	weapon.shot_fired.disconnect(on_shot)
+	settings.taunt_hands = original_gesture
+	settings.taunt_key = original_key
+	settings.apply_input_mapping()

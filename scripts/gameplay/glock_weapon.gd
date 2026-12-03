@@ -4,10 +4,17 @@ extends PistolWeapon
 
 const ReloadHandoff := preload("res://scripts/presentation/reload_handoff.gd")
 const SUPPORTED_MODULES := HK416Model.Module.FLASHLIGHT | HK416Model.Module.SUPPRESSOR
+const BURST_KICK_MULTIPLIER := 1.75
+const BURST_RECOIL_STEP := Vector2(-0.0035, 0.028)
+const BURST_RECOIL_LIMIT := BURST_RECOIL_STEP * CartoonPistol.BURST_ROUNDS
+const BURST_RECOIL_HOLD := 0.14
+const BURST_RECOIL_RECOVERY := 0.65
 
+@onready var _action := pistol as CartoonPistol
+@onready var _burst_shot_audio: AudioStreamPlayer3D = $BurstShotAudio
 @onready var _flashlight := _grips.get_node_or_null(^"InspectionMounts/Side/UnderbarrelFlashlight") as Node3D
-@onready var _suppressor := _grips.get_node_or_null(^"InspectionMounts/Muzzle/Suppressor") as Node3D
-@onready var _suppressed_tip := _suppressor.get_node_or_null(^"Tip") as Marker3D if _suppressor != null else null
+@onready var _suppressor := _grips.get_node_or_null(^"Suppressor") as BoneAttachment3D
+@onready var _suppressed_tip := _suppressor.get_node_or_null(^"MuzzleMount/Tip") as Marker3D if _suppressor != null else null
 @onready var _flash_nodes: Array[Node] = pistol.find_children("MuzzleFlashFX*", "Node3D", true, false)
 
 var _module_mask: int = 0
@@ -18,12 +25,13 @@ var _pistol_rig: Skeleton3D
 var _magazine_bone: int = -1
 var _magazine_node: Node3D
 var _magazine_rest := Transform3D.IDENTITY
+var _burst_recoil_hold := 0.0
 
 
 func _ready() -> void:
 	super._ready()
-	if _suppressed_tip != null and pistol != null and pistol.muzzle != null:
-		_suppressed_extension = maxf(0.0, to_local(pistol.muzzle.global_position).distance_to(to_local(_suppressed_tip.global_position)))
+	if _suppressed_tip != null:
+		_suppressed_extension = -_suppressed_tip.position.z
 	if pistol != null:
 		_pistol_rig = pistol.find_child("Skeleton3D", true, false) as Skeleton3D
 		if _pistol_rig != null:
@@ -36,6 +44,8 @@ func _ready() -> void:
 
 func deactivate() -> void:
 	super.deactivate()
+	_burst_shot_audio.stop()
+	_burst_recoil_hold = 0.0
 	_handoff.clear()
 	if is_instance_valid(_magazine_node):
 		_magazine_node.transform = _magazine_rest
@@ -44,14 +54,51 @@ func deactivate() -> void:
 
 func capture_travel_state() -> TravelState:
 	var state := super.capture_travel_state()
-	state.module_mask = _module_mask
+	state.alternate_fire = _action.burst_enabled
 	return state
 
 
 func restore_travel_state(state: TravelState) -> void:
+	_action.burst_enabled = state.alternate_fire
 	super.restore_travel_state(state)
-	if state.module_mask >= 0:
-		set_modules(state.module_mask)
+
+
+func pull_trigger() -> void:
+	if is_active():
+		_action.pull_trigger()
+
+
+func release_trigger() -> void:
+	_action.release_trigger()
+
+
+func cancel_trigger() -> void:
+	_action.cancel_burst()
+
+
+func toggle_fire_mode() -> String:
+	_action.burst_enabled = not _action.burst_enabled
+	_play_cocking()
+	return "BURST" if _action.burst_enabled else "SEMI"
+
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	_burst_recoil_hold = maxf(0.0, _burst_recoil_hold - delta)
+	if _burst_recoil_hold == 0.0:
+		motion.aim_recoil = motion.aim_recoil.move_toward(Vector2.ZERO, BURST_RECOIL_RECOVERY * delta)
+
+
+func _present_shot() -> void:
+	if _action.anim.current_animation != &"ShootRapid":
+		super._present_shot()
+		return
+	_burst_shot_audio.play()
+	motion.add_recoil(BURST_KICK_MULTIPLIER)
+	# Preserve some of the kick between rounds of the same burst.
+	motion.aim_recoil = (motion.aim_recoil + BURST_RECOIL_STEP).clamp(
+		Vector2(BURST_RECOIL_LIMIT.x, 0.0), Vector2(0.0, BURST_RECOIL_LIMIT.y))
+	_burst_recoil_hold = BURST_RECOIL_HOLD
 
 
 func get_available_modules() -> int:
@@ -80,6 +127,7 @@ func _apply_modules(mask: int) -> void:
 			mesh.visible = not use_suppressor
 	if shot_audio != null:
 		shot_audio.bus = &"SuppressedShots" if use_suppressor else &"SFX"
+	_burst_shot_audio.bus = shot_audio.bus
 
 
 func get_view_muzzle() -> Node3D:

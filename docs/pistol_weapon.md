@@ -40,7 +40,16 @@ stand gets its pistol back if the holder leaves the session.
   release to return to free aim
 - **T** — open the weapon modules menu
 - **R** — reload with the pistol drawn, otherwise reset
-- **F** — switch fire mode on a rifle
+- **F** — switch fire mode on a rifle or the Glock
+
+### Glock burst mode
+
+The Glock starts in **SEMI**. Press **F** to switch between **SEMI** and
+**BURST**. If F is assigned to smoking, use **Shift+F**. A burst fires up to
+three rounds per press, about 120 ms apart, with cumulative recoil. The mode
+is retained when switching weapons or travelling between levels.
+The optional suppressor follows the animated barrel during reloads in first
+and third person.
 
 ### Beretta reflex sight
 

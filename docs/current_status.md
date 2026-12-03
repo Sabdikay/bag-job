@@ -17,7 +17,7 @@ document assumes is present.
   works in Test Room and Auirel. See [Heist Robber](HEIST_ROBBER.md).
 
 - Test Room and Auirel have a lower-left quick bar. Players can switch between
-  weapons. Each keeps its own magazine, and each rifle keeps its fire mode.
+  weapons. Each keeps its own magazine, and the rifles and Glock keep their fire modes.
   Auirel’s street dealer sells joints and cigars for pocket cash, usable via Q.
   Slot 3 is reserved for grenades. See [Quick bar](QUICK_BAR.md).
 
