@@ -46,13 +46,22 @@ func _run() -> void:
 	var settings := root.get_node("SettingsMenu") as CanvasLayer
 	settings.call("open_settings")
 	var button := settings.get_node("%TravelButton") as Button
+	var loading := settings.get_node("LoadingOverlay") as Control
 	_check(button.visible and not button.disabled, "Test Room exposes the Auirel button")
 	button.pressed.emit()
-	_check(paused and settings.get_node("LoadingOverlay").visible, "Travel shows a loading screen")
+	_check(paused and loading.visible, "Travel shows a loading screen")
 	await scene_changed
-	await process_frame
-	_check(current_scene.scene_file_path == AUIREL and not paused, "Travel loads the playable district")
 	var level := current_scene as Node3D
+	var population := level.get_node("Population")
+	var dispatch := level.get_node("PoliceDispatch") as AuirelPoliceDispatch
+	_check(paused and loading.is_visible_in_tree() and not population.ready_to_live,
+		"Loading stays visible after the scene enters while the population is preparing")
+	while loading.visible:
+		await process_frame
+	_check(current_scene.scene_file_path == AUIREL and not paused and not settings.visible,
+		"Travel loads the playable district")
+	_check(population.ready_to_live and population.actors.size() == 18 and dispatch.units.size() == 2,
+		"All ambient NPCs and both patrols are ready when loading closes")
 	var player := level.get_node("TestPlayer") as CharacterBody3D
 	player.set_physics_process(false)
 	await _frames(3)
@@ -77,8 +86,6 @@ func _run() -> void:
 	await _check_jewelry(level, player)
 	await _check_moving_furniture(level, player)
 	# Responding officers can open the doors used as fixed targets in this check.
-	var population := level.get_node("Population")
-	var dispatch := level.get_node("PoliceDispatch") as AuirelPoliceDispatch
 	population.gunfire_reported.disconnect(dispatch.report)
 	await _check_shooting_glass(level, player)
 	population.gunfire_reported.connect(dispatch.report)

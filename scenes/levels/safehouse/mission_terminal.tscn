@@ -1,0 +1,99 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/safehouse/mission_terminal.gd" id="terminal"]
+
+[sub_resource type="StyleBoxFlat" id="Screen"]
+bg_color = Color(0.052, 0.086, 0.086, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.37, 0.54, 0.48, 1)
+shadow_color = Color(0.005, 0.014, 0.012, 0.7)
+shadow_size = 17
+content_margin_left = 36.0
+content_margin_right = 36.0
+content_margin_top = 28.0
+content_margin_bottom = 29.0
+
+[sub_resource type="StyleBoxFlat" id="Action"]
+bg_color = Color(0.125, 0.25, 0.22, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.36, 0.54, 0.45, 1)
+content_margin_left = 14.0
+content_margin_right = 14.0
+content_margin_top = 10.0
+content_margin_bottom = 10.0
+
+[sub_resource type="StyleBoxFlat" id="Hover"]
+bg_color = Color(0.20, 0.34, 0.28, 1)
+content_margin_left = 14.0
+content_margin_right = 14.0
+content_margin_top = 10.0
+content_margin_bottom = 10.0
+
+[node name="MissionTerminal" type="CanvasLayer"]
+layer = 20
+visible = false
+script = ExtResource("terminal")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.016, 0.026, 0.033, 0.82)
+
+[node name="Center" type="CenterContainer" parent="Backdrop"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Screen" type="PanelContainer" parent="Backdrop/Center"]
+custom_minimum_size = Vector2(506, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("Screen")
+
+[node name="Content" type="VBoxContainer" parent="Backdrop/Center/Screen"]
+layout_mode = 2
+theme_override_constants/separation = 15
+
+[node name="Title" type="Label" parent="Backdrop/Center/Screen/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.73, 0.87, 0.79, 1)
+theme_override_font_sizes/font_size = 31
+text = "Auirel"
+
+[node name="Summary" type="Label" parent="Backdrop/Center/Screen/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.77, 0.72, 1)
+theme_override_font_sizes/font_size = 17
+text = "Ювелирный магазин · разведка района"
+
+[node name="Actions" type="HBoxContainer" parent="Backdrop/Center/Screen/Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Launch" type="Button" parent="Backdrop/Center/Screen/Content/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/normal = SubResource("Action")
+theme_override_styles/hover = SubResource("Hover")
+theme_override_styles/pressed = SubResource("Hover")
+text = "Отправиться"
+
+[node name="Close" type="Button" parent="Backdrop/Center/Screen/Content/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/normal = SubResource("Action")
+theme_override_styles/hover = SubResource("Hover")
+theme_override_styles/pressed = SubResource("Hover")
+text = "Закрыть"

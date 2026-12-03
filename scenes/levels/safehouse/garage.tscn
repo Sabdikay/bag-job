@@ -1,0 +1,1549 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://assets/levels/safehouse/weathered_surface.gdshader" id="weathered_surface_1"]
+
+[ext_resource type="PackedScene" path="res://assets/vehicles/street_car/street_car.glb" id="street_car_2"]
+
+[ext_resource type="Script" path="res://scripts/gameplay/physical_furniture.gd" id="physical_furniture_3"]
+
+[ext_resource type="Script" path="res://scripts/safehouse/interaction.gd" id="interaction_4"]
+
+[sub_resource type="StandardMaterial3D" id="ParkedSedanPaint"]
+resource_name = "Weathered burgundy paint"
+albedo_color = Color(0.295, 0.151, 0.156, 1)
+metallic = 0.38
+roughness = 0.36
+clearcoat_enabled = true
+clearcoat = 0.47
+clearcoat_roughness = 0.36
+
+[sub_resource type="ShaderMaterial" id="iron_1"]
+shader = ExtResource("weathered_surface_1")
+shader_parameter/base = Color(0.27059, 0.28235, 0.28627, 1)
+shader_parameter/surface = 3
+shader_parameter/metal = 0.57
+shader_parameter/rough = 0.73
+
+[sub_resource type="BoxMesh" id="iron_box_2"]
+material = SubResource("iron_1")
+size = Vector3(1.39, 0.112, 0.27)
+
+[sub_resource type="ShaderMaterial" id="pale_3"]
+shader = ExtResource("weathered_surface_1")
+shader_parameter/base = Color(0.7451, 0.71765, 0.64314, 1)
+shader_parameter/surface = 0
+shader_parameter/metal = 0
+shader_parameter/rough = 0.65
+
+[sub_resource type="BoxMesh" id="pale_box_4"]
+material = SubResource("pale_3")
+size = Vector3(1.2649, 0.043, 0.19)
+
+[sub_resource type="StandardMaterial3D" id="tube_5"]
+shading_mode = 0
+albedo_color = Color(1, 0.86275, 0.64314, 1)
+emission_enabled = true
+emission = Color(1, 0.86275, 0.64314, 1)
+emission_energy_multiplier = 1.14
+
+[sub_resource type="BoxMesh" id="tube_box_6"]
+material = SubResource("tube_5")
+size = Vector3(1.2371, 0.035, 0.145)
+
+[sub_resource type="CylinderMesh" id="iron_cylinder_7"]
+material = SubResource("iron_1")
+height = 0.8999999999999999
+top_radius = 0.012
+bottom_radius = 0.012
+radial_segments = 16
+rings = 0
+
+[sub_resource type="ShaderMaterial" id="dark_iron_8"]
+shader = ExtResource("weathered_surface_1")
+shader_parameter/base = Color(0.18824, 0.22745, 0.25098, 1)
+shader_parameter/surface = 3
+shader_parameter/metal = 0.56
+shader_parameter/rough = 0.74
+
+[sub_resource type="BoxMesh" id="dark_iron_box_9"]
+material = SubResource("dark_iron_8")
+size = Vector3(0.045, 0.126, 0.274)
+
+[sub_resource type="BoxMesh" id="iron_box_10"]
+material = SubResource("iron_1")
+size = Vector3(1.55, 0.112, 0.27)
+
+[sub_resource type="BoxMesh" id="pale_box_11"]
+material = SubResource("pale_3")
+size = Vector3(1.4105, 0.043, 0.19)
+
+[sub_resource type="BoxMesh" id="tube_box_12"]
+material = SubResource("tube_5")
+size = Vector3(1.3795, 0.035, 0.145)
+
+[sub_resource type="CylinderMesh" id="iron_cylinder_13"]
+material = SubResource("iron_1")
+height = 1.0
+top_radius = 0.012
+bottom_radius = 0.012
+radial_segments = 16
+rings = 0
+
+[sub_resource type="BoxMesh" id="iron_box_14"]
+material = SubResource("iron_1")
+size = Vector3(0.16, 0.16, 0.13)
+
+[sub_resource type="StandardMaterial3D" id="pilot_15"]
+shading_mode = 0
+albedo_color = Color(0.94902, 0.35686, 0.2549, 1)
+emission_enabled = true
+emission = Color(0.94902, 0.35686, 0.2549, 1)
+emission_energy_multiplier = 1.15
+
+[sub_resource type="CylinderMesh" id="pilot_cylinder_16"]
+material = SubResource("pilot_15")
+height = 0.046
+top_radius = 0.06
+bottom_radius = 0.06
+radial_segments = 16
+rings = 0
+
+[sub_resource type="BoxShape3D" id="Box_17"]
+size = Vector3(1.82, 0.68, 4.35)
+
+[sub_resource type="BoxShape3D" id="Box_18"]
+size = Vector3(1.51, 0.69, 1.86)
+
+[sub_resource type="ShaderMaterial" id="rubber_19"]
+shader = ExtResource("weathered_surface_1")
+shader_parameter/base = Color(0.15294, 0.15686, 0.16471, 1)
+shader_parameter/surface = 0
+shader_parameter/metal = 0
+shader_parameter/rough = 0.95
+
+[sub_resource type="ShaderMaterial" id="steel_21"]
+shader = ExtResource("weathered_surface_1")
+shader_parameter/base = Color(0.46667, 0.46667, 0.45882, 1)
+shader_parameter/surface = 3
+shader_parameter/metal = 0.55
+shader_parameter/rough = 0.58
+
+[sub_resource type="ShaderMaterial" id="zinc_23"]
+shader = ExtResource("weathered_surface_1")
+shader_parameter/base = Color(0.46667, 0.4902, 0.45882, 1)
+shader_parameter/surface = 3
+shader_parameter/metal = 0.48
+shader_parameter/rough = 0.68
+
+[sub_resource type="BoxShape3D" id="Box_25"]
+size = Vector3(2.52, 2.14, 0.56)
+
+[sub_resource type="BoxMesh" id="dark_iron_box_26"]
+material = SubResource("dark_iron_8")
+size = Vector3(0.057, 2.17, 0.052)
+
+[sub_resource type="BoxMesh" id="steel_box_27"]
+material = SubResource("steel_21")
+size = Vector3(2.52, 0.041, 0.56)
+
+[sub_resource type="ShaderMaterial" id="blue_28"]
+shader = ExtResource("weathered_surface_1")
+shader_parameter/base = Color(0.22353, 0.30196, 0.31373, 1)
+shader_parameter/surface = 3
+shader_parameter/metal = 0.28
+shader_parameter/rough = 0.75
+
+[sub_resource type="BoxMesh" id="blue_box_29"]
+material = SubResource("blue_28")
+size = Vector3(2.52, 0.058, 0.03)
+
+[sub_resource type="ShaderMaterial" id="cardboard_30"]
+shader = ExtResource("weathered_surface_1")
+shader_parameter/base = Color(0.60392, 0.4549, 0.32941, 1)
+shader_parameter/surface = 0
+shader_parameter/metal = 0
+shader_parameter/rough = 0.93
+
+[sub_resource type="BoxMesh" id="cardboard_box_31"]
+material = SubResource("cardboard_30")
+size = Vector3(0.52, 0.34, 0.39)
+
+[sub_resource type="ShaderMaterial" id="tape_32"]
+shader = ExtResource("weathered_surface_1")
+shader_parameter/base = Color(0.70588, 0.60784, 0.42745, 1)
+shader_parameter/surface = 0
+shader_parameter/metal = 0
+shader_parameter/rough = 0.91
+
+[sub_resource type="BoxMesh" id="tape_box_33"]
+material = SubResource("tape_32")
+size = Vector3(0.06, 0.007, 0.39)
+
+[sub_resource type="ShaderMaterial" id="paper_34"]
+shader = ExtResource("weathered_surface_1")
+shader_parameter/base = Color(0.75686, 0.7098, 0.6, 1)
+shader_parameter/surface = 0
+shader_parameter/metal = 0
+shader_parameter/rough = 0.92
+
+[sub_resource type="BoxMesh" id="paper_box_35"]
+material = SubResource("paper_34")
+size = Vector3(0.1, 0.055, 0.004)
+
+[sub_resource type="BoxMesh" id="cardboard_box_36"]
+material = SubResource("cardboard_30")
+size = Vector3(0.52, 0.29, 0.39)
+
+[sub_resource type="ShaderMaterial" id="canvas_37"]
+shader = ExtResource("weathered_surface_1")
+shader_parameter/base = Color(0.4549, 0.43922, 0.32549, 1)
+shader_parameter/surface = 0
+shader_parameter/metal = 0
+shader_parameter/rough = 0.94
+
+[sub_resource type="BoxMesh" id="canvas_box_38"]
+material = SubResource("canvas_37")
+size = Vector3(0.35, 0.2, 0.38)
+
+[sub_resource type="BoxMesh" id="iron_box_39"]
+material = SubResource("iron_1")
+size = Vector3(0.372, 0.036, 0.407)
+
+[sub_resource type="BoxMesh" id="dark_iron_box_40"]
+material = SubResource("dark_iron_8")
+size = Vector3(0.04, 0.182, 0.406)
+
+[sub_resource type="BoxMesh" id="zinc_box_41"]
+material = SubResource("zinc_23")
+size = Vector3(0.055, 0.08, 0.025)
+
+[sub_resource type="BoxMesh" id="dark_iron_box_42"]
+material = SubResource("dark_iron_8")
+size = Vector3(0.14, 0.037, 0.054)
+
+[sub_resource type="BoxShape3D" id="Box_43"]
+size = Vector3(1.18, 2.04, 0.49)
+
+[sub_resource type="BoxMesh" id="dark_iron_box_44"]
+material = SubResource("dark_iron_8")
+size = Vector3(1.18, 1.95, 0.49)
+
+[sub_resource type="BoxMesh" id="blue_box_45"]
+material = SubResource("blue_28")
+size = Vector3(0.37033, 1.7952, 0.034)
+
+[sub_resource type="BoxMesh" id="steel_box_46"]
+material = SubResource("steel_21")
+size = Vector3(0.04, 0.145, 0.028)
+
+[sub_resource type="BoxMesh" id="pale_box_47"]
+material = SubResource("pale_3")
+size = Vector3(0.12, 0.046, 0.008)
+
+[sub_resource type="ShaderMaterial" id="black_48"]
+shader = ExtResource("weathered_surface_1")
+shader_parameter/base = Color(0.11765, 0.14902, 0.16863, 1)
+shader_parameter/surface = 0
+shader_parameter/metal = 0
+shader_parameter/rough = 0.82
+
+[sub_resource type="BoxMesh" id="black_box_49"]
+material = SubResource("black_48")
+size = Vector3(0.135, 0.012, 0.008)
+
+[sub_resource type="MultiMesh" id="Vents_50"]
+transform_format = 1
+mesh = SubResource("black_box_49")
+instance_count = 3
+buffer = PackedFloat32Array(1, 0, 0, -0.39333, 0, 1, 0, 1.4688, 0, 0, 1, 0.275, 1, 0, 0, -0.39333, 0, 1, 0, 1.5058, 0, 0, 1, 0.275, 1, 0, 0, -0.39333, 0, 1, 0, 1.5428, 0, 0, 1, 0.275)
+
+[sub_resource type="MultiMesh" id="Vents_51"]
+transform_format = 1
+mesh = SubResource("black_box_49")
+instance_count = 3
+buffer = PackedFloat32Array(1, 0, 0, 0, 0, 1, 0, 1.4688, 0, 0, 1, 0.275, 1, 0, 0, 0, 0, 1, 0, 1.5058, 0, 0, 1, 0.275, 1, 0, 0, 0, 0, 1, 0, 1.5428, 0, 0, 1, 0.275)
+
+[sub_resource type="MultiMesh" id="Vents_52"]
+transform_format = 1
+mesh = SubResource("black_box_49")
+instance_count = 3
+buffer = PackedFloat32Array(1, 0, 0, 0.39333, 0, 1, 0, 1.4688, 0, 0, 1, 0.275, 1, 0, 0, 0.39333, 0, 1, 0, 1.5058, 0, 0, 1, 0.275, 1, 0, 0, 0.39333, 0, 1, 0, 1.5428, 0, 0, 1, 0.275)
+
+[sub_resource type="BoxShape3D" id="Box_53"]
+size = Vector3(1.52, 2.05, 0.49)
+
+[sub_resource type="BoxMesh" id="dark_iron_box_54"]
+material = SubResource("dark_iron_8")
+size = Vector3(1.52, 1.96, 0.49)
+
+[sub_resource type="ShaderMaterial" id="red_55"]
+shader = ExtResource("weathered_surface_1")
+shader_parameter/base = Color(0.47059, 0.19608, 0.21569, 1)
+shader_parameter/surface = 3
+shader_parameter/metal = 0.2
+shader_parameter/rough = 0.64
+
+[sub_resource type="BoxMesh" id="red_box_56"]
+material = SubResource("red_55")
+size = Vector3(0.48367, 1.804, 0.034)
+
+[sub_resource type="MultiMesh" id="Vents_57"]
+transform_format = 1
+mesh = SubResource("black_box_49")
+instance_count = 3
+buffer = PackedFloat32Array(1, 0, 0, -0.50667, 0, 1, 0, 1.476, 0, 0, 1, 0.275, 1, 0, 0, -0.50667, 0, 1, 0, 1.513, 0, 0, 1, 0.275, 1, 0, 0, -0.50667, 0, 1, 0, 1.55, 0, 0, 1, 0.275)
+
+[sub_resource type="MultiMesh" id="Vents_58"]
+transform_format = 1
+mesh = SubResource("black_box_49")
+instance_count = 3
+buffer = PackedFloat32Array(1, 0, 0, 0, 0, 1, 0, 1.476, 0, 0, 1, 0.275, 1, 0, 0, 0, 0, 1, 0, 1.513, 0, 0, 1, 0.275, 1, 0, 0, 0, 0, 1, 0, 1.55, 0, 0, 1, 0.275)
+
+[sub_resource type="MultiMesh" id="Vents_59"]
+transform_format = 1
+mesh = SubResource("black_box_49")
+instance_count = 3
+buffer = PackedFloat32Array(1, 0, 0, 0.50667, 0, 1, 0, 1.476, 0, 0, 1, 0.275, 1, 0, 0, 0.50667, 0, 1, 0, 1.513, 0, 0, 1, 0.275, 1, 0, 0, 0.50667, 0, 1, 0, 1.55, 0, 0, 1, 0.275)
+
+[sub_resource type="BoxShape3D" id="Box_60"]
+size = Vector3(3.73, 0.97, 0.65)
+
+[sub_resource type="ShaderMaterial" id="wood_61"]
+shader = ExtResource("weathered_surface_1")
+shader_parameter/base = Color(0.50196, 0.38039, 0.29412, 1)
+shader_parameter/surface = 4
+shader_parameter/metal = 0
+shader_parameter/rough = 0.84
+
+[sub_resource type="BoxMesh" id="wood_box_62"]
+material = SubResource("wood_61")
+size = Vector3(3.73, 0.084, 0.65)
+
+[sub_resource type="BoxMesh" id="steel_box_63"]
+material = SubResource("steel_21")
+size = Vector3(3.73, 0.055, 0.027)
+
+[sub_resource type="BoxMesh" id="iron_box_64"]
+material = SubResource("iron_1")
+size = Vector3(0.062, 0.86, 0.066)
+
+[sub_resource type="BoxMesh" id="dark_iron_box_65"]
+material = SubResource("dark_iron_8")
+size = Vector3(3.4316, 0.04, 0.559)
+
+[sub_resource type="BoxMesh" id="iron_box_66"]
+material = SubResource("iron_1")
+size = Vector3(3.357, 0.105, 0.05)
+
+[sub_resource type="BoxMesh" id="iron_box_67"]
+material = SubResource("iron_1")
+size = Vector3(2.52, 0.86, 0.08)
+
+[sub_resource type="BoxMesh" id="black_box_68"]
+material = SubResource("black_48")
+size = Vector3(0.042, 0.012, 0.012)
+
+[sub_resource type="MultiMesh" id="BoardSlots_69"]
+transform_format = 1
+mesh = SubResource("black_box_68")
+instance_count = 75
+buffer = PackedFloat32Array(1, 0, 0, -3.57, 0, 1, 0, 1.3, 0, 0, 1, -0.441, 1, 0, 0, -3.57, 0, 1, 0, 1.43, 0, 0, 1, -0.441, 1, 0, 0, -3.57, 0, 1, 0, 1.56, 0, 0, 1, -0.441, 1, 0, 0, -3.57, 0, 1, 0, 1.69, 0, 0, 1, -0.441, 1, 0, 0, -3.57, 0, 1, 0, 1.82, 0, 0, 1, -0.441, 1, 0, 0, -3.416, 0, 1, 0, 1.3, 0, 0, 1, -0.441, 1, 0, 0, -3.416, 0, 1, 0, 1.43, 0, 0, 1, -0.441, 1, 0, 0, -3.416, 0, 1, 0, 1.56, 0, 0, 1, -0.441, 1, 0, 0, -3.416, 0, 1, 0, 1.69, 0, 0, 1, -0.441, 1, 0, 0, -3.416, 0, 1, 0, 1.82, 0, 0, 1, -0.441, 1, 0, 0, -3.262, 0, 1, 0, 1.3, 0, 0, 1, -0.441, 1, 0, 0, -3.262, 0, 1, 0, 1.43, 0, 0, 1, -0.441, 1, 0, 0, -3.262, 0, 1, 0, 1.56, 0, 0, 1, -0.441, 1, 0, 0, -3.262, 0, 1, 0, 1.69, 0, 0, 1, -0.441, 1, 0, 0, -3.262, 0, 1, 0, 1.82, 0, 0, 1, -0.441, 1, 0, 0, -3.108, 0, 1, 0, 1.3, 0, 0, 1, -0.441, 1, 0, 0, -3.108, 0, 1, 0, 1.43, 0, 0, 1, -0.441, 1, 0, 0, -3.108, 0, 1, 0, 1.56, 0, 0, 1, -0.441, 1, 0, 0, -3.108, 0, 1, 0, 1.69, 0, 0, 1, -0.441, 1, 0, 0, -3.108, 0, 1, 0, 1.82, 0, 0, 1, -0.441, 1, 0, 0, -2.954, 0, 1, 0, 1.3, 0, 0, 1, -0.441, 1, 0, 0, -2.954, 0, 1, 0, 1.43, 0, 0, 1, -0.441, 1, 0, 0, -2.954, 0, 1, 0, 1.56, 0, 0, 1, -0.441, 1, 0, 0, -2.954, 0, 1, 0, 1.69, 0, 0, 1, -0.441, 1, 0, 0, -2.954, 0, 1, 0, 1.82, 0, 0, 1, -0.441, 1, 0, 0, -2.8, 0, 1, 0, 1.3, 0, 0, 1, -0.441, 1, 0, 0, -2.8, 0, 1, 0, 1.43, 0, 0, 1, -0.441, 1, 0, 0, -2.8, 0, 1, 0, 1.56, 0, 0, 1, -0.441, 1, 0, 0, -2.8, 0, 1, 0, 1.69, 0, 0, 1, -0.441, 1, 0, 0, -2.8, 0, 1, 0, 1.82, 0, 0, 1, -0.441, 1, 0, 0, -2.646, 0, 1, 0, 1.3, 0, 0, 1, -0.441, 1, 0, 0, -2.646, 0, 1, 0, 1.43, 0, 0, 1, -0.441, 1, 0, 0, -2.646, 0, 1, 0, 1.56, 0, 0, 1, -0.441, 1, 0, 0, -2.646, 0, 1, 0, 1.69, 0, 0, 1, -0.441, 1, 0, 0, -2.646, 0, 1, 0, 1.82, 0, 0, 1, -0.441, 1, 0, 0, -2.492, 0, 1, 0, 1.3, 0, 0, 1, -0.441, 1, 0, 0, -2.492, 0, 1, 0, 1.43, 0, 0, 1, -0.441, 1, 0, 0, -2.492, 0, 1, 0, 1.56, 0, 0, 1, -0.441, 1, 0, 0, -2.492, 0, 1, 0, 1.69, 0, 0, 1, -0.441, 1, 0, 0, -2.492, 0, 1, 0, 1.82, 0, 0, 1, -0.441, 1, 0, 0, -2.338, 0, 1, 0, 1.3, 0, 0, 1, -0.441, 1, 0, 0, -2.338, 0, 1, 0, 1.43, 0, 0, 1, -0.441, 1, 0, 0, -2.338, 0, 1, 0, 1.56, 0, 0, 1, -0.441, 1, 0, 0, -2.338, 0, 1, 0, 1.69, 0, 0, 1, -0.441, 1, 0, 0, -2.338, 0, 1, 0, 1.82, 0, 0, 1, -0.441, 1, 0, 0, -2.184, 0, 1, 0, 1.3, 0, 0, 1, -0.441, 1, 0, 0, -2.184, 0, 1, 0, 1.43, 0, 0, 1, -0.441, 1, 0, 0, -2.184, 0, 1, 0, 1.56, 0, 0, 1, -0.441, 1, 0, 0, -2.184, 0, 1, 0, 1.69, 0, 0, 1, -0.441, 1, 0, 0, -2.184, 0, 1, 0, 1.82, 0, 0, 1, -0.441, 1, 0, 0, -2.03, 0, 1, 0, 1.3, 0, 0, 1, -0.441, 1, 0, 0, -2.03, 0, 1, 0, 1.43, 0, 0, 1, -0.441, 1, 0, 0, -2.03, 0, 1, 0, 1.56, 0, 0, 1, -0.441, 1, 0, 0, -2.03, 0, 1, 0, 1.69, 0, 0, 1, -0.441, 1, 0, 0, -2.03, 0, 1, 0, 1.82, 0, 0, 1, -0.441, 1, 0, 0, -1.876, 0, 1, 0, 1.3, 0, 0, 1, -0.441, 1, 0, 0, -1.876, 0, 1, 0, 1.43, 0, 0, 1, -0.441, 1, 0, 0, -1.876, 0, 1, 0, 1.56, 0, 0, 1, -0.441, 1, 0, 0, -1.876, 0, 1, 0, 1.69, 0, 0, 1, -0.441, 1, 0, 0, -1.876, 0, 1, 0, 1.82, 0, 0, 1, -0.441, 1, 0, 0, -1.722, 0, 1, 0, 1.3, 0, 0, 1, -0.441, 1, 0, 0, -1.722, 0, 1, 0, 1.43, 0, 0, 1, -0.441, 1, 0, 0, -1.722, 0, 1, 0, 1.56, 0, 0, 1, -0.441, 1, 0, 0, -1.722, 0, 1, 0, 1.69, 0, 0, 1, -0.441, 1, 0, 0, -1.722, 0, 1, 0, 1.82, 0, 0, 1, -0.441, 1, 0, 0, -1.568, 0, 1, 0, 1.3, 0, 0, 1, -0.441, 1, 0, 0, -1.568, 0, 1, 0, 1.43, 0, 0, 1, -0.441, 1, 0, 0, -1.568, 0, 1, 0, 1.56, 0, 0, 1, -0.441, 1, 0, 0, -1.568, 0, 1, 0, 1.69, 0, 0, 1, -0.441, 1, 0, 0, -1.568, 0, 1, 0, 1.82, 0, 0, 1, -0.441, 1, 0, 0, -1.414, 0, 1, 0, 1.3, 0, 0, 1, -0.441, 1, 0, 0, -1.414, 0, 1, 0, 1.43, 0, 0, 1, -0.441, 1, 0, 0, -1.414, 0, 1, 0, 1.56, 0, 0, 1, -0.441, 1, 0, 0, -1.414, 0, 1, 0, 1.69, 0, 0, 1, -0.441, 1, 0, 0, -1.414, 0, 1, 0, 1.82, 0, 0, 1, -0.441)
+
+[sub_resource type="CylinderMesh" id="steel_cylinder_70"]
+material = SubResource("steel_21")
+height = 0.22
+top_radius = 0.018
+bottom_radius = 0.018
+radial_segments = 16
+rings = 0
+
+[sub_resource type="TorusMesh" id="zinc_ring_71"]
+material = SubResource("zinc_23")
+inner_radius = 0.029
+outer_radius = 0.047
+rings = 20
+ring_segments = 10
+
+[sub_resource type="CylinderMesh" id="steel_cylinder_72"]
+material = SubResource("steel_21")
+height = 0.27
+top_radius = 0.018
+bottom_radius = 0.018
+radial_segments = 16
+rings = 0
+
+[sub_resource type="CylinderMesh" id="steel_cylinder_73"]
+material = SubResource("steel_21")
+height = 0.32
+top_radius = 0.018
+bottom_radius = 0.018
+radial_segments = 16
+rings = 0
+
+[sub_resource type="BoxMesh" id="rubber_box_74"]
+material = SubResource("rubber_19")
+size = Vector3(1.09, 0.014, 0.41)
+
+[sub_resource type="BoxMesh" id="canvas_box_75"]
+material = SubResource("canvas_37")
+size = Vector3(0.51, 0.26, 0.33)
+
+[sub_resource type="BoxMesh" id="iron_box_76"]
+material = SubResource("iron_1")
+size = Vector3(0.532, 0.036, 0.357)
+
+[sub_resource type="BoxMesh" id="dark_iron_box_77"]
+material = SubResource("dark_iron_8")
+size = Vector3(0.04, 0.2366, 0.356)
+
+[sub_resource type="BoxMesh" id="dark_iron_box_78"]
+material = SubResource("dark_iron_8")
+size = Vector3(0.23, 0.088, 0.2)
+
+[sub_resource type="CylinderMesh" id="blue_cylinder_79"]
+material = SubResource("blue_28")
+height = 0.09
+top_radius = 0.105
+bottom_radius = 0.105
+radial_segments = 16
+rings = 0
+
+[sub_resource type="BoxMesh" id="steel_box_80"]
+material = SubResource("steel_21")
+size = Vector3(0.085, 0.131, 0.21)
+
+[sub_resource type="CylinderMesh" id="iron_cylinder_81"]
+material = SubResource("iron_1")
+height = 0.26
+top_radius = 0.022
+bottom_radius = 0.022
+radial_segments = 16
+rings = 0
+
+[sub_resource type="CylinderMesh" id="steel_cylinder_82"]
+material = SubResource("steel_21")
+height = 0.25
+top_radius = 0.01
+bottom_radius = 0.01
+radial_segments = 16
+rings = 0
+
+[sub_resource type="TorusMesh" id="rubber_ring_83"]
+material = SubResource("rubber_19")
+inner_radius = 0.156
+outer_radius = 0.326
+rings = 20
+ring_segments = 10
+
+[sub_resource type="TorusMesh" id="dark_iron_ring_84"]
+material = SubResource("dark_iron_8")
+inner_radius = 0.192
+outer_radius = 0.272
+rings = 20
+ring_segments = 10
+
+[sub_resource type="BoxShape3D" id="Box_85"]
+size = Vector3(0.32, 0.43, 0.18)
+
+[sub_resource type="BoxMesh" id="red_box_86"]
+material = SubResource("red_55")
+size = Vector3(0.316, 0.376, 0.174)
+
+[sub_resource type="BoxMesh" id="iron_box_87"]
+material = SubResource("iron_1")
+size = Vector3(0.038, 0.285, 0.017)
+
+[sub_resource type="BoxMesh" id="iron_box_88"]
+material = SubResource("iron_1")
+size = Vector3(0.171, 0.03, 0.041)
+
+[sub_resource type="BoxMesh" id="iron_box_89"]
+material = SubResource("iron_1")
+size = Vector3(0.025, 0.048, 0.04)
+
+[sub_resource type="CylinderMesh" id="dark_iron_cylinder_90"]
+material = SubResource("dark_iron_8")
+height = 0.048
+top_radius = 0.043
+bottom_radius = 0.043
+radial_segments = 8
+rings = 0
+
+[sub_resource type="BoxMesh" id="canvas_box_91"]
+material = SubResource("canvas_37")
+size = Vector3(0.316, 0.376, 0.174)
+
+[sub_resource type="BoxMesh" id="red_box_92"]
+material = SubResource("red_55")
+size = Vector3(0.3, 0.099, 0.62)
+
+[sub_resource type="BoxMesh" id="iron_box_93"]
+material = SubResource("iron_1")
+size = Vector3(0.129, 0.062, 0.43)
+
+[sub_resource type="CylinderMesh" id="rubber_cylinder_94"]
+material = SubResource("rubber_19")
+height = 0.056
+top_radius = 0.072
+bottom_radius = 0.072
+radial_segments = 16
+rings = 0
+
+[sub_resource type="CylinderMesh" id="steel_cylinder_95"]
+material = SubResource("steel_21")
+height = 0.77
+top_radius = 0.022
+bottom_radius = 0.022
+radial_segments = 16
+rings = 0
+
+[sub_resource type="CylinderMesh" id="rubber_cylinder_96"]
+material = SubResource("rubber_19")
+height = 0.058
+top_radius = 0.051
+bottom_radius = 0.051
+radial_segments = 16
+rings = 0
+
+[sub_resource type="BoxShape3D" id="Box_97"]
+size = Vector3(0.62, 0.89, 0.39)
+
+[sub_resource type="BoxMesh" id="red_box_98"]
+material = SubResource("red_55")
+size = Vector3(0.62, 0.67, 0.39)
+
+[sub_resource type="BoxMesh" id="iron_box_99"]
+material = SubResource("iron_1")
+size = Vector3(0.65, 0.043, 0.42)
+
+[sub_resource type="BoxMesh" id="red_box_100"]
+material = SubResource("red_55")
+size = Vector3(0.58, 0.116, 0.022)
+
+[sub_resource type="BoxMesh" id="steel_box_101"]
+material = SubResource("steel_21")
+size = Vector3(0.31, 0.022, 0.041)
+
+[sub_resource type="CylinderMesh" id="rubber_cylinder_102"]
+material = SubResource("rubber_19")
+height = 0.047
+top_radius = 0.055
+bottom_radius = 0.055
+radial_segments = 16
+rings = 0
+
+[sub_resource type="BoxMesh" id="iron_box_103"]
+material = SubResource("iron_1")
+size = Vector3(0.14, 0.2, 0.045)
+
+[sub_resource type="BoxMesh" id="black_box_104"]
+material = SubResource("black_48")
+size = Vector3(0.061, 0.085, 0.04)
+
+[sub_resource type="StandardMaterial3D" id="amber_105"]
+shading_mode = 0
+albedo_color = Color(1, 0.69412, 0.38039, 1)
+emission_enabled = true
+emission = Color(1, 0.69412, 0.38039, 1)
+emission_energy_multiplier = 0.8
+
+[sub_resource type="BoxMesh" id="amber_box_106"]
+material = SubResource("amber_105")
+size = Vector3(0.035, 0.012, 0.006)
+
+[sub_resource type="BoxShape3D" id="Box_107"]
+size = Vector3(0.12, 0.19, 0.14)
+
+[node name="Garage" type="Node3D"]
+
+[node name="Practicals" type="Node3D" parent="."]
+
+[node name="MainPendantHousing" type="MeshInstance3D" parent="."]
+position = Vector3(-4.29, 3.52, 4.78)
+mesh = SubResource("iron_box_2")
+
+[node name="MainPendantDiffuser" type="MeshInstance3D" parent="."]
+position = Vector3(-4.29, 3.462, 4.78)
+mesh = SubResource("pale_box_4")
+cast_shadow = 0
+
+[node name="MainPendantTube" type="MeshInstance3D" parent="Practicals"]
+position = Vector3(-4.29, 3.445, 4.78)
+mesh = SubResource("tube_box_6")
+cast_shadow = 0
+
+[node name="MainPendantHanger" type="MeshInstance3D" parent="."]
+position = Vector3(-4.79735, 3.97, 4.78)
+mesh = SubResource("iron_cylinder_7")
+
+[node name="MainPendantCap" type="MeshInstance3D" parent="."]
+position = Vector3(-4.96415, 3.503, 4.78)
+mesh = SubResource("dark_iron_box_9")
+
+[node name="MainPendantHanger2" type="MeshInstance3D" parent="."]
+position = Vector3(-3.78265, 3.97, 4.78)
+mesh = SubResource("iron_cylinder_7")
+
+[node name="MainPendantCap2" type="MeshInstance3D" parent="."]
+position = Vector3(-3.61585, 3.503, 4.78)
+mesh = SubResource("dark_iron_box_9")
+
+[node name="MainPendant" type="SpotLight3D" parent="Practicals"]
+position = Vector3(-4.29, 3.415, 4.78)
+rotation = Vector3(-1.5708, 0, 0)
+light_color = Color(1, 0.8, 0.55686, 1)
+light_energy = 6.1
+light_volumetric_fog_energy = 0.62
+shadow_enabled = true
+shadow_blur = 1.85
+light_size = 0.17
+spot_range = 7.6
+spot_angle = 57
+spot_attenuation = 0.44
+
+[node name="RearPendantHousing" type="MeshInstance3D" parent="."]
+position = Vector3(-0.34, 3.42, 1.56)
+mesh = SubResource("iron_box_10")
+
+[node name="RearPendantDiffuser" type="MeshInstance3D" parent="."]
+position = Vector3(-0.34, 3.362, 1.56)
+mesh = SubResource("pale_box_11")
+cast_shadow = 0
+
+[node name="RearPendantTube" type="MeshInstance3D" parent="Practicals"]
+position = Vector3(-0.34, 3.345, 1.56)
+mesh = SubResource("tube_box_12")
+cast_shadow = 0
+
+[node name="RearPendantHanger" type="MeshInstance3D" parent="."]
+position = Vector3(-0.90575, 3.92, 1.56)
+mesh = SubResource("iron_cylinder_13")
+
+[node name="RearPendantCap" type="MeshInstance3D" parent="."]
+position = Vector3(-1.09175, 3.403, 1.56)
+mesh = SubResource("dark_iron_box_9")
+
+[node name="RearPendantHanger2" type="MeshInstance3D" parent="."]
+position = Vector3(0.22575, 3.92, 1.56)
+mesh = SubResource("iron_cylinder_13")
+
+[node name="RearPendantCap2" type="MeshInstance3D" parent="."]
+position = Vector3(0.41175, 3.403, 1.56)
+mesh = SubResource("dark_iron_box_9")
+
+[node name="RearPendant" type="SpotLight3D" parent="Practicals"]
+position = Vector3(-0.34, 3.315, 1.56)
+rotation = Vector3(-1.5708, 0, 0)
+light_color = Color(0.95686, 0.74118, 0.50196, 1)
+light_energy = 5.25
+light_volumetric_fog_energy = 0.62
+shadow_enabled = true
+shadow_blur = 1.85
+light_size = 0.17
+spot_range = 7.6
+spot_angle = 57
+spot_attenuation = 0.44
+
+[node name="WindowKey" type="SpotLight3D" parent="."]
+position = Vector3(-7.88, 3.49, 0.76)
+rotation = Vector3(-0.38397, -1.37881, 0)
+light_color = Color(0.51373, 0.73725, 1, 1)
+light_energy = 4.55
+light_volumetric_fog_energy = 1.55
+shadow_enabled = true
+shadow_blur = 1.85
+light_size = 0.17
+spot_range = 11.1
+spot_angle = 41
+spot_attenuation = 0.44
+
+[node name="WindowBounce" type="OmniLight3D" parent="."]
+position = Vector3(-7.61, 2.68, 0.77)
+light_color = Color(0.41176, 0.60392, 0.78431, 1)
+light_energy = 1.09
+light_volumetric_fog_energy = 0.48
+shadow_enabled = false
+shadow_blur = 1.65
+light_size = 0.15
+omni_range = 4.65
+omni_attenuation = 0.64
+
+[node name="GateIndicator" type="OmniLight3D" parent="."]
+position = Vector3(-2.11, 2.05, 8.11)
+light_color = Color(0.97647, 0.39608, 0.28235, 1)
+light_energy = 0.43
+light_volumetric_fog_energy = 0.48
+shadow_enabled = false
+shadow_blur = 1.65
+light_size = 0.15
+omni_range = 2.2
+omni_attenuation = 0.64
+
+[node name="GateIndicatorHousing" type="MeshInstance3D" parent="."]
+position = Vector3(-2.11, 2.05, 8.336)
+mesh = SubResource("iron_box_14")
+
+[node name="GateIndicatorLens" type="MeshInstance3D" parent="."]
+position = Vector3(-2.11, 2.05, 8.247)
+rotation = Vector3(1.5708, 0, 0)
+mesh = SubResource("pilot_cylinder_16")
+
+[node name="ParkedSedan" type="StaticBody3D" parent="."]
+position = Vector3(-4.38, 0.008, 4.9)
+rotation = Vector3(0, 3.14159, 0)
+
+[node name="Chassis" type="CollisionShape3D" parent="ParkedSedan"]
+position = Vector3(0, 0.64, 0)
+shape = SubResource("Box_17")
+
+[node name="Cabin" type="CollisionShape3D" parent="ParkedSedan"]
+position = Vector3(0, 1.28, -0.15)
+shape = SubResource("Box_18")
+
+[node name="Sedan" parent="ParkedSedan" instance=ExtResource("street_car_2")]
+
+[node name="Registration" type="Label3D" parent="ParkedSedan"]
+position = Vector3(0, 0.388, 2.321)
+rotation = Vector3(0.2618, 0, 0)
+text = "08  3BK  91"
+font_size = 64
+pixel_size = 0.00084
+line_spacing = -8
+modulate = Color(0.0902, 0.1451, 0.17647, 1)
+outline_size = 0
+double_sided = false
+shaded = true
+alpha_cut = 1
+
+[node name="PartsShelving" type="StaticBody3D" parent="."]
+position = Vector3(-7.56, 0, 3.35)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="PartsShelving"]
+position = Vector3(0, 1.07, 0)
+shape = SubResource("Box_25")
+
+[node name="Upright" type="MeshInstance3D" parent="PartsShelving"]
+position = Vector3(-1.1844, 1.085, -0.26)
+mesh = SubResource("dark_iron_box_26")
+
+[node name="Upright2" type="MeshInstance3D" parent="PartsShelving"]
+position = Vector3(-1.1844, 1.085, 0.26)
+mesh = SubResource("dark_iron_box_26")
+
+[node name="Upright3" type="MeshInstance3D" parent="PartsShelving"]
+position = Vector3(1.1844, 1.085, -0.26)
+mesh = SubResource("dark_iron_box_26")
+
+[node name="Upright4" type="MeshInstance3D" parent="PartsShelving"]
+position = Vector3(1.1844, 1.085, 0.26)
+mesh = SubResource("dark_iron_box_26")
+
+[node name="Shelf" type="MeshInstance3D" parent="PartsShelving"]
+position = Vector3(0, 0.13, 0)
+mesh = SubResource("steel_box_27")
+
+[node name="FrontAngle" type="MeshInstance3D" parent="PartsShelving"]
+position = Vector3(0, 0.09, 0.267)
+mesh = SubResource("blue_box_29")
+
+[node name="Shelf2" type="MeshInstance3D" parent="PartsShelving"]
+position = Vector3(0, 0.69, 0)
+mesh = SubResource("steel_box_27")
+
+[node name="FrontAngle2" type="MeshInstance3D" parent="PartsShelving"]
+position = Vector3(0, 0.65, 0.267)
+mesh = SubResource("blue_box_29")
+
+[node name="Shelf3" type="MeshInstance3D" parent="PartsShelving"]
+position = Vector3(0, 1.27, 0)
+mesh = SubResource("steel_box_27")
+
+[node name="FrontAngle3" type="MeshInstance3D" parent="PartsShelving"]
+position = Vector3(0, 1.23, 0.267)
+mesh = SubResource("blue_box_29")
+
+[node name="Shelf4" type="MeshInstance3D" parent="PartsShelving"]
+position = Vector3(0, 1.85, 0)
+mesh = SubResource("steel_box_27")
+
+[node name="FrontAngle4" type="MeshInstance3D" parent="PartsShelving"]
+position = Vector3(0, 1.81, 0.267)
+mesh = SubResource("blue_box_29")
+
+[node name="PartsCarton" type="Node3D" parent="PartsShelving"]
+position = Vector3(-0.79, 0.16, -0.02)
+rotation = Vector3(0, 0.03491, 0)
+
+[node name="Carton" type="MeshInstance3D" parent="PartsShelving/PartsCarton"]
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("cardboard_box_31")
+
+[node name="Tape" type="MeshInstance3D" parent="PartsShelving/PartsCarton"]
+position = Vector3(0, 0.342, 0)
+mesh = SubResource("tape_box_33")
+cast_shadow = 0
+
+[node name="Label" type="MeshInstance3D" parent="PartsShelving/PartsCarton"]
+position = Vector3(-0.1196, 0.221, 0.198)
+mesh = SubResource("paper_box_35")
+cast_shadow = 0
+
+[node name="PartsCarton2" type="Node3D" parent="PartsShelving"]
+position = Vector3(0.67, 0.16, 0.03)
+rotation = Vector3(0, -0.12217, 0)
+
+[node name="Carton" type="MeshInstance3D" parent="PartsShelving/PartsCarton2"]
+position = Vector3(0, 0.145, 0)
+mesh = SubResource("cardboard_box_36")
+
+[node name="Tape" type="MeshInstance3D" parent="PartsShelving/PartsCarton2"]
+position = Vector3(0, 0.292, 0)
+mesh = SubResource("tape_box_33")
+cast_shadow = 0
+
+[node name="Label" type="MeshInstance3D" parent="PartsShelving/PartsCarton2"]
+position = Vector3(-0.1196, 0.1885, 0.198)
+mesh = SubResource("paper_box_35")
+cast_shadow = 0
+
+[node name="PartsCarton3" type="Node3D" parent="PartsShelving"]
+position = Vector3(0.46, 0.72, -0.04)
+rotation = Vector3(0, 0.05236, 0)
+
+[node name="Carton" type="MeshInstance3D" parent="PartsShelving/PartsCarton3"]
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("cardboard_box_31")
+
+[node name="Tape" type="MeshInstance3D" parent="PartsShelving/PartsCarton3"]
+position = Vector3(0, 0.342, 0)
+mesh = SubResource("tape_box_33")
+cast_shadow = 0
+
+[node name="Label" type="MeshInstance3D" parent="PartsShelving/PartsCarton3"]
+position = Vector3(-0.1196, 0.221, 0.198)
+mesh = SubResource("paper_box_35")
+cast_shadow = 0
+
+[node name="PartsCarton4" type="Node3D" parent="PartsShelving"]
+position = Vector3(-0.65, 1.3, 0)
+rotation = Vector3(0, -0.06981, 0)
+
+[node name="Carton" type="MeshInstance3D" parent="PartsShelving/PartsCarton4"]
+position = Vector3(0, 0.145, 0)
+mesh = SubResource("cardboard_box_36")
+
+[node name="Tape" type="MeshInstance3D" parent="PartsShelving/PartsCarton4"]
+position = Vector3(0, 0.292, 0)
+mesh = SubResource("tape_box_33")
+cast_shadow = 0
+
+[node name="Label" type="MeshInstance3D" parent="PartsShelving/PartsCarton4"]
+position = Vector3(-0.1196, 0.1885, 0.198)
+mesh = SubResource("paper_box_35")
+cast_shadow = 0
+
+[node name="PartsCarton5" type="Node3D" parent="PartsShelving"]
+position = Vector3(0.3, 1.88, -0.025)
+rotation = Vector3(0, 0.08727, 0)
+
+[node name="Carton" type="MeshInstance3D" parent="PartsShelving/PartsCarton5"]
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("cardboard_box_31")
+
+[node name="Tape" type="MeshInstance3D" parent="PartsShelving/PartsCarton5"]
+position = Vector3(0, 0.342, 0)
+mesh = SubResource("tape_box_33")
+cast_shadow = 0
+
+[node name="Label" type="MeshInstance3D" parent="PartsShelving/PartsCarton5"]
+position = Vector3(-0.1196, 0.221, 0.198)
+mesh = SubResource("paper_box_35")
+cast_shadow = 0
+
+[node name="ToolCase" type="Node3D" parent="PartsShelving"]
+position = Vector3(-0.85, 0.718, 0)
+rotation = Vector3(0, 0, 0)
+
+[node name="Crate" type="MeshInstance3D" parent="PartsShelving/ToolCase"]
+position = Vector3(0, 0.1, 0)
+mesh = SubResource("canvas_box_38")
+
+[node name="Lid" type="MeshInstance3D" parent="PartsShelving/ToolCase"]
+position = Vector3(0, 0.21, 0)
+mesh = SubResource("iron_box_39")
+
+[node name="SteelStrap" type="MeshInstance3D" parent="PartsShelving/ToolCase"]
+position = Vector3(-0.1365, 0.106, 0)
+mesh = SubResource("dark_iron_box_40")
+
+[node name="Latch" type="MeshInstance3D" parent="PartsShelving/ToolCase"]
+position = Vector3(-0.1365, 0.176, 0.1976)
+mesh = SubResource("zinc_box_41")
+
+[node name="SteelStrap2" type="MeshInstance3D" parent="PartsShelving/ToolCase"]
+position = Vector3(0.1365, 0.106, 0)
+mesh = SubResource("dark_iron_box_40")
+
+[node name="Latch2" type="MeshInstance3D" parent="PartsShelving/ToolCase"]
+position = Vector3(0.1365, 0.176, 0.1976)
+mesh = SubResource("zinc_box_41")
+
+[node name="Handle" type="MeshInstance3D" parent="PartsShelving/ToolCase"]
+position = Vector3(0, 0.118, 0.2052)
+mesh = SubResource("dark_iron_box_42")
+
+[node name="ToolCase2" type="Node3D" parent="PartsShelving"]
+position = Vector3(-0.46, 0.718, 0)
+rotation = Vector3(0, 0, 0)
+
+[node name="Crate" type="MeshInstance3D" parent="PartsShelving/ToolCase2"]
+position = Vector3(0, 0.1, 0)
+mesh = SubResource("canvas_box_38")
+
+[node name="Lid" type="MeshInstance3D" parent="PartsShelving/ToolCase2"]
+position = Vector3(0, 0.21, 0)
+mesh = SubResource("iron_box_39")
+
+[node name="SteelStrap" type="MeshInstance3D" parent="PartsShelving/ToolCase2"]
+position = Vector3(-0.1365, 0.106, 0)
+mesh = SubResource("dark_iron_box_40")
+
+[node name="Latch" type="MeshInstance3D" parent="PartsShelving/ToolCase2"]
+position = Vector3(-0.1365, 0.176, 0.1976)
+mesh = SubResource("zinc_box_41")
+
+[node name="SteelStrap2" type="MeshInstance3D" parent="PartsShelving/ToolCase2"]
+position = Vector3(0.1365, 0.106, 0)
+mesh = SubResource("dark_iron_box_40")
+
+[node name="Latch2" type="MeshInstance3D" parent="PartsShelving/ToolCase2"]
+position = Vector3(0.1365, 0.176, 0.1976)
+mesh = SubResource("zinc_box_41")
+
+[node name="Handle" type="MeshInstance3D" parent="PartsShelving/ToolCase2"]
+position = Vector3(0, 0.118, 0.2052)
+mesh = SubResource("dark_iron_box_42")
+
+[node name="ToolCase3" type="Node3D" parent="PartsShelving"]
+position = Vector3(0.79, 0.718, 0)
+rotation = Vector3(0, 0, 0)
+
+[node name="Crate" type="MeshInstance3D" parent="PartsShelving/ToolCase3"]
+position = Vector3(0, 0.1, 0)
+mesh = SubResource("canvas_box_38")
+
+[node name="Lid" type="MeshInstance3D" parent="PartsShelving/ToolCase3"]
+position = Vector3(0, 0.21, 0)
+mesh = SubResource("iron_box_39")
+
+[node name="SteelStrap" type="MeshInstance3D" parent="PartsShelving/ToolCase3"]
+position = Vector3(-0.1365, 0.106, 0)
+mesh = SubResource("dark_iron_box_40")
+
+[node name="Latch" type="MeshInstance3D" parent="PartsShelving/ToolCase3"]
+position = Vector3(-0.1365, 0.176, 0.1976)
+mesh = SubResource("zinc_box_41")
+
+[node name="SteelStrap2" type="MeshInstance3D" parent="PartsShelving/ToolCase3"]
+position = Vector3(0.1365, 0.106, 0)
+mesh = SubResource("dark_iron_box_40")
+
+[node name="Latch2" type="MeshInstance3D" parent="PartsShelving/ToolCase3"]
+position = Vector3(0.1365, 0.176, 0.1976)
+mesh = SubResource("zinc_box_41")
+
+[node name="Handle" type="MeshInstance3D" parent="PartsShelving/ToolCase3"]
+position = Vector3(0, 0.118, 0.2052)
+mesh = SubResource("dark_iron_box_42")
+
+[node name="PartsLockers" type="StaticBody3D" parent="."]
+position = Vector3(-7.58, 0, 5.13)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="PartsLockers"]
+position = Vector3(0, 1.02, 0)
+shape = SubResource("Box_43")
+
+[node name="CabinetBody" type="MeshInstance3D" parent="PartsLockers"]
+position = Vector3(0, 1.02, 0)
+mesh = SubResource("dark_iron_box_44")
+
+[node name="EnamelDoor" type="MeshInstance3D" parent="PartsLockers"]
+position = Vector3(-0.39333, 1.0812, 0.253)
+mesh = SubResource("blue_box_45")
+
+[node name="Latch" type="MeshInstance3D" parent="PartsLockers"]
+position = Vector3(-0.27533, 1.1016, 0.282)
+mesh = SubResource("steel_box_46")
+
+[node name="NameTag" type="MeshInstance3D" parent="PartsLockers"]
+position = Vector3(-0.39333, 1.6524, 0.277)
+mesh = SubResource("pale_box_47")
+
+[node name="Vents" type="MultiMeshInstance3D" parent="PartsLockers"]
+multimesh = SubResource("Vents_50")
+
+[node name="EnamelDoor2" type="MeshInstance3D" parent="PartsLockers"]
+position = Vector3(0, 1.0812, 0.253)
+mesh = SubResource("blue_box_45")
+
+[node name="Latch2" type="MeshInstance3D" parent="PartsLockers"]
+position = Vector3(0.118, 1.1016, 0.282)
+mesh = SubResource("steel_box_46")
+
+[node name="NameTag2" type="MeshInstance3D" parent="PartsLockers"]
+position = Vector3(0, 1.6524, 0.277)
+mesh = SubResource("pale_box_47")
+
+[node name="Vents2" type="MultiMeshInstance3D" parent="PartsLockers"]
+multimesh = SubResource("Vents_51")
+
+[node name="EnamelDoor3" type="MeshInstance3D" parent="PartsLockers"]
+position = Vector3(0.39333, 1.0812, 0.253)
+mesh = SubResource("blue_box_45")
+
+[node name="Latch3" type="MeshInstance3D" parent="PartsLockers"]
+position = Vector3(0.51133, 1.1016, 0.282)
+mesh = SubResource("steel_box_46")
+
+[node name="NameTag3" type="MeshInstance3D" parent="PartsLockers"]
+position = Vector3(0.39333, 1.6524, 0.277)
+mesh = SubResource("pale_box_47")
+
+[node name="Vents3" type="MultiMeshInstance3D" parent="PartsLockers"]
+multimesh = SubResource("Vents_52")
+
+[node name="UtilityLockers" type="StaticBody3D" parent="."]
+position = Vector3(-7.58, 0, 6.59)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="UtilityLockers"]
+position = Vector3(0, 1.025, 0)
+shape = SubResource("Box_53")
+
+[node name="CabinetBody" type="MeshInstance3D" parent="UtilityLockers"]
+position = Vector3(0, 1.025, 0)
+mesh = SubResource("dark_iron_box_54")
+
+[node name="EnamelDoor" type="MeshInstance3D" parent="UtilityLockers"]
+position = Vector3(-0.50667, 1.0865, 0.253)
+mesh = SubResource("red_box_56")
+
+[node name="Latch" type="MeshInstance3D" parent="UtilityLockers"]
+position = Vector3(-0.35467, 1.107, 0.282)
+mesh = SubResource("steel_box_46")
+
+[node name="NameTag" type="MeshInstance3D" parent="UtilityLockers"]
+position = Vector3(-0.50667, 1.6605, 0.277)
+mesh = SubResource("pale_box_47")
+
+[node name="Vents" type="MultiMeshInstance3D" parent="UtilityLockers"]
+multimesh = SubResource("Vents_57")
+
+[node name="EnamelDoor2" type="MeshInstance3D" parent="UtilityLockers"]
+position = Vector3(0, 1.0865, 0.253)
+mesh = SubResource("red_box_56")
+
+[node name="Latch2" type="MeshInstance3D" parent="UtilityLockers"]
+position = Vector3(0.152, 1.107, 0.282)
+mesh = SubResource("steel_box_46")
+
+[node name="NameTag2" type="MeshInstance3D" parent="UtilityLockers"]
+position = Vector3(0, 1.6605, 0.277)
+mesh = SubResource("pale_box_47")
+
+[node name="Vents2" type="MultiMeshInstance3D" parent="UtilityLockers"]
+multimesh = SubResource("Vents_58")
+
+[node name="EnamelDoor3" type="MeshInstance3D" parent="UtilityLockers"]
+position = Vector3(0.50667, 1.0865, 0.253)
+mesh = SubResource("red_box_56")
+
+[node name="Latch3" type="MeshInstance3D" parent="UtilityLockers"]
+position = Vector3(0.65867, 1.107, 0.282)
+mesh = SubResource("steel_box_46")
+
+[node name="NameTag3" type="MeshInstance3D" parent="UtilityLockers"]
+position = Vector3(0.50667, 1.6605, 0.277)
+mesh = SubResource("pale_box_47")
+
+[node name="Vents3" type="MultiMeshInstance3D" parent="UtilityLockers"]
+multimesh = SubResource("Vents_59")
+
+[node name="ServiceArea" type="Node3D" parent="."]
+position = Vector3(-1.92, 0, 7.935)
+rotation = Vector3(0, 3.14159, 0)
+
+[node name="ServiceBench" type="StaticBody3D" parent="ServiceArea"]
+position = Vector3(-1.94, 0, -0.085)
+rotation = Vector3(0, 0, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="ServiceArea/ServiceBench"]
+position = Vector3(0, 0.48, 0)
+shape = SubResource("Box_60")
+
+[node name="Worktop" type="MeshInstance3D" parent="ServiceArea/ServiceBench"]
+position = Vector3(0, 0.92, 0)
+mesh = SubResource("wood_box_62")
+
+[node name="SteelNose" type="MeshInstance3D" parent="ServiceArea/ServiceBench"]
+position = Vector3(0, 0.88, 0.325)
+mesh = SubResource("steel_box_63")
+
+[node name="AngleIronLeg" type="MeshInstance3D" parent="ServiceArea/ServiceBench"]
+position = Vector3(-1.6785, 0.43, -0.2665)
+mesh = SubResource("iron_box_64")
+
+[node name="AngleIronLeg2" type="MeshInstance3D" parent="ServiceArea/ServiceBench"]
+position = Vector3(-1.6785, 0.43, 0.2665)
+mesh = SubResource("iron_box_64")
+
+[node name="AngleIronLeg3" type="MeshInstance3D" parent="ServiceArea/ServiceBench"]
+position = Vector3(1.6785, 0.43, -0.2665)
+mesh = SubResource("iron_box_64")
+
+[node name="AngleIronLeg4" type="MeshInstance3D" parent="ServiceArea/ServiceBench"]
+position = Vector3(1.6785, 0.43, 0.2665)
+mesh = SubResource("iron_box_64")
+
+[node name="LowerShelf" type="MeshInstance3D" parent="ServiceArea/ServiceBench"]
+position = Vector3(0, 0.23, 0)
+mesh = SubResource("dark_iron_box_65")
+
+[node name="Stretcher" type="MeshInstance3D" parent="ServiceArea/ServiceBench"]
+position = Vector3(0, 0.16, -0.2405)
+mesh = SubResource("iron_box_66")
+
+[node name="ToolBoard" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-2.45, 1.57, -0.488)
+mesh = SubResource("iron_box_67")
+
+[node name="BoardSlots" type="MultiMeshInstance3D" parent="ServiceArea"]
+multimesh = SubResource("BoardSlots_69")
+
+[node name="SpannerHandle" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-3.49, 1.61, -0.422)
+rotation = Vector3(0, 0, 0.20944)
+mesh = SubResource("steel_cylinder_70")
+
+[node name="SpannerEnd" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-3.508, 1.72, -0.419)
+rotation = Vector3(1.5708, 0, 0)
+mesh = SubResource("zinc_ring_71")
+
+[node name="SpannerHandle2" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-3.255, 1.48, -0.422)
+rotation = Vector3(0, 0, 0.15708)
+mesh = SubResource("steel_cylinder_72")
+
+[node name="SpannerEnd2" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-3.273, 1.59, -0.419)
+rotation = Vector3(1.5708, 0, 0)
+mesh = SubResource("zinc_ring_71")
+
+[node name="SpannerHandle3" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-3.02, 1.61, -0.422)
+rotation = Vector3(0, 0, 0.10472)
+mesh = SubResource("steel_cylinder_73")
+
+[node name="SpannerEnd3" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-3.038, 1.72, -0.419)
+rotation = Vector3(1.5708, 0, 0)
+mesh = SubResource("zinc_ring_71")
+
+[node name="SpannerHandle4" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-2.785, 1.48, -0.422)
+rotation = Vector3(0, 0, 0.05236)
+mesh = SubResource("steel_cylinder_70")
+
+[node name="SpannerEnd4" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-2.803, 1.59, -0.419)
+rotation = Vector3(1.5708, 0, 0)
+mesh = SubResource("zinc_ring_71")
+
+[node name="SpannerHandle5" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-2.55, 1.61, -0.422)
+rotation = Vector3(0, 0, 0)
+mesh = SubResource("steel_cylinder_72")
+
+[node name="SpannerEnd5" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-2.568, 1.72, -0.419)
+rotation = Vector3(1.5708, 0, 0)
+mesh = SubResource("zinc_ring_71")
+
+[node name="SpannerHandle6" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-2.315, 1.48, -0.422)
+rotation = Vector3(0, 0, -0.05236)
+mesh = SubResource("steel_cylinder_73")
+
+[node name="SpannerEnd6" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-2.333, 1.59, -0.419)
+rotation = Vector3(1.5708, 0, 0)
+mesh = SubResource("zinc_ring_71")
+
+[node name="SpannerHandle7" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-2.08, 1.61, -0.422)
+rotation = Vector3(0, 0, -0.10472)
+mesh = SubResource("steel_cylinder_70")
+
+[node name="SpannerEnd7" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-2.098, 1.72, -0.419)
+rotation = Vector3(1.5708, 0, 0)
+mesh = SubResource("zinc_ring_71")
+
+[node name="SpannerHandle8" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-1.845, 1.48, -0.422)
+rotation = Vector3(0, 0, -0.15708)
+mesh = SubResource("steel_cylinder_72")
+
+[node name="SpannerEnd8" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-1.863, 1.59, -0.419)
+rotation = Vector3(1.5708, 0, 0)
+mesh = SubResource("zinc_ring_71")
+
+[node name="SpannerHandle9" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-1.61, 1.61, -0.422)
+rotation = Vector3(0, 0, -0.20944)
+mesh = SubResource("steel_cylinder_73")
+
+[node name="SpannerEnd9" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-1.628, 1.72, -0.419)
+rotation = Vector3(1.5708, 0, 0)
+mesh = SubResource("zinc_ring_71")
+
+[node name="BenchMat" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-1.87, 0.966, -0.047)
+mesh = SubResource("rubber_box_74")
+
+[node name="BenchToolbox" type="Node3D" parent="ServiceArea"]
+position = Vector3(-3.21, 0.96, 0.015)
+rotation = Vector3(0, 0.06981, 0)
+
+[node name="Crate" type="MeshInstance3D" parent="ServiceArea/BenchToolbox"]
+position = Vector3(0, 0.13, 0)
+mesh = SubResource("canvas_box_75")
+
+[node name="Lid" type="MeshInstance3D" parent="ServiceArea/BenchToolbox"]
+position = Vector3(0, 0.27, 0)
+mesh = SubResource("iron_box_76")
+
+[node name="SteelStrap" type="MeshInstance3D" parent="ServiceArea/BenchToolbox"]
+position = Vector3(-0.1989, 0.1378, 0)
+mesh = SubResource("dark_iron_box_77")
+
+[node name="Latch" type="MeshInstance3D" parent="ServiceArea/BenchToolbox"]
+position = Vector3(-0.1989, 0.2288, 0.1716)
+mesh = SubResource("zinc_box_41")
+
+[node name="SteelStrap2" type="MeshInstance3D" parent="ServiceArea/BenchToolbox"]
+position = Vector3(0.1989, 0.1378, 0)
+mesh = SubResource("dark_iron_box_77")
+
+[node name="Latch2" type="MeshInstance3D" parent="ServiceArea/BenchToolbox"]
+position = Vector3(0.1989, 0.2288, 0.1716)
+mesh = SubResource("zinc_box_41")
+
+[node name="Handle" type="MeshInstance3D" parent="ServiceArea/BenchToolbox"]
+position = Vector3(0, 0.1534, 0.1782)
+mesh = SubResource("dark_iron_box_42")
+
+[node name="ViseBase" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-0.79, 1.007, -0.089)
+mesh = SubResource("dark_iron_box_78")
+
+[node name="ViseSwivel" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-0.79, 1.07, -0.089)
+mesh = SubResource("blue_cylinder_79")
+
+[node name="ViseJaw" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-0.876, 1.15, -0.089)
+mesh = SubResource("steel_box_80")
+
+[node name="ViseJaw2" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-0.695, 1.15, -0.089)
+mesh = SubResource("steel_box_80")
+
+[node name="ViseScrew" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-0.66, 1.085, -0.086)
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("iron_cylinder_81")
+
+[node name="ViseHandle" type="MeshInstance3D" parent="ServiceArea"]
+position = Vector3(-0.53, 1.085, -0.086)
+rotation = Vector3(0, 0, -0.40143)
+mesh = SubResource("steel_cylinder_82")
+
+[node name="TyreStack" type="MeshInstance3D" parent="."]
+position = Vector3(-7.13, 0.125, 1.88)
+mesh = SubResource("rubber_ring_83")
+
+[node name="Sidewall" type="MeshInstance3D" parent="."]
+position = Vector3(-7.13, 0.191, 1.88)
+mesh = SubResource("dark_iron_ring_84")
+
+[node name="TyreStack2" type="MeshInstance3D" parent="."]
+position = Vector3(-7.13, 0.296, 1.88)
+mesh = SubResource("rubber_ring_83")
+
+[node name="Sidewall2" type="MeshInstance3D" parent="."]
+position = Vector3(-7.13, 0.362, 1.88)
+mesh = SubResource("dark_iron_ring_84")
+
+[node name="TyreStack3" type="MeshInstance3D" parent="."]
+position = Vector3(-7.13, 0.467, 1.88)
+mesh = SubResource("rubber_ring_83")
+
+[node name="Sidewall3" type="MeshInstance3D" parent="."]
+position = Vector3(-7.13, 0.533, 1.88)
+mesh = SubResource("dark_iron_ring_84")
+
+[node name="TyreStack4" type="MeshInstance3D" parent="."]
+position = Vector3(-7.13, 0.638, 1.88)
+mesh = SubResource("rubber_ring_83")
+
+[node name="Sidewall4" type="MeshInstance3D" parent="."]
+position = Vector3(-7.13, 0.704, 1.88)
+mesh = SubResource("dark_iron_ring_84")
+
+[node name="FuelCan" type="StaticBody3D" parent="."]
+position = Vector3(-7.39, 0, 7.83)
+rotation = Vector3(0, -0.22689, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="FuelCan"]
+position = Vector3(0, 0.212, 0)
+shape = SubResource("Box_85")
+
+[node name="PressedShell" type="MeshInstance3D" parent="FuelCan"]
+position = Vector3(0, 0.205, 0)
+mesh = SubResource("red_box_86")
+
+[node name="PressedRib" type="MeshInstance3D" parent="FuelCan"]
+position = Vector3(0, 0.206, 0.09)
+rotation = Vector3(0, 0, -0.64577)
+mesh = SubResource("iron_box_87")
+
+[node name="PressedRib2" type="MeshInstance3D" parent="FuelCan"]
+position = Vector3(0, 0.206, 0.09)
+rotation = Vector3(0, 0, 0.64577)
+mesh = SubResource("iron_box_87")
+
+[node name="Handle" type="MeshInstance3D" parent="FuelCan"]
+position = Vector3(0, 0.416, 0)
+mesh = SubResource("iron_box_88")
+
+[node name="HandleEnd" type="MeshInstance3D" parent="FuelCan"]
+position = Vector3(-0.071, 0.393, 0)
+mesh = SubResource("iron_box_89")
+
+[node name="HandleEnd2" type="MeshInstance3D" parent="FuelCan"]
+position = Vector3(0.071, 0.393, 0)
+mesh = SubResource("iron_box_89")
+
+[node name="FuelCap" type="MeshInstance3D" parent="FuelCan"]
+position = Vector3(0.108, 0.391, 0)
+mesh = SubResource("dark_iron_cylinder_90")
+
+[node name="FuelCan2" type="StaticBody3D" parent="."]
+position = Vector3(-6.96, 0, 7.83)
+rotation = Vector3(0, 0.24435, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="FuelCan2"]
+position = Vector3(0, 0.212, 0)
+shape = SubResource("Box_85")
+
+[node name="PressedShell" type="MeshInstance3D" parent="FuelCan2"]
+position = Vector3(0, 0.205, 0)
+mesh = SubResource("canvas_box_91")
+
+[node name="PressedRib" type="MeshInstance3D" parent="FuelCan2"]
+position = Vector3(0, 0.206, 0.09)
+rotation = Vector3(0, 0, -0.64577)
+mesh = SubResource("iron_box_87")
+
+[node name="PressedRib2" type="MeshInstance3D" parent="FuelCan2"]
+position = Vector3(0, 0.206, 0.09)
+rotation = Vector3(0, 0, 0.64577)
+mesh = SubResource("iron_box_87")
+
+[node name="Handle" type="MeshInstance3D" parent="FuelCan2"]
+position = Vector3(0, 0.416, 0)
+mesh = SubResource("iron_box_88")
+
+[node name="HandleEnd" type="MeshInstance3D" parent="FuelCan2"]
+position = Vector3(-0.071, 0.393, 0)
+mesh = SubResource("iron_box_89")
+
+[node name="HandleEnd2" type="MeshInstance3D" parent="FuelCan2"]
+position = Vector3(0.071, 0.393, 0)
+mesh = SubResource("iron_box_89")
+
+[node name="FuelCap" type="MeshInstance3D" parent="FuelCan2"]
+position = Vector3(0.108, 0.391, 0)
+mesh = SubResource("dark_iron_cylinder_90")
+
+[node name="TrolleyJack" type="Node3D" parent="."]
+position = Vector3(-6.72, 0.018, 6.74)
+rotation = Vector3(0, 0.48869, 0)
+
+[node name="JackChassis" type="MeshInstance3D" parent="TrolleyJack"]
+position = Vector3(0, 0.075, 0)
+mesh = SubResource("red_box_92")
+
+[node name="LiftArm" type="MeshInstance3D" parent="TrolleyJack"]
+position = Vector3(0, 0.168, -0.038)
+rotation = Vector3(-0.29671, 0, 0)
+mesh = SubResource("iron_box_93")
+
+[node name="LiftingPad" type="MeshInstance3D" parent="TrolleyJack"]
+position = Vector3(0, 0.215, -0.232)
+mesh = SubResource("rubber_cylinder_94")
+
+[node name="JackLever" type="MeshInstance3D" parent="TrolleyJack"]
+position = Vector3(0, 0.39, 0.35)
+rotation = Vector3(0.38397, 0, 0)
+mesh = SubResource("steel_cylinder_95")
+
+[node name="Roller" type="MeshInstance3D" parent="TrolleyJack"]
+position = Vector3(-0.135, 0.066, -0.22)
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("rubber_cylinder_96")
+
+[node name="Roller2" type="MeshInstance3D" parent="TrolleyJack"]
+position = Vector3(-0.135, 0.066, 0.2)
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("rubber_cylinder_96")
+
+[node name="Roller3" type="MeshInstance3D" parent="TrolleyJack"]
+position = Vector3(0.135, 0.066, -0.22)
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("rubber_cylinder_96")
+
+[node name="Roller4" type="MeshInstance3D" parent="TrolleyJack"]
+position = Vector3(0.135, 0.066, 0.2)
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("rubber_cylinder_96")
+
+[node name="ToolTrolley" type="RigidBody3D" parent="."]
+position = Vector3(1.49, 0.015, 6.92)
+rotation = Vector3(0, 0.20944, 0)
+mass = 24
+collision_layer = 5
+collision_mask = 5
+script = ExtResource("physical_furniture_3")
+can_be_lifted = false
+throwable = false
+keep_upright = true
+movement_resistance = 1.25
+grip_strength_required = 6.720000000000001
+display_name = "тележка с инструментами"
+
+[node name="Collision" type="CollisionShape3D" parent="ToolTrolley"]
+position = Vector3(0, 0.47, 0)
+shape = SubResource("Box_97")
+
+[node name="SteelCase" type="MeshInstance3D" parent="ToolTrolley"]
+position = Vector3(0, 0.478, 0)
+mesh = SubResource("red_box_98")
+
+[node name="Lip" type="MeshInstance3D" parent="ToolTrolley"]
+position = Vector3(0, 0.837, 0)
+mesh = SubResource("iron_box_99")
+
+[node name="Drawer" type="MeshInstance3D" parent="ToolTrolley"]
+position = Vector3(0, 0.29, 0.204)
+mesh = SubResource("red_box_100")
+
+[node name="Pull" type="MeshInstance3D" parent="ToolTrolley"]
+position = Vector3(0, 0.31, 0.23)
+mesh = SubResource("steel_box_101")
+
+[node name="Drawer2" type="MeshInstance3D" parent="ToolTrolley"]
+position = Vector3(0, 0.433, 0.204)
+mesh = SubResource("red_box_100")
+
+[node name="Pull2" type="MeshInstance3D" parent="ToolTrolley"]
+position = Vector3(0, 0.453, 0.23)
+mesh = SubResource("steel_box_101")
+
+[node name="Drawer3" type="MeshInstance3D" parent="ToolTrolley"]
+position = Vector3(0, 0.576, 0.204)
+mesh = SubResource("red_box_100")
+
+[node name="Pull3" type="MeshInstance3D" parent="ToolTrolley"]
+position = Vector3(0, 0.596, 0.23)
+mesh = SubResource("steel_box_101")
+
+[node name="Drawer4" type="MeshInstance3D" parent="ToolTrolley"]
+position = Vector3(0, 0.719, 0.204)
+mesh = SubResource("red_box_100")
+
+[node name="Pull4" type="MeshInstance3D" parent="ToolTrolley"]
+position = Vector3(0, 0.739, 0.23)
+mesh = SubResource("steel_box_101")
+
+[node name="Caster" type="MeshInstance3D" parent="ToolTrolley"]
+position = Vector3(-0.25, 0.074, -0.14)
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("rubber_cylinder_102")
+
+[node name="Caster2" type="MeshInstance3D" parent="ToolTrolley"]
+position = Vector3(-0.25, 0.074, 0.14)
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("rubber_cylinder_102")
+
+[node name="Caster3" type="MeshInstance3D" parent="ToolTrolley"]
+position = Vector3(0.25, 0.074, -0.14)
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("rubber_cylinder_102")
+
+[node name="Caster4" type="MeshInstance3D" parent="ToolTrolley"]
+position = Vector3(0.25, 0.074, 0.14)
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("rubber_cylinder_102")
+
+[node name="LightSwitchPlate" type="MeshInstance3D" parent="."]
+position = Vector3(-3.98, 1.18, -0.497)
+rotation = Vector3(0, 0, 0)
+mesh = SubResource("iron_box_103")
+
+[node name="LightSwitchToggle" type="MeshInstance3D" parent="."]
+position = Vector3(-3.98, 1.18, -0.466)
+rotation = Vector3(0, 0, 0)
+mesh = SubResource("black_box_104")
+
+[node name="LightSwitchPilot" type="MeshInstance3D" parent="."]
+position = Vector3(-3.98, 1.225, -0.443)
+rotation = Vector3(0, 0, 0)
+mesh = SubResource("amber_box_106")
+cast_shadow = 0
+
+[node name="LightSwitch" type="Area3D" parent="."]
+position = Vector3(-3.98, 1.18, -0.455)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("interaction_4")
+label = "Переключить свет"
+
+[node name="Reach" type="CollisionShape3D" parent="LightSwitch"]
+position = Vector3(0, 0, 0)
+shape = SubResource("Box_107")
+
+[node name="Body" parent="ParkedSedan/Sedan/StreetCar" index="0"]
+surface_material_override/0 = SubResource("ParkedSedanPaint")
+
+[node name="Door_FL" parent="ParkedSedan/Sedan/StreetCar" index="1"]
+surface_material_override/0 = SubResource("ParkedSedanPaint")
+
+[node name="Door_FR" parent="ParkedSedan/Sedan/StreetCar" index="2"]
+surface_material_override/0 = SubResource("ParkedSedanPaint")
+
+[node name="Door_RL" parent="ParkedSedan/Sedan/StreetCar" index="3"]
+surface_material_override/0 = SubResource("ParkedSedanPaint")
+
+[node name="Door_RR" parent="ParkedSedan/Sedan/StreetCar" index="4"]
+surface_material_override/0 = SubResource("ParkedSedanPaint")
+
+[editable path="ParkedSedan/Sedan"]

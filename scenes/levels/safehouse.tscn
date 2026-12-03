@@ -1,0 +1,156 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/safehouse/safehouse.gd" id="level"]
+[ext_resource type="PackedScene" path="res://scenes/levels/safehouse/structure.tscn" id="structure"]
+[ext_resource type="PackedScene" path="res://scenes/levels/safehouse/garage.tscn" id="garage"]
+[ext_resource type="PackedScene" path="res://scenes/levels/safehouse/lounge.tscn" id="lounge"]
+[ext_resource type="PackedScene" path="res://scenes/levels/safehouse/planning.tscn" id="planning"]
+[ext_resource type="PackedScene" path="res://scenes/levels/safehouse/armory.tscn" id="armory"]
+[ext_resource type="PackedScene" path="res://scenes/levels/safehouse/mission_terminal.tscn" id="terminal"]
+[ext_resource type="PackedScene" path="res://scenes/player/test_player.tscn" id="player"]
+[ext_resource type="AudioStream" path="res://assets/audio/music/safehouse_v2.ogg" id="music"]
+[ext_resource type="AudioStream" path="res://assets/levels/safehouse/rain.ogg" id="rain"]
+[ext_resource type="AudioStream" path="res://assets/levels/safehouse/city.ogg" id="city"]
+[ext_resource type="AudioStream" path="res://assets/levels/safehouse/ventilation.ogg" id="fan"]
+[ext_resource type="AudioStream" path="res://assets/levels/safehouse/light_buzz.ogg" id="buzz"]
+[ext_resource type="AudioStream" path="res://assets/levels/safehouse/refrigerator.ogg" id="fridge"]
+[ext_resource type="AudioStream" path="res://assets/levels/safehouse/pipes.ogg" id="pipe"]
+
+[sub_resource type="ProceduralSkyMaterial" id="NightSkyMaterial"]
+sky_top_color = Color(0.075, 0.115, 0.17, 1)
+sky_horizon_color = Color(0.233, 0.312, 0.408, 1)
+ground_horizon_color = Color(0.14, 0.148, 0.17, 1)
+ground_bottom_color = Color(0.065, 0.061, 0.060, 1)
+
+[sub_resource type="Sky" id="NightSky"]
+sky_material = SubResource("NightSkyMaterial")
+
+[sub_resource type="Environment" id="NightEnvironment"]
+background_mode = 1
+background_color = Color(0.038, 0.072, 0.114, 1)
+sky = SubResource("NightSky")
+ambient_light_source = 2
+ambient_light_color = Color(0.58, 0.66, 0.75, 1)
+ambient_light_energy = 0.29
+reflected_light_source = 2
+tonemap_mode = 4
+tonemap_exposure = 1.24
+ssao_enabled = true
+ssao_radius = 1.35
+ssao_intensity = 1.11
+glow_enabled = true
+glow_intensity = 0.19
+glow_strength = 0.71
+glow_bloom = 0.04
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.016
+volumetric_fog_albedo = Color(0.68, 0.74, 0.82, 1)
+volumetric_fog_length = 26.0
+volumetric_fog_ambient_inject = 0.11
+volumetric_fog_sky_affect = 0.0
+adjustment_enabled = true
+adjustment_contrast = 1.07
+adjustment_saturation = 0.89
+
+[node name="Safehouse" type="Node3D"]
+script = ExtResource("level")
+
+[node name="Structure" parent="." instance=ExtResource("structure")]
+
+[node name="Garage" parent="." instance=ExtResource("garage")]
+
+[node name="Lounge" parent="." instance=ExtResource("lounge")]
+
+[node name="Planning" parent="." instance=ExtResource("planning")]
+
+[node name="Armory" parent="." instance=ExtResource("armory")]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("NightEnvironment")
+
+[node name="GarageReflections" type="ReflectionProbe" parent="."]
+position = Vector3(-2.82, 1.92, 3.88)
+size = Vector3(10.4, 4.12, 8.96)
+interior = true
+box_projection = true
+intensity = 0.67
+ambient_mode = 0
+
+[node name="TestPlayer" parent="." node_paths=PackedStringArray("interaction_crosshair") instance=ExtResource("player")]
+position = Vector3(0.11, 0.043, 4.76)
+rotation = Vector3(0, 1.04, 0)
+interaction_crosshair = NodePath("../HUD/Crosshair")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Crosshair" type="ColorRect" parent="HUD"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -1.5
+offset_top = -1.5
+offset_right = 1.5
+offset_bottom = 1.5
+mouse_filter = 2
+color = Color(0.95, 0.90, 0.81, 0.76)
+
+[node name="MissionTerminal" parent="." instance=ExtResource("terminal")]
+
+[node name="Audio" type="Node3D" parent="."]
+
+[node name="Music" type="AudioStreamPlayer" parent="Audio"]
+stream = ExtResource("music")
+volume_db = -9.0
+autoplay = true
+bus = &"Music"
+
+[node name="WestRain" type="AudioStreamPlayer3D" parent="Audio"]
+position = Vector3(-7.8, 3.06, 0.77)
+stream = ExtResource("rain")
+volume_db = -9.0
+unit_size = 4.0
+max_distance = 12.0
+
+[node name="OfficeRain" type="AudioStreamPlayer3D" parent="Audio"]
+position = Vector3(3.3, 3.18, -5.66)
+stream = ExtResource("rain")
+volume_db = -13.0
+unit_size = 2.8
+max_distance = 9.5
+
+[node name="City" type="AudioStreamPlayer3D" parent="Audio"]
+position = Vector3(-4.18, 0.71, 8.34)
+stream = ExtResource("city")
+volume_db = -10.0
+unit_size = 4.0
+max_distance = 14.0
+
+[node name="Ventilation" type="AudioStreamPlayer3D" parent="Audio"]
+position = Vector3(1.69, 3.82, 1.42)
+stream = ExtResource("fan")
+volume_db = -12.0
+unit_size = 4.6
+max_distance = 12.0
+
+[node name="Ballast" type="AudioStreamPlayer3D" parent="Audio"]
+position = Vector3(-0.34, 3.42, 1.56)
+stream = ExtResource("buzz")
+volume_db = -15.0
+unit_size = 2.0
+max_distance = 6.5
+
+[node name="Fridge" type="AudioStreamPlayer3D" parent="Audio"]
+position = Vector3(-7.41, 0.21, -1.34)
+stream = ExtResource("fridge")
+volume_db = -12.0
+unit_size = 2.0
+max_distance = 6.5
+
+[node name="Pipes" type="AudioStreamPlayer3D" parent="Audio"]
+position = Vector3(-6.55, 3.86, -2.14)
+stream = ExtResource("pipe")
+volume_db = -11.0
+unit_size = 4.0
+max_distance = 10.0

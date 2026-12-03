@@ -12,7 +12,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	create_timer(20.0).timeout.connect(func() -> void:
+	create_timer(40.0).timeout.connect(func() -> void:
 		push_error("Weapon travel smoke test timed out")
 		quit(1))
 	await _check_round_trip(PistolWeapon.Kind.PISTOL, 6, 3)
@@ -74,10 +74,11 @@ func _travel(destination: String) -> void:
 	var settings := root.get_node("SettingsMenu") as CanvasLayer
 	settings.call("open_settings")
 	var button := settings.get_node("%TravelButton") as Button
+	var loading := settings.get_node("LoadingOverlay") as Control
 	_check(button.visible and not button.disabled, "Travel button is available")
 	button.pressed.emit()
 	await scene_changed
-	for frame: int in 3:
+	while loading.visible:
 		await process_frame
 	_check(current_scene.scene_file_path == destination and not paused, "Travel reaches " + destination)
 

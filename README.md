@@ -80,6 +80,8 @@ damage hitboxes on weapon collision layer 2 for future shooting tests.
 
 Open `project.godot` and press **F5**. Use **WASD** and the mouse; **R** returns to the start. See the [greybox guide](docs/GREYBOX_TEST_ROOM.md) for dimensions, controls, and checks.
 
+In offline Test Room, choose **Esc → Игра и Звук → Перейти в Safehouse**. The planning computer starts the Auirel walkthrough with your current loadout. See the [Safehouse guide](docs/SAFEHOUSE.md).
+
 ## Development map
 
 1. [Scope](docs/scope.md) — product promise and prototype boundary

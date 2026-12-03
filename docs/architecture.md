@@ -56,7 +56,9 @@ The full Auirel walkthrough is a separate offline scene at
 `scenes/levels/auirel.tscn`. Choose **Auirel · Прогулка** in the startup menu
 or **Esc → Игра и Звук → Перейти в Auirel** while playing Test Room.
 The settings overlay loads the destination asynchronously and
-offers a return trip. Quick-bar weapons, magazine or cylinder ammo, fire
+offers a return trip. When entering or restarting Auirel, it keeps the scene
+paused and covered while the walking grid, ambient cast and police patrols
+initialize. Quick-bar weapons, magazine or cylinder ammo, fire
 modes, and unused smoke stock carry over in both directions. Both entrances
 start closed. Aim at a leaf and press E
 to open or close it. A single shot shatters any breakable glazing along its

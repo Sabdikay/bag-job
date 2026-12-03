@@ -65,8 +65,10 @@ func _run() -> void:
 			and not fresh.get_node(WINDOW).get_glass_collision().disabled
 			and fresh.get_node("FrontDoors").open_fraction == 0.0, "Loot, glazing and doors reset")
 		var population := fresh.get_node("Population")
+		_check(population.ready_to_live and population.actors.size() == 18,
+			"Restart finishes loading with the ambient NPCs already present")
 		if not population.ready_to_live:
-			await population.population_ready
+			break
 		var dispatch := fresh.get_node("PoliceDispatch") as AuirelPoliceDispatch
 		var guard := population.actors[&"security"] as AuirelAmbientActor
 		_check(not guard.persona.is_dead() and dispatch.calls_sent == 0 and dispatch.units.size() == 2

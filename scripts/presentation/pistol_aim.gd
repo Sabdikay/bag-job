@@ -110,6 +110,8 @@ func _ready() -> void:
 
 
 func mount_weapon(weapon: PistolWeapon, raised: float = 1.0) -> void:
+	# Assign the view layers before the weapon enters light pairing.
+	hide()
 	var previous_parent := weapon.get_parent()
 	if previous_parent != null:
 		previous_parent.remove_child(weapon)
@@ -178,6 +180,9 @@ func refresh_weapon_markers(weapon: PistolWeapon) -> void:
 
 
 func restore_weapon_shadows() -> void:
+	# Forward+ must unpair the view geometry from its lights before its layers change.
+	if is_instance_valid(_mounted_weapon):
+		_mounted_weapon.hide()
 	if is_instance_valid(_magnified_sight):
 		_magnified_sight.hide_view()
 	_magnified_sight = null

@@ -2,6 +2,7 @@ extends CanvasLayer
 
 const PlayerSettings := preload("res://scripts/game_settings.gd")
 const AUIREL := "res://scenes/levels/auirel.tscn"
+const SAFEHOUSE := "res://scenes/levels/safehouse.tscn"
 const TEST_ROOMS := [
 	"res://scenes/greybox_test_room.tscn",
 	"res://scenes/levels/test_room.tscn",
@@ -24,6 +25,7 @@ const TEST_ROOMS := [
 @onready var _restart_hint: Label = %RestartHint
 @onready var _restart_dialog: ConfirmationDialog = $RestartConfirmation
 @onready var _travel_button: Button = %TravelButton
+@onready var _safehouse_button: Button = %SafehouseButton
 @onready var _loading_overlay: Control = $LoadingOverlay
 @onready var _loading_title: Label = %LoadingTitle
 @onready var _loading_progress: ProgressBar = %LoadingProgress
@@ -45,6 +47,7 @@ var _session_button: Button
 var _is_listening_key: bool = false
 var _previous_mouse_mode: Input.MouseMode = Input.MOUSE_MODE_VISIBLE
 var _return_scene: String = TEST_ROOMS[0]
+var _safehouse_return_scene: String = TEST_ROOMS[0]
 var _loading: bool = false
 var _suppress_graphics_callbacks: bool = false
 
@@ -147,6 +150,7 @@ func _connect_signals() -> void:
 	_restart_button.pressed.connect(_on_restart_pressed)
 	_restart_dialog.confirmed.connect(_on_restart_confirmed)
 	_travel_button.pressed.connect(travel_between_levels)
+	_safehouse_button.pressed.connect(_enter_safehouse)
 
 	# Graphics signals
 	_preset_option.item_selected.connect(_on_preset_selected)
@@ -411,10 +415,20 @@ func _refresh_restart() -> void:
 	var scene := get_tree().current_scene
 	var world := scene as NetworkWorld
 	var path := scene.scene_file_path if scene != null else ""
-	_travel_button.visible = path == AUIREL or path in TEST_ROOMS
-	_travel_button.disabled = not _can_travel_offline()
-	_travel_button.text = "Вернуться в Test Room" if path == AUIREL else "Перейти в Auirel"
-	_travel_button.tooltip_text = "Переход доступен в локальной игре." if _travel_button.disabled else ""
+	var in_test_room := path in TEST_ROOMS
+	var can_travel := _can_travel_offline()
+	var travel_hint := "" if can_travel else "Переход доступен в локальной игре."
+	_safehouse_button.visible = in_test_room
+	_safehouse_button.disabled = not can_travel
+	_safehouse_button.tooltip_text = travel_hint
+	_travel_button.visible = path in [AUIREL, SAFEHOUSE] or in_test_room
+	_travel_button.disabled = not can_travel
+	_travel_button.text = "Перейти в Auirel"
+	if path == SAFEHOUSE:
+		_travel_button.text = "Вернуться в Test Room"
+	elif path == AUIREL:
+		_travel_button.text = "Вернуться в Safehouse" if _return_scene == SAFEHOUSE else "Вернуться в Test Room"
+	_travel_button.tooltip_text = travel_hint
 	var auirel_round := _can_restart_auirel(scene)
 	_restart_button.disabled = not auirel_round and (world == null or not world.can_restart_round())
 	if auirel_round:
@@ -471,6 +485,9 @@ func travel_between_levels() -> void:
 	if _loading or tree.current_scene == null or not _can_travel_offline():
 		return
 	var origin := tree.current_scene.scene_file_path
+	if origin == SAFEHOUSE:
+		_load_offline_level(_safehouse_return_scene)
+		return
 	if origin != AUIREL and origin not in TEST_ROOMS:
 		return
 	var destination := _return_scene if origin == AUIREL else AUIREL
@@ -479,8 +496,25 @@ func travel_between_levels() -> void:
 	_load_offline_level(destination)
 
 
+func _enter_safehouse() -> void:
+	var scene := get_tree().current_scene
+	if _loading or scene == null or scene.scene_file_path not in TEST_ROOMS or not _can_travel_offline():
+		return
+	_safehouse_return_scene = scene.scene_file_path
+	_load_offline_level(SAFEHOUSE)
+
+
+func depart_safehouse() -> void:
+	var scene := get_tree().current_scene
+	if _loading or scene == null or scene.scene_file_path != SAFEHOUSE or not _can_travel_offline():
+		return
+	_return_scene = SAFEHOUSE
+	_load_offline_level(AUIREL)
+
+
 func _load_offline_level(destination: String, restart: bool = false) -> void:
 	var tree := get_tree()
+	var scene_progress := 90.0 if destination == AUIREL else 100.0
 	var request := ResourceLoader.load_threaded_request(destination, "PackedScene")
 	if request != OK:
 		if not visible:
@@ -495,6 +529,8 @@ func _load_offline_level(destination: String, restart: bool = false) -> void:
 	visible = true
 	if restart:
 		_loading_title.text = "Перезапуск Auirel…"
+	elif destination == SAFEHOUSE:
+		_loading_title.text = "Загрузка Safehouse…"
 	else:
 		_loading_title.text = "Загрузка Auirel…" if destination == AUIREL else "Загрузка Test Room…"
 	_loading_progress.value = 0.0
@@ -503,12 +539,12 @@ func _load_offline_level(destination: String, restart: bool = false) -> void:
 	var status := ResourceLoader.load_threaded_get_status(destination, progress)
 	while status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		if not progress.is_empty():
-			_loading_progress.value = float(progress[0]) * 100.0
+			_loading_progress.value = float(progress[0]) * scene_progress
 		await tree.process_frame
 		status = ResourceLoader.load_threaded_get_status(destination, progress)
 	var error := ERR_CANT_OPEN
 	if status == ResourceLoader.THREAD_LOAD_LOADED:
-		_loading_progress.value = 100.0
+		_loading_progress.value = scene_progress
 		var scene := ResourceLoader.load_threaded_get(destination) as PackedScene
 		if scene != null:
 			var inventory: Dictionary = {}
@@ -519,13 +555,21 @@ func _load_offline_level(destination: String, restart: bool = false) -> void:
 			error = tree.change_scene_to_packed(scene)
 			if error == OK:
 				await tree.scene_changed
+				var arriving_level := tree.current_scene
 				if not restart:
-					if destination in TEST_ROOMS and tree.current_scene is NetworkWorld:
+					if destination in TEST_ROOMS and arriving_level is NetworkWorld:
 						await tree.process_frame
-						(tree.current_scene as NetworkWorld).play_offline()
-					var arriving_player := tree.current_scene.get_node_or_null("TestPlayer")
+						(arriving_level as NetworkWorld).play_offline()
+					var arriving_player := arriving_level.get_node_or_null("TestPlayer")
 					if arriving_player != null:
-						arriving_player.call("restore_travel_inventory", inventory, tree.current_scene)
+						arriving_player.call("restore_travel_inventory", inventory, arriving_level)
+				if destination == AUIREL:
+					_loading_title.text = "Подготовка персонажей…"
+					var population := arriving_level.get_node("Population")
+					if not population.ready_to_live:
+						await population.population_ready
+					await tree.process_frame
+				_loading_progress.value = 100.0
 	tree.paused = was_paused
 	_loading = false
 	_loading_overlay.hide()

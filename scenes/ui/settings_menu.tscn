@@ -183,6 +183,13 @@ custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
 text = "Перейти в Auirel"
 
+[node name="SafehouseButton" type="Button" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+text = "Перейти в Safehouse"
+
 [node name="TabGraphics" type="MarginContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer"]
 unique_name_in_owner = true
 visible = false

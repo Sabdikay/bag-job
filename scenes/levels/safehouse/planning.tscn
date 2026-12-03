@@ -1,0 +1,723 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://assets/levels/safehouse/weathered_surface.gdshader" id="weathered_surface_1"]
+
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/office_desk.glb" id="office_desk_2"]
+
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/desk_keyboard.glb" id="desk_keyboard_3"]
+
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/desk_lamp.glb" id="desk_lamp_4"]
+
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/desk_documents.glb" id="desk_documents_5"]
+
+[ext_resource type="Shader" path="res://assets/levels/safehouse/crt.gdshader" id="crt_6"]
+
+[ext_resource type="Script" path="res://scripts/safehouse/interaction.gd" id="interaction_7"]
+
+[ext_resource type="Script" path="res://scripts/gameplay/physical_furniture.gd" id="physical_furniture_8"]
+
+[ext_resource type="PackedScene" path="res://assets/levels/jewelry_district/furniture/office_chair.glb" id="office_chair_9"]
+
+[ext_resource type="Texture2D" path="res://assets/levels/safehouse/dossier_main.jpg" id="dossier_main"]
+
+[ext_resource type="Texture2D" path="res://assets/levels/safehouse/dossier_entrance.jpg" id="dossier_entrance"]
+
+[ext_resource type="Texture2D" path="res://assets/levels/safehouse/dossier_service.jpg" id="dossier_service"]
+
+[sub_resource type="ShaderMaterial" id="iron_1"]
+shader = ExtResource("weathered_surface_1")
+shader_parameter/base = Color(0.27059, 0.28235, 0.28627, 1)
+shader_parameter/surface = 3
+shader_parameter/metal = 0.57
+shader_parameter/rough = 0.67
+
+[sub_resource type="BoxMesh" id="iron_box_2"]
+material = SubResource("iron_1")
+size = Vector3(1.12, 0.112, 0.27)
+
+[sub_resource type="ShaderMaterial" id="pale_3"]
+shader = ExtResource("weathered_surface_1")
+shader_parameter/base = Color(0.76863, 0.72157, 0.65098, 1)
+shader_parameter/surface = 0
+shader_parameter/metal = 0
+shader_parameter/rough = 0.63
+
+[sub_resource type="BoxMesh" id="pale_box_4"]
+material = SubResource("pale_3")
+size = Vector3(1.0192, 0.037, 0.18)
+
+[sub_resource type="StandardMaterial3D" id="tube_5"]
+shading_mode = 0
+albedo_color = Color(1, 0.87451, 0.68235, 1)
+emission_enabled = true
+emission = Color(1, 0.87451, 0.68235, 1)
+emission_energy_multiplier = 1.24
+
+[sub_resource type="BoxMesh" id="tube_box_6"]
+material = SubResource("tube_5")
+size = Vector3(0.9968, 0.037, 0.15)
+
+[sub_resource type="CylinderMesh" id="iron_tube_7"]
+material = SubResource("iron_1")
+height = 1.1300000000000003
+bottom_radius = 0.013
+top_radius = 0.013
+rings = 0
+radial_segments = 16
+
+[sub_resource type="BoxShape3D" id="Box_8"]
+size = Vector3(2.19, 0.779, 1.03)
+
+[sub_resource type="ShaderMaterial" id="red_9"]
+shader = ExtResource("weathered_surface_1")
+shader_parameter/base = Color(0.47059, 0.19608, 0.21569, 1)
+shader_parameter/surface = 3
+shader_parameter/metal = 0.23
+shader_parameter/rough = 0.62
+
+[sub_resource type="BoxMesh" id="red_box_10"]
+material = SubResource("red_9")
+size = Vector3(0.316, 0.025, 0.237)
+
+[sub_resource type="ShaderMaterial" id="paper_11"]
+shader = ExtResource("weathered_surface_1")
+shader_parameter/base = Color(0.73725, 0.68235, 0.56863, 1)
+shader_parameter/surface = 0
+shader_parameter/metal = 0
+shader_parameter/rough = 0.92
+
+[sub_resource type="BoxMesh" id="paper_box_12"]
+material = SubResource("paper_11")
+size = Vector3(0.235, 0.018, 0.145)
+
+[sub_resource type="ShaderMaterial" id="enamel_13"]
+shader = ExtResource("weathered_surface_1")
+shader_parameter/base = Color(0.67451, 0.65098, 0.55294, 1)
+shader_parameter/surface = 3
+shader_parameter/metal = 0.24
+shader_parameter/rough = 0.57
+
+[sub_resource type="BoxMesh" id="enamel_box_14"]
+material = SubResource("enamel_13")
+size = Vector3(0.469, 0.257, 0.374)
+
+[sub_resource type="ShaderMaterial" id="black_15"]
+shader = ExtResource("weathered_surface_1")
+shader_parameter/base = Color(0.16078, 0.19216, 0.21569, 1)
+shader_parameter/surface = 0
+shader_parameter/metal = 0
+shader_parameter/rough = 0.83
+
+[sub_resource type="BoxMesh" id="black_box_16"]
+material = SubResource("black_15")
+size = Vector3(0.177, 0.028, 0.018)
+
+[sub_resource type="StandardMaterial3D" id="green_17"]
+shading_mode = 0
+albedo_color = Color(0.67451, 0.80392, 0.59216, 1)
+emission_enabled = true
+emission = Color(0.67451, 0.80392, 0.59216, 1)
+emission_energy_multiplier = 0.4
+
+[sub_resource type="BoxMesh" id="green_box_18"]
+material = SubResource("green_17")
+size = Vector3(0.018, 0.012, 0.019)
+
+[sub_resource type="BoxMesh" id="black_box_19"]
+material = SubResource("black_15")
+size = Vector3(0.291, 0.059, 0.232)
+
+[sub_resource type="BoxMesh" id="enamel_box_20"]
+material = SubResource("enamel_13")
+size = Vector3(0.52, 0.368, 0.36)
+
+[sub_resource type="BoxMesh" id="black_box_21"]
+material = SubResource("black_15")
+size = Vector3(0.49, 0.334, 0.045)
+
+[sub_resource type="ShaderMaterial" id="crt_22"]
+shader = ExtResource("crt_6")
+
+[sub_resource type="BoxMesh" id="crt_box_23"]
+material = SubResource("crt_22")
+size = Vector3(0.419, 0.269, 0.013)
+
+[sub_resource type="BoxShape3D" id="Box_24"]
+size = Vector3(0.61, 0.42, 0.47)
+
+[sub_resource type="BoxShape3D" id="Box_25"]
+size = Vector3(0.656, 1.074, 0.66)
+
+[sub_resource type="BoxShape3D" id="Box_26"]
+size = Vector3(1.55, 2.02, 0.5)
+
+[sub_resource type="BoxMesh" id="iron_box_27"]
+material = SubResource("iron_1")
+size = Vector3(1.55, 1.97, 0.48)
+
+[sub_resource type="ShaderMaterial" id="blue_28"]
+shader = ExtResource("weathered_surface_1")
+shader_parameter/base = Color(0.22353, 0.30196, 0.31373, 1)
+shader_parameter/surface = 3
+shader_parameter/metal = 0.31
+shader_parameter/rough = 0.74
+
+[sub_resource type="BoxMesh" id="blue_box_29"]
+material = SubResource("blue_28")
+size = Vector3(0.49467, 1.7776, 0.034)
+
+[sub_resource type="ShaderMaterial" id="steel_30"]
+shader = ExtResource("weathered_surface_1")
+shader_parameter/base = Color(0.46667, 0.46667, 0.45882, 1)
+shader_parameter/surface = 3
+shader_parameter/metal = 0.59
+shader_parameter/rough = 0.56
+
+[sub_resource type="BoxMesh" id="steel_box_31"]
+material = SubResource("steel_30")
+size = Vector3(0.047, 0.14, 0.03)
+
+[sub_resource type="BoxMesh" id="paper_box_32"]
+material = SubResource("paper_11")
+size = Vector3(0.114, 0.046, 0.008)
+
+[sub_resource type="BoxMesh" id="black_box_33"]
+material = SubResource("black_15")
+size = Vector3(0.133, 0.014, 0.009)
+
+[sub_resource type="MultiMesh" id="Vents_34"]
+transform_format = 1
+mesh = SubResource("black_box_33")
+instance_count = 3
+buffer = PackedFloat32Array(1, 0, 0, -0.51667, 0, 1, 0, 1.414, 0, 0, 1, 0.275, 1, 0, 0, -0.51667, 0, 1, 0, 1.457, 0, 0, 1, 0.275, 1, 0, 0, -0.51667, 0, 1, 0, 1.5, 0, 0, 1, 0.275)
+
+[sub_resource type="MultiMesh" id="Vents_35"]
+transform_format = 1
+mesh = SubResource("black_box_33")
+instance_count = 3
+buffer = PackedFloat32Array(1, 0, 0, 0, 0, 1, 0, 1.414, 0, 0, 1, 0.275, 1, 0, 0, 0, 0, 1, 0, 1.457, 0, 0, 1, 0.275, 1, 0, 0, 0, 0, 1, 0, 1.5, 0, 0, 1, 0.275)
+
+[sub_resource type="MultiMesh" id="Vents_36"]
+transform_format = 1
+mesh = SubResource("black_box_33")
+instance_count = 3
+buffer = PackedFloat32Array(1, 0, 0, 0.51667, 0, 1, 0, 1.414, 0, 0, 1, 0.275, 1, 0, 0, 0.51667, 0, 1, 0, 1.457, 0, 0, 1, 0.275, 1, 0, 0, 0.51667, 0, 1, 0, 1.5, 0, 0, 1, 0.275)
+
+[sub_resource type="BoxShape3D" id="Box_37"]
+size = Vector3(0.92, 1.68, 0.5)
+
+[sub_resource type="BoxMesh" id="iron_box_38"]
+material = SubResource("iron_1")
+size = Vector3(0.92, 1.63, 0.48)
+
+[sub_resource type="BoxMesh" id="enamel_box_39"]
+material = SubResource("enamel_13")
+size = Vector3(0.438, 1.4784, 0.034)
+
+[sub_resource type="MultiMesh" id="Vents_40"]
+transform_format = 1
+mesh = SubResource("black_box_33")
+instance_count = 3
+buffer = PackedFloat32Array(1, 0, 0, -0.23, 0, 1, 0, 1.176, 0, 0, 1, 0.275, 1, 0, 0, -0.23, 0, 1, 0, 1.219, 0, 0, 1, 0.275, 1, 0, 0, -0.23, 0, 1, 0, 1.262, 0, 0, 1, 0.275)
+
+[sub_resource type="MultiMesh" id="Vents_41"]
+transform_format = 1
+mesh = SubResource("black_box_33")
+instance_count = 3
+buffer = PackedFloat32Array(1, 0, 0, 0.23, 0, 1, 0, 1.176, 0, 0, 1, 0.275, 1, 0, 0, 0.23, 0, 1, 0, 1.219, 0, 0, 1, 0.275, 1, 0, 0, 0.23, 0, 1, 0, 1.262, 0, 0, 1, 0.275)
+
+[sub_resource type="ShaderMaterial" id="wood_42"]
+shader = ExtResource("weathered_surface_1")
+shader_parameter/base = Color(0.5098, 0.38431, 0.2902, 1)
+shader_parameter/surface = 4
+shader_parameter/metal = 0
+shader_parameter/rough = 0.87
+
+[sub_resource type="BoxMesh" id="wood_box_43"]
+material = SubResource("wood_42")
+size = Vector3(2.7, 1.36, 0.074)
+
+[sub_resource type="ShaderMaterial" id="pale_wood_44"]
+shader = ExtResource("weathered_surface_1")
+shader_parameter/base = Color(0.65882, 0.5098, 0.38039, 1)
+shader_parameter/surface = 4
+shader_parameter/metal = 0
+shader_parameter/rough = 0.87
+
+[sub_resource type="BoxMesh" id="pale_wood_box_45"]
+material = SubResource("pale_wood_44")
+size = Vector3(0.049, 1.39, 0.054)
+
+[sub_resource type="BoxMesh" id="pale_wood_box_46"]
+material = SubResource("pale_wood_44")
+size = Vector3(2.7, 0.044, 0.054)
+
+[sub_resource type="StandardMaterial3D" id="MainBuildingPhotoMaterial"]
+albedo_texture = ExtResource("dossier_main")
+roughness = 0.94
+
+[sub_resource type="QuadMesh" id="MainBuildingPhotoMesh"]
+material = SubResource("MainBuildingPhotoMaterial")
+size = Vector2(1.46, 0.90)
+
+[sub_resource type="StandardMaterial3D" id="FrontEntrancePhotoMaterial"]
+albedo_texture = ExtResource("dossier_entrance")
+roughness = 0.94
+
+[sub_resource type="QuadMesh" id="FrontEntrancePhotoMesh"]
+material = SubResource("FrontEntrancePhotoMaterial")
+size = Vector2(0.91, 0.533)
+
+[sub_resource type="StandardMaterial3D" id="ServiceEntrancePhotoMaterial"]
+albedo_texture = ExtResource("dossier_service")
+roughness = 0.94
+
+[sub_resource type="QuadMesh" id="ServiceEntrancePhotoMesh"]
+material = SubResource("ServiceEntrancePhotoMaterial")
+size = Vector2(0.91, 0.533)
+
+[sub_resource type="StandardMaterial3D" id="red_led_53"]
+shading_mode = 0
+albedo_color = Color(1, 0.34902, 0.23137, 1)
+emission_enabled = true
+emission = Color(1, 0.34902, 0.23137, 1)
+emission_energy_multiplier = 0.7
+
+[sub_resource type="CylinderMesh" id="red_led_tube_54"]
+material = SubResource("red_led_53")
+height = 0.022
+bottom_radius = 0.016
+top_radius = 0.016
+rings = 0
+radial_segments = 10
+
+[sub_resource type="BoxMesh" id="iron_box_56"]
+material = SubResource("iron_1")
+size = Vector3(0.14, 0.2, 0.04)
+
+[sub_resource type="BoxMesh" id="black_box_57"]
+material = SubResource("black_15")
+size = Vector3(0.056, 0.076, 0.04)
+
+[sub_resource type="StandardMaterial3D" id="amber_58"]
+shading_mode = 0
+albedo_color = Color(1, 0.69412, 0.38039, 1)
+emission_enabled = true
+emission = Color(1, 0.69412, 0.38039, 1)
+emission_energy_multiplier = 1.09
+
+[sub_resource type="BoxMesh" id="amber_box_59"]
+material = SubResource("amber_58")
+size = Vector3(0.039, 0.012, 0.008)
+
+[sub_resource type="BoxShape3D" id="Box_60"]
+size = Vector3(0.16, 0.19, 0.16)
+
+[node name="Planning" type="Node3D"]
+
+[node name="Practicals" type="Node3D" parent="."]
+
+[node name="OfficeWindow" type="SpotLight3D" parent="."]
+position = Vector3(3.1, 3.33, -5.65)
+rotation = Vector3(-0.50615, 3.03687, 0)
+light_color = Color(0.55294, 0.72157, 0.9451, 1)
+light_energy = 3.85
+light_volumetric_fog_energy = 1.05
+shadow_enabled = true
+shadow_blur = 1.8
+light_size = 0.16
+spot_range = 8.4
+spot_attenuation = 0.58
+spot_angle = 43
+
+[node name="WindowFill" type="OmniLight3D" parent="."]
+position = Vector3(2.6, 2.72, -5.53)
+light_color = Color(0.49804, 0.62745, 0.78824, 1)
+light_energy = 0.71
+light_volumetric_fog_energy = 0.53
+shadow_enabled = false
+shadow_blur = 1.6
+light_size = 0.15
+omni_range = 4.75
+omni_attenuation = 0.68
+
+[node name="PlanningPendantHousing" type="MeshInstance3D" parent="."]
+position = Vector3(5.54, 3.27, -3.8)
+mesh = SubResource("iron_box_2")
+
+[node name="PlanningPendantDiffuser" type="MeshInstance3D" parent="."]
+position = Vector3(5.54, 3.213, -3.8)
+mesh = SubResource("pale_box_4")
+cast_shadow = 0
+
+[node name="PlanningPendantTube" type="MeshInstance3D" parent="Practicals"]
+position = Vector3(5.54, 3.196, -3.8)
+mesh = SubResource("tube_box_6")
+cast_shadow = 0
+
+[node name="PlanningPendantHanger" type="MeshInstance3D" parent="."]
+position = Vector3(5.1368, 3.835, -3.8)
+mesh = SubResource("iron_tube_7")
+
+[node name="PlanningPendantHanger2" type="MeshInstance3D" parent="."]
+position = Vector3(5.9432, 3.835, -3.8)
+mesh = SubResource("iron_tube_7")
+
+[node name="PlanningPendant" type="SpotLight3D" parent="Practicals"]
+position = Vector3(5.54, 3.169, -3.8)
+rotation = Vector3(-1.5708, 0, 0)
+light_color = Color(1, 0.78431, 0.52941, 1)
+light_energy = 3.82
+light_volumetric_fog_energy = 0.65
+shadow_enabled = false
+shadow_blur = 1.8
+light_size = 0.16
+spot_range = 7.3
+spot_attenuation = 0.58
+spot_angle = 58
+
+[node name="DeskLampPool" type="SpotLight3D" parent="Practicals"]
+position = Vector3(2.92, 1.19, -4.47)
+rotation = Vector3(-1.18682, 3.22886, 0)
+light_color = Color(1, 0.73725, 0.50196, 1)
+light_energy = 1.83
+light_volumetric_fog_energy = 0.25
+shadow_enabled = false
+shadow_blur = 1.8
+light_size = 0.16
+spot_range = 2.42
+spot_attenuation = 0.58
+spot_angle = 57
+
+[node name="Desk" type="StaticBody3D" parent="."]
+position = Vector3(3.87, 0, -4.66)
+rotation = Vector3(0, -0.03491, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="Desk"]
+position = Vector3(0, 0.39, 0)
+shape = SubResource("Box_8")
+
+[node name="Desk" parent="Desk" instance=ExtResource("office_desk_2")]
+
+[node name="Keyboard" parent="Desk" instance=ExtResource("desk_keyboard_3")]
+position = Vector3(0.41, 0.789, 0.15)
+rotation = Vector3(0, -0.08727, 0)
+
+[node name="Lamp" parent="Desk" instance=ExtResource("desk_lamp_4")]
+position = Vector3(-0.93, 0.783, 0.02)
+rotation = Vector3(0, 0.55851, 0)
+
+[node name="Documents" parent="Desk" instance=ExtResource("desk_documents_5")]
+position = Vector3(-0.58, 0.789, 0.17)
+rotation = Vector3(0, -0.33161, 0)
+
+[node name="Folder" type="MeshInstance3D" parent="Desk"]
+position = Vector3(-0.68, 0.802, -0.23)
+rotation = Vector3(0, -0.22689, 0)
+mesh = SubResource("red_box_10")
+
+[node name="Notes" type="MeshInstance3D" parent="Desk"]
+position = Vector3(-0.61, 0.825, -0.24)
+rotation = Vector3(0, 0.19199, 0)
+mesh = SubResource("paper_box_12")
+
+[node name="DesktopCase" type="MeshInstance3D" parent="Desk"]
+position = Vector3(0.82, 0.913, -0.26)
+mesh = SubResource("enamel_box_14")
+
+[node name="FloppyDrive" type="MeshInstance3D" parent="Desk"]
+position = Vector3(0.86, 0.922, -0.063)
+mesh = SubResource("black_box_16")
+
+[node name="PowerLight" type="MeshInstance3D" parent="Desk"]
+position = Vector3(0.65, 0.913, -0.061)
+mesh = SubResource("green_box_18")
+cast_shadow = 0
+
+[node name="Monitor" type="Node3D" parent="Desk"]
+position = Vector3(0.19, 0.79, -0.193)
+rotation = Vector3(0, -0.17453, 0)
+
+[node name="Foot" type="MeshInstance3D" parent="Desk/Monitor"]
+position = Vector3(0, 0.042, 0)
+mesh = SubResource("black_box_19")
+
+[node name="CRTCase" type="MeshInstance3D" parent="Desk/Monitor"]
+position = Vector3(0, 0.294, -0.055)
+mesh = SubResource("enamel_box_20")
+
+[node name="CRTFrame" type="MeshInstance3D" parent="Desk/Monitor"]
+position = Vector3(0, 0.294, 0.132)
+mesh = SubResource("black_box_21")
+
+[node name="CRTGlass" type="MeshInstance3D" parent="Desk/Monitor"]
+position = Vector3(0, 0.303, 0.159)
+mesh = SubResource("crt_box_23")
+cast_shadow = 0
+
+[node name="Login" type="Label3D" parent="Desk/Monitor"]
+position = Vector3(0, 0.306, 0.169)
+text = "AUIREL\n> ГОТОВ"
+font_size = 64
+pixel_size = 0.0005
+modulate = Color(0.58824, 0.80784, 0.72941, 1)
+outline_size = 0
+shaded = true
+double_sided = false
+alpha_cut = 1
+
+[node name="ScreenFill" type="OmniLight3D" parent="Desk/Monitor"]
+position = Vector3(0, 0.3, 0.26)
+light_color = Color(0.42745, 0.82745, 0.67451, 1)
+light_energy = 0.43
+light_volumetric_fog_energy = 0.53
+shadow_enabled = false
+shadow_blur = 1.6
+light_size = 0.15
+omni_range = 1.68
+omni_attenuation = 0.68
+
+[node name="Computer" type="Area3D" parent="."]
+position = Vector3(4.04, 1.094, -4.68)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("interaction_7")
+label = "Открыть досье Auirel"
+
+[node name="Reach" type="CollisionShape3D" parent="Computer"]
+position = Vector3(0, 0, 0)
+shape = SubResource("Box_24")
+
+[node name="OfficeChair" type="RigidBody3D" parent="."]
+position = Vector3(4.61, 0.015, -3.59)
+rotation = Vector3(0, 2.58309, 0)
+mass = 10.5
+collision_layer = 5
+collision_mask = 5
+script = ExtResource("physical_furniture_8")
+can_be_lifted = true
+throwable = true
+keep_upright = false
+movement_resistance = 0.85
+grip_strength_required = 2.9400000000000004
+display_name = "офисное кресло"
+
+[node name="Collision" type="CollisionShape3D" parent="OfficeChair"]
+position = Vector3(0, 0.539, 0)
+shape = SubResource("Box_25")
+
+[node name="Chair" parent="OfficeChair" instance=ExtResource("office_chair_9")]
+
+[node name="FileStorage" type="StaticBody3D" parent="."]
+position = Vector3(7.56, 0, -4.76)
+rotation = Vector3(0, -1.5708, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="FileStorage"]
+position = Vector3(0, 1.01, 0)
+shape = SubResource("Box_26")
+
+[node name="Body" type="MeshInstance3D" parent="FileStorage"]
+position = Vector3(0, 1.01, 0)
+mesh = SubResource("iron_box_27")
+
+[node name="Door" type="MeshInstance3D" parent="FileStorage"]
+position = Vector3(-0.51667, 1.0706, 0.254)
+mesh = SubResource("blue_box_29")
+
+[node name="Handle" type="MeshInstance3D" parent="FileStorage"]
+position = Vector3(-0.36683, 1.0908, 0.286)
+mesh = SubResource("steel_box_31")
+
+[node name="Tag" type="MeshInstance3D" parent="FileStorage"]
+position = Vector3(-0.51667, 1.6362, 0.275)
+mesh = SubResource("paper_box_32")
+
+[node name="Vents" type="MultiMeshInstance3D" parent="FileStorage"]
+multimesh = SubResource("Vents_34")
+
+[node name="Door2" type="MeshInstance3D" parent="FileStorage"]
+position = Vector3(0, 1.0706, 0.254)
+mesh = SubResource("blue_box_29")
+
+[node name="Handle2" type="MeshInstance3D" parent="FileStorage"]
+position = Vector3(0.14983, 1.0908, 0.286)
+mesh = SubResource("steel_box_31")
+
+[node name="Tag2" type="MeshInstance3D" parent="FileStorage"]
+position = Vector3(0, 1.6362, 0.275)
+mesh = SubResource("paper_box_32")
+
+[node name="Vents2" type="MultiMeshInstance3D" parent="FileStorage"]
+multimesh = SubResource("Vents_35")
+
+[node name="Door3" type="MeshInstance3D" parent="FileStorage"]
+position = Vector3(0.51667, 1.0706, 0.254)
+mesh = SubResource("blue_box_29")
+
+[node name="Handle3" type="MeshInstance3D" parent="FileStorage"]
+position = Vector3(0.6665, 1.0908, 0.286)
+mesh = SubResource("steel_box_31")
+
+[node name="Tag3" type="MeshInstance3D" parent="FileStorage"]
+position = Vector3(0.51667, 1.6362, 0.275)
+mesh = SubResource("paper_box_32")
+
+[node name="Vents3" type="MultiMeshInstance3D" parent="FileStorage"]
+multimesh = SubResource("Vents_36")
+
+[node name="Archive" type="StaticBody3D" parent="."]
+position = Vector3(6.56, 0, -5.34)
+rotation = Vector3(0, 0, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="Archive"]
+position = Vector3(0, 0.84, 0)
+shape = SubResource("Box_37")
+
+[node name="Body" type="MeshInstance3D" parent="Archive"]
+position = Vector3(0, 0.84, 0)
+mesh = SubResource("iron_box_38")
+
+[node name="Door" type="MeshInstance3D" parent="Archive"]
+position = Vector3(-0.23, 0.8904, 0.254)
+mesh = SubResource("enamel_box_39")
+
+[node name="Handle" type="MeshInstance3D" parent="Archive"]
+position = Vector3(-0.0966, 0.9072, 0.286)
+mesh = SubResource("steel_box_31")
+
+[node name="Tag" type="MeshInstance3D" parent="Archive"]
+position = Vector3(-0.23, 1.3608, 0.275)
+mesh = SubResource("paper_box_32")
+
+[node name="Vents" type="MultiMeshInstance3D" parent="Archive"]
+multimesh = SubResource("Vents_40")
+
+[node name="Door2" type="MeshInstance3D" parent="Archive"]
+position = Vector3(0.23, 0.8904, 0.254)
+mesh = SubResource("enamel_box_39")
+
+[node name="Handle2" type="MeshInstance3D" parent="Archive"]
+position = Vector3(0.3634, 0.9072, 0.286)
+mesh = SubResource("steel_box_31")
+
+[node name="Tag2" type="MeshInstance3D" parent="Archive"]
+position = Vector3(0.23, 1.3608, 0.275)
+mesh = SubResource("paper_box_32")
+
+[node name="Vents2" type="MultiMeshInstance3D" parent="Archive"]
+multimesh = SubResource("Vents_41")
+
+[node name="DossierBoard" type="Node3D" parent="."]
+position = Vector3(3.28, 1.60, -5.71)
+
+[node name="Cork" type="MeshInstance3D" parent="DossierBoard"]
+position = Vector3(0, 0, 0)
+mesh = SubResource("wood_box_43")
+
+[node name="Frame" type="MeshInstance3D" parent="DossierBoard"]
+position = Vector3(-1.34, 0, 0.035)
+mesh = SubResource("pale_wood_box_45")
+
+[node name="Frame2" type="MeshInstance3D" parent="DossierBoard"]
+position = Vector3(1.34, 0, 0.035)
+mesh = SubResource("pale_wood_box_45")
+
+[node name="Frame3" type="MeshInstance3D" parent="DossierBoard"]
+position = Vector3(0, -0.68, 0.035)
+mesh = SubResource("pale_wood_box_46")
+
+[node name="Frame4" type="MeshInstance3D" parent="DossierBoard"]
+position = Vector3(0, 0.68, 0.035)
+mesh = SubResource("pale_wood_box_46")
+
+[node name="MainBuildingPhoto" type="MeshInstance3D" parent="DossierBoard"]
+position = Vector3(-0.525, 0.004, 0.047)
+rotation = Vector3(0, 0, -0.038)
+mesh = SubResource("MainBuildingPhotoMesh")
+cast_shadow = 0
+
+[node name="FrontEntrancePhoto" type="MeshInstance3D" parent="DossierBoard"]
+position = Vector3(0.78, 0.302, 0.047)
+rotation = Vector3(0, 0, 0.065)
+mesh = SubResource("FrontEntrancePhotoMesh")
+cast_shadow = 0
+
+[node name="ServiceEntrancePhoto" type="MeshInstance3D" parent="DossierBoard"]
+position = Vector3(0.80, -0.306, 0.048)
+rotation = Vector3(0, 0, -0.057)
+mesh = SubResource("ServiceEntrancePhotoMesh")
+cast_shadow = 0
+
+[node name="Pushpin" type="MeshInstance3D" parent="DossierBoard"]
+position = Vector3(-1.13, 0.437, 0.069)
+rotation = Vector3(1.5708, 0, 0)
+mesh = SubResource("red_led_tube_54")
+
+[node name="Pushpin2" type="MeshInstance3D" parent="DossierBoard"]
+position = Vector3(0.12, 0.416, 0.069)
+rotation = Vector3(1.5708, 0, 0)
+mesh = SubResource("red_led_tube_54")
+
+[node name="Pushpin3" type="MeshInstance3D" parent="DossierBoard"]
+position = Vector3(0.44, 0.541, 0.069)
+rotation = Vector3(1.5708, 0, 0)
+mesh = SubResource("red_led_tube_54")
+
+[node name="Pushpin4" type="MeshInstance3D" parent="DossierBoard"]
+position = Vector3(1.18, 0.564, 0.069)
+rotation = Vector3(1.5708, 0, 0)
+mesh = SubResource("red_led_tube_54")
+
+[node name="Pushpin5" type="MeshInstance3D" parent="DossierBoard"]
+position = Vector3(0.44, -0.006, 0.069)
+rotation = Vector3(1.5708, 0, 0)
+mesh = SubResource("red_led_tube_54")
+
+[node name="Pushpin6" type="MeshInstance3D" parent="DossierBoard"]
+position = Vector3(1.16, -0.047, 0.069)
+rotation = Vector3(1.5708, 0, 0)
+mesh = SubResource("red_led_tube_54")
+
+[node name="BoardFill" type="SpotLight3D" parent="Practicals"]
+position = Vector3(2.53, 2.43, -4.22)
+rotation = Vector3(-0.47, -0.42, 0)
+light_color = Color(0.82353, 0.78431, 0.66275, 1)
+light_energy = 1.7
+light_volumetric_fog_energy = 0.65
+shadow_enabled = false
+shadow_blur = 1.8
+light_size = 0.16
+spot_range = 3.1
+spot_attenuation = 0.58
+spot_angle = 49
+
+[node name="SwitchPlate" type="MeshInstance3D" parent="."]
+position = Vector3(6.38, 1.18, -0.76)
+rotation = Vector3(0, 3.14159, 0)
+mesh = SubResource("iron_box_56")
+
+[node name="SwitchRocker" type="MeshInstance3D" parent="."]
+position = Vector3(6.38, 1.18, -0.794)
+rotation = Vector3(0, 3.14159, 0)
+mesh = SubResource("black_box_57")
+
+[node name="SwitchPilot" type="MeshInstance3D" parent="."]
+position = Vector3(6.38, 1.224, -0.807)
+rotation = Vector3(0, 3.14159, 0)
+mesh = SubResource("amber_box_59")
+cast_shadow = 0
+
+[node name="LightSwitch" type="Area3D" parent="."]
+position = Vector3(6.38, 1.18, -0.806)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("interaction_7")
+label = "Переключить свет"
+
+[node name="Reach" type="CollisionShape3D" parent="LightSwitch"]
+position = Vector3(0, 0, 0)
+shape = SubResource("Box_60")
