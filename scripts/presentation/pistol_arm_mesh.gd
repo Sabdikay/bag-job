@@ -155,17 +155,10 @@ func _align_arm_roll(skeleton: Skeleton3D, arm: Arm) -> void:
 	var lower := skeleton.get_bone_global_pose(arm.lower)
 	var hand := skeleton.get_bone_global_pose(arm.hand)
 	# Carry the grip's roll through the sleeve while keeping the solved joint positions.
-<<<<<<< HEAD
-	var forearm_roll := _align_to_child(lower, hand, arm.hand_rest).orthonormalized()
-	lower.basis = lower.basis.orthonormalized().slerp(forearm_roll, 0.7).orthonormalized() if tracksuit else forearm_roll
-	var upper_roll := _align_to_child(upper, lower, arm.lower_rest).orthonormalized()
-	upper.basis = upper.basis.orthonormalized().slerp(upper_roll, 0.4).orthonormalized() if tracksuit else upper_roll
-=======
 	var forearm_roll := _align_to_child(lower, hand, arm.hand_rest)
 	lower.basis = _blend_roll(lower.basis, forearm_roll, 0.7 if tracksuit else 1.0)
 	var upper_roll := _align_to_child(upper, lower, arm.lower_rest)
 	upper.basis = _blend_roll(upper.basis, upper_roll, 0.4 if tracksuit else 1.0)
->>>>>>> a29cfa6 (Enhance weapon handling and animations for improved hip-fire responsiveness and accuracy; add tests for body fire pose and sleeve visibility)
 	skeleton.set_bone_global_pose(arm.upper, upper)
 	skeleton.set_bone_global_pose(arm.lower, lower)
 	skeleton.set_bone_global_pose(arm.hand, hand)

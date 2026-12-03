@@ -961,7 +961,6 @@ func _update_pistol_presentation(delta: float) -> void:
 	if _body_pistol_aim != null:
 		_body_pistol_aim.active = _body_pistol.visible
 		if _body_pistol.visible:
-<<<<<<< HEAD
 			if equipped_weapon_kind == PistolWeapon.Kind.GLOCK:
 				_body_pistol_aim.sidearm = null
 				_body_pistol_aim.sample_weapon(_visual_reload_time, _body_shot_age)
@@ -970,22 +969,11 @@ func _update_pistol_presentation(delta: float) -> void:
 				match equipped_weapon_kind:
 					PistolWeapon.Kind.M1911: sidearm = _body_m1911
 					PistolWeapon.Kind.DESERT_EAGLE: sidearm = _body_desert_eagle
-				sidearm.sample_presentation(_visual_reload_time, weapon_reload_empty, _body_shot_age)
+				sidearm.sample_presentation(_visual_reload_time, weapon_reload_empty, _body_shot_age, fired)
 				_body_pistol_aim.sidearm = sidearm
 				_body_pistol_aim.sidearm_kind = equipped_weapon_kind
 				_body_pistol_aim.reload_time = _visual_reload_time
 				_body_pistol_aim.sidearm_empty_reload = weapon_reload_empty
-=======
-			var sidearm := _body_original_pistol as SidearmAction
-			match equipped_weapon_kind:
-				PistolWeapon.Kind.M1911: sidearm = _body_m1911
-				PistolWeapon.Kind.DESERT_EAGLE: sidearm = _body_desert_eagle
-			sidearm.sample_presentation(_visual_reload_time, weapon_reload_empty, _body_shot_age, fired)
-			_body_pistol_aim.sidearm = sidearm
-			_body_pistol_aim.sidearm_kind = equipped_weapon_kind
-			_body_pistol_aim.reload_time = _visual_reload_time
-			_body_pistol_aim.sidearm_empty_reload = weapon_reload_empty
->>>>>>> a29cfa6 (Enhance weapon handling and animations for improved hip-fire responsiveness and accuracy; add tests for body fire pose and sleeve visibility)
 		else:
 			_body_pistol_aim.sidearm = null
 		_body_ar15_aim.active = drawn and long_gun
