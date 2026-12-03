@@ -62,6 +62,10 @@ func _check_weapon(weapon: PistolWeapon, avatar: int) -> void:
 	if sidearm != null:
 		body_weapon = sidearm
 		body_grip = sidearm.grip_in_action(false)
+	elif is_instance_valid(_player._body_glock) and _player._body_glock.visible:
+		body_weapon = _player._body_glock
+		var glock_action := body_weapon.get_node(^"CartoonPistol") as CartoonPistol
+		body_grip = (glock_action.get_node(^"LeftHandGrip") as Node3D).transform
 	else:
 		body_weapon = long_gun
 		body_grip = (long_gun.get_node(^"LeftHandGrip") as Node3D).transform

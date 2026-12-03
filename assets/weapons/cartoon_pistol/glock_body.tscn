@@ -1,0 +1,20 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/weapons/cartoon_pistol/cartoon_pistol.tscn" id="1_pistol"]
+[ext_resource type="PackedScene" path="res://assets/weapons/cartoon_pistol/glock_flashlight.tscn" id="2_flashlight"]
+[ext_resource type="PackedScene" path="res://assets/weapons/cartoon_pistol/glock_suppressor.tscn" id="3_suppressor"]
+
+[node name="GlockBody" type="Node3D"]
+visible = false
+
+[node name="CartoonPistol" parent="." instance=ExtResource("1_pistol")]
+display_only = true
+gun_kick = false
+
+[node name="UnderbarrelFlashlight" parent="." instance=ExtResource("2_flashlight")]
+position = Vector3(0, 0.0235, -0.140)
+visible = false
+
+[node name="Suppressor" parent="." instance=ExtResource("3_suppressor")]
+position = Vector3(0, 0.0705, -0.1855)
+visible = false

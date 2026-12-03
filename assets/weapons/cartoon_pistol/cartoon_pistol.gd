@@ -11,40 +11,20 @@
 ## is the shooting direction, its origin is the muzzle tip (measured at rest, so the cosmetic
 ## kick never throws your aim off). It is emitted on the animation frame where the flash appears.
 class_name CartoonPistol
-extends Node3D
+extends PistolAction
 
-signal fired(muzzle_transform: Transform3D)
-signal shell_ejected(eject_transform: Transform3D)
-signal dry_fired
-signal reload_started
-signal reload_finished
-signal ammo_changed(ammo: int, magazine_size: int)
-
-@export var magazine_size := 15
-@export var burst_enabled := false
-## Minimum time between semi-auto shots.
-@export var semi_cooldown := 0.16
 ## Play the gun's own kick (muzzle flip). Turn off if your character's arm animation already kicks.
+@export var burst_enabled := false
 @export var gun_kick := true
 ## Make the flash glow (unshaded + additive, no shadows).
 @export var bright_flash := true
 ## Body copies sample poses and never drive gameplay events.
 @export var display_only := false
 
-var ammo := 0
-var anim: AnimationPlayer
-var muzzle: Node3D
-var shell_eject: Node3D
-var _cooldown := 0.0
 var _held := false
-var _reloading := false
 var _burst_rounds_left := 0
 var _burst_delay := 0.0
-var _muzzle_rest := Transform3D()      # muzzle relative to this node, measured at rest (no kick)
-var _has_rest := false
 
-const SHOT_TIME := 3.0 / 60.0
-const EJECT_TIME := 6.0 / 60.0
 const BURST_FLASH_TIME := 2.0 / 60.0
 const BURST_ROUNDS := 3
 const BURST_SHOT_INTERVAL := 0.12
@@ -70,24 +50,27 @@ func _ready() -> void:
 	anim.play("Idle")
 	if display_only:
 		anim.seek(0.0, true, true)
+	if not is_inside_tree():
+		return
 	await get_tree().process_frame
+	if not is_inside_tree():
+		return
 	await get_tree().process_frame
+	if not is_inside_tree():
+		return
 	if muzzle:
 		_muzzle_rest = global_transform.affine_inverse() * muzzle.global_transform
 		_has_rest = true
-
-
-## Where bullets leave from and which way they go (-Z), ignoring the cosmetic muzzle kick.
-func get_aim_transform() -> Transform3D:
-	if _has_rest:
-		return global_transform * _muzzle_rest
-	return muzzle.global_transform if muzzle else global_transform
 
 
 func sample_pose(clip: StringName, time: float) -> void:
 	if anim.current_animation != clip:
 		anim.play(clip)
 	anim.seek(time, true, true)
+
+
+func _process(_delta: float) -> void:
+	pass
 
 
 func _physics_process(delta: float) -> void:
@@ -178,10 +161,6 @@ func reload() -> void:
 	reload_started.emit()
 
 
-func is_reloading() -> bool:
-	return _reloading
-
-
 func is_firing() -> bool:
 	return _burst_rounds_left > 0 or anim.current_animation in [&"Shoot", &"ShootRapid", &"DryFire"]
 
@@ -195,11 +174,6 @@ func _emit_round(muzzle_pose: Transform3D) -> void:
 	ammo -= 1
 	ammo_changed.emit(ammo, magazine_size)
 	fired.emit(muzzle_pose)
-
-
-func _on_eject() -> void:
-	if shell_eject:
-		shell_ejected.emit(shell_eject.global_transform)
 
 
 func _on_animation_finished(animation_name: StringName) -> void:

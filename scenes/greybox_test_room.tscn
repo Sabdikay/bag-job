@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://scenes/objects/jewelry_stand.tscn" id="5_jewelry"]
 [ext_resource type="PackedScene" path="res://scenes/objects/necklace_display.tscn" id="6_necklace"]
 [ext_resource type="PackedScene" path="res://scenes/objects/weapon_wall.tscn" id="weapon_wall"]
+[ext_resource type="PackedScene" path="res://scenes/objects/glock_stand.tscn" id="glock_stand"]
 [ext_resource type="PackedScene" path="res://scenes/objects/smg_weapon_wall.tscn" id="smg_wall"]
 [ext_resource type="PackedScene" path="res://scenes/objects/shotgun_weapon_wall.tscn" id="shotgun_wall"]
 [ext_resource type="PackedScene" path="res://scenes/objects/openable_safe.tscn" id="7_safe"]
@@ -708,6 +709,9 @@ shape = SubResource("Shape_23")
 
 [node name="WeaponWall" parent="Props" instance=ExtResource("weapon_wall")]
 position = Vector3(-2.55, 1.468, 1.219)
+
+[node name="GlockStand" parent="Props" instance=ExtResource("glock_stand")]
+position = Vector3(-4.45, 0.4, 1.48)
 
 [node name="SMGWeaponWall" parent="Props" instance=ExtResource("smg_wall")]
 position = Vector3(0.065, 1.468, 1.222)

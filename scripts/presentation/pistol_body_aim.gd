@@ -44,6 +44,8 @@ var _weapon_in_hand: Transform3D
 var _revolver: CartoonRevolver
 var _revolver_mount: Node3D
 var _pistol: CartoonPistol
+var _glock_mount: Node3D
+var _glock_in_hand := Transform3D.IDENTITY
 var _pistol_rig: Skeleton3D
 var _magazine_bone := -1
 var _pistol_magazine: Node3D
@@ -82,6 +84,23 @@ func setup_world_pistol(attachment: BoneAttachment3D, weapon: PistolWeapon) -> v
 	setup(attachment, weapon)
 	_support = weapon.left_hand_grip
 	_world_sidearm = weapon.pistol as SidearmAction
+
+
+func setup_glock(model: CartoonPistol, mount: Node3D) -> void:
+	_pistol = model
+	_glock_mount = mount
+	_glock_in_hand = mount.transform
+	_support = model.get_node_or_null(^"LeftHandGrip") as Marker3D
+	_pistol_rig = model.find_child("Skeleton3D", true, false) as Skeleton3D
+	if _pistol_rig != null:
+		_magazine_bone = _pistol_rig.find_bone(&"Magazine")
+	_pistol_magazine = model.find_child("PistolMagazine", true, false) as Node3D
+	if _pistol_magazine != null:
+		_pistol_magazine_rest = _pistol_magazine.transform
+
+
+func _shared_weapon_in_hand() -> Transform3D:
+	return _glock_in_hand if is_instance_valid(_glock_mount) and _glock_mount.visible else _weapon_in_hand
 
 
 func setup_revolver(model: CartoonRevolver, mount: Node3D = null) -> void:
@@ -130,7 +149,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 	if is_instance_valid(sidearm):
 		_fit_animated_sidearm(skeleton)
 		return
-	var weapon_in_hand := _weapon_in_hand
+	var weapon_in_hand := _shared_weapon_in_hand()
 	var hand_stop := false
 	var ak103 := support_grip_model as AK103Model
 	if ak103 != null:
@@ -320,7 +339,7 @@ func _fit_shared_grip(skeleton: Skeleton3D, left: Transform3D, right: Transform3
 	if tuck > 0.0001 or reload_weight > 0.0 or aim_raise > 0.0001:
 		var trigger := skeleton.get_bone_global_pose(_right_hand)
 		var support := skeleton.get_bone_global_pose(_left_hand)
-		var bore := -(trigger.basis * _weapon_in_hand.basis).z.normalized()
+		var bore := -(trigger.basis * _shared_weapon_in_hand().basis).z.normalized()
 		var carry_bore := RIFLE_SPRINT_BORE if rifle else PISTOL_SPRINT_BORE
 		var carry_grip := RIFLE_SPRINT_GRIP if rifle else PISTOL_SPRINT_GRIP
 		var fold_bore := CHEST_BORE.normalized().slerp(carry_bore.normalized(), sprint_weight)
@@ -387,7 +406,7 @@ func _fit_support(skeleton: Skeleton3D, tuck: float, reload_weight: float) -> vo
 		magazine = _magazine_wrist()
 		support_in_model = support_in_model.interpolate_with(magazine, reload_weight)
 		support_in_model.origin.x -= 0.16 * reload_weight * (1.0 - reload_weight)
-	var support := _weapon_in_hand * support_in_model
+	var support := _shared_weapon_in_hand() * support_in_model
 	var correction := _support_reach_correction(skeleton, (right * support).origin)
 	if not correction.is_zero_approx():
 		right.origin += correction
@@ -397,10 +416,10 @@ func _fit_support(skeleton: Skeleton3D, tuck: float, reload_weight: float) -> vo
 	var reach := ReloadHandoff.reach(reload_time, stages)
 	var shift := Vector3.ZERO
 	if reach > 0.0:
-		var weapon_pose := skeleton.global_transform * right * _weapon_in_hand
+		var weapon_pose := skeleton.global_transform * right * _shared_weapon_in_hand()
 		shift = (weapon_pose.affine_inverse() * ReloadHandoff.pocket(skeleton) - magazine.origin) * reach
 	var wrist := (right * support).orthonormalized()
-	wrist.origin += (right * _weapon_in_hand).basis * shift * reload_weight
+	wrist.origin += (right * _shared_weapon_in_hand()).basis * shift * reload_weight
 	_fold_arm(skeleton, _left_hand, wrist, 1.0, tuck)
 	if rifle:
 		_magazine_handoff.present(_rifle_magazine, _support.get_parent_node_3d(), _rifle_magazine.transform,

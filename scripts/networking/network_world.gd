@@ -804,7 +804,7 @@ func _attach_transform_synchronizer(player: CharacterBody3D, _peer_id: int = 1) 
 	configuration.add_property(NodePath(".:weapon_pullback"))
 	for path: NodePath in [
 		NodePath(".:pistol_drawn"), NodePath(".:locomotion_animation"),
-		NodePath(".:equipped_weapon_kind"), NodePath(".:rifle_modules"), NodePath(".:beretta_modules"),
+		NodePath(".:equipped_weapon_kind"), NodePath(".:rifle_modules"), NodePath(".:beretta_modules"), NodePath(".:glock_modules"),
 		NodePath(".:m1911_modules"), NodePath(".:vector_modules"), NodePath(".:mp5_modules"), NodePath(".:shotgun_action"),
 		NodePath(".:shotgun_modules"), NodePath(".:aa12_action"), NodePath(".:aa12_modules"),
 		NodePath(".:scar_l_action"), NodePath(".:ak103_action"),

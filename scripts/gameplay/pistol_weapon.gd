@@ -8,10 +8,10 @@ signal shot_fired(origin: Vector3)
 @warning_ignore("unused_signal")
 signal stowed
 
-enum Kind { PISTOL, AR15, M1911, HK416, DESERT_EAGLE, VECTOR, MP5, REMINGTON_870, AA12, SCAR_L, AK103, REVOLVER }
+enum Kind { PISTOL, AR15, M1911, HK416, DESERT_EAGLE, VECTOR, MP5, REMINGTON_870, AA12, SCAR_L, AK103, REVOLVER, GLOCK }
 
 const PRIMARY_ORDER: Array[Kind] = [Kind.AR15, Kind.HK416, Kind.SCAR_L, Kind.AK103, Kind.VECTOR, Kind.MP5, Kind.REMINGTON_870, Kind.AA12]
-const SIDEARM_ORDER: Array[Kind] = [Kind.PISTOL, Kind.M1911, Kind.DESERT_EAGLE, Kind.REVOLVER]
+const SIDEARM_ORDER: Array[Kind] = [Kind.PISTOL, Kind.M1911, Kind.DESERT_EAGLE, Kind.REVOLVER, Kind.GLOCK]
 
 const DAMAGE_RULES: DamageCalculator = preload("res://assets/weapons/profiles/damage_rules.tres")
 

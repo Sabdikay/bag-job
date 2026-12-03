@@ -84,10 +84,12 @@ const WEAPON_VIEWS: Dictionary[PistolWeapon.Kind, PackedScene] = {
 	PistolWeapon.Kind.MP5: preload("res://scenes/objects/mp5_weapon.tscn"),
 	PistolWeapon.Kind.REMINGTON_870: preload("res://scenes/objects/remington_870_weapon.tscn"),
 	PistolWeapon.Kind.REVOLVER: VIEW_REVOLVER,
+	PistolWeapon.Kind.GLOCK: preload("res://scenes/objects/glock_weapon.tscn"),
 	PistolWeapon.Kind.AA12: preload("res://scenes/objects/aa12_weapon.tscn"),
 }
 var _body_m1911: ModularSidearmAction
 var _body_original_pistol: ModularSidearmAction
+var _body_glock: Node3D
 var _body_desert_eagle: SidearmAction
 
 enum TauntHand { RIGHT, LEFT, BOTH }
@@ -339,6 +341,7 @@ var rifle_modules := 0
 var vector_modules := 0
 var mp5_modules := 0
 var beretta_modules := 0
+var glock_modules := 0
 var m1911_modules := 0
 var _body_ar15_aim: PistolBodyAim
 var _body_revolver: BoneAttachment3D
@@ -541,6 +544,20 @@ func _setup_body() -> void:
 		_body_desert_eagle.anim.name = "DesertEagleAnimationPlayer"
 		for sidearm: SidearmAction in [_body_original_pistol, _body_m1911, _body_desert_eagle]:
 			sidearm.anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		_body_glock = preload("res://assets/weapons/cartoon_pistol/glock_body.tscn").instantiate() as Node3D
+		_body_glock.transform = Transform3D(
+			Basis(
+				Vector3(0.9023963, -0.2899571, 0.3187562),
+				Vector3(-0.3467142, -0.0493298, 0.9366727),
+				Vector3(-0.2558708, -0.9557674, -0.1450474)
+			),
+			Vector3(-0.0252791, 0.0434564, -0.0083781)
+		)
+		_body_glock.hide()
+		_body_pistol.add_child(_body_glock)
+		var body_glock_action := _body_glock.get_node(^"CartoonPistol") as CartoonPistol
+		body_glock_action.anim.name = "GlockAnimationPlayer"
+		body_glock_action.anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		_body_ar15 = BODY_AR15.instantiate() as BoneAttachment3D
 		_body_ar15_model = _body_ar15.get_node("CartoonAR15") as HK416Model
 		_body_hk416_model = _body_ar15.get_node("HK416") as HK416Model
@@ -569,6 +586,7 @@ func _setup_body() -> void:
 		var revolver_model := _body_revolver.get_child(0) as CartoonRevolver
 		revolver_model.anim.name = "RevolverAnimationPlayer"
 		_body_pistol_aim = _setup_body_weapon_aim(_body_pistol, &"BodyPistolAim")
+		_body_pistol_aim.setup_glock(_body_glock.get_node(^"CartoonPistol") as CartoonPistol, _body_glock)
 		_body_ar15_aim = _setup_body_weapon_aim(_body_ar15, &"BodyAR15Aim")
 		_body_revolver_aim = _setup_body_weapon_aim(_body_revolver, &"BodyRevolverAim")
 		_body_revolver_aim.setup_revolver(revolver_model)
@@ -766,6 +784,8 @@ func _update_pistol_presentation(delta: float) -> void:
 			beretta_modules = _pistol.get_module_mask()
 		elif _pistol is M1911Weapon:
 			m1911_modules = _pistol.get_module_mask()
+		elif _pistol is GlockWeapon:
+			glock_modules = _pistol.get_module_mask()
 		if not drawn:
 			pistol_aim_offset = Vector2.ZERO
 			weapon_pullback = 0.0
@@ -789,6 +809,8 @@ func _update_pistol_presentation(delta: float) -> void:
 		_body_m1911.set_modules(m1911_modules)
 		_body_original_pistol.visible = equipped_weapon_kind == PistolWeapon.Kind.PISTOL
 		_body_original_pistol.set_modules(beretta_modules)
+		_body_glock.visible = equipped_weapon_kind == PistolWeapon.Kind.GLOCK
+		_set_body_glock_modules(glock_modules)
 		_body_desert_eagle.visible = equipped_weapon_kind == PistolWeapon.Kind.DESERT_EAGLE
 		_body_ar15.visible = drawn and long_gun
 		_body_ar15_model.visible = equipped_weapon_kind == PistolWeapon.Kind.AR15
@@ -851,6 +873,8 @@ func _update_pistol_presentation(delta: float) -> void:
 	if show_hands and not multiplayer.is_server():
 		if _pistol is M1911Weapon:
 			_pistol.set_modules(m1911_modules)
+		elif _pistol is GlockWeapon:
+			_pistol.set_modules(glock_modules)
 		elif _pistol is VectorWeapon:
 			_pistol.set_modules(vector_modules)
 		elif _pistol is MP5Weapon:
@@ -936,15 +960,19 @@ func _update_pistol_presentation(delta: float) -> void:
 	if _body_pistol_aim != null:
 		_body_pistol_aim.active = _body_pistol.visible
 		if _body_pistol.visible:
-			var sidearm := _body_original_pistol as SidearmAction
-			match equipped_weapon_kind:
-				PistolWeapon.Kind.M1911: sidearm = _body_m1911
-				PistolWeapon.Kind.DESERT_EAGLE: sidearm = _body_desert_eagle
-			sidearm.sample_presentation(_visual_reload_time, weapon_reload_empty, _body_shot_age)
-			_body_pistol_aim.sidearm = sidearm
-			_body_pistol_aim.sidearm_kind = equipped_weapon_kind
-			_body_pistol_aim.reload_time = _visual_reload_time
-			_body_pistol_aim.sidearm_empty_reload = weapon_reload_empty
+			if equipped_weapon_kind == PistolWeapon.Kind.GLOCK:
+				_body_pistol_aim.sidearm = null
+				_body_pistol_aim.sample_weapon(_visual_reload_time, _body_shot_age)
+			else:
+				var sidearm := _body_original_pistol as SidearmAction
+				match equipped_weapon_kind:
+					PistolWeapon.Kind.M1911: sidearm = _body_m1911
+					PistolWeapon.Kind.DESERT_EAGLE: sidearm = _body_desert_eagle
+				sidearm.sample_presentation(_visual_reload_time, weapon_reload_empty, _body_shot_age)
+				_body_pistol_aim.sidearm = sidearm
+				_body_pistol_aim.sidearm_kind = equipped_weapon_kind
+				_body_pistol_aim.reload_time = _visual_reload_time
+				_body_pistol_aim.sidearm_empty_reload = weapon_reload_empty
 		else:
 			_body_pistol_aim.sidearm = null
 		_body_ar15_aim.active = drawn and long_gun
@@ -2535,6 +2563,20 @@ func server_set_weapon_module(flag: int, enabled: bool) -> void:
 		m1911_modules = _pistol.get_module_mask()
 		if _body_m1911 != null:
 			_body_m1911.set_modules(m1911_modules)
+	elif _pistol is GlockWeapon:
+		glock_modules = _pistol.get_module_mask()
+		_set_body_glock_modules(glock_modules)
+
+
+func _set_body_glock_modules(mask: int) -> void:
+	if _body_glock == null:
+		return
+	var light := _body_glock.get_node_or_null(^"UnderbarrelFlashlight") as Node3D
+	if light != null:
+		light.visible = (mask & HK416Model.Module.FLASHLIGHT) != 0
+	var sup := _body_glock.get_node_or_null(^"Suppressor") as Node3D
+	if sup != null:
+		sup.visible = (mask & HK416Model.Module.SUPPRESSOR) != 0
 
 
 func _request_quick_slot(slot: int) -> void:
@@ -3401,6 +3443,7 @@ func restart_for_round(spawn: Transform3D) -> void:
 	ak103_action = Vector3(0.0, -1.0, 0.0)
 	aa12_modules = 0
 	beretta_modules = 0
+	glock_modules = 0
 	m1911_modules = 0
 	vector_modules = 0
 	mp5_modules = 0

@@ -1,0 +1,82 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/glock_weapon.gd" id="1_weapon"]
+[ext_resource type="Resource" path="res://assets/weapons/profiles/glock.tres" id="2_profile"]
+[ext_resource type="PackedScene" path="res://assets/weapons/cartoon_pistol/cartoon_pistol.tscn" id="3_pistol"]
+[ext_resource type="AudioStream" path="res://assets/audio/pistol/pistol_shot.mp3" id="4_shot"]
+[ext_resource type="AudioStream" path="res://assets/audio/pistol/pistol_cocking.wav" id="5_cocking"]
+[ext_resource type="AudioStream" path="res://assets/audio/pistol/pistol_loading.wav" id="6_loading"]
+[ext_resource type="Script" path="res://scripts/presentation/weapon_motion_controller.gd" id="7_motion"]
+[ext_resource type="AudioStream" path="res://assets/audio/pistol/pistol_burst_round.wav" id="8_burst_shot"]
+[ext_resource type="PackedScene" path="res://assets/weapons/cartoon_pistol/glock_flashlight.tscn" id="9_flashlight"]
+[ext_resource type="PackedScene" path="res://assets/weapons/cartoon_pistol/glock_suppressor.tscn" id="10_suppressor"]
+
+[node name="GlockWeapon" type="Node3D"]
+script = ExtResource("1_weapon")
+profile = ExtResource("2_profile")
+action_path = NodePath("CartoonPistol")
+kind = 12
+display_name = "Glock 19"
+grip_root = NodePath("Recoil")
+
+[node name="Recoil" type="Node3D" parent="."]
+script = ExtResource("7_motion")
+weapon_mass = 0.85
+movement_inertia = 1.05
+sway_response = 30.0
+recoil_impulse = 1.15
+recoil_pitch_impulse = 122.0
+camera_kick = 19.0
+
+[node name="CartoonPistol" parent="Recoil" instance=ExtResource("3_pistol")]
+gun_kick = false
+
+[node name="IronSight" type="Marker3D" parent="Recoil"]
+position = Vector3(0, 0.0947, 0.0171)
+
+[node name="RightHandGrip" type="Marker3D" parent="Recoil"]
+transform = Transform3D(0.9073383, -0.2925446, 0.3019185, -0.3170158, -0.0044371, 0.9484099, -0.2761126, -0.9562416, -0.0967672, 0.0358473, -0.0083817, 0.0286219)
+
+[node name="LeftHandGrip" type="Marker3D" parent="Recoil"]
+transform = Transform3D(0.9868067, 0.0951608, -0.1309845, 0.1360673, -0.0490192, 0.9894861, 0.0877395, -0.9942543, -0.0613208, -0.0271271, -0.0244529, 0.037915)
+
+[node name="InspectionMounts" type="Node3D" parent="Recoil"]
+
+[node name="Muzzle" type="Marker3D" parent="Recoil/InspectionMounts"]
+position = Vector3(0, 0.0705, -0.1855)
+
+[node name="Suppressor" parent="Recoil/InspectionMounts/Muzzle" instance=ExtResource("10_suppressor")]
+
+[node name="Side" type="Marker3D" parent="Recoil/InspectionMounts"]
+position = Vector3(0, 0.0235, -0.140)
+
+[node name="UnderbarrelFlashlight" parent="Recoil/InspectionMounts/Side" instance=ExtResource("9_flashlight")]
+visible = false
+
+[node name="ShotAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("4_shot")
+volume_db = 3.0
+max_distance = 30.0
+unit_size = 1.5
+bus = &"SFX"
+
+[node name="BurstShotAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("8_burst_shot")
+volume_db = 2.0
+max_distance = 30.0
+unit_size = 1.5
+bus = &"SFX"
+
+[node name="CockingAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("5_cocking")
+volume_db = 1.0
+max_distance = 20.0
+unit_size = 1.5
+bus = &"SFX"
+
+[node name="LoadingAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("6_loading")
+volume_db = 1.0
+max_distance = 20.0
+unit_size = 1.5
+bus = &"SFX"

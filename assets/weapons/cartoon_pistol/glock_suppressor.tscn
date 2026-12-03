@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/weapons/cartoon_pistol/glock_suppressor.glb" id="suppressor"]
+
+[node name="Suppressor" type="Node3D"]
+visible = false
+
+[node name="Mesh" parent="." instance=ExtResource("suppressor")]
+
+[node name="Tip" type="Marker3D" parent="."]
+position = Vector3(0, 0, -0.153)
