@@ -355,9 +355,7 @@ func _on_fired(
 ) -> void:
 	if not is_active() or not multiplayer.is_server():
 		return
-	var sound := shot_audio
-	sound.play(shot_audio_start)
-	motion.add_recoil()
+	_present_shot()
 	var world := get_world_3d()
 	if world == null:
 		return
@@ -372,6 +370,11 @@ func _on_fired(
 			hit_part = part
 	if not hit_part.is_empty():
 		hit_confirmed.emit(hit_part)
+
+
+func _present_shot() -> void:
+	shot_audio.play(shot_audio_start)
+	motion.add_recoil()
 
 
 func _get_shot_directions(center: Vector3) -> Array[Vector3]:

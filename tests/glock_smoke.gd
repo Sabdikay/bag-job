@@ -94,15 +94,65 @@ func _run() -> void:
 	weapon.restore_travel_state(saved)
 	_check(weapon.get_module_mask() == (SUPPRESSOR | FLASHLIGHT) and light.is_visible_in_tree(),
 		"Travel state restores Glock module mask")
+	await _check_burst(player, weapon)
 
 	player.server_set_weapon_module(SUPPRESSOR, false)
 	_check(weapon.shot_audio.bus == &"SFX" and weapon.get_shot_noise_scale() == 1.0,
 		"Removing suppressor restores unsuppressed Glock audio and noise scale")
 	stand.reset_pickup()
-	_check(weapon.get_parent() == stand and weapon.get_module_mask() == 0,
-		"Resetting GlockStand returns Glock cleanly without modules")
+	_check(weapon.get_parent() == stand and weapon.get_module_mask() == 0
+		and not weapon.capture_travel_state().alternate_fire,
+		"Resetting GlockStand returns the stock Glock in semi-auto")
 	room.queue_free()
 	await process_frame
 	await process_frame
 	print("Glock smoke: %s" % ("PASS" if _failures == 0 else "FAIL"))
 	quit(0 if _failures == 0 else 1)
+
+
+func _check_burst(player: CharacterBody3D, weapon: GlockWeapon) -> void:
+	# Use the actual input path once the pickup's weapon draw has finished.
+	await _frames(18)
+	var settings := root.get_node(^"GameSettings")
+	var original_gesture: int = settings.taunt_hands
+	var original_key: int = settings.taunt_key
+	settings.taunt_hands = 2
+	settings.taunt_key = KEY_F
+	settings.apply_input_mapping()
+	var fire_mode_key := InputEventKey.new()
+	fire_mode_key.physical_keycode = KEY_F
+	fire_mode_key.pressed = true
+	player._unhandled_input(fire_mode_key)
+	var saved := weapon.capture_travel_state()
+	_check(saved.alternate_fire and player._interaction_message == "BURST", "F selects and displays BURST")
+	var shot_ticks: Array[int] = []
+	var on_shot := func(_origin: Vector3) -> void: shot_ticks.append(Engine.get_physics_frames())
+	weapon.shot_fired.connect(on_shot)
+	player._handle_captured_fire_press()
+	await _frames(22)
+	_check(shot_ticks.size() == 3 and weapon.pistol.ammo == saved.ammo - 3
+		and shot_ticks[1] - shot_ticks[0] in [7, 8] and shot_ticks[2] - shot_ticks[1] in [7, 8],
+		"A burst fires exactly three separate shots at the authored cadence")
+	_check(weapon._burst_shot_audio.bus == &"SuppressedShots" and weapon.motion.aim_recoil.y > 0.06,
+		"The three shots build recoil and use the suppressed burst audio bus")
+	await _frames(25)
+	player._handle_fire_release()
+	_check(shot_ticks.size() == 3, "Holding the trigger does not start a second burst")
+
+	settings.taunt_hands = 3
+	fire_mode_key.shift_pressed = true
+	player._unhandled_input(fire_mode_key)
+	_check(not weapon.capture_travel_state().alternate_fire and player._interaction_message == "SEMI",
+		"Shift+F switches to SEMI with smoking assigned to F")
+	weapon.restore_travel_state(saved)
+	_check(weapon.capture_travel_state().alternate_fire, "Travel state restores the selected burst mode")
+	weapon.pistol.ammo = 2
+	shot_ticks.clear()
+	player._handle_captured_fire_press()
+	player._handle_fire_release()
+	await _frames(28)
+	_check(shot_ticks.size() == 2 and weapon.pistol.ammo == 0, "A short magazine fires only the remaining rounds")
+	weapon.shot_fired.disconnect(on_shot)
+	settings.taunt_hands = original_gesture
+	settings.taunt_key = original_key
+	settings.apply_input_mapping()
