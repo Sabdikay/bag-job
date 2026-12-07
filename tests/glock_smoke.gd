@@ -84,7 +84,8 @@ func _run() -> void:
 	weapon.shot_audio.stream = null
 	var ammo_before := weapon.pistol.ammo
 	weapon.pull_trigger()
-	await _frames(8)
+	await create_timer(0.12).timeout
+	await _frames(2)
 	weapon.release_trigger()
 	_check(weapon.pistol.ammo == ammo_before - 1, "Suppressed Glock fires cleanly and consumes one round")
 	var saved := weapon.capture_travel_state()

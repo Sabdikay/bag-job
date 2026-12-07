@@ -1,0 +1,29 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/zombie_barricade.gd" id="1_barricade"]
+[ext_resource type="PackedScene" path="res://assets/props/zombie_mode/barricade.glb" id="2_model"]
+
+[sub_resource type="BoxShape3D" id="Shape_center"]
+size = Vector3(2.12, 1.48, 0.16)
+
+[sub_resource type="BoxShape3D" id="Shape_post"]
+size = Vector3(0.20, 1.66, 0.56)
+
+[node name="ZombieBarricade" type="StaticBody3D"]
+collision_layer = 1
+collision_mask = 0
+script = ExtResource("1_barricade")
+
+[node name="Model" parent="." instance=ExtResource("2_model")]
+
+[node name="CenterBlocker" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.74, 0.09)
+shape = SubResource("Shape_center")
+
+[node name="LeftPost" type="CollisionShape3D" parent="."]
+position = Vector3(-1.12, 0.83, 0)
+shape = SubResource("Shape_post")
+
+[node name="RightPost" type="CollisionShape3D" parent="."]
+position = Vector3(1.12, 0.83, 0)
+shape = SubResource("Shape_post")

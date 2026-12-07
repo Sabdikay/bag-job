@@ -418,6 +418,8 @@ func _resolve_shot(shot: Dictionary, direction: Vector3, muzzle: Vector3, visual
 			collider.damage.take_damage(10.0 if not uses_long_gun_pose(kind) else 15.0)
 			_spawn_impact_mark(shot, collider, 0)
 		else:
+			if collider.has_method("on_bullet_hit"):
+				collider.call("on_bullet_hit", endpoint, direction)
 			var visual_root := collider.get_meta(&"bullet_impact_visual_root", collider) as Node
 			var impact_direction: Vector3 = shot["ray_direction"]
 			var look_back := 0.25 if collider is CarryableLoot else 0.06

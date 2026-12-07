@@ -21,6 +21,7 @@ signal lan_join_requested(address: String)
 @onready var _leave: Button = %Leave
 @onready var _offline: Button = %Offline
 @onready var _auirel: Button = %Auirel
+var _zombie_mode: Button
 @onready var _settings: Button = get_node_or_null("%Settings") as Button
 @onready var _host_lan: Button = get_node_or_null("%HostLan") as Button
 @onready var _join_lan: Button = get_node_or_null("%JoinLan") as Button
@@ -31,6 +32,14 @@ signal lan_join_requested(address: String)
 func _ready() -> void:
 	_offline.pressed.connect(offline_requested.emit)
 	_auirel.pressed.connect(_on_auirel_pressed)
+	_zombie_mode = Button.new()
+	_zombie_mode.name = "ZombieMode"
+	_zombie_mode.text = "Зомби-режим · Ночь"
+	_zombie_mode.custom_minimum_size = _auirel.custom_minimum_size
+	_auirel.get_parent().add_child(_zombie_mode)
+	_auirel.get_parent().move_child(_zombie_mode, _auirel.get_index() + 1)
+	_zombie_mode.pressed.connect(_on_zombie_pressed)
+	_zombie_mode.visible = _auirel.visible
 	_host.pressed.connect(host_requested.emit)
 	_refresh.pressed.connect(refresh_requested.emit)
 	_join.pressed.connect(func() -> void: join_requested.emit(_lobbies.selected))
@@ -55,6 +64,12 @@ func _on_auirel_pressed() -> void:
 	var settings_menu := get_node_or_null("/root/SettingsMenu")
 	if settings_menu != null:
 		settings_menu.travel_between_levels()
+
+
+func _on_zombie_pressed() -> void:
+	var settings_menu := get_node_or_null("/root/SettingsMenu")
+	if settings_menu != null and settings_menu.has_method("open_zombie_mode"):
+		settings_menu.open_zombie_mode()
 
 
 func set_status(message: String) -> void:
@@ -82,5 +97,7 @@ func set_session_active(active: bool, is_host: bool) -> void:
 	_join.visible = not active
 	_lobbies.visible = not active
 	_auirel.visible = show_auirel and not active
+	if _zombie_mode != null:
+		_zombie_mode.visible = _auirel.visible
 	if _lan_actions:
 		_lan_actions.visible = not active

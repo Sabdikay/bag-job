@@ -3,6 +3,7 @@ extends CanvasLayer
 const PlayerSettings := preload("res://scripts/game_settings.gd")
 const AUIREL := "res://scenes/levels/auirel.tscn"
 const SAFEHOUSE := "res://scenes/levels/safehouse.tscn"
+const ZOMBIE_NIGHT := "res://scenes/levels/zombie_night.tscn"
 const TEST_ROOMS := [
 	"res://scenes/greybox_test_room.tscn",
 	"res://scenes/levels/test_room.tscn",
@@ -44,8 +45,10 @@ const TEST_ROOMS := [
 @onready var _show_fps_check: CheckBox = %ShowFpsCheck
 
 var _session_button: Button
+var _zombie_button: Button
 var _is_listening_key: bool = false
 var _previous_mouse_mode: Input.MouseMode = Input.MOUSE_MODE_VISIBLE
+var _zombie_return_scene: String = TEST_ROOMS[0]
 var _return_scene: String = TEST_ROOMS[0]
 var _safehouse_return_scene: String = TEST_ROOMS[0]
 var _loading: bool = false
@@ -65,6 +68,13 @@ func _ready() -> void:
 	_avatar_option.add_item("Heist Robber", PlayerSettings.Avatar.HEIST_ROBBER)
 	_setup_graphics_options()
 	_connect_signals()
+	_zombie_button = Button.new()
+	_zombie_button.name = "ZombieModeButton"
+	_zombie_button.text = "Зомби-режим · Ночь"
+	_zombie_button.custom_minimum_size = Vector2(0, 36)
+	_travel_button.get_parent().add_child(_zombie_button)
+	_travel_button.get_parent().move_child(_zombie_button, _travel_button.get_index() + 1)
+	_zombie_button.pressed.connect(open_zombie_mode)
 	_session_button = Button.new()
 	_session_button.text = "Lobby / Multiplayer"
 	_travel_button.get_parent().add_child(_session_button)
@@ -421,17 +431,24 @@ func _refresh_restart() -> void:
 	_safehouse_button.visible = in_test_room
 	_safehouse_button.disabled = not can_travel
 	_safehouse_button.tooltip_text = travel_hint
-	_travel_button.visible = path in [AUIREL, SAFEHOUSE] or in_test_room
+	_travel_button.visible = path in [AUIREL, SAFEHOUSE, ZOMBIE_NIGHT] or in_test_room
 	_travel_button.disabled = not can_travel
 	_travel_button.text = "Перейти в Auirel"
-	if path == SAFEHOUSE:
+	if path in [SAFEHOUSE, ZOMBIE_NIGHT]:
 		_travel_button.text = "Вернуться в Test Room"
 	elif path == AUIREL:
 		_travel_button.text = "Вернуться в Safehouse" if _return_scene == SAFEHOUSE else "Вернуться в Test Room"
 	_travel_button.tooltip_text = travel_hint
+	if _zombie_button != null:
+		_zombie_button.visible = path != ZOMBIE_NIGHT and (path == AUIREL or path in TEST_ROOMS)
+		_zombie_button.disabled = _travel_button.disabled
 	var auirel_round := _can_restart_auirel(scene)
-	_restart_button.disabled = not auirel_round and (world == null or not world.can_restart_round())
-	if auirel_round:
+	var zombie_round := _can_restart_zombie(scene)
+	var standalone := auirel_round or zombie_round
+	_restart_button.disabled = not standalone and (world == null or not world.can_restart_round())
+	if zombie_round:
+		_restart_hint.text = "Начать Зомби-режим заново. Настройки сохранятся."
+	elif auirel_round:
 		_restart_hint.text = "Начать новую прогулку по Auirel. Настройки сохранятся."
 	elif world == null or not world.is_round_active():
 		_restart_hint.text = "Доступно после начала игры."
@@ -445,6 +462,11 @@ func _on_restart_pressed() -> void:
 	if _loading:
 		return
 	var scene := get_tree().current_scene
+	if _can_restart_zombie(scene):
+		_stop_listening_key()
+		_restart_dialog.dialog_text = "Начать Зомби-режим заново?\nВолны, деньги, оружие и баррикады сбросятся."
+		_restart_dialog.popup_centered()
+		return
 	if _can_restart_auirel(scene):
 		_stop_listening_key()
 		_restart_dialog.dialog_text = "Начать раунд в Auirel заново?\nДеньги, предметы и персонажи вернутся в исходное состояние."
@@ -462,6 +484,10 @@ func _on_restart_confirmed() -> void:
 	if _loading:
 		return
 	var scene := get_tree().current_scene
+	if _can_restart_zombie(scene):
+		_restart_dialog.hide()
+		_load_offline_level(ZOMBIE_NIGHT, true)
+		return
 	if _can_restart_auirel(scene):
 		_restart_dialog.hide()
 		_load_offline_level(AUIREL, true)
@@ -473,6 +499,10 @@ func _on_restart_confirmed() -> void:
 
 func _can_restart_auirel(scene: Node) -> bool:
 	return scene != null and scene.scene_file_path == AUIREL and _can_travel_offline()
+
+
+func _can_restart_zombie(scene: Node) -> bool:
+	return scene != null and scene.scene_file_path == ZOMBIE_NIGHT and _can_travel_offline()
 
 
 func _can_travel_offline() -> bool:
@@ -488,7 +518,10 @@ func travel_between_levels() -> void:
 	if origin == SAFEHOUSE:
 		_load_offline_level(_safehouse_return_scene)
 		return
-	if origin != AUIREL and origin not in TEST_ROOMS:
+	if origin != AUIREL and origin != ZOMBIE_NIGHT and origin not in TEST_ROOMS:
+		return
+	if origin == ZOMBIE_NIGHT:
+		_load_offline_level(_zombie_return_scene)
 		return
 	var destination := _return_scene if origin == AUIREL else AUIREL
 	if origin != AUIREL:
@@ -512,6 +545,16 @@ func depart_safehouse() -> void:
 	_load_offline_level(AUIREL)
 
 
+func open_zombie_mode() -> void:
+	var tree := get_tree()
+	if _loading or tree.current_scene == null or not _can_travel_offline():
+		return
+	var origin := tree.current_scene.scene_file_path
+	if origin in TEST_ROOMS:
+		_zombie_return_scene = origin
+	_load_offline_level(ZOMBIE_NIGHT)
+
+
 func _load_offline_level(destination: String, restart: bool = false) -> void:
 	var tree := get_tree()
 	var scene_progress := 90.0 if destination == AUIREL else 100.0
@@ -528,11 +571,11 @@ func _load_offline_level(destination: String, restart: bool = false) -> void:
 	_loading_overlay.show()
 	visible = true
 	if restart:
-		_loading_title.text = "Перезапуск Auirel…"
+		_loading_title.text = "Перезапуск Зомби-режима…" if destination == ZOMBIE_NIGHT else "Перезапуск Auirel…"
 	elif destination == SAFEHOUSE:
 		_loading_title.text = "Загрузка Safehouse…"
 	else:
-		_loading_title.text = "Загрузка Auirel…" if destination == AUIREL else "Загрузка Test Room…"
+		_loading_title.text = "Запуск Зомби-режима…" if destination == ZOMBIE_NIGHT else ("Загрузка Auirel…" if destination == AUIREL else "Загрузка Test Room…")
 	_loading_progress.value = 0.0
 	await tree.process_frame
 	var progress: Array = []
@@ -547,8 +590,10 @@ func _load_offline_level(destination: String, restart: bool = false) -> void:
 		_loading_progress.value = scene_progress
 		var scene := ResourceLoader.load_threaded_get(destination) as PackedScene
 		if scene != null:
+			var origin := tree.current_scene.scene_file_path if tree.current_scene != null else ""
+			var carry_inventory := not restart and destination != ZOMBIE_NIGHT and origin != ZOMBIE_NIGHT
 			var inventory: Dictionary = {}
-			if not restart:
+			if carry_inventory:
 				var player := tree.current_scene.get_node_or_null("TestPlayer")
 				if player != null:
 					inventory = player.call("capture_travel_inventory")
@@ -556,10 +601,10 @@ func _load_offline_level(destination: String, restart: bool = false) -> void:
 			if error == OK:
 				await tree.scene_changed
 				var arriving_level := tree.current_scene
-				if not restart:
-					if destination in TEST_ROOMS and arriving_level is NetworkWorld:
-						await tree.process_frame
-						(arriving_level as NetworkWorld).play_offline()
+				if destination in TEST_ROOMS and arriving_level is NetworkWorld:
+					await tree.process_frame
+					(arriving_level as NetworkWorld).play_offline()
+				if carry_inventory:
 					var arriving_player := arriving_level.get_node_or_null("TestPlayer")
 					if arriving_player != null:
 						arriving_player.call("restore_travel_inventory", inventory, arriving_level)

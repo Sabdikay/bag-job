@@ -210,6 +210,7 @@ var _left_foot_target: Node3D
 
 var _hands_occupied: bool = false
 var _cash_reach_time: float = 0.0
+var suppress_cash_pocket_reach: bool = false
 var _auirel_wallet: int = -1
 var _interaction_menu_open: bool = false
 var _interaction_menu_start_pitch: float = 0.0
@@ -218,7 +219,7 @@ var pocket_cash: int = 0:
 	set(value):
 		var gained: int = value - pocket_cash
 		pocket_cash = maxi(0, value)
-		if gained > 0 and is_node_ready():
+		if gained > 0 and is_node_ready() and not suppress_cash_pocket_reach:
 			_cash_reach_time = 0.35
 			if _is_local_player:
 				show_interaction_message("+$%d pocketed — not secured" % gained)
@@ -343,6 +344,18 @@ var mp5_modules := 0
 var beretta_modules := 0
 var glock_modules := 0
 var m1911_modules := 0
+signal flashlight_toggled(enabled: bool)
+var flashlight_on: bool = true
+var allow_shoulder_flashlight: bool = false
+var _shoulder_flashlight: SpotLight3D
+var _flashlight_spill: OmniLight3D
+const ZOMBIE_HIT_STREAMS: Array[AudioStream] = [
+	preload("res://assets/audio/zombie/player_hit_1.wav"),
+	preload("res://assets/audio/zombie/player_hit_2.wav"),
+	preload("res://assets/audio/zombie/player_hit_3.wav"),
+]
+var _flashlight_audio: AudioStreamPlayer
+var _melee_hit_audio: AudioStreamPlayer
 var _body_ar15_aim: PistolBodyAim
 var _body_revolver: BoneAttachment3D
 var _body_revolver_aim: PistolBodyAim
@@ -434,8 +447,10 @@ func _apply_avatar() -> void:
 
 
 func _ready() -> void:
+	add_to_group(&"players")
 	add_to_group(GameGrenade.FLASH_TARGETS)
 	pocket_cash = starting_pocket_cash
+	_cash_reach_time = 0.0
 	process_priority = 100
 	_injuries = BulletInjuries.new()
 	_injuries.name = "BulletInjuries"
@@ -909,11 +924,12 @@ func _update_pistol_presentation(delta: float) -> void:
 			_pistol.cancel_trigger()
 		pistol_mount.reset_aim()
 	if not multiplayer.is_server() and not drawn and selected_weapon_slot == 0 and is_instance_valid(_pistol):
-		pistol_mount.restore_weapon_shadows()
 		_pistol.hide()
+		pistol_mount.restore_weapon_shadows()
 		_pistol.queue_free()
 		_pistol = null
 	pistol_mount.visible = show_hands
+	_update_shoulder_flashlight(show_hands)
 	if _is_local_player and interaction_crosshair != null:
 		interaction_crosshair.visible = not drawn and weapon_switch_phase == WeaponSwitch.READY
 	var ready_to_aim := weapon_switch_phase == WeaponSwitch.READY
@@ -1735,6 +1751,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("interact") and not event.is_echo():
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			_request_interaction()
+	elif event.is_action_pressed("toggle_flashlight") and not event.is_echo():
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _is_dead and not _restart_input_blocked:
+			toggle_flashlight()
 	elif event.is_action_pressed("shoot"):
 		if has_drawn_pistol:
 			_fire_equipped_weapon()
@@ -2449,9 +2468,9 @@ func _holster_weapon() -> void:
 	if _pistol.stowed.is_connected(_finish_weapon_stow):
 		_pistol.stowed.disconnect(_finish_weapon_stow)
 	_weapon_after_stow = null
+	_pistol.hide()
 	pistol_mount.restore_weapon_shadows()
 	_stop_weapon(_pistol)
-	_pistol.hide()
 	_pistol = null
 	_robber_fire_time = -1.0
 	_body_shot_age = 1.0
@@ -2975,6 +2994,88 @@ func _update_health_after_damage(health: float) -> void:
 		_die()
 
 
+func restore_health(health: float) -> void:
+	_health = clampf(health, 0.0, maximum_health)
+	health_changed.emit(_health, maximum_health)
+
+
+func play_zombie_hit_feedback(damage: float, _attacker_pos: Vector3 = Vector3.ZERO) -> void:
+	if not _is_local_player or ZOMBIE_HIT_STREAMS.is_empty():
+		return
+	if _melee_hit_audio == null:
+		_melee_hit_audio = AudioStreamPlayer.new()
+		_melee_hit_audio.name = "MeleeHitAudio"
+		_melee_hit_audio.bus = &"SFX"
+		add_child(_melee_hit_audio)
+	var heavy := damage >= 25.0
+	_melee_hit_audio.stream = ZOMBIE_HIT_STREAMS[randi() % ZOMBIE_HIT_STREAMS.size()]
+	_melee_hit_audio.volume_db = 1.5 if heavy else -1.0
+	_melee_hit_audio.pitch_scale = randf_range(0.86, 0.95) if heavy else randf_range(0.94, 1.07)
+	_melee_hit_audio.play()
+
+
+func toggle_flashlight() -> void:
+	flashlight_on = not flashlight_on
+	flashlight_toggled.emit(flashlight_on)
+	_update_shoulder_flashlight(_is_pistol_drawn() and _is_local_player)
+	if _flashlight_audio == null and camera != null:
+		_flashlight_audio = AudioStreamPlayer.new()
+		_flashlight_audio.stream = load("res://assets/audio/zombie/flashlight_click.wav") as AudioStream
+		_flashlight_audio.bus = &"SFX"
+		_flashlight_audio.volume_db = -4.0
+		add_child(_flashlight_audio)
+	if _flashlight_audio != null and _flashlight_audio.stream != null:
+		_flashlight_audio.play()
+
+
+func _has_active_weapon_flashlight(drawn: bool) -> bool:
+	return drawn and is_instance_valid(_pistol) and (_pistol.get_module_mask() & HK416Model.Module.FLASHLIGHT) != 0
+
+
+func _update_shoulder_flashlight(show_hands: bool) -> void:
+	if not allow_shoulder_flashlight or not _is_local_player or camera == null:
+		if is_instance_valid(_shoulder_flashlight):
+			_shoulder_flashlight.visible = false
+		if is_instance_valid(_flashlight_spill):
+			_flashlight_spill.visible = false
+		return
+	if _shoulder_flashlight == null:
+		_shoulder_flashlight = SpotLight3D.new()
+		_shoulder_flashlight.name = "ShoulderFlashlight"
+		_shoulder_flashlight.light_color = Color(0.95, 0.97, 1.0)
+		_shoulder_flashlight.light_energy = 4.6
+		_shoulder_flashlight.light_size = 0.045
+		_shoulder_flashlight.shadow_enabled = true
+		_shoulder_flashlight.shadow_bias = 0.03
+		_shoulder_flashlight.spot_range = 18.0
+		_shoulder_flashlight.spot_attenuation = 1.15
+		_shoulder_flashlight.spot_angle = 27.0
+		_shoulder_flashlight.spot_angle_attenuation = 1.55
+		_shoulder_flashlight.position = Vector3(0.14, -0.10, -0.12)
+		camera.add_child(_shoulder_flashlight)
+	if _flashlight_spill == null:
+		_flashlight_spill = OmniLight3D.new()
+		_flashlight_spill.name = "FlashlightSpill"
+		_flashlight_spill.light_color = Color(0.86, 0.92, 1.0)
+		_flashlight_spill.light_energy = 0.34
+		_flashlight_spill.light_cull_mask = PlayerViewLayers.FIRST_PERSON
+		_flashlight_spill.omni_range = 1.1
+		_flashlight_spill.omni_attenuation = 2.0
+		_flashlight_spill.shadow_enabled = false
+		_flashlight_spill.position = Vector3(0.06, -0.06, -0.18)
+		camera.add_child(_flashlight_spill)
+	_flashlight_spill.visible = flashlight_on and not _is_dead
+	var use_shoulder := flashlight_on and not _is_dead and not _has_active_weapon_flashlight(show_hands)
+	_shoulder_flashlight.visible = use_shoulder
+	if use_shoulder and show_hands and is_instance_valid(_pistol):
+		# Follow weapon recoil/sway subtly when armed with a gun lacking rail light.
+		_shoulder_flashlight.position = Vector3(0.11, -0.11, -0.12)
+		_shoulder_flashlight.basis = pistol_mount.basis
+	else:
+		_shoulder_flashlight.position = Vector3(0.11, -0.11, -0.12)
+		_shoulder_flashlight.basis = Basis.IDENTITY
+
+
 func _die() -> void:
 	if is_instance_valid(_vehicle_session):
 		_vehicle_session.force_exit()
@@ -3448,6 +3549,8 @@ func restart_for_round(spawn: Transform3D) -> void:
 	beretta_modules = 0
 	glock_modules = 0
 	m1911_modules = 0
+	flashlight_on = true
+	flashlight_toggled.emit(true)
 	vector_modules = 0
 	mp5_modules = 0
 	revolver_ammo = 0

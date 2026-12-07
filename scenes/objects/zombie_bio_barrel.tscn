@@ -1,0 +1,26 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/zombie_bio_barrel.gd" id="1_barrel"]
+[ext_resource type="PackedScene" path="res://assets/props/zombie_mode/bio_barrel.glb" id="2_model"]
+
+[sub_resource type="CylinderShape3D" id="Shape_barrel"]
+height = 0.92
+radius = 0.31
+
+[node name="ZombieBioBarrel" type="StaticBody3D"]
+collision_layer = 1
+collision_mask = 0
+script = ExtResource("1_barrel")
+
+[node name="Model" parent="." instance=ExtResource("2_model")]
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.46, 0)
+shape = SubResource("Shape_barrel")
+
+[node name="HazardGlow" type="OmniLight3D" parent="."]
+position = Vector3(0, 0.55, 0)
+light_color = Color(1, 0.56, 0.14, 1)
+light_energy = 0.25
+omni_range = 1.9
+omni_attenuation = 1.8

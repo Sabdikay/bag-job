@@ -16,5 +16,5 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var actor := get_parent() as CharacterBody3D
-	_label.visible = actor._is_local_player and actor.pocket_cash > 0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	_label.visible = actor._is_local_player and not actor.suppress_cash_pocket_reach and actor.pocket_cash > 0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	_label.text = "POCKET CASH  $%d  /  NOT SECURED" % actor.pocket_cash
