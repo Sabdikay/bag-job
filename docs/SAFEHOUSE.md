@@ -18,6 +18,9 @@ default **F5** scene.
 
 - **Garage** — the sedan sits in the larger rear bay in front of a fixed
   shutter. Walk around the parking bay to reach the lounge and armory.
+  CoolGuy, Heist Robber, Dex, and Cole stand along the wall between the
+  lounge and armory approaches, under the lit height chart. The display
+  uses the playable models posed with their hands at their waists.
 - **Armory** — empty racks use the same mount layouts as Test Room.
   Press **T** to customize a weapon you brought with you.
 - **Lounge** — the TV and room light switch independently. The empty can
@@ -27,7 +30,7 @@ default **F5** scene.
   Use **Esc → Игра и Звук → Вернуться в Safehouse** in Auirel.
   Weapons, modules, ammunition, and the existing travel inventory go both ways.
 
-The night environment and five room and structure scenes live under
+The night environment and room scenes live under
 `scenes/levels/safehouse*`. Safehouse uses localized shadowed lights and
 Forward+ volumetric fog on medium and high shadow quality.
 
@@ -41,7 +44,7 @@ godot --headless --editor --path . --import --quit
 godot --headless --path . --script res://tests/safehouse_smoke.gd
 ```
 
-The smoke check covers the player routes around the sedan and through both
+The smoke check covers the crew lineup, player routes around the sedan and through both
 doorways, the fixed shutter, the empty armory, ambience, lounge interactions,
 and menu travel between Test Room, Safehouse, and Auirel.
 

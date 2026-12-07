@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/safehouse/safehouse.gd" id="level"]
 [ext_resource type="PackedScene" path="res://scenes/levels/safehouse/structure.tscn" id="structure"]
 [ext_resource type="PackedScene" path="res://scenes/levels/safehouse/garage.tscn" id="garage"]
+[ext_resource type="PackedScene" path="res://scenes/levels/safehouse/crew_lineup.tscn" id="lineup"]
 [ext_resource type="PackedScene" path="res://scenes/levels/safehouse/lounge.tscn" id="lounge"]
 [ext_resource type="PackedScene" path="res://scenes/levels/safehouse/planning.tscn" id="planning"]
 [ext_resource type="PackedScene" path="res://scenes/levels/safehouse/armory.tscn" id="armory"]
@@ -58,6 +59,9 @@ script = ExtResource("level")
 [node name="Structure" parent="." instance=ExtResource("structure")]
 
 [node name="Garage" parent="." instance=ExtResource("garage")]
+
+[node name="CrewLineup" parent="Garage" instance=ExtResource("lineup")]
+position = Vector3(-1.10, 0, -0.490)
 
 [node name="Lounge" parent="." instance=ExtResource("lounge")]
 

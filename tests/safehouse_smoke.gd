@@ -51,6 +51,7 @@ func _run() -> void:
 
 	await _check_doors(level)
 	_check_garage(level)
+	_check_crew_lineup(level)
 	_check_armory(level, reference_mounts)
 	_check_planning_board(level)
 	await _check_lounge(level)
@@ -129,6 +130,27 @@ func _check_armory(level: Node, reference_mounts: Array[Vector3]) -> void:
 		"Armory mounts match Test Room and the unmotivated red light is removed")
 	_check(_route_clear([Vector3(5.36, .06, 1.48), Vector3(5.36, .06, -1.72)]),
 		"Player capsule fits through the planning entrance from the armory")
+
+
+func _check_crew_lineup(level: Node) -> void:
+	var lineup := level.get_node("Garage/CrewLineup") as Node3D
+	var crew := lineup.get_node("Crew")
+	var names: Array[StringName] = []
+	for model: Node3D in crew.get_children():
+		names.append(model.name)
+		var rig := model.find_child("Skeleton3D", true, false) as Skeleton3D
+		var waist := rig.get_bone_global_pose(rig.find_bone(&"Hips")).origin
+		var left := rig.get_bone_global_pose(rig.find_bone(&"LeftHand")).origin - waist
+		var right := rig.get_bone_global_pose(rig.find_bone(&"RightHand")).origin - waist
+		_check(left.x > 0.06 and right.x < -0.06 and left.z > 0.10 and right.z > 0.10
+			and absf(left.y) < 0.2 and absf(right.y) < 0.2, "%s stands with both hands at waist height" % model.name)
+		var query := PhysicsRayQueryParameters3D.create(lineup.to_global(Vector3(0, 1.55, 3.2)),
+			model.to_global(Vector3(0, 1.5, 0.18)), 1, [_player.get_rid()])
+		_check(lineup.get_world_3d().direct_space_state.intersect_ray(query).is_empty(),
+			"Garage approach has a clear view of " + String(model.name))
+	_check(names == [&"CoolGuy", &"HeistRobber", &"Dex", &"Cole"]
+		and lineup.find_children("*", "CollisionObject3D", true, false).is_empty(),
+		"The four display models share a clear walking aisle")
 
 
 func _check_planning_board(level: Node) -> void:

@@ -1,0 +1,286 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/safehouse/crew_lineup.gd" id="pose"]
+[ext_resource type="PackedScene" path="res://assets/characters/cool_guy/character.glb" id="cool_guy"]
+[ext_resource type="PackedScene" path="res://scenes/characters/heist_robber.tscn" id="robber"]
+[ext_resource type="PackedScene" path="res://scenes/characters/dex.tscn" id="dex"]
+[ext_resource type="PackedScene" path="res://scenes/characters/cole.tscn" id="cole"]
+
+[sub_resource type="StandardMaterial3D" id="Paint"]
+albedo_color = Color(0.40, 0.44, 0.44, 1)
+roughness = 0.89
+
+[sub_resource type="BoxMesh" id="Panel"]
+material = SubResource("Paint")
+size = Vector3(3.84, 2.44, 0.045)
+
+[sub_resource type="StandardMaterial3D" id="Steel"]
+albedo_color = Color(0.14, 0.16, 0.16, 1)
+metallic = 0.35
+roughness = 0.72
+
+[sub_resource type="BoxMesh" id="Rail"]
+material = SubResource("Steel")
+size = Vector3(3.86, 0.042, 0.046)
+
+[sub_resource type="StandardMaterial3D" id="RulePaint"]
+albedo_color = Color(0.69, 0.71, 0.68, 1)
+roughness = 0.91
+
+[sub_resource type="QuadMesh" id="HeightRule"]
+material = SubResource("RulePaint")
+size = Vector2(3.38, 0.009)
+
+[sub_resource type="StandardMaterial3D" id="FloorPaint"]
+albedo_color = Color(0.31, 0.33, 0.32, 1)
+roughness = 0.94
+
+[sub_resource type="PlaneMesh" id="FloorStrip"]
+material = SubResource("FloorPaint")
+size = Vector2(3.84, 1.05)
+
+[sub_resource type="Gradient" id="ShadowGradient"]
+offsets = PackedFloat32Array(0, 0.38, 1)
+colors = PackedColorArray(0.06, 0.07, 0.076, 0.43, 0.06, 0.07, 0.076, 0.32, 0.06, 0.07, 0.076, 0)
+
+[sub_resource type="GradientTexture2D" id="ShadowTexture"]
+gradient = SubResource("ShadowGradient")
+width = 64
+height = 64
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="StandardMaterial3D" id="ContactShadow"]
+transparency = 1
+shading_mode = 0
+albedo_texture = SubResource("ShadowTexture")
+
+[sub_resource type="PlaneMesh" id="FootShadow"]
+material = SubResource("ContactShadow")
+size = Vector2(0.65, 0.46)
+
+[sub_resource type="BoxMesh" id="Fixture"]
+material = SubResource("Steel")
+size = Vector3(3.28, 0.075, 0.16)
+
+[sub_resource type="StandardMaterial3D" id="DiffuserMaterial"]
+albedo_color = Color(0.83, 0.83, 0.76, 1)
+emission_enabled = true
+emission = Color(0.91, 0.86, 0.72, 1)
+emission_energy_multiplier = 1.18
+
+[sub_resource type="BoxMesh" id="Diffuser"]
+material = SubResource("DiffuserMaterial")
+size = Vector3(3.12, 0.015, 0.087)
+
+[node name="CrewLineup" type="Node3D"]
+script = ExtResource("pose")
+
+[node name="Backdrop" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.22, 0)
+layers = 65537
+mesh = SubResource("Panel")
+cast_shadow = 0
+
+[node name="TopRail" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.427, 0.014)
+layers = 65537
+mesh = SubResource("Rail")
+
+[node name="BaseRail" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.029, 0.014)
+layers = 65537
+mesh = SubResource("Rail")
+
+[node name="FloorStrip" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.004, 0.54)
+layers = 65537
+mesh = SubResource("FloorStrip")
+cast_shadow = 0
+
+[node name="HeightChart" type="Node3D" parent="."]
+
+[node name="TwoMetres" type="MeshInstance3D" parent="HeightChart"]
+position = Vector3(-0.10, 2, 0.025)
+layers = 65537
+mesh = SubResource("HeightRule")
+cast_shadow = 0
+
+[node name="Value" type="Label3D" parent="HeightChart/TwoMetres"]
+position = Vector3(1.838, 0, 0.005)
+modulate = Color(0.85, 0.86, 0.81, 1)
+outline_size = 0
+font_size = 28
+pixel_size = 0.0019
+text = "2.0 m"
+
+[node name="OneEighty" type="MeshInstance3D" parent="HeightChart"]
+position = Vector3(-0.10, 1.8, 0.025)
+layers = 65537
+mesh = SubResource("HeightRule")
+cast_shadow = 0
+
+[node name="Value" type="Label3D" parent="HeightChart/OneEighty"]
+position = Vector3(1.838, 0, 0.005)
+modulate = Color(0.85, 0.86, 0.81, 1)
+outline_size = 0
+font_size = 28
+pixel_size = 0.0019
+text = "1.8"
+
+[node name="OneSixty" type="MeshInstance3D" parent="HeightChart"]
+position = Vector3(-0.10, 1.6, 0.025)
+layers = 65537
+mesh = SubResource("HeightRule")
+cast_shadow = 0
+
+[node name="Value" type="Label3D" parent="HeightChart/OneSixty"]
+position = Vector3(1.838, 0, 0.005)
+modulate = Color(0.85, 0.86, 0.81, 1)
+outline_size = 0
+font_size = 28
+pixel_size = 0.0019
+text = "1.6"
+
+[node name="OneForty" type="MeshInstance3D" parent="HeightChart"]
+position = Vector3(-0.10, 1.4, 0.025)
+layers = 65537
+mesh = SubResource("HeightRule")
+cast_shadow = 0
+
+[node name="Value" type="Label3D" parent="HeightChart/OneForty"]
+position = Vector3(1.838, 0, 0.005)
+modulate = Color(0.85, 0.86, 0.81, 1)
+outline_size = 0
+font_size = 28
+pixel_size = 0.0019
+text = "1.4"
+
+[node name="OneTwenty" type="MeshInstance3D" parent="HeightChart"]
+position = Vector3(-0.10, 1.2, 0.025)
+layers = 65537
+mesh = SubResource("HeightRule")
+cast_shadow = 0
+
+[node name="Value" type="Label3D" parent="HeightChart/OneTwenty"]
+position = Vector3(1.838, 0, 0.005)
+modulate = Color(0.85, 0.86, 0.81, 1)
+outline_size = 0
+font_size = 28
+pixel_size = 0.0019
+text = "1.2"
+
+[node name="OneMetre" type="MeshInstance3D" parent="HeightChart"]
+position = Vector3(-0.10, 1, 0.025)
+layers = 65537
+mesh = SubResource("HeightRule")
+cast_shadow = 0
+
+[node name="Value" type="Label3D" parent="HeightChart/OneMetre"]
+position = Vector3(1.838, 0, 0.005)
+modulate = Color(0.85, 0.86, 0.81, 1)
+outline_size = 0
+font_size = 28
+pixel_size = 0.0019
+text = "1.0"
+
+[node name="Names" type="Node3D" parent="."]
+
+[node name="CoolGuy" type="Label3D" parent="Names"]
+position = Vector3(-1.35, 2.19, 0.03)
+modulate = Color(0.94, 0.91, 0.81, 1)
+outline_size = 0
+font_size = 36
+pixel_size = 0.0024
+text = "COOLGUY"
+
+[node name="HeistRobber" type="Label3D" parent="Names"]
+position = Vector3(-0.45, 2.19, 0.03)
+modulate = Color(0.94, 0.91, 0.81, 1)
+outline_size = 0
+font_size = 36
+pixel_size = 0.0024
+text = "HEIST ROBBER"
+
+[node name="Dex" type="Label3D" parent="Names"]
+position = Vector3(0.45, 2.19, 0.03)
+modulate = Color(0.94, 0.91, 0.81, 1)
+outline_size = 0
+font_size = 36
+pixel_size = 0.0024
+text = "DEX"
+
+[node name="Cole" type="Label3D" parent="Names"]
+position = Vector3(1.35, 2.19, 0.03)
+modulate = Color(0.94, 0.91, 0.81, 1)
+outline_size = 0
+font_size = 36
+pixel_size = 0.0024
+text = "COLE"
+
+[node name="Crew" type="Node3D" parent="."]
+
+[node name="CoolGuy" parent="Crew" instance=ExtResource("cool_guy")]
+position = Vector3(-1.35, 0.008, 0.34)
+
+[node name="HeistRobber" parent="Crew" instance=ExtResource("robber")]
+position = Vector3(-0.45, 0.008, 0.34)
+
+[node name="Dex" parent="Crew" instance=ExtResource("dex")]
+position = Vector3(0.45, 0.008, 0.34)
+
+[node name="Cole" parent="Crew" instance=ExtResource("cole")]
+position = Vector3(1.35, 0.008, 0.34)
+
+[node name="FootShadows" type="Node3D" parent="."]
+
+[node name="CoolGuy" type="MeshInstance3D" parent="FootShadows"]
+position = Vector3(-1.35, 0.005, 0.415)
+mesh = SubResource("FootShadow")
+cast_shadow = 0
+
+[node name="HeistRobber" type="MeshInstance3D" parent="FootShadows"]
+position = Vector3(-0.45, 0.005, 0.415)
+mesh = SubResource("FootShadow")
+cast_shadow = 0
+
+[node name="Dex" type="MeshInstance3D" parent="FootShadows"]
+position = Vector3(0.45, 0.005, 0.415)
+mesh = SubResource("FootShadow")
+cast_shadow = 0
+
+[node name="Cole" type="MeshInstance3D" parent="FootShadows"]
+position = Vector3(1.35, 0.005, 0.415)
+mesh = SubResource("FootShadow")
+cast_shadow = 0
+
+[node name="LightHousing" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.49, 0.098)
+mesh = SubResource("Fixture")
+
+[node name="Diffuser" type="MeshInstance3D" parent="LightHousing"]
+position = Vector3(0, -0.04, 0.024)
+mesh = SubResource("Diffuser")
+
+[node name="Key" type="SpotLight3D" parent="."]
+position = Vector3(-0.70, 2.9, 2.47)
+rotation_degrees = Vector3(-33, -10, 0)
+light_color = Color(1, 0.93, 0.83, 1)
+light_energy = 4.7
+light_size = 0.24
+light_cull_mask = 65536
+shadow_enabled = true
+spot_range = 6.5
+spot_angle = 51.0
+spot_angle_attenuation = 0.72
+
+[node name="Fill" type="SpotLight3D" parent="."]
+position = Vector3(1.30, 2.0, 2.55)
+rotation_degrees = Vector3(-15, 23, 0)
+light_color = Color(0.79, 0.85, 1, 1)
+light_energy = 1.65
+light_cull_mask = 65536
+spot_range = 5.3
+spot_angle = 54.0
+spot_angle_attenuation = 0.71
