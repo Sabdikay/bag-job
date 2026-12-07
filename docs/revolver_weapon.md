@@ -10,9 +10,11 @@ press **R** to reload. The quick bar shows the loaded round count.
 The supplied `Idle`, `Shoot`, `DryFire`, `Cock`, and `Reload` clips play on the
 original rig. A trigger pull advances one chamber. A cocked shot uses the
 already selected chamber. Each shot replaces the live cartridge with a dark,
-empty case. During a partial reload, unused rounds clear as the ejector moves,
-and only spent cases fall and bounce on the floor. They stay for up to eight
-seconds, and Test Room restart clears them. The left hand
+empty case. During a partial reload, the remaining live rounds stay visible
+until the ejector releases them. Intact cartridges and spent cases fall
+separately and stay on the floor for up to eight seconds. Test Room restart
+clears them. The spare ammunition moves with the speedloader and transfers to
+the cylinder as it seats. The left hand
 follows the cylinder, ejector, and speedloader through the reload. The support
 wrist takes an outward path as the cylinder opens and closes, and follows the
 back of the speedloader as it seats and withdraws. First-person and full-body
@@ -62,7 +64,8 @@ Run `tests/revolver_smoke.gd` and `tests/npc_view_shot_smoke.gd` with Godot 4.7.
 at a fixed 60 FPS. Run `tests/quick_bar_network_smoke.gd` with a local host and
 guest as described in [Quick bar](QUICK_BAR.md).
 
-For a packaged co-op check, use the same build on both peers. Have the host
-take the revolver from the wall, fire and reload next to the guest. Both players
-should see the empty mount and then the ejected cases on the floor. Restart the
-room and check that the revolver returns to the wall and the cases clear on both screens.
+For a packaged co-op check, use lobby protocol v25 on both peers. Have the host
+take the revolver from the wall, fire once, and reload next to the guest. Both
+players should see one spent case and five intact rounds on the floor. Restart
+the room and check that the revolver returns to the wall and the floor clears
+on both screens.

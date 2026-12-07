@@ -5,12 +5,13 @@ or **CoolGuy**. The choice applies immediately and is saved in the local
 profile. In Test Room and Auirel the player keeps their position, health,
 and equipment when the body changes.
 
-Press **M** to pull down or roll up the balaclava. The left hand reaches
+Press **M** on any playable character to put on or remove the balaclava.
+Heist Robber rolls his balaclava up when he removes it. The left hand reaches
 for the fold and follows it as the knit rolls over the face. With a weapon
 drawn, the right hand stays on its grip. During a reload or another
 hand action the fabric still rolls. The character's head and mask render
-in mirrors and from other players' views. A room restart rolls
-the mask up. The mask stays at its current setting when travelling offline
+in mirrors and from other players' views. A room restart removes
+the mask. The mask stays at its current setting when travelling offline
 between Test Room and Auirel.
 
 The model and embedded textures come from the supplied
@@ -36,7 +37,9 @@ When sprinting, holding a weapon, looking down in a deep crouch (or crouching
 as Heist Robber, whose raised collar otherwise sits at camera height), the
 local camera shows the front panels of the selected garment. The robber
 keeps his red tracksuit and zipper, and CoolGuy keeps his black knit sweater.
-The hem follows the hips as the legs stride beneath it. Mirrors and other
+The hem follows the hips as the legs stride beneath it. Empty hands swing
+into the lower sides of the view during a sprint. Looking down shows
+the animated sleeves alongside the front of the garment. Mirrors and other
 players see the full animated garment.
 
 Detachable magazines drop clear after extraction. The support hand reaches
@@ -72,7 +75,7 @@ pose uses the same confirmed shot event as the weapon animation.
   `-- --avatar-client` to verify the host's saved choice and live updates
   for both players over local ENet.
 - For packaged multiplayer, start a Test Room session with two builds on
-  the same protocol version. Select a different character on each peer.
-  Switch each peer to Heist Robber, press M, and check that the other player
+  protocol v25. Select a different character on each peer.
+  Press M on both peers and check that the other player
   sees the model and mask update. Restart the round and check that both
   players keep their character choice and the masks roll up.

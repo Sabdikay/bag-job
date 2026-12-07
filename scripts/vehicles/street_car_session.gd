@@ -51,10 +51,9 @@ func enter(actor: CharacterBody3D) -> bool:
 	car.toggle_door("FL", true)
 	_avatar = actor.make_vehicle_avatar()
 	_avatar_pose = StreetCarDriverPose.attach(car, _avatar)
+	actor.prepare_avatar_mask(_avatar, _avatar_pose.get_skeleton())
 	actor.bind_vehicle_hitboxes(_avatar_pose.get_skeleton())
 	PlayerViewLayers.set_head_layer(_avatar, PlayerViewLayers.EXTERNAL_BODY)
-	if _avatar is HeistRobberVisual:
-		_avatar.set_mask(actor.robber_mask_on)
 	var entry := car.visuals.seat.to_local(actor.global_position)
 	entry.x = clampf(entry.x, 0.54, 1.04)
 	entry.z = clampf(entry.z, -0.42, 0.30)

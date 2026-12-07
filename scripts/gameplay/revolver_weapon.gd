@@ -23,7 +23,7 @@ func _ready() -> void:
 	revolver.cocked.connect(_play_cocking)
 	revolver.ammo_changed.connect(ammo_changed.emit)
 	revolver.reload_started.connect(func() -> void: loading_audio.play())
-	revolver.cases_released.connect(_on_cases_released)
+	revolver.cartridges_released.connect(_on_cartridges_released)
 	revolver.cylinder_spun.connect(func() -> void: cylinder_audio.play())
 	muzzle_smoke.finished.connect(muzzle_smoke.hide)
 
@@ -127,32 +127,32 @@ func _on_revolver_shot(muzzle: Transform3D) -> void:
 		_aim_hold = AIM_HOLD_TIME
 
 
-func _on_cases_released(spent: int) -> void:
+func _on_cartridges_released(spent: int, live: int) -> void:
 	if not is_active():
 		return
-	var case_poses: Array[Transform3D] = []
+	var poses: Array[Transform3D] = []
 	for index: int in CartoonRevolver.CAPACITY:
 		var bit := 1 << index
-		if spent & bit:
-			var source := revolver.cartridge(index, false)
+		if (spent | live) & bit:
+			var source := revolver.cartridge(index, (live & bit) != 0)
 			var attachment := source.get_parent() as BoneAttachment3D
 			attachment.on_skeleton_update()
-			case_poses.append(source.global_transform)
+			poses.append(source.global_transform)
 	var level := _presentation_parent()
 	var inherited := _owner.velocity
-	for body: RigidBody3D in spawn_ejected_cases(level, revolver, _owner, spent, case_poses, inherited):
+	for body: RigidBody3D in spawn_ejected_cartridges(level, revolver, _owner, spent, live, poses, inherited):
 		var id := body.get_instance_id()
 		_active_casings.append(id)
 		body.tree_exited.connect(_forget_case.bind(id))
 	if level is NetworkWorld:
-		level.broadcast_revolver_cases(_owner.owner_peer_id, spent, case_poses, inherited)
+		level.broadcast_revolver_cartridges(_owner.owner_peer_id, spent, live, poses, inherited)
 
 
 func _forget_case(id: int) -> void:
 	_active_casings.erase(id)
 
 
-static func spawn_ejected_cases(level: Node, model: CartoonRevolver, shooter: PhysicsBody3D, spent: int,
+static func spawn_ejected_cartridges(level: Node, model: CartoonRevolver, shooter: PhysicsBody3D, spent: int, live: int,
 		poses: Array[Transform3D], inherited: Vector3) -> Array[RigidBody3D]:
 	var parent := level.get_node_or_null("Props")
 	if parent == null:
@@ -163,14 +163,15 @@ static func spawn_ejected_cases(level: Node, model: CartoonRevolver, shooter: Ph
 	var bodies: Array[RigidBody3D] = []
 	for index: int in CartoonRevolver.CAPACITY:
 		var bit := 1 << index
-		if (spent & bit) == 0:
+		if ((spent | live) & bit) == 0:
 			continue
-		var round_mesh := model.cartridge(index, false).mesh
+		var unfired := (live & bit) != 0
+		var round_mesh := model.cartridge(index, unfired).mesh
 		var bounds := round_mesh.get_aabb()
 		var pose := poses[bodies.size()]
 		var model_scale := pose.basis.x.length()
 		var body := RigidBody3D.new()
-		body.name = "RevolverSpentCase"
+		body.name = "RevolverCartridge" if unfired else "RevolverSpentCase"
 		body.collision_layer = 0
 		body.collision_mask = 1 | CarryableLoot.PHYSICS_LAYER
 		body.mass = 0.012

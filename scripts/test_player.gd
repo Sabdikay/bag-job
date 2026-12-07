@@ -157,6 +157,7 @@ var _is_local_player: bool
 var _body_model: Node3D
 var _body_avatar := PlayerSettings.Avatar.COOL_GUY
 var _robber: HeistRobberVisual
+var _balaclava: PlayerBalaclava
 var _animated_avatar: AnimatedPlayerVisual
 var _character_animation_player: AnimationPlayer
 var avatar_kind: int = PlayerSettings.Avatar.COOL_GUY:
@@ -172,10 +173,10 @@ var robber_mask_on: bool = false:
 		if robber_mask_on == value:
 			return
 		robber_mask_on = value
-		if is_instance_valid(_robber):
-			_robber.set_mask(value, true)
+		if _balaclava != null:
+			_balaclava.set_mask(value, true)
 			if _is_local_player:
-				show_interaction_message("Balaclava down" if value else "Balaclava up")
+				show_interaction_message("Balaclava on" if value else "Balaclava off")
 var robber_fire_serial: int = 0:
 	set(value):
 		if value != robber_fire_serial and value > 0:
@@ -417,6 +418,7 @@ func _replace_body() -> void:
 	_first_person_torso = null
 	_first_person_sleeves = null
 	_body_hands = null
+	_balaclava = null
 	_body_model = _instantiate_avatar()
 	_body_avatar = avatar_kind as PlayerSettings.Avatar
 	_body_model.rotation.y = PI
@@ -518,6 +520,7 @@ func _setup_body() -> void:
 	_skeleton = _body_model.find_child("Skeleton3D", true, false) as Skeleton3D
 	if _skeleton == null:
 		return
+	_balaclava = prepare_avatar_mask(_body_model, _skeleton)
 	_update_body_view_layers()
 	if _damage_hitboxes != null and _damage_hitboxes.get_skeleton() != _skeleton:
 		_damage_hitboxes.bind_skeleton(_skeleton)
@@ -534,8 +537,6 @@ func _setup_body() -> void:
 		add_child(_joint_effect)
 	else:
 		_smoking_visual.bind_skeleton(_skeleton)
-	if _robber != null:
-		_robber.set_mask(robber_mask_on)
 	_bone_right_upper = _skeleton.find_bone("RightUpperArm")
 	_bone_right_lower = _skeleton.find_bone("RightLowerArm")
 	_bone_right_hand = _skeleton.find_bone("RightHand")
@@ -627,9 +628,8 @@ func _setup_body() -> void:
 		_update_body_pistol_shadows()
 	if _smoking_visual != null:
 		_smoking_visual.apply_after_weapon_grip()
-	if _robber != null:
-		# The mask gesture takes over the left arm after the weapon grip.
-		_skeleton.move_child(_left_hand_ik, -1)
+	# The mask gesture takes over the left arm after the weapon grip.
+	_skeleton.move_child(_left_hand_ik, -1)
 
 
 func _on_game_settings_changed() -> void:
@@ -675,7 +675,7 @@ func _request_avatar(avatar: int) -> void:
 
 
 func server_toggle_robber_mask() -> void:
-	if multiplayer.is_server() and not _is_dead and not _restart_input_blocked and avatar_kind == PlayerSettings.Avatar.HEIST_ROBBER:
+	if multiplayer.is_server() and not _is_dead and not _restart_input_blocked and not is_instance_valid(_vehicle_session):
 		robber_mask_on = not robber_mask_on
 
 
@@ -720,8 +720,8 @@ func _process(delta: float) -> void:
 		_interaction_message = ""
 	if grenade_throw_phase != GrenadeThrow.IDLE:
 		_grenade_pose_time = _grenade_phase_time if multiplayer.is_server() else _grenade_pose_time + delta
-	if _robber != null:
-		_robber.advance_mask(delta)
+	if _balaclava != null:
+		_balaclava.advance(delta)
 	_update_locomotion_animation(delta)
 	var furniture := _held_furniture()
 	_update_furniture_body(furniture, delta)
@@ -893,6 +893,11 @@ func _update_pistol_presentation(delta: float) -> void:
 			model.apply_presentation_snapshot(revolver_pose)
 	var show_hands := drawn and _is_local_player
 	var show_grenade_hands := _is_local_player and (_is_grenade_ready() or (_is_grenade_recovering() and _held_grenade != null))
+	var sprint_view_weight := smoothstep(-0.74, -0.22, _look_pitch)
+	var show_sprint_hands := _is_local_player and not drawn and not _is_dead and not show_grenade_hands \
+		and locomotion_animation == &"Run_loop" and sprint_view_weight > 0.0 \
+		and not _has_visible_body_arm_action() and _mask_hand_weight() == 0.0 \
+		and (_smoking_visual == null or not _smoking_visual.is_using_hand())
 	if show_hands and not multiplayer.is_server() and (_pistol == null or _pistol.kind != equipped_weapon_kind):
 		# The server holds the actual weapon. This copy supplies the guest's view.
 		if _pistol != null:
@@ -961,7 +966,7 @@ func _update_pistol_presentation(delta: float) -> void:
 	else:
 		_weapon_sprint_weight = 0.0
 	var sprint_blend := smoothstep(0.0, 1.0, _weapon_sprint_weight)
-	if show_hands or show_grenade_hands:
+	if show_hands or show_grenade_hands or show_sprint_hands:
 		if _pistol_hands == null:
 			_setup_pistol_hands()
 	if show_hands:
@@ -977,18 +982,20 @@ func _update_pistol_presentation(delta: float) -> void:
 	if show_hands:
 		_pistol.update_view_sight(camera, pistol_mount.inspecting_weapon or pistol_mount.get_pullback() > 0.15)
 	if _pistol_hands != null:
-		var show_view_hands := show_hands or show_grenade_hands
+		var show_view_hands := show_hands or show_grenade_hands or show_sprint_hands
 		if _pistol_hands.visible != show_view_hands:
 			_pistol_hands.set_drawn(show_view_hands)
 		if show_hands:
 			_pistol_hands.follow(_pistol, pistol_mount.get_pullback(), pistol_mount.get_inspection_weight(), sprint_blend)
 			var mask_weight := _mask_hand_weight()
 			if mask_weight > 0.0:
-				var hand_height := _robber.mask_grab_in_head().y - 0.17
+				var hand_height := _balaclava.grab_in_head().y - 0.17
 				var fingers := Vector3(0.46, 1.0, 0.0).normalized()
 				var wrist := Basis(Vector3.BACK, fingers, Vector3.BACK.cross(fingers))
 				_pistol_hands.follow_support_hand(camera.global_transform * Transform3D(wrist,
 					Vector3(-0.16, hand_height, -0.20)), mask_weight)
+		elif show_sprint_hands:
+			_pistol_hands.follow_unarmed_sprint(sprint_view_weight)
 	if _smoking_visual != null:
 		_smoking_visual.sidearm_hands = _pistol_hands if show_hands and not long_gun else null
 	if _body_pistol_aim != null:
@@ -1190,7 +1197,7 @@ func _update_hand_ik(furniture: PhysicalFurniture, delta: float) -> void:
 			var face := _skeleton.global_transform * head
 			var fingers := (face.basis.y - face.basis.x * 0.56).normalized()
 			var palm := -face.basis.z.normalized()
-			var grab := face * _robber.mask_grab_in_head()
+			var grab := face * _balaclava.grab_in_head()
 			_left_hand_target.global_transform = Transform3D(Basis(palm, fingers, palm.cross(fingers)),
 				grab - fingers * 0.075 + face.basis.z * 0.032)
 			_left_hand_ik.set_magnet_position(_skeleton.to_local(grab - global_basis.x * 0.28 + Vector3.DOWN * 0.30))
@@ -1223,12 +1230,12 @@ func _weapon_uses_support_hand() -> bool:
 
 
 func _mask_hand_weight() -> float:
-	if _robber == null or not _can_use_grenade_hand() or selected_weapon_slot == QuickSlot.GRENADES \
+	if _balaclava == null or not _can_use_grenade_hand() or selected_weapon_slot == QuickSlot.GRENADES \
 			or _smoke_state == SmokingVisual.HAND or _weapon_uses_support_hand():
 		return 0.0
 	if _smoking_visual != null and _smoking_visual.is_using_hand():
 		return 0.0
-	return _robber.mask_hand_weight()
+	return _balaclava.hand_weight()
 
 
 func _grenade_model_pose() -> Transform3D:
@@ -1690,9 +1697,9 @@ func _update_first_person_body_view() -> void:
 	if _first_person_torso != null:
 		_first_person_torso.visible = hide_upper or view_hands
 		if _first_person_torso.visible:
-			_first_person_torso.fit_to_eye(camera.global_position)
+			_first_person_torso.fit_to_eye(camera.global_position, running)
 	# Keep tucked sleeves and hands visible for body-rig holds when the torso top is culled.
-	var show_body_arms := hide_upper and not view_hands and _has_visible_body_arm_action()
+	var show_body_arms := hide_upper and not view_hands and (running or _has_visible_body_arm_action() or _mask_hand_weight() > 0.0)
 	if _first_person_sleeves != null:
 		_first_person_sleeves.visible = show_body_arms
 	if _body_hands != null and not view_hands:
@@ -1740,7 +1747,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	elif is_instance_valid(_vehicle_session):
 		_vehicle_session.handle_input(event)
-	elif avatar_kind == PlayerSettings.Avatar.HEIST_ROBBER and event.is_action_pressed(&"toggle_balaclava") and not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	elif event.is_action_pressed(&"toggle_balaclava") and not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_request_robber_mask()
 	elif not event.is_echo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.is_action_pressed("quick_rifle"):
 		_request_quick_slot(QuickSlot.RIFLE)
@@ -2426,6 +2433,12 @@ func make_vehicle_avatar() -> Node3D:
 	return _instantiate_avatar()
 
 
+func prepare_avatar_mask(model: Node3D, skeleton: Skeleton3D) -> PlayerBalaclava:
+	var mask: PlayerBalaclava = model.balaclava if model is HeistRobberVisual else PlayerBalaclava.fit_to_avatar(model, skeleton)
+	mask.set_mask(robber_mask_on)
+	return mask
+
+
 func bind_vehicle_hitboxes(seated_skeleton: Skeleton3D) -> void:
 	_damage_hitboxes.bind_skeleton(seated_skeleton)
 	_damage_hitboxes.set_hitboxes_active(true)
@@ -2920,9 +2933,9 @@ func capture_travel_inventory() -> Dictionary:
 
 
 func restore_travel_inventory(inventory: Dictionary, level: Node) -> void:
-	robber_mask_on = avatar_kind == PlayerSettings.Avatar.HEIST_ROBBER and inventory.get("robber_mask", false)
-	if _robber != null:
-		_robber.set_mask(robber_mask_on)
+	robber_mask_on = inventory.get("robber_mask", false)
+	if _balaclava != null:
+		_balaclava.set_mask(robber_mask_on)
 	_auirel_wallet = inventory.get("auirel_wallet", -1)
 	if starting_pocket_cash > 0 and _auirel_wallet >= 0:
 		pocket_cash = _auirel_wallet
@@ -3620,8 +3633,8 @@ func restart_for_round(spawn: Transform3D) -> void:
 	weapon_reload_time = -1.0
 	weapon_reload_empty = false
 	_visual_reload_time = -1.0
-	if _robber != null:
-		_robber.set_mask(false)
+	if _balaclava != null:
+		_balaclava.set_mask(false)
 	if _animated_avatar != null:
 		_animated_avatar.reset_animation_state()
 	pocket_cash = 0

@@ -111,8 +111,12 @@ func _check_player(level: Node3D, actor: CharacterBody3D, car: StreetCar) -> voi
 			car.place_on_road(parked_pose)
 		for frame: int in 3:
 			await physics_frame
+		actor.robber_mask_on = true
 		if not await _enter(actor, car):
 			return
+		var seated_mask := session._avatar.find_child("CH_BalaclavaDown", true, false) as MeshInstance3D
+		_check(seated_mask != null and seated_mask.visible and seated_mask.layers == PlayerViewLayers.EXTERNAL_BODY,
+			"Avatar %d wears the selected balaclava in the driver's seat" % avatar)
 		var visual := session._avatar as AnimatedPlayerVisual
 		if avatar >= PlayerSettings.Avatar.DEX:
 			_check(visual != null and visual.animator.assigned_animation == &"CarEnter", "Avatar %d uses his authored car entry" % avatar)

@@ -14,6 +14,7 @@ const HK416_POSE := preload("res://assets/weapons/hk416/grip_pose.gd")
 const AK103_POSE := preload("res://assets/weapons/ak103/body_grip.gd")
 const PISTOL_RIGHT_ELBOW := Vector3(-0.37, 0.74, 0.15)
 const PISTOL_LEFT_ELBOW := Vector3(0.37, 0.74, 0.15)
+const UNARMED_SPRINT := -2
 # The Vector's right elbow is authored in the right wrist marker's space.
 const VECTOR_RIGHT_ELBOW := Vector3(0.060164, -0.195254, -0.067157)
 # Down and outward from the MP5's camera-relative shoulder.
@@ -323,6 +324,35 @@ func follow_support_hand(wrist: Transform3D, weight: float) -> void:
 	var elbow := _grip_elbow(camera, _left_ik.target, _left_ik, PISTOL_LEFT_ELBOW, -1.0, weight)
 	_left_ik.magnet = previous_pole.lerp(elbow, weight)
 	SmokingGrip.apply_pinch(_skeleton, "Left", weight, true)
+
+
+func follow_unarmed_sprint(weight: float) -> void:
+	var camera := get_parent() as Camera3D
+	if _weapon_kind != UNARMED_SPRINT:
+		_weapon_kind = UNARMED_SPRINT
+		_hk_arm_pose.active = false
+		_view_materials.set_pullback(0.0)
+		_sleeve_bend.free_support_hand = 0.0
+		_sleeve_bend.use_pistol_sleeves = true
+		_sleeves.mesh = _sleeve_bend.pistol_sleeves
+	_sleeve_bend.reset_shoulder_positions()
+	position = Vector3(0, -1.60 - _shoulder_height_offset, 0.08)
+	for ik: SkeletonIK3D in [_left_ik, _right_ik]:
+		var left := ik == _left_ik
+		var side := -1.0 if left else 1.0
+		var hand := _body_skeleton.get_bone_global_pose(_body_skeleton.find_bone(ik.tip_bone))
+		var swing := smoothstep(-0.15, 0.33, hand.origin.z)
+		var wrist := (_body_skeleton.global_transform * hand).orthonormalized()
+		var forward := camera.to_global(Vector3(side * 0.24, lerpf(-0.58, -0.29, swing), lerpf(-0.30, -0.49, swing)))
+		wrist.origin = wrist.origin.lerp(forward, weight)
+		ik.target = wrist
+		var pole := PISTOL_LEFT_ELBOW if left else PISTOL_RIGHT_ELBOW
+		ik.magnet = _grip_elbow(camera, wrist, ik, pole, side, 1.0)
+		var prefix := "Left" if left else "Right"
+		for joint: String in FINGER_JOINTS:
+			var bone := _body_skeleton.find_bone(prefix + joint)
+			_skeleton.set_bone_pose(bone, _body_skeleton.get_bone_pose(bone))
+	_sleeve_bend.fit_reaching_shoulders(camera, _left_ik.target.origin, _right_ik.target.origin)
 
 
 func _grip_elbow(camera: Camera3D, wrist: Transform3D, ik: SkeletonIK3D, reload_pole: Vector3,

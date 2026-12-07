@@ -2,10 +2,6 @@ class_name HeistRobberVisual
 extends Node3D
 ## Fits the robber's clothing and animates the knitted mask over the face.
 
-const MASK_TIME := 0.64
-const MASK_PULL_START := 0.22
-const MASK_PULL_END := 0.45
-const MASK_FOLD_HEIGHT := 1.58
 const FIRE_FRAME := 4.0 / 30.0
 const GRENADE_PIN_FRAME := 8.0 / 30.0
 const GRENADE_RELEASE_FRAME := 40.0 / 30.0
@@ -17,18 +13,13 @@ static var _mask_mesh: ArrayMesh
 
 @onready var _mask_up := find_child("CH_BalaclavaUp", true, false) as MeshInstance3D
 @onready var _mask_down := find_child("CH_BalaclavaDown", true, false) as MeshInstance3D
-var _mask_elapsed := MASK_TIME
-var _mask_target := false
-var _mask_start := 1.0
-var _mask_roll := 1.0
-var _head_rest_height: float
+var balaclava: PlayerBalaclava
 
 
 func _ready() -> void:
 	var jacket := find_child("CH_TrackTop", true, false) as MeshInstance3D
 	var skeleton := find_child("Skeleton3D", true, false) as Skeleton3D
 	var head := find_child("CH_Head", true, false) as MeshInstance3D
-	_head_rest_height = skeleton.get_bone_global_rest(skeleton.find_bone(&"Head")).origin.y
 	if _tracksuit_mesh == null:
 		_tracksuit_mesh = _prepare_jacket(jacket, skeleton)
 		_head_mesh = _fit_headwear(head.mesh as ArrayMesh, false)
@@ -36,40 +27,8 @@ func _ready() -> void:
 	jacket.mesh = _tracksuit_mesh
 	head.mesh = _head_mesh
 	_mask_down.mesh = _mask_mesh
-	set_mask(false)
-
-
-func set_mask(masked: bool, animate: bool = false) -> void:
-	var roll_target := 0.0 if masked else 1.0
-	animate = animate and not is_equal_approx(_mask_roll, roll_target)
-	_mask_target = masked
-	_mask_start = _mask_roll
-	_mask_elapsed = 0.0 if animate else MASK_TIME
-	if not animate:
-		_show_mask_roll(roll_target)
-
-
-func advance_mask(delta: float) -> void:
-	if _mask_elapsed >= MASK_TIME:
-		return
-	_mask_elapsed = minf(_mask_elapsed + delta, MASK_TIME)
-	_show_mask_roll(lerpf(_mask_start, 0.0 if _mask_target else 1.0,
-		smoothstep(MASK_PULL_START, MASK_PULL_END, _mask_elapsed)))
-
-
-func mask_hand_weight() -> float:
-	return smoothstep(0.02, 0.22, _mask_elapsed) * (1.0 - smoothstep(0.42, MASK_TIME, _mask_elapsed))
-
-
-func mask_grab_in_head() -> Vector3:
-	return Vector3(0.079, lerpf(1.15, 1.52, _mask_roll) - _head_rest_height, 0.102)
-
-
-func _show_mask_roll(roll: float) -> void:
-	_mask_roll = roll
-	_mask_up.visible = is_equal_approx(roll, 1.0)
-	_mask_down.visible = not _mask_up.visible
-	_mask_down.set_blend_shape_value(0, roll)
+	balaclava = PlayerBalaclava.new(_mask_down, _mask_up,
+		skeleton.get_bone_global_rest(skeleton.find_bone(&"Head")))
 
 
 static func _fit_headwear(source: ArrayMesh, rolling_mask: bool) -> ArrayMesh:
@@ -101,13 +60,7 @@ static func _fit_headwear(source: ArrayMesh, rolling_mask: bool) -> ArrayMesh:
 		if rolling_mask:
 			var rolled := vertices.duplicate()
 			for index: int in rolled.size():
-				var point := rolled[index]
-				if point.y < MASK_FOLD_HEIGHT:
-					var fold := smoothstep(1.35, MASK_FOLD_HEIGHT, point.y)
-					var radius := 1.045 - 0.045 * fold
-					var lift := 0.057 * smoothstep(0.025, 0.100, point.z) * (1.0 - fold)
-					rolled[index] = Vector3(point.x * radius,
-						lerpf(MASK_FOLD_HEIGHT, point.y, 0.14), point.z * radius + lift)
+				rolled[index] = PlayerBalaclava.fold_point(rolled[index])
 			var blend: Array = []
 			blend.resize(Mesh.ARRAY_MAX)
 			blend[Mesh.ARRAY_VERTEX] = rolled

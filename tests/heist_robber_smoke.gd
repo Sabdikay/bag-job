@@ -71,14 +71,14 @@ func _check_offline(room: NetworkWorld) -> void:
 	var captures_mouse := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	_toggle_mask(player, mask_event, captures_mouse)
 	await _frames(12)
-	_check(player.robber_mask_on and body.mask_hand_weight() > 0.9 and body._mask_up.visible,
+	_check(player.robber_mask_on and body.balaclava.hand_weight() > 0.9 and body._mask_up.visible,
 		"The hand reaches the folded mask before the fabric moves")
 	await _frames(8)
 	var partial_roll := body._mask_down.get_blend_shape_value(0)
 	_check(body._mask_down.visible and partial_roll > 0.1 and partial_roll < 0.9,
 		"The knitted mask visibly unrolls over the face")
 	await _frames(22)
-	_check(body._mask_down.visible and not body._mask_up.visible and body.mask_hand_weight() == 0.0
+	_check(body._mask_down.visible and not body._mask_up.visible and body.balaclava.hand_weight() == 0.0
 		and body._mask_down.layers == PlayerViewLayers.EXTERNAL_BODY, "Balaclava covers the face and stays out of the owner's camera")
 	_toggle_mask(player, mask_event, captures_mouse)
 	await _frames(42)
@@ -247,22 +247,56 @@ func _check_network(room: NetworkWorld, host: bool) -> void:
 			await create_timer(0.016).timeout
 		room.request_robber_mask()
 	for frame: int in 480:
-		if guest.has_node("HeistRobber") and guest.robber_mask_on:
+		if guest.has_node("HeistRobber") and guest.robber_mask_on and guest._balaclava._down.visible:
 			break
 		await create_timer(0.016).timeout
 	_check(guest.has_node("HeistRobber") and guest.robber_mask_on, "Guest changes character and mask through the host")
-	for avatar: int in [Settings.Avatar.DEX, Settings.Avatar.COLE]:
-		var model_name := "Dex" if avatar == Settings.Avatar.DEX else "Cole"
+	var names := {Settings.Avatar.COOL_GUY: "CoolGuy", Settings.Avatar.DEX: "Dex", Settings.Avatar.COLE: "Cole"}
+	for avatar: int in names:
+		var model_name: String = names[avatar]
 		if not host:
+			# Leave each replicated state visible across multiple host frames.
+			await create_timer(0.7).timeout
 			_select_avatar(avatar)
 		for frame: int in 480:
+			if not is_instance_valid(guest):
+				_check(false, "Guest disconnected during the avatar check")
+				return
 			if guest.has_node(model_name) and guest.avatar_kind == avatar:
 				break
 			await create_timer(0.016).timeout
 		_check(guest.has_node(model_name) and guest.avatar_kind == avatar
 			and guest._damage_hitboxes.get_skeleton() == guest._skeleton,
 			model_name + " selection and the replacement rig reach both peers")
-		await create_timer(0.25).timeout
+		if not host:
+			room.request_robber_mask()
+		for frame: int in 120:
+			if guest.robber_mask_on and guest._balaclava._down.visible:
+				break
+			await create_timer(0.016).timeout
+		_check(guest.robber_mask_on and guest._balaclava._down.visible, model_name + " puts on the mask on both peers")
+		if not host:
+			await create_timer(0.7).timeout
+			room.request_robber_mask()
+		for frame: int in 120:
+			if not guest.robber_mask_on and not guest._balaclava._down.visible:
+				break
+			await create_timer(0.016).timeout
+		_check(not guest.robber_mask_on and not guest._balaclava._down.visible, model_name + " takes off the mask on both peers")
+	if host:
+		var gun := preload("res://scenes/objects/revolver_weapon.tscn").instantiate() as RevolverWeapon
+		host_player.equip_pistol(gun, true)
+		await create_timer(0.8).timeout
+		gun.revolver.restore_load(CartoonRevolver.FULL_CYLINDER ^ 1, 0, 1)
+		gun.reload()
+	var props := room.get_node("Props")
+	for frame: int in 240:
+		if props.has_node("RevolverSpentCase"):
+			break
+		await create_timer(0.016).timeout
+	_check(props.has_node("RevolverSpentCase")
+		and props.find_children("RevolverCartridge*", "RigidBody3D", false, false).size() == 5,
+		"Both peers see five intact cartridges and one fired case from the partial reload")
 	await create_timer(0.7).timeout
 
 

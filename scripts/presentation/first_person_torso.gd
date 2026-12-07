@@ -40,16 +40,17 @@ static func from_garment(garment: MeshInstance3D, rig: Skeleton3D,
 	return torso
 
 
-func fit_to_eye(eye: Vector3) -> void:
+func fit_to_eye(eye: Vector3, sprinting: bool = false) -> void:
 	var pelvis := _rig.get_bone_global_pose(_hips) * _hips_rest_inverse
-	var hem := pelvis * Vector3(0.0, _hem_height, 0.012)
+	var hem := pelvis * Vector3(0.0, _hem_height, -0.014 if sprinting else 0.012)
 	# Keeping the cut edge behind the near field makes the zipper or knit run
 	# continuously off the bottom of the view even at maximum downward pitch.
 	var chest := _rig.to_local(eye) + Vector3(0.0, -0.075, -0.30)
 	var along := (chest - hem) / (_chest_height - _hem_height)
 
 	# Give the knit enough ease around the animated trousers as the hips roll.
-	var cloth_basis := Basis(pelvis.basis.x * 1.10, along, pelvis.basis.z * 1.14)
+	var cloth_depth := 1.10 if sprinting else 1.14
+	var cloth_basis := Basis(pelvis.basis.x * 1.10, along, pelvis.basis.z * cloth_depth)
 	transform = Transform3D(cloth_basis, hem - along * _hem_height)
 
 

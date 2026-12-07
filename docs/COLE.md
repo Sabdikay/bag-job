@@ -30,6 +30,6 @@ gameplay.
 - Run `tests/auirel_vehicle_smoke.gd` for the sedan entry, wheel grips,
   driving styles, and exit.
 - To check a packaged Steam session, start two builds with lobby protocol
-  v24. Host a Test Room session and join from the second build. Select Cole
+  v25. Host a Test Room session and join from the second build. Select Cole
   on the guest, draw and reload a gun, and check the host's view of Cole.
   Repeat with the host selecting Cole and the guest observing.

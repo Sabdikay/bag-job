@@ -6,14 +6,13 @@ signal fired(muzzle: Transform3D)
 signal dry_fired
 signal ammo_changed(rounds: int, capacity: int)
 signal reload_started
-signal cases_released(spent: int)
+signal cartridges_released(spent: int, live: int)
 signal cylinder_spun
 signal cocked
 
 const CAPACITY := 6
 const FULL_CYLINDER := (1 << CAPACITY) - 1
 const SHOT_TIME := 7.0 / 60.0
-const EJECTOR_TIME := 40.0 / 60.0
 const CASE_RELEASE_TIME := 51.0 / 60.0
 const SEATED_TIME := 90.0 / 60.0
 const ReloadHandoff := preload("res://scripts/presentation/reload_handoff.gd")
@@ -146,8 +145,8 @@ func wrist_in_model(left: bool) -> Transform3D:
 		var ejecting := _reload_phase(0.44, 0.60, 0.85, 0.98)
 		var loading := _reload_phase(0.99, 1.09, 1.73, 1.87)
 		var lifting_loader := _reload_phase(1.48, 1.54, 1.63, 1.72)
-		var closing := _reload_phase(1.75, 1.91, 2.25, 2.46)
-		wrist.origin.x -= 0.042 * opening + 0.017 * ejecting + 0.012 * loading + 0.035 * closing
+		var closing := _reload_phase(1.75, 1.91, 2.38, 2.54)
+		wrist.origin.x -= 0.042 * opening + 0.017 * ejecting + 0.012 * loading + 0.038 * closing
 		wrist.origin.y += 0.009 * passing_cylinder + 0.014 * loading + 0.010 * lifting_loader
 		wrist.origin.z += 0.012 * loading
 		wrist.origin += _loader_shift
@@ -301,10 +300,10 @@ func _physics_process(delta: float) -> void:
 					dry_fired.emit()
 		&"Reload":
 			if previous < CASE_RELEASE_TIME and elapsed >= CASE_RELEASE_TIME:
-				if spent_mask != 0:
-					# Capture the pose before the source clip shrinks the case bones.
+				if (spent_mask | live_mask) != 0:
+					# Capture the pose before the source clip shrinks the chamber props.
 					anim.seek(CASE_RELEASE_TIME, true)
-					cases_released.emit(spent_mask)
+					cartridges_released.emit(spent_mask, live_mask)
 					anim.seek(elapsed, true)
 				live_mask = 0
 				spent_mask = 0
@@ -332,10 +331,10 @@ func _apply_chambers() -> void:
 		if elapsed < timing.y:
 			active_chamber += smoothstep(timing.x, timing.y, elapsed)
 	rig.set_bone_pose_rotation(_cylinder_bone, _cylinder_rest * Quaternion(_cylinder_axis, TAU * active_chamber / CAPACITY))
-	var ejecting := action == &"Reload" and elapsed >= EJECTOR_TIME and elapsed < SEATED_TIME
+	_fresh_rounds.visible = action == &"Reload" and elapsed < SEATED_TIME
 	for index: int in CAPACITY:
 		var bit := 1 << index
-		_live_meshes[index].visible = not ejecting and (bit & live_mask) != 0
+		_live_meshes[index].visible = (bit & live_mask) != 0
 		_case_meshes[index].visible = (bit & spent_mask) != 0
 
 

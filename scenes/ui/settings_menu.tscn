@@ -358,11 +358,9 @@ custom_minimum_size = Vector2(210, 36)
 layout_mode = 2
 
 [node name="BalaclavaHint" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabCharacter/CharacterVBox"]
-unique_name_in_owner = true
-visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.75, 0.79, 0.84, 1)
-text = "[M]  Надеть / поднять балаклаву"
+text = "[M]  Надеть / снять балаклаву"
 
 [node name="HSeparatorBottom" type="HSeparator" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
 layout_mode = 2

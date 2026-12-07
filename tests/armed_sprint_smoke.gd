@@ -33,14 +33,21 @@ func _run() -> void:
 	world.add_child(_player)
 	_player.set_physics_process(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	for avatar: int in [0, 1]:
+	for avatar: int in [0, 1, 2, 3]:
 		_player._request_avatar(avatar)
 		await process_frame
 		await _move(Vector2.ZERO, false, false, 5)
 		await _move(Vector2.UP, true, false, 20)
+		_check(_player._pistol_hands != null and _player._pistol_hands.visible and not _player.pistol_mount.visible,
+			"Avatar %d sees empty hands pumping with the camera level" % avatar)
+		_player._look_pitch = -1.32
+		_player._apply_camera_pose(-1.32)
+		await process_frame
+		await process_frame
 		_check(_player.locomotion_animation == &"Run_loop" and _player._first_person_torso.visible
+			and _player._first_person_sleeves.visible and (_player._body_hands.layers & PlayerViewLayers.FIRST_PERSON) != 0
 			and (_player.camera.cull_mask & PlayerViewLayers.UPPER_BODY) == 0,
-			"Unarmed sprint keeps the moving torso out of the camera and covers the waist")
+			"Avatar %d sees the running hands, sleeves and waist while looking down" % avatar)
 		await _move(Vector2.ZERO, false, false, 15)
 		for scene: PackedScene in WEAPONS:
 			await _check_weapon(scene.instantiate() as PistolWeapon)

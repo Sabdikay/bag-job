@@ -210,12 +210,15 @@ func _run() -> void:
 	var before_reload := weapon.capture_travel_state()
 	weapon.reload()
 	await _frames(45)
-	_check(rig.is_reloading() and _visible_live_cartridges(rig) == 0 and weapon._active_casings.is_empty(),
-		"Unused rounds are hidden during the ejection stroke")
+	_check(rig.is_reloading() and _visible_live_cartridges(rig) == 5 and weapon._active_casings.is_empty(),
+		"Unfired rounds stay attached through the first part of the ejection stroke")
 	await _frames(12)
-	_check(weapon._active_casings.size() == 1 and room.get_node("Props").has_node("RevolverSpentCase")
-		and room.get_node("Props").find_children("RevolverCartridge*", "RigidBody3D", false, false).is_empty(),
-		"A partial reload drops only the fired chamber's empty case")
+	_check(weapon._active_casings.size() == 6 and room.get_node("Props").has_node("RevolverSpentCase")
+		and room.get_node("Props").find_children("RevolverCartridge*", "RigidBody3D", false, false).size() == 5,
+		"A partial reload drops five intact cartridges and one empty case")
+	await _frames(42)
+	_check(_visible_live_cartridges(rig) == 6 and not rig._fresh_rounds.visible,
+		"The loaded rounds remain in the cylinder when the speedloader lifts away")
 	weapon.clear_round_effects()
 	weapon.restore_travel_state(before_reload)
 	wall.queue_free()

@@ -160,7 +160,18 @@ func _check_weapon(player: CharacterBody3D, visual: AnimatedPlayerVisual, kind: 
 	player.server_reload_weapon()
 	await _frames(10)
 	_check(visual.animator.current_animation == &"Reload", "The avatar plays the authored reload with " + weapon.display_name)
-	await _frames(150)
+	if weapon is RevolverWeapon:
+		await _frames(32)
+		var reflected := player._body_revolver.get_child(0) as CartoonRevolver
+		_check(weapon.revolver.ammo == full - 1 and reflected.ammo == full - 1
+			and reflected._live_meshes.filter(func(cartridge: MeshInstance3D) -> bool: return cartridge.visible).size() == full - 1,
+			"%s keeps the unfired rounds visible on the body during extraction" % visual.name)
+		await _frames(55)
+		_check(weapon.revolver.ammo == full and reflected.ammo == full and not reflected._fresh_rounds.visible,
+			"%s seats the replacement rounds in both views" % visual.name)
+		await _frames(63)
+	else:
+		await _frames(150)
 	_check(weapon.capture_travel_state().ammo == full and hands.visible, "The shared reload refills " + weapon.display_name)
 
 

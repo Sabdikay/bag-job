@@ -18,7 +18,6 @@ const TEST_ROOMS := [
 @onready var _key_button: Button = %KeyBindButton
 @onready var _hands_option: OptionButton = %HandsOption
 @onready var _avatar_option: OptionButton = %PlayerAvatarOption
-@onready var _balaclava_hint: Label = %BalaclavaHint
 @onready var _reset_button: Button = %ResetButton
 @onready var _close_button: Button = %CloseButton
 @onready var _status_label: Label = %StatusLabel
@@ -198,7 +197,6 @@ func _refresh_ui() -> void:
 	if hand_idx >= 0:
 		_hands_option.selected = hand_idx
 	_avatar_option.select(_avatar_option.get_item_index(_settings.player_avatar))
-	_balaclava_hint.visible = _settings.player_avatar == PlayerSettings.Avatar.HEIST_ROBBER
 
 	# Graphics UI
 	var preset_idx := _preset_option.get_item_index(_settings.graphics_preset)
