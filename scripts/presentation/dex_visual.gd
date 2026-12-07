@@ -22,6 +22,19 @@ var _weapon_arm_poses: Dictionary[Animation, Dictionary] = {}
 
 func _ready() -> void:
 	(find_child("CH_PropPhone", true, false) as Node3D).hide()
+	_soften_material(find_child(GARMENT, true, false) as MeshInstance3D, 0.92, 0.12)
+	_soften_material(find_child("CH_Hands", true, false) as MeshInstance3D, 0.68, 0.22)
+
+
+func _soften_material(part: MeshInstance3D, roughness: float, specular: float) -> void:
+	for surface: int in part.mesh.get_surface_count():
+		var source := part.get_active_material(surface) as BaseMaterial3D
+		if source == null:
+			continue
+		var material := source.duplicate() as BaseMaterial3D
+		material.roughness = maxf(material.roughness, roughness)
+		material.metallic_specular = minf(material.metallic_specular, specular)
+		part.set_surface_override_material(surface, material)
 
 
 func movement_clip(ground_motion: StringName, relative_motion: Vector2, on_floor: bool,

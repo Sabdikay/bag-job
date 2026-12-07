@@ -126,6 +126,7 @@ func setup(source: Skeleton3D, body_hands: MeshInstance3D, body_sweater: MeshIns
 	_add_mesh(body_hands, body_hands.mesh, body_hands.skin, source)
 	_sleeve_bend = ArmMesh.new()
 	_sleeve_bend.tracksuit = _tracksuit
+	_sleeve_bend.fit_grip_bend = _retarget_grip
 	var sleeve_skin := body_sweater.skin.duplicate() as Skin if body_sweater.skin != null else null
 	_sleeve_bend.build_sleeves(body_sweater, _skeleton, sleeve_skin)
 	_sleeves = _add_mesh(body_sweater, _sleeve_bend.pistol_sleeves, sleeve_skin, source)
@@ -133,6 +134,8 @@ func setup(source: Skeleton3D, body_hands: MeshInstance3D, body_sweater: MeshIns
 	_pose_fingers("Left", LEFT_FINGERS)
 	_right_ik = _add_ik("Right", PISTOL_RIGHT_ELBOW)
 	_left_ik = _add_ik("Left", PISTOL_LEFT_ELBOW)
+	_sleeve_bend.right_ik = _right_ik
+	_sleeve_bend.left_ik = _left_ik
 	_right_shoulder = _skeleton.get_bone_global_rest(_skeleton.find_bone(&"RightUpperArm")).origin
 	if _retarget_grip:
 		_cache_grip_reference()
@@ -170,6 +173,10 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0, inspection_weight: floa
 		_set_grip(weapon.kind)
 	if _retarget_grip:
 		_sleeve_bend.reset_shoulder_positions()
+		_sleeve_bend.free_support_hand = 0.0
+		if weapon.kind in [PistolWeapon.Kind.HK416, PistolWeapon.Kind.VECTOR, PistolWeapon.Kind.MP5]:
+			_sleeve_bend.free_support_hand = ReloadHandoff.free_hand_weight(
+				weapon.get_magazine_reload_time(), AnimatedWeaponModel.BOX_STAGES)
 	var rifle := PistolWeapon.uses_long_gun_pose(_weapon_kind)
 	var camera := get_parent() as Camera3D
 	var center := camera.to_local(weapon.motion.global_position)
@@ -346,6 +353,7 @@ func _elbow_pole(wrist: Transform3D, arm: StringName, rest_pole: Vector3) -> Vec
 
 func follow_grenade(place: Transform3D, source: GrenadeModel, pin_weight: float, grip_weight: float, held: bool) -> void:
 	var camera := get_parent() as Camera3D
+	_sleeve_bend.free_support_hand = 0.0
 	if _weapon_kind != -1:
 		for arm: StringName in [&"LeftUpperArm", &"RightUpperArm"]:
 			var upper := _skeleton.find_bone(arm)
@@ -394,7 +402,7 @@ func _set_grip(kind: PistolWeapon.Kind) -> void:
 		_skeleton.set_bone_pose_position(index, _skeleton.get_bone_rest(index).origin)
 	var is_pistol := not PistolWeapon.uses_long_gun_pose(kind)
 	var is_smg := PistolWeapon.is_smg(kind)
-	var smooth_cuffs := is_pistol or is_smg or PistolWeapon.is_shotgun(kind)
+	var smooth_cuffs := _retarget_grip or is_pistol or is_smg or PistolWeapon.is_shotgun(kind)
 	_sleeve_bend.use_pistol_sleeves = smooth_cuffs
 	_sleeves.mesh = _sleeve_bend.pistol_sleeves if smooth_cuffs else _sleeve_bend.rifle_sleeves
 	if is_pistol:
@@ -513,6 +521,9 @@ func _add_mesh(source: MeshInstance3D, mesh: Mesh, skin: Skin, source_skeleton: 
 	part.skin = skin
 	part.skeleton = NodePath("..")
 	part.transform = source_skeleton.global_transform.affine_inverse() * source.global_transform
+	if _retarget_grip and mesh == source.mesh:
+		for surface: int in mesh.get_surface_count():
+			part.set_surface_override_material(surface, source.get_surface_override_material(surface))
 	_view_materials.bind(part)
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_skeleton.add_child(part)

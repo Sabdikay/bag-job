@@ -36,6 +36,19 @@ static func reach(time: float, stages: Vector3) -> float:
 	return smoothstep(stages.x, stages.y, time) * (1.0 - smoothstep(stages.y, stages.z, time))
 
 
+static func free_hand_weight(time: float, stages: Vector3) -> float:
+	var ramp := (stages.y - stages.x) * 0.25
+	return smoothstep(stages.x, stages.x + ramp, time) * (1.0 - smoothstep(stages.y - ramp, stages.y, time))
+
+
+static func relax_wrist(grip: Basis, straight: Vector3, forearm: Vector3, limit: float, weight: float) -> Basis:
+	var bend := straight.angle_to(forearm)
+	if bend <= limit:
+		return grip
+	var turn := Quaternion(straight, forearm)
+	return Basis(Quaternion.IDENTITY.slerp(turn, (1.0 - limit / bend) * weight)) * grip
+
+
 func present(
 	magazine: Node3D, model: Node3D, nominal: Transform3D, shift: Vector3, time: float, stages: Vector3,
 	refresh_copy: bool = false

@@ -2,8 +2,12 @@ extends SkeletonModifier3D
 ## Builds the viewmodel sleeves and preserves volume where the arm bones meet.
 
 const ClosedSleeveMesh := preload("res://scripts/presentation/robber_sleeve_mesh.gd")
+const ReloadHandoff := preload("res://scripts/presentation/reload_handoff.gd")
 const PISTOL_REACH_RESERVE := 0.014
 const SLEEVE_END_CLEARANCE := 0.085
+const GRIP_WRIST_LIMIT := deg_to_rad(58.0)
+const GRIP_ELBOW_LIMIT := deg_to_rad(145.0)
+const GRIP_SHOULDER_TRAVEL := 0.30
 
 class Arm:
 	var is_left: bool
@@ -14,6 +18,7 @@ class Arm:
 	var lower_rest: Transform3D
 	var hand_rest: Transform3D
 	var reach: float
+	var minimum_grip_span: float
 
 class Bend:
 	var joint_bone: int
@@ -27,9 +32,14 @@ var rifle_sleeves := ArrayMesh.new()
 var pistol_sleeves := ArrayMesh.new()
 var use_pistol_sleeves := true
 var tracksuit := false
+var fit_grip_bend := false
+var free_support_hand := 0.0
+var left_ik: SkeletonIK3D
+var right_ik: SkeletonIK3D
 var _arms: Array[Arm] = []
 var _elbows: Array[Bend] = []
 var _pistol_bends: Array[Bend] = []
+var _sleeve_plane: Plane
 
 
 func build_sleeves(source: MeshInstance3D, skeleton: Skeleton3D, skin: Skin) -> void:
@@ -57,7 +67,11 @@ func build_sleeves(source: MeshInstance3D, skeleton: Skeleton3D, skin: Skin) -> 
 			arm.shoulder = skeleton.get_bone_global_rest(arm.upper).origin
 			arm.lower_rest = skeleton.get_bone_rest(arm.lower)
 			arm.hand_rest = skeleton.get_bone_rest(arm.hand)
-			arm.reach = arm.lower_rest.origin.length() + arm.hand_rest.origin.length() - PISTOL_REACH_RESERVE
+			var upper_length := arm.lower_rest.origin.length()
+			var forearm_length := arm.hand_rest.origin.length()
+			arm.reach = upper_length + forearm_length - PISTOL_REACH_RESERVE
+			arm.minimum_grip_span = sqrt(upper_length ** 2 + forearm_length ** 2 +
+				2.0 * upper_length * forearm_length * cos(GRIP_ELBOW_LIMIT))
 			_arms.append(arm)
 		if bindings_by_name.has(upper_name) and bindings_by_name.has(lower_name):
 			var upper_bind := bindings_by_name[upper_name]
@@ -139,22 +153,33 @@ func fit_reaching_shoulders(camera: Camera3D, left_grip: Vector3, right_grip: Ve
 	var camera_origin := skeleton.to_local(camera.global_position)
 	var slope := 1.0 / camera.get_camera_projection().y.y
 	var frame_normal := (skeleton.global_basis.inverse() * camera.global_basis * Vector3(0, 1, -slope)).normalized()
+	_sleeve_plane = Plane(frame_normal, frame_normal.dot(camera_origin) - SLEEVE_END_CLEARANCE)
 	for arm: Arm in _arms:
 		var grip := skeleton.to_local(left_grip if arm.is_left else right_grip)
 		var shoulder := skeleton.get_bone_global_pose(arm.upper)
-		var fitted := grip + (shoulder.origin - grip).limit_length(arm.reach)
-		var in_frame := (fitted - camera_origin).dot(frame_normal) + SLEEVE_END_CLEARANCE
-		if in_frame > 0.0:
-			# Keep the sleeve end below the camera's lower plane. The circle
-			# where that plane crosses the reach sphere still allows elbow bend.
-			var wrist_to_plane := (grip - camera_origin).dot(frame_normal) + SLEEVE_END_CLEARANCE
-			var plane_center := grip - frame_normal * minf(wrist_to_plane, arm.reach)
-			var radius := sqrt(maxf(0.0, arm.reach ** 2 - wrist_to_plane ** 2))
-			var on_plane := fitted - frame_normal * in_frame
-			fitted = plane_center + (on_plane - plane_center).limit_length(radius)
+		var fitted := _fit_shoulder(shoulder.origin, grip, arm)
 		if not shoulder.origin.is_equal_approx(fitted):
 			shoulder.origin = fitted
 			skeleton.set_bone_global_pose(arm.upper, shoulder)
+
+
+func _fit_shoulder(anchor: Vector3, grip: Vector3, arm: Arm) -> Vector3:
+	var fitted := grip + (anchor - grip).limit_length(arm.reach)
+	var in_frame := _sleeve_plane.distance_to(fitted)
+	var normal := _sleeve_plane.normal
+	if in_frame > 0.0:
+		# The circle where the bottom of the camera crosses the arm's reach sphere.
+		var wrist_to_plane := _sleeve_plane.distance_to(grip)
+		var center := grip - normal * minf(wrist_to_plane, arm.reach)
+		var radius := sqrt(maxf(0.0, arm.reach ** 2 - wrist_to_plane ** 2))
+		fitted = center + (_sleeve_plane.project(fitted) - center).limit_length(radius)
+	var span := fitted - grip
+	if span.length_squared() < arm.minimum_grip_span ** 2:
+		# Move away from the screen and wrist so the elbow cannot double back.
+		var lateral := span.slide(normal)
+		var depth := sqrt(maxf(0.0, arm.minimum_grip_span ** 2 - lateral.length_squared()))
+		fitted = grip + lateral - normal * depth
+	return fitted
 
 
 func reset_shoulder_positions() -> void:
@@ -165,6 +190,10 @@ func reset_shoulder_positions() -> void:
 
 func _process_modification_with_delta(_delta: float) -> void:
 	var skeleton := get_skeleton()
+	if fit_grip_bend and not _sleeve_plane.normal.is_zero_approx():
+		for arm: Arm in _arms:
+			var ik := left_ik if arm.is_left else right_ik
+			_fit_wrist_bend(skeleton, arm, skeleton.global_transform.affine_inverse() * ik.target)
 	if use_pistol_sleeves or tracksuit:
 		for arm in _arms:
 			_align_arm_roll(skeleton, arm)
@@ -173,6 +202,48 @@ func _process_modification_with_delta(_delta: float) -> void:
 	if use_pistol_sleeves or tracksuit:
 		for bend in _pistol_bends:
 			_update_bend(skeleton, bend)
+
+
+func _fit_wrist_bend(skeleton: Skeleton3D, arm: Arm, wrist: Transform3D) -> void:
+	var hand := skeleton.get_bone_global_pose(arm.hand)
+	var forearm := skeleton.get_bone_global_pose(arm.lower)
+	var shoulder := skeleton.get_bone_global_pose(arm.upper)
+	var forearm_axis := forearm.origin.direction_to(hand.origin)
+	var straight := (wrist.basis * arm.hand_rest.basis.inverse() * arm.hand_rest.origin).normalized()
+	var wrist_bend := forearm_axis.angle_to(straight)
+	if wrist_bend <= GRIP_WRIST_LIMIT:
+		return
+	var upper_length := arm.lower_rest.origin.length()
+	var forearm_length := arm.hand_rest.origin.length()
+	var correction := wrist_bend - GRIP_WRIST_LIMIT
+	var allowed_bend := maxf(0.0, GRIP_WRIST_LIMIT - correction * 0.45)
+	var comfortable_axis := straight.slerp(forearm_axis, allowed_bend / wrist_bend).normalized()
+	var preferred_elbow := wrist.origin - comfortable_axis * forearm_length
+	var anchor := preferred_elbow + preferred_elbow.direction_to(shoulder.origin) * upper_length
+	anchor = shoulder.origin + (anchor - shoulder.origin).limit_length(GRIP_SHOULDER_TRAVEL)
+	anchor = _fit_shoulder(anchor, wrist.origin, arm)
+	var span := wrist.origin - anchor
+	var distance := span.length()
+	if distance <= absf(upper_length - forearm_length) + 0.001:
+		return
+	var axis := span / distance
+	var along := (upper_length ** 2 - forearm_length ** 2 + distance ** 2) / (2.0 * distance)
+	var bend := (preferred_elbow - anchor).slide(axis).normalized()
+	if bend.is_zero_approx():
+		bend = (forearm.origin - anchor).slide(axis).normalized()
+	var elbow := anchor + axis * along + bend * sqrt(maxf(0.0, upper_length ** 2 - along ** 2))
+	var final_axis := elbow.direction_to(wrist.origin)
+	if arm.is_left and free_support_hand > 0.0:
+		# The hand can relax during the gap between the old and new magazine.
+		wrist.basis = ReloadHandoff.relax_wrist(wrist.basis, straight, final_axis, GRIP_WRIST_LIMIT, free_support_hand)
+	# Rotate each segment into place and preserve the wrist's weapon transform.
+	shoulder.basis = Basis(Quaternion(shoulder.origin.direction_to(forearm.origin), anchor.direction_to(elbow))) * shoulder.basis
+	forearm.basis = Basis(Quaternion(forearm_axis, final_axis)) * forearm.basis
+	shoulder.origin = anchor
+	forearm.origin = elbow
+	skeleton.set_bone_global_pose(arm.upper, shoulder)
+	skeleton.set_bone_global_pose(arm.lower, forearm)
+	skeleton.set_bone_global_pose(arm.hand, wrist)
 
 
 func _align_arm_roll(skeleton: Skeleton3D, arm: Arm) -> void:

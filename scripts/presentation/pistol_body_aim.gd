@@ -516,7 +516,10 @@ func _fit_revolver(skeleton: Skeleton3D, tuck: float) -> void:
 	weapon = skeleton.get_bone_global_pose(_right_hand) * _revolver_mount.transform
 	_revolver.fit_loader(ReloadHandoff.pocket(skeleton), skeleton.global_transform * weapon)
 	support = _revolver.support_wrist_in_model()
-	_fold_arm(skeleton, _left_hand, (weapon * support).orthonormalized(), 1.0, tuck)
+	var free_wrist := 0.0
+	if dex != null and _revolver.is_reloading():
+		free_wrist = ReloadHandoff.free_hand_weight(_revolver.elapsed, ReloadHandoff.REVOLVER)
+	_fold_arm(skeleton, _left_hand, (weapon * support).orthonormalized(), 1.0, tuck, free_wrist)
 	RevolverGrip.apply(skeleton, _revolver.elapsed, _revolver.reload_hand_weight())
 
 
@@ -528,7 +531,8 @@ func _support_reach_correction(skeleton: Skeleton3D, grip: Vector3) -> Vector3:
 	return span.limit_length(reach) - span
 
 
-func _fold_arm(skeleton: Skeleton3D, hand_idx: int, goal: Transform3D, side: float, tuck: float = 0.0) -> void:
+func _fold_arm(skeleton: Skeleton3D, hand_idx: int, goal: Transform3D, side: float,
+		tuck: float = 0.0, free_wrist: float = 0.0) -> void:
 	var lower_idx := skeleton.get_bone_parent(hand_idx)
 	var upper_idx := skeleton.get_bone_parent(lower_idx)
 	var upper := skeleton.get_bone_global_pose(upper_idx)
@@ -544,21 +548,46 @@ func _fold_arm(skeleton: Skeleton3D, hand_idx: int, goal: Transform3D, side: flo
 	var axis := reach.normalized()
 	var distance := clampf(reach.length(), absf(a - b) + 0.001, a + b - 0.001)
 	var along := (a * a - b * b + distance * distance) / (2.0 * distance)
+	var straight := Vector3.ZERO
+	if dex != null:
+		var rest := skeleton.get_bone_rest(hand_idx)
+		straight = (goal.basis * rest.basis.inverse() * rest.origin).normalized()
+		var forearm_cone := acos(clampf((distance - along) / b, -1.0, 1.0))
+		var best_bend := absf(straight.angle_to(axis) - forearm_cone)
+		if best_bend > deg_to_rad(72.0):
+			# Let the shoulder follow a tight reach a little before folding the elbow.
+			var elbow_goal := goal.origin - straight * b
+			var anchor := elbow_goal + elbow_goal.direction_to(upper.origin) * a
+			upper.origin += (anchor - upper.origin).limit_length(0.070) \
+				* smoothstep(deg_to_rad(72.0), deg_to_rad(100.0), best_bend)
+			reach = goal.origin - upper.origin
+			axis = reach.normalized()
+			distance = clampf(reach.length(), absf(a - b) + 0.001, a + b - 0.001)
+			along = (a * a - b * b + distance * distance) / (2.0 * distance)
 	# Keep the elbow on the authored side while folding it down beside the ribs.
 	var ribs := Vector3(side * 0.18, -1.0, -0.12).slide(axis).normalized()
 	var bend := upper_link.slide(axis).normalized().lerp(ribs, tuck).normalized()
 	if bend.is_zero_approx():
 		bend = ribs
-	var elbow := upper.origin + along * axis + sqrt(maxf(0.0, a * a - along * along)) * bend
+	var center := upper.origin + along * axis
+	var radius := sqrt(maxf(0.0, a * a - along * along))
+	var wrist := upper.origin + axis * distance
+	if dex != null:
+		var toward_grip := -straight.slide(axis).normalized()
+		if not toward_grip.is_zero_approx():
+			var wrist_bend := straight.angle_to(wrist - (center + bend * radius))
+			bend = bend.slerp(toward_grip, smoothstep(deg_to_rad(58.0), deg_to_rad(95.0), wrist_bend)).normalized()
+	var elbow := center + radius * bend
 	upper.basis = Basis(Quaternion(upper_link.normalized(), (elbow - upper.origin).normalized())) * upper.basis
 	skeleton.set_bone_global_pose(upper_idx, upper)
 	lower = skeleton.get_bone_global_pose(lower_idx)
 	hand = skeleton.get_bone_global_pose(hand_idx)
-	var wrist := upper.origin + axis * distance
 	lower.basis = Basis(Quaternion((hand.origin - lower.origin).normalized(), (wrist - lower.origin).normalized())) * lower.basis
 	skeleton.set_bone_global_pose(lower_idx, lower)
 	hand = skeleton.get_bone_global_pose(hand_idx)
 	hand.basis = goal.basis
+	if free_wrist > 0.0:
+		hand.basis = ReloadHandoff.relax_wrist(goal.basis, straight, lower.origin.direction_to(wrist), deg_to_rad(58.0), free_wrist)
 	skeleton.set_bone_global_pose(hand_idx, hand)
 
 

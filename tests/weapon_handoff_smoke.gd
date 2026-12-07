@@ -51,14 +51,18 @@ func _check_weapon(weapon: PistolWeapon, avatar: int) -> void:
 	var revolver := weapon as RevolverWeapon
 	if weapon.kind in [PistolWeapon.Kind.PISTOL, PistolWeapon.Kind.HK416]:
 		_check_cuff_skinning(hands, name)
+	if is_dex and weapon.kind == PistolWeapon.Kind.PISTOL:
+		_check_dex_arm_materials(hands)
 	var gaps: Array[Vector2] = []
 	var sleeve_ends_hidden := [true]
+	var arm_bends: Array[Vector2] = [Vector2.ZERO]
 	var measure := func() -> void:
 		var left := rig.to_global(rig.get_bone_global_pose(rig.find_bone(&"LeftHand")).origin)
 		var right := rig.to_global(rig.get_bone_global_pose(rig.find_bone(&"RightHand")).origin)
 		gaps.append(Vector2(left.distance_to(hands._left_ik.target.origin), right.distance_to(hands._right_ik.target.origin)))
-		if is_dex and sleeve_ends_hidden[0]:
-			sleeve_ends_hidden[0] = _sleeve_ends_outside_camera(hands)
+		if is_dex:
+			arm_bends[0] = arm_bends[0].max(_arm_bends(rig))
+			sleeve_ends_hidden[0] = sleeve_ends_hidden[0] and _sleeve_ends_outside_camera(hands)
 	rig.skeleton_updated.connect(measure)
 	await _frames(3)
 	_check(not gaps.is_empty() and gaps.back().length() < 0.025, name + " reaches both ready grips")
@@ -136,6 +140,8 @@ func _check_weapon(weapon: PistolWeapon, avatar: int) -> void:
 	_check(saw_reload_grip and peak_error < tolerance, "%s keeps reload wrist contact (%.3f m)" % [name, peak_error])
 	if is_dex:
 		_check(sleeve_ends_hidden[0], name + " keeps both sleeve ends out of the ready, aim, and reload views")
+		_check(arm_bends[0].x < 84.0 and arm_bends[0].y < 149.0,
+			"%s keeps a natural wrist and elbow bend (%.0f° / %.0f°)" % [name, arm_bends[0].x, arm_bends[0].y])
 	if revolver == null and weapon.kind != PistolWeapon.Kind.REMINGTON_870:
 		_check(discarded and body_discarded and reached_belt,
 			name + " shows the dropped magazine in both views and reaches for its replacement")
@@ -178,6 +184,36 @@ func _check_weapon(weapon: PistolWeapon, avatar: int) -> void:
 	_check(hands._left_ik.target.origin.distance_to(weapon.get_left_hand_target().origin) < 0.01,
 		name + " returns to the support grip")
 	_player._start_taunt(3, SmokingVisual.OFF)
+
+
+func _arm_bends(rig: Skeleton3D) -> Vector2:
+	var maximum := Vector2.ZERO
+	for side: String in ["Left", "Right"]:
+		var hand := rig.find_bone(side + "Hand")
+		var lower := rig.get_bone_parent(hand)
+		var upper := rig.get_bone_parent(lower)
+		var wrist := rig.get_bone_global_pose(hand)
+		var elbow := rig.get_bone_global_pose(lower).origin
+		var shoulder := rig.get_bone_global_pose(upper).origin
+		var rest := rig.get_bone_rest(hand)
+		var straight := wrist.basis * rest.basis.inverse() * rest.origin
+		var forearm := wrist.origin - elbow
+		maximum.x = maxf(maximum.x, rad_to_deg(straight.angle_to(forearm)))
+		maximum.y = maxf(maximum.y, rad_to_deg((elbow - shoulder).angle_to(forearm)))
+	return maximum
+
+
+func _check_dex_arm_materials(hands: PistolHands) -> void:
+	for sleeve: MeshInstance3D in [hands._body_sweater, hands._sleeves]:
+		for surface: int in sleeve.mesh.get_surface_count():
+			var fabric := sleeve.get_active_material(surface) as BaseMaterial3D
+			_check(fabric != null and fabric.roughness >= 0.90 and fabric.metallic_specular <= 0.13
+					and fabric.albedo_texture != null,
+				"%s retains textured matte cloth on surface %d" % [sleeve.name, surface])
+	for part: MeshInstance3D in [hands._body_hands, hands._skeleton.get_node(^"CH_Hands")]:
+		var skin_material := part.get_active_material(0) as BaseMaterial3D
+		_check(skin_material != null and skin_material.roughness >= 0.67 and skin_material.metallic_specular <= 0.23,
+			"Dex's hands use the lower-gloss skin material")
 
 
 func _sleeve_ends_outside_camera(hands: PistolHands) -> bool:
