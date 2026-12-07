@@ -1,6 +1,8 @@
 extends SceneTree
 ## Godot --headless --fixed-fps 60 --path . --script res://tests/auirel_vehicle_smoke.gd
 
+const PlayerSettings := preload("res://scripts/game_settings.gd")
+
 var _failures := 0
 
 
@@ -101,18 +103,22 @@ func _check_player(level: Node3D, actor: CharacterBody3D, car: StreetCar) -> voi
 
 	var weapon := preload("res://scenes/objects/pistol_weapon.tscn").instantiate() as PistolWeapon
 	actor.equip_pistol(weapon)
-	for avatar: int in [0, 1, 2]:
+	var parked_pose := car.global_transform
+	for avatar: int in [0, 1, 2, PlayerSettings.Avatar.COLE]:
 		actor._request_avatar(avatar)
+		if avatar != PlayerSettings.Avatar.COOL_GUY:
+			# Each run needs the same open lane beside the driver door.
+			car.place_on_road(parked_pose)
 		for frame: int in 3:
 			await physics_frame
 		if not await _enter(actor, car):
 			return
-		var dex := session._avatar as DexVisual
-		if avatar == 2:
-			_check(dex != null and dex.animator.assigned_animation == &"CarEnter", "Dex uses his authored car entry")
+		var visual := session._avatar as AnimatedPlayerVisual
+		if avatar >= PlayerSettings.Avatar.DEX:
+			_check(visual != null and visual.animator.assigned_animation == &"CarEnter", "Avatar %d uses his authored car entry" % avatar)
 		await _frames(84)
-		if dex != null:
-			_check(dex.animator.current_animation == &"Drive", "Dex plays his seated driving animation")
+		if visual != null:
+			_check(visual.animator.current_animation == &"Drive", "Avatar %d plays his seated driving animation" % avatar)
 		var barrier_hit := KinematicCollision3D.new()
 		_check(car.test_move(crossing, crossing_motion, barrier_hit) and barrier_hit.get_collider() == boundary,
 			"The vehicle stops at the boundary while driven by avatar %d" % avatar)
@@ -123,24 +129,26 @@ func _check_player(level: Node3D, actor: CharacterBody3D, car: StreetCar) -> voi
 				var bone := "LeftHand" if side > 0 else "RightHand"
 				var wrist := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone))
 				wrist_errors.append(wrist.origin.distance_to(car.visuals.wheel_grip(side).origin))
-		)
+		, CONNECT_ONE_SHOT)
 		await _frames(3)
 		var worst := 1.0 if wrist_errors.is_empty() else float(wrist_errors.max())
 		_check(worst < 0.07, "Avatar %d reaches both wheel grips (%.3f m max error)" % [avatar, worst])
 		_check(session.driving_camera.current and actor._collision_shape().disabled
 			and actor._pistol == weapon and not actor.pistol_mount.visible, "Avatar %d takes over the camera and puts the weapon away" % avatar)
 		var curb: StaticBody3D
-		if avatar in [1, 2]:
+		if avatar != PlayerSettings.Avatar.COOL_GUY:
 			await _check_driving(session, car)
+		if visual is ColeVisual:
+			await _check_cole_driving_styles(session, visual)
 		if avatar == 1:
 			await _check_blocked_exit(level, session, car)
 			curb = _place_exit_curb(level, car)
 			await _frames(3)
 		actor._health = 70.0
 		session.leave()
-		if dex != null and session._transitioning and car.to_local(session._find_exit()).x >= 0.0:
+		if visual != null and session._transitioning and car.to_local(session._find_exit()).x >= 0.0:
 			await _frames(17)
-			_check(dex.animator.assigned_animation == &"CarExit", "Dex samples his authored car exit")
+			_check(visual.animator.assigned_animation == &"CarExit", "Avatar %d samples his authored car exit" % avatar)
 		for frame: int in 75:
 			await physics_frame
 			if session.occupant == null:
@@ -160,6 +168,32 @@ func _check_player(level: Node3D, actor: CharacterBody3D, car: StreetCar) -> voi
 			await _check_walk_away(actor, car)
 		if is_instance_valid(curb):
 			curb.queue_free()
+
+
+func _check_cole_driving_styles(session: StreetCarSession, cole: ColeVisual) -> void:
+	session.set_physics_process(false)
+	var pose := session._avatar_pose
+	pose.driving_clip = cole.update_driving_pose(11.0, 0.0, ColeVisual.CRUISE_DELAY + 0.1)
+	await _frames(20)
+	_check(cole.animator.current_animation == &"DriveCruise" and pose._wheel_weights == Vector2(0, 1),
+		"Cole cruises with his right hand on the wheel")
+	await _check_cole_wheel_grip(pose, -1, StreetCarDriverPose.CRUISE_GRIP_ANGLE, &"RightHand")
+	pose.driving_clip = cole.update_driving_pose(-2.0, 0.0, 0.016)
+	await _frames(20)
+	_check(cole.animator.current_animation == &"Reverse" and pose._wheel_weights == Vector2(1, 0),
+		"Cole looks back and steers with his left hand while reversing")
+	await _check_cole_wheel_grip(pose, 1, StreetCarDriverPose.REVERSE_GRIP_ANGLE, &"LeftHand")
+	cole.start_driving()
+	pose.driving_clip = &"Drive"
+	session.set_physics_process(true)
+
+
+func _check_cole_wheel_grip(pose: StreetCarDriverPose, side: int, angle: float, bone: StringName) -> void:
+	await pose.modification_processed
+	var skeleton := pose.get_skeleton()
+	var wrist := skeleton.to_global(skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin)
+	var error := wrist.distance_to(pose.visuals.wheel_grip(side, angle).origin)
+	_check(error < 0.02, "Cole keeps wheel contact during %s (%.3f m error)" % [pose.driving_clip, error])
 
 
 func _enter(actor: CharacterBody3D, car: StreetCar) -> bool:

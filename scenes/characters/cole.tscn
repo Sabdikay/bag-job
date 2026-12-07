@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/characters/cole/cole.glb" id="1_model"]
+[ext_resource type="Script" path="res://scripts/presentation/cole_visual.gd" id="2_visual"]
+
+[node name="Cole" type="Node3D"]
+script = ExtResource("2_visual")
+garment_mesh = "CH_Jacket"
+torso_overlay_mesh = "CH_Henley"
+wrist_accessory_mesh = "CH_Watch"
+grenade_pin_time = 0.266667
+grenade_release_time = 1.333333
+
+[node name="Model" parent="." instance=ExtResource("1_model")]

@@ -10,7 +10,7 @@ const AUDIO_SECTION := "audio"
 const GRAPHICS_SECTION := "graphics"
 const PLAYER_SECTION := "player"
 
-enum Avatar { COOL_GUY, HEIST_ROBBER, DEX }
+enum Avatar { COOL_GUY, HEIST_ROBBER, DEX, COLE }
 
 # Audio & Controls Defaults
 const DEFAULT_KEY: int = KEY_F
@@ -182,7 +182,7 @@ func save_settings() -> void:
 
 
 static func normalize_avatar(avatar: int) -> int:
-	return avatar if avatar in [Avatar.COOL_GUY, Avatar.HEIST_ROBBER, Avatar.DEX] else Avatar.COOL_GUY
+	return avatar if avatar in [Avatar.COOL_GUY, Avatar.HEIST_ROBBER, Avatar.DEX, Avatar.COLE] else Avatar.COOL_GUY
 
 
 func select_player_avatar(avatar: int) -> void:

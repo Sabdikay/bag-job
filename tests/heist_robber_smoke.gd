@@ -251,15 +251,18 @@ func _check_network(room: NetworkWorld, host: bool) -> void:
 			break
 		await create_timer(0.016).timeout
 	_check(guest.has_node("HeistRobber") and guest.robber_mask_on, "Guest changes character and mask through the host")
-	if not host:
-		_select_avatar(Settings.Avatar.DEX)
-	for frame: int in 480:
-		if guest.has_node("Dex") and guest.avatar_kind == Settings.Avatar.DEX:
-			break
-		await create_timer(0.016).timeout
-	_check(guest.has_node("Dex") and guest.avatar_kind == Settings.Avatar.DEX
-		and guest._damage_hitboxes.get_skeleton() == guest._skeleton,
-		"Dex selection and the replacement rig reach both peers")
+	for avatar: int in [Settings.Avatar.DEX, Settings.Avatar.COLE]:
+		var model_name := "Dex" if avatar == Settings.Avatar.DEX else "Cole"
+		if not host:
+			_select_avatar(avatar)
+		for frame: int in 480:
+			if guest.has_node(model_name) and guest.avatar_kind == avatar:
+				break
+			await create_timer(0.016).timeout
+		_check(guest.has_node(model_name) and guest.avatar_kind == avatar
+			and guest._damage_hitboxes.get_skeleton() == guest._skeleton,
+			model_name + " selection and the replacement rig reach both peers")
+		await create_timer(0.25).timeout
 	await create_timer(0.7).timeout
 
 

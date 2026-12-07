@@ -24,12 +24,12 @@ func _run() -> void:
 	_player = PLAYER.instantiate()
 	world.add_child(_player)
 	_player.set_physics_process(false)
-	for avatar: int in [0, 1, 2]:
+	for avatar: int in [0, 1, 2, PlayerSettings.Avatar.COLE]:
 		_player._request_avatar(avatar)
 		_player._restart_input_blocked = false
 		await _frames(3)
 		for kind: int in _player.WEAPON_VIEWS:
-			if avatar != PlayerSettings.Avatar.DEX and kind in [PistolWeapon.Kind.AR15, PistolWeapon.Kind.REVOLVER]:
+			if avatar < PlayerSettings.Avatar.DEX and kind in [PistolWeapon.Kind.AR15, PistolWeapon.Kind.REVOLVER]:
 				continue
 			var weapon: PistolWeapon = _player.WEAPON_VIEWS[kind].instantiate()
 			_player.equip_pistol(weapon)
@@ -47,11 +47,11 @@ func _check_weapon(weapon: PistolWeapon, avatar: int) -> void:
 	var hands: PistolHands = _player._pistol_hands
 	var rig := hands._skeleton
 	var name := "%s, %s" % [_player._body_model.name, weapon.display_name]
-	var is_dex := avatar == PlayerSettings.Avatar.DEX
+	var fitted_avatar := avatar in [PlayerSettings.Avatar.DEX, PlayerSettings.Avatar.COLE]
 	var revolver := weapon as RevolverWeapon
 	if weapon.kind in [PistolWeapon.Kind.PISTOL, PistolWeapon.Kind.HK416]:
 		_check_cuff_skinning(hands, name)
-	if is_dex and weapon.kind == PistolWeapon.Kind.PISTOL:
+	if avatar == PlayerSettings.Avatar.DEX and weapon.kind == PistolWeapon.Kind.PISTOL:
 		_check_dex_arm_materials(hands)
 	var gaps: Array[Vector2] = []
 	var sleeve_ends_hidden := [true]
@@ -60,7 +60,7 @@ func _check_weapon(weapon: PistolWeapon, avatar: int) -> void:
 		var left := rig.to_global(rig.get_bone_global_pose(rig.find_bone(&"LeftHand")).origin)
 		var right := rig.to_global(rig.get_bone_global_pose(rig.find_bone(&"RightHand")).origin)
 		gaps.append(Vector2(left.distance_to(hands._left_ik.target.origin), right.distance_to(hands._right_ik.target.origin)))
-		if is_dex:
+		if fitted_avatar:
 			arm_bends[0] = arm_bends[0].max(_arm_bends(rig))
 			sleeve_ends_hidden[0] = sleeve_ends_hidden[0] and _sleeve_ends_outside_camera(hands)
 	rig.skeleton_updated.connect(measure)
@@ -102,8 +102,8 @@ func _check_weapon(weapon: PistolWeapon, avatar: int) -> void:
 	await _frames(2)
 	_check(not gaps.is_empty() and gaps.back().length() < 0.025, name + " reaches both aimed grips")
 	await _photo(avatar, weapon, "aim")
-	if avatar == 2 and weapon.kind == PistolWeapon.Kind.HK416:
-		await _check_dex_hk416_grips(weapon, hands, gaps)
+	if fitted_avatar and weapon.kind == PistolWeapon.Kind.HK416:
+		await _check_fitted_hk416_grips(weapon, hands, gaps, name)
 	mount.reset_aim()
 	_player.set_process(true)
 	if revolver != null:
@@ -127,7 +127,7 @@ func _check_weapon(weapon: PistolWeapon, avatar: int) -> void:
 			await _photo(avatar, weapon, "drop")
 		var body_copy := body_weapon.find_child("DiscardedMagazine", true, false) as Node3D
 		body_discarded = body_discarded or (body_copy != null and body_copy.visible)
-		if is_dex and not gaps.is_empty():
+		if fitted_avatar and not gaps.is_empty():
 			peak_error = maxf(peak_error, gaps.back().length())
 		if weapon.get_reload_hand_weight() > 0.85 and not gaps.is_empty():
 			saw_reload_grip = true
@@ -136,9 +136,9 @@ func _check_weapon(weapon: PistolWeapon, avatar: int) -> void:
 				reached_belt = true
 				await _photo(avatar, weapon, "belt")
 	rig.skeleton_updated.disconnect(measure)
-	var tolerance := 0.022 if is_dex else 0.07
+	var tolerance := 0.022 if fitted_avatar else 0.07
 	_check(saw_reload_grip and peak_error < tolerance, "%s keeps reload wrist contact (%.3f m)" % [name, peak_error])
-	if is_dex:
+	if fitted_avatar:
 		_check(sleeve_ends_hidden[0], name + " keeps both sleeve ends out of the ready, aim, and reload views")
 		_check(arm_bends[0].x < 84.0 and arm_bends[0].y < 149.0,
 			"%s keeps a natural wrist and elbow bend (%.0f° / %.0f°)" % [name, arm_bends[0].x, arm_bends[0].y])
@@ -236,7 +236,7 @@ func _sleeve_ends_outside_camera(hands: PistolHands) -> bool:
 	return true
 
 
-func _check_dex_hk416_grips(weapon: PistolWeapon, hands: PistolHands, gaps: Array[Vector2]) -> void:
+func _check_fitted_hk416_grips(weapon: PistolWeapon, hands: PistolHands, gaps: Array[Vector2], name: String) -> void:
 	var modules := weapon.get_module_mask()
 	var rig := hands._skeleton
 	for grip: int in [HK416Model.Module.FOREGRIP, HK416Model.Module.ANGLED_GRIP, HK416Model.Module.HAND_STOP]:
@@ -244,7 +244,7 @@ func _check_dex_hk416_grips(weapon: PistolWeapon, hands: PistolHands, gaps: Arra
 		hands.follow(weapon)
 		await _frames(2)
 		_check(hands._hk_arm_pose.active and not gaps.is_empty() and gaps.back().length() < 0.025,
-			"Dex uses the authored HK416 arm pose and reaches both grips with module %d" % grip)
+			"%s reaches both grips with module %d in the authored arm pose" % [name, grip])
 		var error: Array[float] = []
 		rig.skeleton_updated.connect(func() -> void:
 			var wrist := rig.find_bone(&"RightHand")
@@ -253,7 +253,7 @@ func _check_dex_hk416_grips(weapon: PistolWeapon, hands: PistolHands, gaps: Arra
 			error.append(absf(posed_length - rig.get_bone_rest(wrist).origin.length()))
 		, CONNECT_ONE_SHOT)
 		await _frames(2)
-		_check(not error.is_empty() and error[0] < 0.002, "The HK416 pose preserves Dex's forearm length")
+		_check(not error.is_empty() and error[0] < 0.002, name + " preserves the forearm length")
 	weapon.set_modules(modules)
 	hands.follow(weapon)
 

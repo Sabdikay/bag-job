@@ -11,12 +11,14 @@ document assumes is present.
 
 ## Working now
 
-- Esc → Персонаж (Character) lets the player choose CoolGuy, Heist Robber, or Dex.
+- Esc → Персонаж (Character) lets the player choose CoolGuy, Heist Robber, Dex, or Cole.
   Heist Robber uses the ten supplied clips, his own first-person sleeves and
   gloves, and a balaclava that rolls down and up with M. The choice saves locally and
   works in Test Room and Auirel. See [Heist Robber](HEIST_ROBBER.md).
 - Dex uses his own movement, stance, weapon, grenade, and driver animations
   with the shared player controller. See [Dex](DEX.md).
+- Cole uses his supplied animation library with the shared weapon and player
+  rigs, including his own jacket, gloves, watch, and driving styles. See [Cole](COLE.md).
 
 - Test Room and Auirel have a lower-left quick bar. Players can switch between
   weapons. Each keeps its own magazine, and the rifles and Glock keep their fire modes.

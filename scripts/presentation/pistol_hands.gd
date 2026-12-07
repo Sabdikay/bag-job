@@ -86,6 +86,7 @@ var _skeleton: Skeleton3D
 var _body_skeleton: Skeleton3D
 var _body_hands: MeshInstance3D
 var _body_sweater: MeshInstance3D
+var _body_wrist_accessory: MeshInstance3D
 var _sleeves: MeshInstance3D
 var _right_ik: SkeletonIK3D
 var _left_ik: SkeletonIK3D
@@ -108,10 +109,11 @@ static var _reference_shoulder_height := 0.0
 
 
 func setup(source: Skeleton3D, body_hands: MeshInstance3D, body_sweater: MeshInstance3D,
-		tracksuit: bool = false, retarget_grip: bool = false) -> void:
+		tracksuit: bool = false, retarget_grip: bool = false, wrist_accessory: MeshInstance3D = null) -> void:
 	_body_skeleton = source
 	_body_hands = body_hands
 	_body_sweater = body_sweater
+	_body_wrist_accessory = wrist_accessory
 	_tracksuit = tracksuit
 	_retarget_grip = retarget_grip
 	rotation.y = PI
@@ -124,6 +126,8 @@ func setup(source: Skeleton3D, body_hands: MeshInstance3D, body_sweater: MeshIns
 	_skeleton.reset_bone_poses()
 	add_child(_skeleton)
 	_add_mesh(body_hands, body_hands.mesh, body_hands.skin, source)
+	if _body_wrist_accessory != null:
+		_add_mesh(_body_wrist_accessory, _body_wrist_accessory.mesh, _body_wrist_accessory.skin, source)
 	_sleeve_bend = ArmMesh.new()
 	_sleeve_bend.tracksuit = _tracksuit
 	_sleeve_bend.fit_grip_bend = _retarget_grip
@@ -156,6 +160,8 @@ func set_drawn(drawn: bool) -> void:
 		body_layer |= PlayerViewLayers.UPPER_BODY
 	_body_hands.layers = body_layer
 	_body_sweater.layers = body_layer
+	if _body_wrist_accessory != null:
+		_body_wrist_accessory.layers = body_layer
 	_right_ik.active = drawn
 	_left_ik.active = drawn
 	if not drawn:
@@ -201,7 +207,7 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0, inspection_weight: floa
 			# Let the hands lift the long magazine while the elbows stay below the camera.
 			position.y -= 0.085 * reload_weight
 		elif PistolWeapon.is_shotgun(_weapon_kind):
-			# Dex's longer arms let his shoulder stay behind the trigger hand
+			# Longer arms let the shoulder stay behind the trigger hand
 			# while the support arm reaches around the stock and drum.
 			position.z += 0.07 if _retarget_grip else -0.10 - 0.085 * weapon.motion.ads_weight
 			position.y -= 0.23 * weapon.motion.ads_weight

@@ -24,7 +24,7 @@ var pullback := 0.0
 var sidearm: SidearmAction
 var sidearm_empty_reload := false
 var use_hk416_grip: bool = false
-var dex: DexVisual
+var authored_avatar: AnimatedPlayerVisual
 var weapon_kind := PistolWeapon.Kind.PISTOL
 var draw_weight := 1.0
 var support_grip_model: Node3D
@@ -149,9 +149,9 @@ func _process_modification_with_delta(delta: float) -> void:
 	if is_instance_valid(_world_sidearm):
 		_fit_world_grip(skeleton)
 		return
-	var retarget_fingers := dex != null
+	var retarget_fingers := authored_avatar != null
 	if retarget_fingers:
-		dex.match_weapon_arms(skeleton, weapon_kind, draw_weight)
+		authored_avatar.match_weapon_arms(skeleton, weapon_kind, draw_weight)
 	var brace := 1.0 - smoothstep(0.13, 0.30, shot_age)
 	_fire_brace = move_toward(_fire_brace, brace, delta * 24.0)
 	if is_instance_valid(sidearm):
@@ -214,7 +214,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	var pivot := (left.origin + right.origin) * 0.5
 	var shoulder_turn := Transform3D(turn, pivot - turn * pivot)
 	var action_model := support_grip_model as AnimatedWeaponModel
-	if action_model is Remington870Model and _upper_chest >= 0 and dex == null:
+	if action_model is Remington870Model and _upper_chest >= 0 and authored_avatar == null:
 		# Turn the cheek and shoulder with the stock throughout the aim range.
 		skeleton.set_bone_global_pose(_upper_chest, shoulder_turn * skeleton.get_bone_global_pose(_upper_chest))
 	else:
@@ -337,8 +337,8 @@ func _fit_animated_sidearm(skeleton: Skeleton3D) -> void:
 		skeleton.global_transform * gun, ReloadHandoff.pocket(skeleton))
 	var support := sidearm.grip_in_action(false).orthonormalized().interpolate_with(wrist.orthonormalized(), weight)
 	_fold_arm(skeleton, _left_hand, (gun * support).orthonormalized(), 1.0, 0.80)
-	PistolHands.pose_sidearm_fingers(skeleton, weapon_kind, "Right", PistolHands.RIGHT_FINGERS, dex != null)
-	PistolHands.pose_sidearm_fingers(skeleton, weapon_kind, "Left", PistolHands.LEFT_FINGERS, dex != null)
+	PistolHands.pose_sidearm_fingers(skeleton, weapon_kind, "Right", PistolHands.RIGHT_FINGERS, authored_avatar != null)
+	PistolHands.pose_sidearm_fingers(skeleton, weapon_kind, "Left", PistolHands.LEFT_FINGERS, authored_avatar != null)
 
 
 func _fit_shared_grip(skeleton: Skeleton3D, left: Transform3D, right: Transform3D, weapon: Transform3D, target: Vector3) -> void:
@@ -465,7 +465,7 @@ func _fit_support(skeleton: Skeleton3D, tuck: float, reload_weight: float) -> vo
 			attachment.on_skeleton_update()
 		_magazine_handoff.present(_pistol_magazine, _pistol, _pistol_magazine_rest, shift, reload_time, stages)
 	if rifle:
-		PistolHands.apply_rifle_fingers(skeleton, PistolWeapon.Kind.AR15, dex != null)
+		PistolHands.apply_rifle_fingers(skeleton, PistolWeapon.Kind.AR15, authored_avatar != null)
 	else:
 		_pose_fingers(skeleton, "Right", PistolHands.RIGHT_FINGERS)
 		_pose_fingers(skeleton, "Left", PistolHands.LEFT_FINGERS)
@@ -517,7 +517,7 @@ func _fit_revolver(skeleton: Skeleton3D, tuck: float) -> void:
 	_revolver.fit_loader(ReloadHandoff.pocket(skeleton), skeleton.global_transform * weapon)
 	support = _revolver.support_wrist_in_model()
 	var free_wrist := 0.0
-	if dex != null and _revolver.is_reloading():
+	if authored_avatar != null and _revolver.is_reloading():
 		free_wrist = ReloadHandoff.free_hand_weight(_revolver.elapsed, ReloadHandoff.REVOLVER)
 	_fold_arm(skeleton, _left_hand, (weapon * support).orthonormalized(), 1.0, tuck, free_wrist)
 	RevolverGrip.apply(skeleton, _revolver.elapsed, _revolver.reload_hand_weight())
@@ -549,7 +549,7 @@ func _fold_arm(skeleton: Skeleton3D, hand_idx: int, goal: Transform3D, side: flo
 	var distance := clampf(reach.length(), absf(a - b) + 0.001, a + b - 0.001)
 	var along := (a * a - b * b + distance * distance) / (2.0 * distance)
 	var straight := Vector3.ZERO
-	if dex != null:
+	if authored_avatar != null:
 		var rest := skeleton.get_bone_rest(hand_idx)
 		straight = (goal.basis * rest.basis.inverse() * rest.origin).normalized()
 		var forearm_cone := acos(clampf((distance - along) / b, -1.0, 1.0))
@@ -572,7 +572,7 @@ func _fold_arm(skeleton: Skeleton3D, hand_idx: int, goal: Transform3D, side: flo
 	var center := upper.origin + along * axis
 	var radius := sqrt(maxf(0.0, a * a - along * along))
 	var wrist := upper.origin + axis * distance
-	if dex != null:
+	if authored_avatar != null:
 		var toward_grip := -straight.slide(axis).normalized()
 		if not toward_grip.is_zero_approx():
 			var wrist_bend := straight.angle_to(wrist - (center + bend * radius))

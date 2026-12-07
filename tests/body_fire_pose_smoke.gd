@@ -3,6 +3,7 @@ extends SceneTree
 
 const PLAYER := preload("res://scenes/player/test_player.tscn")
 const ARM_MESH := preload("res://scripts/presentation/pistol_arm_mesh.gd")
+const PlayerSettings := preload("res://scripts/game_settings.gd")
 
 class RotationLog extends Logger:
 	var invalid_rotations := 0
@@ -32,7 +33,7 @@ func _run() -> void:
 	var mirror := preload("res://scenes/objects/auirel_mirror.tscn").instantiate() as Node3D
 	world.add_child(mirror)
 	var mirror_camera := mirror.get_node(^"Reflection/Camera3D") as Camera3D
-	for avatar: int in [0, 1, 2]:
+	for avatar: int in [0, 1, 2, PlayerSettings.Avatar.COLE]:
 		player._request_avatar(avatar)
 		player._restart_input_blocked = false
 		await process_frame

@@ -5,5 +5,7 @@
 
 [node name="Dex" type="Node3D"]
 script = ExtResource("2_visual")
+garment_mesh = "CH_Hoodie"
+torso_overlay_mesh = "CH_Vest"
 
 [node name="Model" parent="." instance=ExtResource("1_model")]

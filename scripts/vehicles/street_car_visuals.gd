@@ -199,8 +199,7 @@ func _glow(key: StringName, energy: float) -> void:
 		material.emission_energy_multiplier = energy
 
 
-func wheel_grip(side: float) -> Transform3D:
-	var angle := deg_to_rad(-12.0)
+func wheel_grip(side: float, angle: float = deg_to_rad(-12.0)) -> Transform3D:
 	var direction := Vector3(side * cos(angle), 0, sin(angle))
 	var tangent := Vector3(-side * sin(angle), 0, cos(angle))
 	var local_grip := Transform3D(

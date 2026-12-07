@@ -2,10 +2,17 @@ class_name StreetCarDriverPose
 extends SkeletonModifier3D
 ## Fits a seated model to the sedan's wheel, using that model's bone lengths.
 
+const NORMAL_GRIP_ANGLE := deg_to_rad(-12.0)
+const CRUISE_GRIP_ANGLE := deg_to_rad(24.0)
+const REVERSE_GRIP_ANGLE := deg_to_rad(52.0)
+
 var visuals: StreetCarVisuals
 var seated_weight := 1.0
 var procedural_seat := true
 var authored_seat_motion := false
+var driving_clip := &"Drive"
+var _wheel_weights := Vector2.ONE
+var _wheel_angles := Vector2(NORMAL_GRIP_ANGLE, NORMAL_GRIP_ANGLE)
 var _arms: Array[Vector3i] = []
 var _legs: Array[Vector3i] = []
 var _fingers: Array[int] = []
@@ -34,7 +41,7 @@ func _chain(skeleton: Skeleton3D, side: String, upper: String, lower: String, en
 	return Vector3i(skeleton.find_bone(side + upper), skeleton.find_bone(side + lower), skeleton.find_bone(side + end))
 
 
-func _process_modification() -> void:
+func _process_modification_with_delta(delta: float) -> void:
 	if not is_instance_valid(visuals):
 		return
 	var sk := get_skeleton()
@@ -52,8 +59,17 @@ func _process_modification() -> void:
 			_solve(sk, _legs[i], foot_target, seat_to_skeleton.basis * Vector3(0, 0.4, 1), seated_weight)
 	for i: int in _arms.size():
 		var side := 1.0 if i == 0 else -1.0
-		var grip := sk.global_transform.affine_inverse() * visuals.wheel_grip(side)
-		_solve(sk, _arms[i], grip.origin, seat_to_skeleton.basis * Vector3(side * 0.62, -1.0, -0.44), seated_weight)
+		var release := (driving_clip == &"DriveCruise" and i == 0) or (driving_clip == &"Reverse" and i == 1)
+		_wheel_weights[i] = move_toward(_wheel_weights[i], 0.0 if release else 1.0, delta * 6.0)
+		var grip_weight := seated_weight * _wheel_weights[i]
+		var angle := NORMAL_GRIP_ANGLE
+		if driving_clip == &"DriveCruise" and i == 1:
+			angle = CRUISE_GRIP_ANGLE
+		elif driving_clip == &"Reverse" and i == 0:
+			angle = REVERSE_GRIP_ANGLE
+		_wheel_angles[i] = move_toward(_wheel_angles[i], angle, delta * 6.0)
+		var grip := sk.global_transform.affine_inverse() * visuals.wheel_grip(side, _wheel_angles[i])
+		_solve(sk, _arms[i], grip.origin, seat_to_skeleton.basis * Vector3(side * 0.62, -1.0, -0.44), grip_weight)
 		if _arms[i].z < 0:
 			continue
 		var wrist := sk.get_bone_global_pose(_arms[i].z)
@@ -61,10 +77,13 @@ func _process_modification() -> void:
 		var across := grip.basis.x * side
 		across = (across - palm * across.dot(palm)).normalized()
 		var target := Basis(across, palm, across.cross(palm))
-		wrist.basis = wrist.basis.orthonormalized().slerp(target, seated_weight)
+		wrist.basis = wrist.basis.orthonormalized().slerp(target, grip_weight)
 		sk.set_bone_global_pose(_arms[i].z, wrist)
 	for i: int in _fingers.size():
-		sk.set_bone_pose_rotation(_fingers[i], _finger_rest[i] * Quaternion(Vector3.RIGHT, 0.86 * seated_weight))
+		var finger := _fingers[i]
+		var side := 0 if sk.get_bone_name(finger).begins_with("Left") else 1
+		var curl := _finger_rest[i] * Quaternion(Vector3.RIGHT, 0.86 * seated_weight)
+		sk.set_bone_pose_rotation(finger, sk.get_bone_pose_rotation(finger).slerp(curl, _wheel_weights[side]))
 
 
 func _solve(sk: Skeleton3D, chain: Vector3i, target: Vector3, pole: Vector3, weight: float) -> void:
@@ -97,7 +116,7 @@ static func attach(car: StreetCar, character: Node3D) -> StreetCarDriverPose:
 	car.visuals.seat.add_child(character)
 	var pose := StreetCarDriverPose.new()
 	pose.visuals = car.visuals
-	pose.authored_seat_motion = character is DexVisual
+	pose.authored_seat_motion = character is AnimatedPlayerVisual
 	var animation := character.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if animation != null and animation.has_animation(&"SitDown"):
 		animation.play(&"SitDown")

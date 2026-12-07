@@ -62,9 +62,9 @@ func enter(actor: CharacterBody3D) -> bool:
 	_avatar.position = _entry_position
 	_avatar.rotation.y = PI * 0.5
 	_avatar_pose.seated_weight = 0.0
-	var dex := _avatar as DexVisual
-	if dex != null:
-		dex.sample_car(&"CarEnter", 0.0)
+	var visual := _avatar as AnimatedPlayerVisual
+	if visual != null:
+		visual.sample_car(&"CarEnter", 0.0)
 	driving_camera.mode = StreetCarCamera.View.CHASE
 	driving_camera.follow(car, 0.0)
 	driving_camera.make_current()
@@ -73,7 +73,7 @@ func enter(actor: CharacterBody3D) -> bool:
 	set_physics_process(true)
 	_transition = create_tween().set_trans(Tween.TRANS_SINE)
 	_transition.tween_interval(0.22)
-	_transition.tween_method(_sit.bind(&"CarEnter"), 0.0, 1.0, 0.92 if dex != null else 0.46)
+	_transition.tween_method(_sit.bind(&"CarEnter"), 0.0, 1.0, 0.92 if visual != null else 0.46)
 	_transition.tween_callback(_finish_entry)
 	return true
 
@@ -82,14 +82,14 @@ func _sit(weight: float, clip: StringName = &"") -> void:
 	_avatar_pose.seated_weight = weight
 	_avatar.position = _entry_position * (1.0 - weight)
 	_avatar.rotation.y = (1.0 - weight) * PI * 0.5
-	var dex := _avatar as DexVisual
-	if dex != null and not clip.is_empty():
-		dex.sample_car(clip, weight if clip == &"CarEnter" else 1.0 - weight)
+	var visual := _avatar as AnimatedPlayerVisual
+	if visual != null and not clip.is_empty():
+		visual.sample_car(clip, weight if clip == &"CarEnter" else 1.0 - weight)
 		_avatar_pose.seated_weight = smoothstep(0.40, 1.0, weight)
 
 
 func _finish_entry() -> void:
-	if _avatar is DexVisual:
+	if _avatar is AnimatedPlayerVisual:
 		_avatar.start_driving()
 	car.toggle_door("FL", false)
 	car.start_engine()
@@ -109,6 +109,7 @@ func leave() -> void:
 		return
 	_transitioning = true
 	car.set_transition(true)
+	_avatar_pose.driving_clip = &"Drive"
 	var driver_side := car.to_local(exit_point).x >= 0.0
 	var door := "FL" if driver_side else "FR"
 	car.toggle_door(door, true)
@@ -116,7 +117,7 @@ func leave() -> void:
 	_transition.tween_interval(0.20)
 	if driver_side:
 		_entry_position = Vector3(0.90, -0.25, 0.05)
-		_transition.tween_method(_sit.bind(&"CarExit"), 1.0, 0.0, 0.76 if _avatar is DexVisual else 0.37)
+		_transition.tween_method(_sit.bind(&"CarExit"), 1.0, 0.0, 0.76 if _avatar is AnimatedPlayerVisual else 0.37)
 	else:
 		_transition.tween_interval(0.35)
 	_transition.tween_callback(_finish_exit.bind(door))
@@ -127,7 +128,7 @@ func _finish_exit(door: String) -> void:
 	var verified := _find_exit([door]) if stopped else Vector3.INF
 	if not verified.is_finite():
 		_sit(1.0)
-		if _avatar is DexVisual:
+		if _avatar is AnimatedPlayerVisual:
 			_avatar.start_driving()
 		car.toggle_door(door, false)
 		car.set_transition(false)
@@ -219,6 +220,8 @@ func _physics_process(delta: float) -> void:
 		car.set_drive(drive, steer, Input.is_action_pressed("jump"))
 	else:
 		car.set_drive(0.0, 0.0, true)
+	if not _transitioning and _avatar is ColeVisual:
+		_avatar_pose.driving_clip = (_avatar as ColeVisual).update_driving_pose(car.forward_speed(), car.steering, delta)
 	driving_camera.follow(car, delta)
 	_notice_time = maxf(0.0, _notice_time - delta)
 	var status := "%d km/h   •   Engine %d%%   •   WASD Drive   •   Space Brake   •   C View   •   E Exit" % [
