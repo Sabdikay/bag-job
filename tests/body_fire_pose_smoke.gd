@@ -32,7 +32,7 @@ func _run() -> void:
 	var mirror := preload("res://scenes/objects/auirel_mirror.tscn").instantiate() as Node3D
 	world.add_child(mirror)
 	var mirror_camera := mirror.get_node(^"Reflection/Camera3D") as Camera3D
-	for avatar: int in [0, 1]:
+	for avatar: int in [0, 1, 2]:
 		player._request_avatar(avatar)
 		player._restart_input_blocked = false
 		await process_frame

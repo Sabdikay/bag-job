@@ -18,7 +18,7 @@ static func set_head_layer(model: Node3D, layer_mask: int) -> void:
 
 
 static func set_upper_body_layer(model: Node3D, layer_mask: int) -> void:
-	for mesh_name: String in ["CH_TrackTop", "CH_Sweater", "CH_Hands"]:
+	for mesh_name: String in ["CH_TrackTop", "CH_Sweater", "CH_Hands", "CH_Hoodie", "CH_Hood", "CH_Vest", "CH_Chain"]:
 		var mesh := model.find_child(mesh_name, true, false) as GeometryInstance3D
 		if mesh != null:
 			mesh.layers = layer_mask

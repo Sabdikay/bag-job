@@ -23,7 +23,7 @@ func _run() -> void:
 	_player = PLAYER.instantiate()
 	world.add_child(_player)
 	_player.set_physics_process(false)
-	for avatar: int in [0, 1]:
+	for avatar: int in [0, 1, 2]:
 		_player._request_avatar(avatar)
 		_player._restart_input_blocked = false
 		await _frames(3)

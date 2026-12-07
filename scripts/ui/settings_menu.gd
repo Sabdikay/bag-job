@@ -66,6 +66,7 @@ func _ready() -> void:
 	_setup_hands_options()
 	_avatar_option.add_item("CoolGuy", PlayerSettings.Avatar.COOL_GUY)
 	_avatar_option.add_item("Heist Robber", PlayerSettings.Avatar.HEIST_ROBBER)
+	_avatar_option.add_item("Dex", PlayerSettings.Avatar.DEX)
 	_setup_graphics_options()
 	_connect_signals()
 	_zombie_button = Button.new()

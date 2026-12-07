@@ -25,6 +25,7 @@ var sidearm: SidearmAction
 var sidearm_kind: int
 var sidearm_empty_reload := false
 var use_hk416_grip: bool = false
+var retarget_fingers := false
 var support_grip_model: Node3D
 var sprint_weight := 0.0
 var rifle := false
@@ -155,6 +156,8 @@ func _process_modification_with_delta(delta: float) -> void:
 	var weapon_in_hand := _shared_weapon_in_hand()
 	var hand_stop := false
 	var ak103 := support_grip_model as AK103Model
+	if retarget_fingers and support_grip_model != null:
+		PistolHands.apply_rifle_fingers(skeleton, true)
 	if ak103 != null:
 		weapon_in_hand = ak103.body_mount_transform
 		for joint: StringName in AK103_BODY_GRIP.OFFSETS:
@@ -167,7 +170,9 @@ func _process_modification_with_delta(delta: float) -> void:
 		skeleton.set_bone_pose_rotation(thumb, skeleton.get_bone_pose_rotation(thumb) * SCARLModel.THUMB_WRAP)
 	if support_grip_model is SMGModel and support_grip_model.module_mask & HK416Model.Module.FOREGRIP:
 		for joint: StringName in SMGModel.vertical_grip_fingers:
-			skeleton.set_bone_pose(skeleton.find_bone(joint), SMGModel.vertical_grip_fingers[joint])
+			var index := skeleton.find_bone(joint)
+			var finger_pose: Transform3D = SMGModel.vertical_grip_fingers[joint]
+			skeleton.set_bone_pose(index, PistolHands.retarget_finger_pose(skeleton, index, finger_pose) if retarget_fingers else finger_pose)
 	if support_grip_model is HK416Model:
 		var modules := (support_grip_model as HK416Model).module_mask
 		var vertical_grip := bool(modules & HK416Model.Module.FOREGRIP)
@@ -179,7 +184,9 @@ func _process_modification_with_delta(delta: float) -> void:
 				skeleton.set_bone_pose(index, skeleton.get_bone_pose(index) * HK416_POSE.OFFSETS[joint])
 		if hand_stop:
 			for joint: StringName in HK416_POSE.HAND_STOP_FINGERS:
-				skeleton.set_bone_pose(skeleton.find_bone(joint), HK416_POSE.HAND_STOP_FINGERS[joint])
+				var index := skeleton.find_bone(joint)
+				var finger_pose: Transform3D = HK416_POSE.HAND_STOP_FINGERS[joint]
+				skeleton.set_bone_pose(index, PistolHands.retarget_finger_pose(skeleton, index, finger_pose) if retarget_fingers else finger_pose)
 		elif modules & HK416Model.Module.ANGLED_GRIP:
 			for joint: StringName in HK416_POSE.ANGLED_FINGERS:
 				var index := skeleton.find_bone(joint)
@@ -270,7 +277,7 @@ func _process_modification_with_delta(delta: float) -> void:
 			if action_model is AK103Model or action_model is SCARLModel or action_model is AA12Model:
 				grip_pose = action_model.fit_support_pose(skeleton.global_transform * gun, ReloadHandoff.pocket(skeleton))
 			target_pose = gun * grip_pose
-		if hand_stop and use_hk416_grip and AnimatedWeaponModel.box_reload_weight(reload_time) <= 0.0:
+		if hand_stop and use_hk416_grip and not retarget_fingers and AnimatedWeaponModel.box_reload_weight(reload_time) <= 0.0:
 			for joint: StringName in HK416_POSE.HAND_STOP_ARM_FRAMES:
 				skeleton.set_bone_global_pose(skeleton.find_bone(joint), gun * HK416_POSE.HAND_STOP_ARM_FRAMES[joint])
 			skeleton.set_bone_global_pose(_left_hand, target_pose)

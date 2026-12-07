@@ -59,6 +59,7 @@ var _vehicle_fall_time := 0.0
 const SPRINT_LOCOMOTION := preload("res://assets/characters/cool_guy/sprint_locomotion.tres")
 const COOL_GUY_MODEL := preload("res://assets/characters/cool_guy/character.glb")
 const HEIST_ROBBER_MODEL := preload("res://scenes/characters/heist_robber.tscn")
+const DEX_MODEL := preload("res://scenes/characters/dex.tscn")
 const PISTOL_LOCOMOTION := preload("res://assets/characters/cool_guy/pistol_locomotion.tres")
 const BODY_PISTOL := preload("res://scenes/objects/pistol_body.tscn")
 const VIEW_PISTOL := preload("res://scenes/objects/pistol_weapon.tscn")
@@ -153,7 +154,9 @@ var _spawn_transform: Transform3D
 var _spawn_camera_rotation: Vector3
 var _is_local_player: bool
 var _body_model: Node3D
+var _body_avatar := PlayerSettings.Avatar.COOL_GUY
 var _robber: HeistRobberVisual
+var _dex: DexVisual
 var _character_animation_player: AnimationPlayer
 var avatar_kind: int = PlayerSettings.Avatar.COOL_GUY:
 	set(value):
@@ -388,7 +391,7 @@ func _enter_tree() -> void:
 	var settings := get_node_or_null("/root/GameSettings") as PlayerSettings
 	if settings != null and owner_peer_id == 1 and multiplayer.is_server():
 		avatar_kind = settings.player_avatar
-	if avatar_kind == PlayerSettings.Avatar.HEIST_ROBBER:
+	if avatar_kind != PlayerSettings.Avatar.COOL_GUY:
 		_replace_body()
 	else:
 		_bind_body_animator()
@@ -399,7 +402,7 @@ func _bind_body_animator() -> void:
 		return
 	_character_animation_player = _body_model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	# Footsteps installs its contact tracks in the child _ready() callback.
-	if _character_animation_player != null and _resolve_animation_name(&"Run_loop").is_empty():
+	if _dex == null and _character_animation_player != null and _resolve_animation_name(&"Run_loop").is_empty():
 		_character_animation_player.add_animation_library(&"sprint", SPRINT_LOCOMOTION)
 
 
@@ -413,18 +416,26 @@ func _replace_body() -> void:
 	_first_person_torso = null
 	_first_person_sleeves = null
 	_body_hands = null
-	var robber_selected := avatar_kind == PlayerSettings.Avatar.HEIST_ROBBER
-	var model_scene := HEIST_ROBBER_MODEL if robber_selected else COOL_GUY_MODEL
-	_body_model = model_scene.instantiate() as Node3D
-	_body_model.name = "HeistRobber" if robber_selected else "CoolGuy"
+	_body_model = _instantiate_avatar()
+	_body_avatar = avatar_kind as PlayerSettings.Avatar
 	_body_model.rotation.y = PI
 	add_child(_body_model)
 	_robber = _body_model as HeistRobberVisual
+	_dex = _body_model as DexVisual
 	_bind_body_animator()
 
 
+func _instantiate_avatar() -> Node3D:
+	match avatar_kind:
+		PlayerSettings.Avatar.DEX: return DEX_MODEL.instantiate() as Node3D
+		PlayerSettings.Avatar.HEIST_ROBBER: return HEIST_ROBBER_MODEL.instantiate() as Node3D
+	var model := COOL_GUY_MODEL.instantiate() as Node3D
+	model.name = "CoolGuy"
+	return model
+
+
 func _apply_avatar() -> void:
-	if not is_inside_tree() or (_robber != null) == (avatar_kind == PlayerSettings.Avatar.HEIST_ROBBER):
+	if not is_inside_tree() or _body_avatar == avatar_kind:
 		return
 	if is_instance_valid(_pistol_hands):
 		camera.remove_child(_pistol_hands)
@@ -436,7 +447,7 @@ func _apply_avatar() -> void:
 	_robber_fire_time = -1.0
 	_replace_body()
 	_initial_body_transform = _body_model.transform
-	if _is_dead:
+	if _is_dead and _dex == null:
 		_body_model.rotation_degrees.x = -78.0
 	if is_instance_valid(_vehicle_session):
 		_body_model.hide()
@@ -444,6 +455,8 @@ func _apply_avatar() -> void:
 	if footsteps != null:
 		footsteps.bind_animation_player(_character_animation_player)
 	_setup_body()
+	if _is_dead and _dex != null:
+		_play_character_animation(&"Dead")
 
 
 func _ready() -> void:
@@ -496,6 +509,8 @@ func _setup_body() -> void:
 	_enable_player_shadows()
 	if _character_animation_player != null:
 		_character_animation_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		if _dex != null:
+			_character_animation_player.animation_finished.connect(_on_dex_animation_finished)
 	_play_character_animation(&"Idle_loop")
 
 	_skeleton = _body_model.find_child("Skeleton3D", true, false) as Skeleton3D
@@ -538,7 +553,7 @@ func _setup_body() -> void:
 	_setup_hand_ik()
 	_setup_crouch_leg_ik()
 	if pistol_mount != null and _character_animation_player != null:
-		if _robber == null:
+		if _robber == null and _dex == null:
 			_character_animation_player.add_animation_library(&"pistol", PISTOL_LOCOMOTION)
 			_character_animation_player.add_animation_library(&"ar15", RIFLE_LOCOMOTION)
 			_character_animation_player.add_animation_library(&"desert_eagle", DESERT_EAGLE_GRIP.LOCOMOTION)
@@ -603,6 +618,7 @@ func _setup_body() -> void:
 		_body_pistol_aim = _setup_body_weapon_aim(_body_pistol, &"BodyPistolAim")
 		_body_pistol_aim.setup_glock(_body_glock.get_node(^"CartoonPistol") as CartoonPistol, _body_glock)
 		_body_ar15_aim = _setup_body_weapon_aim(_body_ar15, &"BodyAR15Aim")
+		_body_ar15_aim.retarget_fingers = _dex != null
 		_body_revolver_aim = _setup_body_weapon_aim(_body_revolver, &"BodyRevolverAim")
 		_body_revolver_aim.setup_revolver(revolver_model)
 		_body_ar15_aim.rifle = true
@@ -705,7 +721,7 @@ func _process(delta: float) -> void:
 		_grenade_pose_time = _grenade_phase_time if multiplayer.is_server() else _grenade_pose_time + delta
 	if _robber != null:
 		_robber.advance_mask(delta)
-	_update_locomotion_animation()
+	_update_locomotion_animation(delta)
 	var furniture := _held_furniture()
 	_update_furniture_body(furniture, delta)
 	# Evaluate a fresh animation pose before procedural offsets and IK. Otherwise
@@ -723,7 +739,7 @@ func _process(delta: float) -> void:
 		_look_pitch = lerpf(_look_pitch, _interaction_menu_target_pitch, 1.0 - exp(-8.0 * delta))
 		_apply_camera_pose(_look_pitch)
 	_update_first_person_body_view()
-	if grenade_throw_phase != GrenadeThrow.IDLE and _robber == null:
+	if grenade_throw_phase != GrenadeThrow.IDLE and _robber == null and _dex == null:
 		_update_grenade_torso()
 	_update_grenade_hand()
 	if _is_local_player and _pistol_hands != null and _held_grenade != null and (_is_grenade_ready() or _is_grenade_recovering()):
@@ -1046,14 +1062,13 @@ func _setup_pistol_hands() -> void:
 	if _skeleton == null:
 		return
 	var body_hands := _body_model.find_child("CH_Hands", true, false) as MeshInstance3D
-	var top_name := "CH_TrackTop" if _robber != null else "CH_Sweater"
-	var body_top := _body_model.find_child(top_name, true, false) as MeshInstance3D
+	var body_top := _find_body_garment()
 	if body_hands == null or body_top == null:
 		return
 	_pistol_hands = PistolHands.new()
 	_pistol_hands.name = "PistolHands"
 	camera.add_child(_pistol_hands)
-	_pistol_hands.setup(_skeleton, body_hands, body_top, _robber != null)
+	_pistol_hands.setup(_skeleton, body_hands, body_top, _robber != null, _dex != null)
 	_pistol_hands.set_drawn(false)
 
 
@@ -1624,6 +1639,13 @@ func _set_bone_rotation(bone_idx: int, target_euler: Vector3, weight: float) -> 
 	_skeleton.set_bone_pose_rotation(bone_idx, animation_q.slerp(target_q, weight))
 
 
+func _find_body_garment() -> MeshInstance3D:
+	if _dex != null:
+		return _body_model.find_child(DexVisual.GARMENT, true, false) as MeshInstance3D
+	var garment_name := "CH_TrackTop" if _robber != null else "CH_Sweater"
+	return _body_model.find_child(garment_name, true, false) as MeshInstance3D
+
+
 func _update_body_view_layers() -> void:
 	if _body_model != null:
 		PlayerViewLayers.set_head_layer(_body_model, PlayerViewLayers.EXTERNAL_BODY if _is_local_player else 1)
@@ -1631,11 +1653,11 @@ func _update_body_view_layers() -> void:
 		PlayerViewLayers.set_upper_body_layer(_body_model, upper_layers)
 		_body_hands = _body_model.find_child("CH_Hands", true, false) as MeshInstance3D
 		if _is_local_player and _skeleton != null and (_first_person_torso == null or _first_person_sleeves == null):
-			var garment_name := "CH_TrackTop" if _robber != null else "CH_Sweater"
-			var garment := _body_model.find_child(garment_name, true, false) as MeshInstance3D
+			var garment := _find_body_garment()
 			if garment != null:
 				if _first_person_torso == null:
-					_first_person_torso = FirstPersonTorso.from_garment(garment, _skeleton)
+					var vest := _dex.vest if _dex != null else null
+					_first_person_torso = FirstPersonTorso.from_garment(garment, _skeleton, vest)
 				if _first_person_sleeves == null:
 					_first_person_sleeves = FirstPersonSleeves.from_garment(garment, _skeleton, _robber != null)
 		elif not _is_local_player:
@@ -1655,7 +1677,7 @@ func _update_first_person_body_view() -> void:
 	# Heist Robber's authored crouch keeps the torso and raised collar at crouch camera height.
 	var robber_crouched := _robber != null and (is_crouching or _crouch_weight > 0.0)
 	var view_hands := is_instance_valid(_pistol_hands) and _pistol_hands.visible
-	var hide_upper := steep or running or robber_crouched
+	var hide_upper := steep or running or robber_crouched or (_dex != null and (view_hands or is_crouching))
 	var cull_mask := camera.cull_mask | PlayerViewLayers.UPPER_BODY
 	if hide_upper:
 		cull_mask &= ~PlayerViewLayers.UPPER_BODY
@@ -1966,6 +1988,7 @@ func _simulate_server_movement(delta: float) -> void:
 		var planar_velocity := velocity.slide(Vector3.UP).limit_length(speed)
 		velocity = corpse.limit_drag_velocity(self, planar_velocity) + Vector3.UP * velocity.y
 	_push_nearby_corpses(direction, delta)
+	var was_grounded := is_on_floor()
 	move_and_slide()
 	# Contact recovery can briefly change requested velocity while the player is blocked.
 	var travel := get_real_velocity()
@@ -1979,6 +2002,10 @@ func _simulate_server_movement(delta: float) -> void:
 	locomotion_animation = &"Run_loop" if sprinting else (&"Walk_loop" if is_moving else &"Idle_loop")
 	if dragging and is_moving and travel.dot(global_basis.z) > 0.10:
 		locomotion_animation = &"DragBack"
+	if _dex != null:
+		var relative_motion := global_basis.inverse() * Vector3(_locomotion_velocity.x, 0.0, _locomotion_velocity.y)
+		locomotion_animation = _dex.movement_clip(locomotion_animation, Vector2(relative_motion.x, relative_motion.z),
+			is_on_floor(), was_grounded, velocity.y > 0.0, delta)
 
 	if _is_local_player:
 		_update_interaction_prompt()
@@ -2082,6 +2109,8 @@ func _update_crouch_presentation(delta: float) -> void:
 		return
 	if _crouch_weight <= 0.0:
 		return
+	if _dex != null and (_is_dead or _character_animation_player.current_animation in [&"CrouchIdle", &"CrouchWalk"]):
+		return
 	if _robber != null and not is_instance_valid(_dragged_corpse):
 		var clip := _character_animation_player.current_animation
 		if not clip in [&"Aim", &"Fire", &"ThrowGrenade"]:
@@ -2153,8 +2182,11 @@ func _update_interaction_prompt() -> void:
 	interaction_prompt.visible = not prompt.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 
 
-func _update_locomotion_animation() -> void:
+func _update_locomotion_animation(delta: float = 0.0) -> void:
 	if _is_dead:
+		return
+	if _dex != null:
+		_update_dex_animation(delta)
 		return
 	if _robber != null:
 		_update_robber_animation()
@@ -2215,14 +2247,72 @@ func _update_robber_animation() -> void:
 	_play_character_animation(clip, speed, 0.14 if clip not in [&"Fire", &"ThrowGrenade"] else 0.0)
 
 
+func _update_dex_animation(delta: float) -> void:
+	var gesture := _dex.gesture_clip(delta)
+	var armed := _is_pistol_drawn()
+	var aiming := _is_aiming_pistol() if _is_local_player else robber_aiming
+	var moving := locomotion_animation != &"Idle_loop"
+	var clip := locomotion_animation
+	var speed := 1.0
+	if grenade_throw_phase != GrenadeThrow.IDLE:
+		clip = &"ThrowGrenade"
+	elif locomotion_animation == &"JumpStart":
+		speed = _dex.animator.get_animation(clip).length / DexVisual.JUMP_PREP
+	elif locomotion_animation == &"Land":
+		speed = _dex.animator.get_animation(clip).length / DexVisual.LAND_RECOVERY
+	elif locomotion_animation == &"Fall":
+		pass
+	elif locomotion_animation == &"DragBack":
+		clip = &"WalkBack"
+		speed = 0.75
+	elif armed and _dex_reload_time() >= 0.0 and not moving and not is_crouching:
+		clip = &"Reload"
+	elif armed and weapon_switch_phase == WeaponSwitch.RAISING and not moving and not is_crouching:
+		clip = &"Draw"
+	elif armed and weapon_switch_phase == WeaponSwitch.LOWERING and not moving and not is_crouching:
+		clip = &"Holster"
+	elif armed and _robber_fire_time >= 0.0:
+		clip = &"Fire"
+	elif is_crouching:
+		clip = &"CrouchWalk" if moving else &"CrouchIdle"
+	elif gesture == &"HitReact" and not moving:
+		clip = gesture
+	elif armed and aiming:
+		clip = &"AimWalk" if moving else &"Aim"
+	elif armed:
+		clip = &"ArmedRun" if locomotion_animation == &"Run_loop" else (&"ArmedWalk" if moving else &"ArmedIdle")
+	elif not moving and not gesture.is_empty() and not _has_visible_body_arm_action():
+		clip = gesture
+	elif locomotion_animation == &"Run_loop":
+		clip = &"Sprint"
+	_play_character_animation(clip, speed, 0.10 if clip not in [&"Fire", &"ThrowGrenade", &"Reload", &"Draw", &"Holster"] else 0.0)
+
+
+func _dex_reload_time() -> float:
+	match equipped_weapon_kind:
+		PistolWeapon.Kind.REVOLVER:
+			return revolver_pose.y * 0.001 if CartoonRevolver.CLIPS[revolver_pose.x] == &"Reload" else -1.0
+		PistolWeapon.Kind.REMINGTON_870:
+			return shotgun_action.y if int(shotgun_action.x) == Remington870Model.Action.LOAD else -1.0
+		PistolWeapon.Kind.AA12:
+			return aa12_action.y * 1.4 if int(aa12_action.x) == AA12Model.Action.RELOAD else -1.0
+	return _visual_reload_time
+
+
 func _sample_body_animation(delta: float) -> void:
 	var clip := _character_animation_player.current_animation
-	if _robber != null and clip == &"Fire" and _robber_fire_time >= 0.0:
+	if _dex != null and clip in [&"Reload", &"Draw", &"Holster"]:
+		var length := _character_animation_player.current_animation_length
+		var time := _dex_reload_time() * (1.0 if equipped_weapon_kind == PistolWeapon.Kind.REVOLVER else 1.55)
+		if clip != &"Reload":
+			time = length * (_weapon_raise if clip == &"Draw" else 1.0 - _weapon_raise)
+		_character_animation_player.seek(clampf(time, 0.0, length - 0.001), true)
+	elif (_robber != null or _dex != null) and clip == &"Fire" and _robber_fire_time >= 0.0:
 		_character_animation_player.seek(_robber_fire_time, true)
 		_robber_fire_time += delta
 		if _robber_fire_time >= _character_animation_player.current_animation_length:
 			_robber_fire_time = -1.0
-	elif _robber != null and clip == &"ThrowGrenade":
+	elif (_robber != null or _dex != null) and clip == &"ThrowGrenade":
 		var pin := HeistRobberVisual.GRENADE_PIN_FRAME
 		var release := HeistRobberVisual.GRENADE_RELEASE_FRAME
 		var sample_time := pin
@@ -2236,7 +2326,14 @@ func _sample_body_animation(delta: float) -> void:
 					clampf(_grenade_pose_time / GRENADE_FOLLOW_THROUGH, 0.0, 1.0))
 		_character_animation_player.seek(sample_time, true)
 	else:
+		if _dex != null:
+			_robber_fire_time = maxf(-1.0, _robber_fire_time - delta)
 		_character_animation_player.advance(delta)
+
+
+func _on_dex_animation_finished(clip: StringName) -> void:
+	if clip == &"Death" and _is_dead:
+		_play_character_animation(&"Dead", 1.0, 0.06)
 
 
 func _play_character_animation(animation_name: StringName, playback_speed: float = 1.0, blend: float = -1.0) -> void:
@@ -2320,8 +2417,7 @@ func begin_vehicle_drive(session: StreetCarSession) -> bool:
 
 
 func make_vehicle_avatar() -> Node3D:
-	var model_scene := HEIST_ROBBER_MODEL if avatar_kind == PlayerSettings.Avatar.HEIST_ROBBER else COOL_GUY_MODEL
-	return model_scene.instantiate() as Node3D
+	return _instantiate_avatar()
 
 
 func bind_vehicle_hitboxes(seated_skeleton: Skeleton3D) -> void:
@@ -2393,7 +2489,14 @@ func server_interact(target: Node3D) -> void:
 		if not target is LooseCashPickup:
 			_reach_time = REACH_DURATION
 		interaction_requested.emit(target)
-		target.call("interact", self)
+		var result: Variant = target.call("interact", self)
+		if _dex != null and result == true and not _is_pistol_drawn():
+			if target.get_parent() is AuirelRearDoors:
+				_dex.cue_gesture(&"OpenDoor")
+			elif target is LooseCashPickup or target is AuirelJewelryPickup:
+				_dex.cue_gesture(&"PickUp")
+			elif target is AuirelAmbientActor or target is AuirelDetective or target is AuirelAccountant:
+				_dex.cue_gesture(&"Talk", 1.8)
 
 
 func open_dealer_shop(vendor: Node3D) -> bool:
@@ -2986,6 +3089,8 @@ func _rpc_blast_health(generation: int, health: float) -> void:
 
 
 func _update_health_after_damage(health: float) -> void:
+	if _dex != null and health > 0.0 and health < _health:
+		_dex.cue_gesture(&"HitReact")
 	_health = health
 	if _is_local_player:
 		_damage_feedback.pulse()
@@ -3107,7 +3212,9 @@ func _die() -> void:
 	_collision_shape().set_deferred("disabled", true)
 	for hitbox: Node in get_node("DamageHitboxes").get_children():
 		(hitbox as CollisionObject3D).set_deferred("collision_layer", 0)
-	if _body_model != null and not _vehicle_tumbling():
+	if _dex != null and not _vehicle_tumbling():
+		_play_character_animation(&"Death", 1.0, 0.06)
+	elif _body_model != null and not _vehicle_tumbling():
 		_death_tween = create_tween()
 		_death_tween.set_parallel()
 		_death_tween.tween_property(_body_model, "rotation_degrees:x", -78.0, 0.45)
@@ -3509,6 +3616,8 @@ func restart_for_round(spawn: Transform3D) -> void:
 	_visual_reload_time = -1.0
 	if _robber != null:
 		_robber.set_mask(false)
+	if _dex != null:
+		_dex.reset_animation_state()
 	pocket_cash = 0
 	grenade_stock = Vector3i.ZERO
 	grenade_kind = GrenadeModel.Kind.FRAG

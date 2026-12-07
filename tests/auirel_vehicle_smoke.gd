@@ -101,13 +101,18 @@ func _check_player(level: Node3D, actor: CharacterBody3D, car: StreetCar) -> voi
 
 	var weapon := preload("res://scenes/objects/pistol_weapon.tscn").instantiate() as PistolWeapon
 	actor.equip_pistol(weapon)
-	for avatar: int in [0, 1]:
+	for avatar: int in [0, 1, 2]:
 		actor._request_avatar(avatar)
 		for frame: int in 3:
 			await physics_frame
 		if not await _enter(actor, car):
 			return
+		var dex := session._avatar as DexVisual
+		if avatar == 2:
+			_check(dex != null and dex.animator.assigned_animation == &"CarEnter", "Dex uses his authored car entry")
 		await _frames(84)
+		if dex != null:
+			_check(dex.animator.current_animation == &"Drive", "Dex plays his seated driving animation")
 		var barrier_hit := KinematicCollision3D.new()
 		_check(car.test_move(crossing, crossing_motion, barrier_hit) and barrier_hit.get_collider() == boundary,
 			"The vehicle stops at the boundary while driven by avatar %d" % avatar)
@@ -125,13 +130,17 @@ func _check_player(level: Node3D, actor: CharacterBody3D, car: StreetCar) -> voi
 		_check(session.driving_camera.current and actor._collision_shape().disabled
 			and actor._pistol == weapon and not actor.pistol_mount.visible, "Avatar %d takes over the camera and puts the weapon away" % avatar)
 		var curb: StaticBody3D
-		if avatar == 1:
+		if avatar in [1, 2]:
 			await _check_driving(session, car)
+		if avatar == 1:
 			await _check_blocked_exit(level, session, car)
 			curb = _place_exit_curb(level, car)
 			await _frames(3)
 		actor._health = 70.0
 		session.leave()
+		if dex != null and session._transitioning and car.to_local(session._find_exit()).x >= 0.0:
+			await _frames(17)
+			_check(dex.animator.assigned_animation == &"CarExit", "Dex samples his authored car exit")
 		for frame: int in 75:
 			await physics_frame
 			if session.occupant == null:

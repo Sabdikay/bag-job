@@ -43,7 +43,8 @@ func _check_offline(room: NetworkWorld) -> void:
 	var menu := root.get_node("SettingsMenu")
 	menu._refresh_ui()
 	var options := menu.get_node("%PlayerAvatarOption") as OptionButton
-	_check(options.item_count == 2 and options.get_selected_id() == Settings.Avatar.COOL_GUY, "Character menu offers both players")
+	_check(options.get_item_index(Settings.Avatar.COOL_GUY) >= 0 and options.get_item_index(Settings.Avatar.HEIST_ROBBER) >= 0
+		and options.get_selected_id() == Settings.Avatar.COOL_GUY, "Character menu offers both original players")
 	var start := player.global_transform
 	player.pocket_cash = 125
 	await _check_look_down(player, "CH_Sweater", "CH_Jeans")
@@ -250,6 +251,15 @@ func _check_network(room: NetworkWorld, host: bool) -> void:
 			break
 		await create_timer(0.016).timeout
 	_check(guest.has_node("HeistRobber") and guest.robber_mask_on, "Guest changes character and mask through the host")
+	if not host:
+		_select_avatar(Settings.Avatar.DEX)
+	for frame: int in 480:
+		if guest.has_node("Dex") and guest.avatar_kind == Settings.Avatar.DEX:
+			break
+		await create_timer(0.016).timeout
+	_check(guest.has_node("Dex") and guest.avatar_kind == Settings.Avatar.DEX
+		and guest._damage_hitboxes.get_skeleton() == guest._skeleton,
+		"Dex selection and the replacement rig reach both peers")
 	await create_timer(0.7).timeout
 
 

@@ -3,7 +3,7 @@ extends MeshInstance3D
 ## The local camera sees the front of the avatar's actual garment from hem to chest.
 ## The hem follows the pelvis while the chest stays below and behind the eye in every stance.
 
-static var _meshes: Dictionary[Mesh, ArrayMesh] = {}
+static var _meshes: Dictionary[Array, ArrayMesh] = {}
 var _rig: Skeleton3D
 var _hips: int
 var _hips_rest_inverse: Transform3D
@@ -11,18 +11,26 @@ var _hem_height: float
 var _chest_height: float
 
 
-static func from_garment(garment: MeshInstance3D, rig: Skeleton3D) -> FirstPersonTorso:
+static func from_garment(garment: MeshInstance3D, rig: Skeleton3D,
+		overlay: MeshInstance3D = null) -> FirstPersonTorso:
 	var torso := FirstPersonTorso.new()
 	torso.name = "FirstPersonTorso"
 	torso._rig = rig
 	torso._hips = rig.find_bone(&"Hips")
 	torso._hips_rest_inverse = rig.get_bone_global_rest(torso._hips).affine_inverse()
-	# Both garments are authored in skeleton rest space. Use the portion below
+	# The garments are authored in skeleton rest space. Use the portion below
 	# the armpits so the animated arms and the camera rig never draw twice.
 	var armpit := rig.get_bone_global_rest(rig.find_bone(&"LeftUpperArm")).origin.y - 0.08
-	if not _meshes.has(garment.mesh):
-		_meshes[garment.mesh] = _torso_panels(garment, armpit)
-	torso.mesh = _meshes[garment.mesh]
+	var key: Array[Mesh] = [garment.mesh]
+	if overlay != null:
+		key.append(overlay.mesh)
+	if not _meshes.has(key):
+		var panels := ArrayMesh.new()
+		_append_torso_panels(garment, armpit, panels)
+		if overlay != null:
+			_append_torso_panels(overlay, armpit, panels)
+		_meshes[key] = panels
+	torso.mesh = _meshes[key]
 	torso._hem_height = torso.mesh.get_aabb().position.y
 	torso._chest_height = torso.mesh.get_aabb().end.y
 	torso.layers = PlayerViewLayers.FIRST_PERSON
@@ -45,8 +53,7 @@ func fit_to_eye(eye: Vector3) -> void:
 	transform = Transform3D(cloth_basis, hem - along * _hem_height)
 
 
-static func _torso_panels(garment: MeshInstance3D, armpit: float) -> ArrayMesh:
-	var panels := ArrayMesh.new()
+static func _append_torso_panels(garment: MeshInstance3D, armpit: float, panels: ArrayMesh) -> void:
 	for surface: int in garment.mesh.get_surface_count():
 		var arrays := garment.mesh.surface_get_arrays(surface)
 		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -72,4 +79,3 @@ static func _torso_panels(garment: MeshInstance3D, armpit: float) -> ArrayMesh:
 			panel.index()
 			panel.generate_tangents()
 			panel.commit(panels)
-	return panels

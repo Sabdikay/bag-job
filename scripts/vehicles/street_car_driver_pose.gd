@@ -5,6 +5,7 @@ extends SkeletonModifier3D
 var visuals: StreetCarVisuals
 var seated_weight := 1.0
 var procedural_seat := true
+var authored_seat_motion := false
 var _arms: Array[Vector3i] = []
 var _legs: Array[Vector3i] = []
 var _fingers: Array[int] = []
@@ -41,7 +42,8 @@ func _process_modification() -> void:
 	if procedural_seat and _hips >= 0:
 		var hips := sk.get_bone_global_pose(_hips)
 		hips.origin = seat_to_skeleton * Vector3(0.0, 0.405, -0.13)
-		sk.set_bone_pose_position(_hips, _rest_hips)
+		if not authored_seat_motion:
+			sk.set_bone_pose_position(_hips, _rest_hips)
 		var standing_hips := sk.get_bone_global_pose(_hips)
 		sk.set_bone_global_pose(_hips, standing_hips.interpolate_with(hips, seated_weight))
 		for i: int in _legs.size():
@@ -95,6 +97,7 @@ static func attach(car: StreetCar, character: Node3D) -> StreetCarDriverPose:
 	car.visuals.seat.add_child(character)
 	var pose := StreetCarDriverPose.new()
 	pose.visuals = car.visuals
+	pose.authored_seat_motion = character is DexVisual
 	var animation := character.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if animation != null and animation.has_animation(&"SitDown"):
 		animation.play(&"SitDown")

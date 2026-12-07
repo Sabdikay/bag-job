@@ -100,14 +100,17 @@ var _rifle_left_fingers: Array[Transform3D] = []
 var _foregrip_fingers: Array[Transform3D] = []
 var _angled_grip_fingers: Array[Transform3D] = []
 var _tracksuit := false
+var _retarget_fingers := false
 static var _rifle_source_rest: Dictionary[StringName, Quaternion] = {}
 
 
-func setup(source: Skeleton3D, body_hands: MeshInstance3D, body_sweater: MeshInstance3D, tracksuit: bool = false) -> void:
+func setup(source: Skeleton3D, body_hands: MeshInstance3D, body_sweater: MeshInstance3D,
+		tracksuit: bool = false, retarget_fingers: bool = false) -> void:
 	_body_skeleton = source
 	_body_hands = body_hands
 	_body_sweater = body_sweater
 	_tracksuit = tracksuit
+	_retarget_fingers = retarget_fingers
 	rotation.y = PI
 	_skeleton = Skeleton3D.new()
 	_skeleton.name = "Skeleton3D"
@@ -170,7 +173,7 @@ func follow(weapon: PistolWeapon, pullback: float = 0.0, inspection_weight: floa
 	var ads := mount.get_visible_ads_weight() if mount != null else 0.0
 	if weapon is RevolverWeapon and mount != null:
 		revolver_aim = ads * (1.0 - reload_weight)
-	_hk_arm_pose.active = weapon.kind == PistolWeapon.Kind.HK416
+	_hk_arm_pose.active = weapon.kind == PistolWeapon.Kind.HK416 and not _retarget_fingers
 	_hk_arm_pose.support_override = 0.0
 	if _hk_arm_pose.active:
 		_hk_arm_pose.model = (weapon as HK416Weapon).model
@@ -400,9 +403,12 @@ func _set_grip(kind: PistolWeapon.Kind) -> void:
 			var path := NodePath("CoolGuy/Skeleton3D:" + bone_name)
 			var rotation_track := pose.find_track(path, Animation.TYPE_ROTATION_3D)
 			var position_track := pose.find_track(path, Animation.TYPE_POSITION_3D)
-			_skeleton.set_bone_pose_rotation(index, pose.track_get_key_value(rotation_track, 0))
-			_skeleton.set_bone_pose_position(index, pose.track_get_key_value(position_track, 0))
-			var base := _skeleton.get_bone_pose(index)
+			var rotation_key: Quaternion = pose.track_get_key_value(rotation_track, 0)
+			var position_key: Vector3 = pose.track_get_key_value(position_track, 0)
+			var base := Transform3D(Basis(rotation_key), position_key)
+			if _retarget_fingers:
+				base = retarget_finger_pose(_skeleton, index, base)
+			_skeleton.set_bone_pose(index, base)
 			if kind == PistolWeapon.Kind.AK103:
 				base *= AK103_POSE.OFFSETS.get(bone_name, Transform3D.IDENTITY)
 			var authored := base
@@ -410,7 +416,11 @@ func _set_grip(kind: PistolWeapon.Kind) -> void:
 				authored = base * HK416_POSE.OFFSETS[bone_name]
 			if side == "Left":
 				_rifle_left_fingers.append(base)
-				_foregrip_fingers.append(SMGModel.vertical_grip_fingers[bone_name] if is_smg else authored)
+				if is_smg:
+					authored = SMGModel.vertical_grip_fingers[bone_name]
+					if _retarget_fingers:
+						authored = retarget_finger_pose(_skeleton, index, authored)
+				_foregrip_fingers.append(authored)
 				var grip_rotation: Quaternion = HK416_POSE.ANGLED_FINGERS[bone_name]
 				_angled_grip_fingers.append(Transform3D(base.basis * Basis(grip_rotation), base.origin))
 			else:
@@ -438,8 +448,6 @@ func _lower_right_elbow(wrist: Vector3) -> Vector3:
 
 static func apply_rifle_fingers(skeleton: Skeleton3D, retarget: bool) -> void:
 	var pose: Animation = RIFLE_LOCOMOTION.get_animation(&"Idle")
-	if retarget and _rifle_source_rest.is_empty():
-		_cache_rifle_source_rest()
 	for side in ["Left", "Right"]:
 		for joint in FINGER_JOINTS:
 			var bone_name: String = side + joint
@@ -451,13 +459,18 @@ static func apply_rifle_fingers(skeleton: Skeleton3D, retarget: bool) -> void:
 			var position_track := pose.find_track(path, Animation.TYPE_POSITION_3D)
 			var rotation_key: Quaternion = pose.track_get_key_value(rotation_track, 0)
 			var position_key: Vector3 = pose.track_get_key_value(position_track, 0)
+			var finger_pose := Transform3D(Basis(rotation_key), position_key)
 			if retarget:
-				# Transfer the authored curl to this rig's own joint proportions.
-				var rest := skeleton.get_bone_rest(index)
-				rotation_key = rest.basis.get_rotation_quaternion() * _rifle_source_rest[StringName(bone_name)].inverse() * rotation_key
-				position_key = rest.origin
-			skeleton.set_bone_pose_rotation(index, rotation_key)
-			skeleton.set_bone_pose_position(index, position_key)
+				finger_pose = retarget_finger_pose(skeleton, index, finger_pose)
+			skeleton.set_bone_pose(index, finger_pose)
+
+
+static func retarget_finger_pose(skeleton: Skeleton3D, bone: int, pose: Transform3D) -> Transform3D:
+	if _rifle_source_rest.is_empty():
+		_cache_rifle_source_rest()
+	var rest := skeleton.get_bone_rest(bone)
+	var reference := _rifle_source_rest[skeleton.get_bone_name(bone)]
+	return Transform3D(rest.basis * Basis(reference.inverse()) * pose.basis, rest.origin)
 
 
 static func _cache_rifle_source_rest() -> void:
