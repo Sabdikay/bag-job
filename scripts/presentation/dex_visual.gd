@@ -5,6 +5,10 @@ extends Node3D
 const GARMENT := "CH_Hoodie"
 const JUMP_PREP := 0.18
 const LAND_RECOVERY := 0.22
+const WEAPON_ARM_BONES: Array[StringName] = [
+	&"LeftShoulder", &"LeftUpperArm", &"LeftLowerArm", &"LeftHand",
+	&"RightShoulder", &"RightUpperArm", &"RightLowerArm", &"RightHand",
+]
 
 @onready var animator := find_child("AnimationPlayer", true, false) as AnimationPlayer
 @onready var vest := find_child("CH_Vest", true, false) as MeshInstance3D
@@ -13,6 +17,7 @@ var _movement_time := 0.0
 var _movement_clip: StringName
 var _gesture: StringName
 var _gesture_remaining := 0.0
+var _weapon_arm_poses: Dictionary[Animation, Dictionary] = {}
 
 
 func _ready() -> void:
@@ -61,6 +66,27 @@ func reset_animation_state() -> void:
 	_movement_time = 0.0
 	_movement_clip = &""
 	_gesture_remaining = 0.0
+
+
+func match_weapon_arms(skeleton: Skeleton3D, kind: PistolWeapon.Kind, weight: float) -> void:
+	var clip := PistolHands.shared_grip_animation(kind)
+	if not _weapon_arm_poses.has(clip):
+		var arm_rotations: Dictionary[int, Quaternion] = {}
+		for bone_name: StringName in WEAPON_ARM_BONES:
+			var track := clip.find_track(NodePath("CoolGuy/Skeleton3D:" + bone_name), Animation.TYPE_ROTATION_3D)
+			if track < 0:
+				continue
+			var bone := skeleton.find_bone(bone_name)
+			var rotation: Quaternion = clip.track_get_key_value(track, 0)
+			var pose := Transform3D(Basis(rotation), Vector3.ZERO)
+			arm_rotations[bone] = PistolHands.retarget_grip_pose(skeleton, bone, pose).basis.get_rotation_quaternion()
+		_weapon_arm_poses[clip] = arm_rotations
+	# Keep Dex's torso and locomotion. The existing weapon IK finishes the
+	# authored hold and can release the support hand for reloads and props.
+	var poses := _weapon_arm_poses[clip]
+	for bone: int in poses:
+		var rotation := skeleton.get_bone_pose_rotation(bone)
+		skeleton.set_bone_pose_rotation(bone, rotation.slerp(poses[bone], weight))
 
 
 func sample_car(clip: StringName, progress: float) -> void:

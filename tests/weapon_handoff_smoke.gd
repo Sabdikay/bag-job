@@ -88,6 +88,8 @@ func _check_weapon(weapon: PistolWeapon, avatar: int) -> void:
 	await _frames(2)
 	_check(not gaps.is_empty() and gaps.back().length() < 0.025, name + " reaches both aimed grips")
 	await _photo(avatar, weapon, "aim")
+	if avatar == 2 and weapon.kind == PistolWeapon.Kind.HK416:
+		await _check_dex_hk416_grips(weapon, hands, gaps)
 	mount.reset_aim()
 	_player.set_process(true)
 	if weapon.pistol != null:
@@ -155,6 +157,28 @@ func _check_weapon(weapon: PistolWeapon, avatar: int) -> void:
 	_check(hands._left_ik.target.origin.distance_to(weapon.get_left_hand_target().origin) < 0.01,
 		name + " returns to the support grip")
 	_player._start_taunt(3, SmokingVisual.OFF)
+
+
+func _check_dex_hk416_grips(weapon: PistolWeapon, hands: PistolHands, gaps: Array[Vector2]) -> void:
+	var modules := weapon.get_module_mask()
+	var rig := hands._skeleton
+	for grip: int in [HK416Model.Module.FOREGRIP, HK416Model.Module.ANGLED_GRIP, HK416Model.Module.HAND_STOP]:
+		weapon.set_modules((modules & ~HK416Model.GRIPS) | grip)
+		hands.follow(weapon)
+		await _frames(2)
+		_check(hands._hk_arm_pose.active and not gaps.is_empty() and gaps.back().length() < 0.025,
+			"Dex uses the authored HK416 arm pose and reaches both grips with module %d" % grip)
+		var error: Array[float] = []
+		rig.skeleton_updated.connect(func() -> void:
+			var wrist := rig.find_bone(&"RightHand")
+			var elbow := rig.get_bone_parent(wrist)
+			var posed_length := rig.get_bone_global_pose(wrist).origin.distance_to(rig.get_bone_global_pose(elbow).origin)
+			error.append(absf(posed_length - rig.get_bone_rest(wrist).origin.length()))
+		, CONNECT_ONE_SHOT)
+		await _frames(2)
+		_check(not error.is_empty() and error[0] < 0.002, "The HK416 pose preserves Dex's forearm length")
+	weapon.set_modules(modules)
+	hands.follow(weapon)
 
 
 func _check_cuff_skinning(hands: PistolHands, name: String) -> void:

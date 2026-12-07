@@ -12,8 +12,9 @@ shoes on the body rig. Mirrors and other players use the full model.
 
 Dex uses Bag Job's regular controls for movement, weapons, carrying, smoking,
 and vehicles. Authored locomotion covers directional movement, crouching, and
-jumping. The weapon rigs still position both hands, handle reload timing, and
-attach the grenade. The parked sedan plays Dex's driver-side entry, driving,
+jumping. Dex uses the shared weapon grip poses fitted to his own wrist and
+finger joints. The hand rigs handle the reload and grenade grips in both views.
+The parked sedan plays Dex's driver-side entry, driving,
 and exit motions with the existing wheel grip and clearance checks. The demo
 also supplies standalone clips for actions such as phone use, punching,
 carjacking, and drive-by aiming. These clips remain in the imported library.

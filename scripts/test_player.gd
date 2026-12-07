@@ -618,7 +618,6 @@ func _setup_body() -> void:
 		_body_pistol_aim = _setup_body_weapon_aim(_body_pistol, &"BodyPistolAim")
 		_body_pistol_aim.setup_glock(_body_glock.get_node(^"CartoonPistol") as CartoonPistol, _body_glock)
 		_body_ar15_aim = _setup_body_weapon_aim(_body_ar15, &"BodyAR15Aim")
-		_body_ar15_aim.retarget_fingers = _dex != null
 		_body_revolver_aim = _setup_body_weapon_aim(_body_revolver, &"BodyRevolverAim")
 		_body_revolver_aim.setup_revolver(revolver_model)
 		_body_ar15_aim.rifle = true
@@ -1003,7 +1002,6 @@ func _update_pistol_presentation(delta: float) -> void:
 					PistolWeapon.Kind.DESERT_EAGLE: sidearm = _body_desert_eagle
 				sidearm.sample_presentation(_visual_reload_time, weapon_reload_empty, _body_shot_age, fired)
 				_body_pistol_aim.sidearm = sidearm
-				_body_pistol_aim.sidearm_kind = equipped_weapon_kind
 				_body_pistol_aim.reload_time = _visual_reload_time
 				_body_pistol_aim.sidearm_empty_reload = weapon_reload_empty
 		else:
@@ -1033,6 +1031,8 @@ func _update_pistol_presentation(delta: float) -> void:
 				body_aim = _body_revolver_aim
 			var lowered := (-global_basis.z + Vector3.DOWN + global_basis.x * 0.23).normalized()
 			body_aim.aim_direction = lowered.slerp(pistol_mount.get_aim_direction(offset), smoothstep(0.0, 1.0, _weapon_raise))
+			body_aim.draw_weight = _weapon_raise
+			body_aim.weapon_kind = equipped_weapon_kind
 			body_aim.shot_age = _body_shot_age
 			body_aim.pullback = pistol_mount.get_pullback() if show_hands else weapon_pullback
 			body_aim.sprint_weight = sprint_blend
@@ -1043,6 +1043,7 @@ func _setup_body_weapon_aim(attachment: BoneAttachment3D, node_name: StringName)
 	var aim := PistolBodyAim.new()
 	aim.name = node_name
 	aim.active = false
+	aim.dex = _dex
 	_skeleton.add_child(aim)
 	aim.setup(attachment)
 	aim.neutral_aim_direction = (_skeleton.global_basis.inverse() * -camera.global_basis.z).normalized()

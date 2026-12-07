@@ -22,10 +22,11 @@ var aim_direction := Vector3.FORWARD
 var neutral_aim_direction := Vector3.BACK
 var pullback := 0.0
 var sidearm: SidearmAction
-var sidearm_kind: int
 var sidearm_empty_reload := false
 var use_hk416_grip: bool = false
-var retarget_fingers := false
+var dex: DexVisual
+var weapon_kind := PistolWeapon.Kind.PISTOL
+var draw_weight := 1.0
 var support_grip_model: Node3D
 var sprint_weight := 0.0
 var rifle := false
@@ -148,6 +149,9 @@ func _process_modification_with_delta(delta: float) -> void:
 	if is_instance_valid(_world_sidearm):
 		_fit_world_grip(skeleton)
 		return
+	var retarget_fingers := dex != null
+	if retarget_fingers:
+		dex.match_weapon_arms(skeleton, weapon_kind, draw_weight)
 	var brace := 1.0 - smoothstep(0.13, 0.30, shot_age)
 	_fire_brace = move_toward(_fire_brace, brace, delta * 24.0)
 	if is_instance_valid(sidearm):
@@ -157,7 +161,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	var hand_stop := false
 	var ak103 := support_grip_model as AK103Model
 	if retarget_fingers and support_grip_model != null:
-		PistolHands.apply_rifle_fingers(skeleton, true)
+		PistolHands.apply_rifle_fingers(skeleton, weapon_kind, true)
 	if ak103 != null:
 		weapon_in_hand = ak103.body_mount_transform
 		for joint: StringName in AK103_BODY_GRIP.OFFSETS:
@@ -172,7 +176,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		for joint: StringName in SMGModel.vertical_grip_fingers:
 			var index := skeleton.find_bone(joint)
 			var finger_pose: Transform3D = SMGModel.vertical_grip_fingers[joint]
-			skeleton.set_bone_pose(index, PistolHands.retarget_finger_pose(skeleton, index, finger_pose) if retarget_fingers else finger_pose)
+			skeleton.set_bone_pose(index, PistolHands.retarget_grip_pose(skeleton, index, finger_pose) if retarget_fingers else finger_pose)
 	if support_grip_model is HK416Model:
 		var modules := (support_grip_model as HK416Model).module_mask
 		var vertical_grip := bool(modules & HK416Model.Module.FOREGRIP)
@@ -186,7 +190,7 @@ func _process_modification_with_delta(delta: float) -> void:
 			for joint: StringName in HK416_POSE.HAND_STOP_FINGERS:
 				var index := skeleton.find_bone(joint)
 				var finger_pose: Transform3D = HK416_POSE.HAND_STOP_FINGERS[joint]
-				skeleton.set_bone_pose(index, PistolHands.retarget_finger_pose(skeleton, index, finger_pose) if retarget_fingers else finger_pose)
+				skeleton.set_bone_pose(index, PistolHands.retarget_grip_pose(skeleton, index, finger_pose) if retarget_fingers else finger_pose)
 		elif modules & HK416Model.Module.ANGLED_GRIP:
 			for joint: StringName in HK416_POSE.ANGLED_FINGERS:
 				var index := skeleton.find_bone(joint)
@@ -333,8 +337,8 @@ func _fit_animated_sidearm(skeleton: Skeleton3D) -> void:
 		skeleton.global_transform * gun, ReloadHandoff.pocket(skeleton))
 	var support := sidearm.grip_in_action(false).orthonormalized().interpolate_with(wrist.orthonormalized(), weight)
 	_fold_arm(skeleton, _left_hand, (gun * support).orthonormalized(), 1.0, 0.80)
-	PistolHands.pose_sidearm_fingers(skeleton, sidearm_kind, "Right", PistolHands.RIGHT_FINGERS)
-	PistolHands.pose_sidearm_fingers(skeleton, sidearm_kind, "Left", PistolHands.LEFT_FINGERS)
+	PistolHands.pose_sidearm_fingers(skeleton, weapon_kind, "Right", PistolHands.RIGHT_FINGERS, dex != null)
+	PistolHands.pose_sidearm_fingers(skeleton, weapon_kind, "Left", PistolHands.LEFT_FINGERS, dex != null)
 
 
 func _fit_shared_grip(skeleton: Skeleton3D, left: Transform3D, right: Transform3D, weapon: Transform3D, target: Vector3) -> void:
@@ -461,7 +465,7 @@ func _fit_support(skeleton: Skeleton3D, tuck: float, reload_weight: float) -> vo
 			attachment.on_skeleton_update()
 		_magazine_handoff.present(_pistol_magazine, _pistol, _pistol_magazine_rest, shift, reload_time, stages)
 	if rifle:
-		PistolHands.apply_rifle_fingers(skeleton, true)
+		PistolHands.apply_rifle_fingers(skeleton, PistolWeapon.Kind.AR15, dex != null)
 	else:
 		_pose_fingers(skeleton, "Right", PistolHands.RIGHT_FINGERS)
 		_pose_fingers(skeleton, "Left", PistolHands.LEFT_FINGERS)
