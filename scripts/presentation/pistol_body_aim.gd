@@ -214,7 +214,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	var pivot := (left.origin + right.origin) * 0.5
 	var shoulder_turn := Transform3D(turn, pivot - turn * pivot)
 	var action_model := support_grip_model as AnimatedWeaponModel
-	if action_model is Remington870Model and _upper_chest >= 0:
+	if action_model is Remington870Model and _upper_chest >= 0 and dex == null:
 		# Turn the cheek and shoulder with the stock throughout the aim range.
 		skeleton.set_bone_global_pose(_upper_chest, shoulder_turn * skeleton.get_bone_global_pose(_upper_chest))
 	else:

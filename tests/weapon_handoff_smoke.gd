@@ -3,6 +3,7 @@ extends SceneTree
 
 const PLAYER := preload("res://scenes/player/test_player.tscn")
 const ReloadHandoff := preload("res://scripts/presentation/reload_handoff.gd")
+const PlayerSettings := preload("res://scripts/game_settings.gd")
 
 var _player: CharacterBody3D
 var _failures := 0
@@ -28,7 +29,7 @@ func _run() -> void:
 		_player._restart_input_blocked = false
 		await _frames(3)
 		for kind: int in _player.WEAPON_VIEWS:
-			if kind in [PistolWeapon.Kind.AR15, PistolWeapon.Kind.REVOLVER]:
+			if avatar != PlayerSettings.Avatar.DEX and kind in [PistolWeapon.Kind.AR15, PistolWeapon.Kind.REVOLVER]:
 				continue
 			var weapon: PistolWeapon = _player.WEAPON_VIEWS[kind].instantiate()
 			_player.equip_pistol(weapon)
@@ -46,13 +47,18 @@ func _check_weapon(weapon: PistolWeapon, avatar: int) -> void:
 	var hands: PistolHands = _player._pistol_hands
 	var rig := hands._skeleton
 	var name := "%s, %s" % [_player._body_model.name, weapon.display_name]
+	var is_dex := avatar == PlayerSettings.Avatar.DEX
+	var revolver := weapon as RevolverWeapon
 	if weapon.kind in [PistolWeapon.Kind.PISTOL, PistolWeapon.Kind.HK416]:
 		_check_cuff_skinning(hands, name)
 	var gaps: Array[Vector2] = []
+	var sleeve_ends_hidden := [true]
 	var measure := func() -> void:
 		var left := rig.to_global(rig.get_bone_global_pose(rig.find_bone(&"LeftHand")).origin)
 		var right := rig.to_global(rig.get_bone_global_pose(rig.find_bone(&"RightHand")).origin)
 		gaps.append(Vector2(left.distance_to(hands._left_ik.target.origin), right.distance_to(hands._right_ik.target.origin)))
+		if is_dex and sleeve_ends_hidden[0]:
+			sleeve_ends_hidden[0] = _sleeve_ends_outside_camera(hands)
 	rig.skeleton_updated.connect(measure)
 	await _frames(3)
 	_check(not gaps.is_empty() and gaps.back().length() < 0.025, name + " reaches both ready grips")
@@ -61,7 +67,11 @@ func _check_weapon(weapon: PistolWeapon, avatar: int) -> void:
 	var long_gun: Node3D = _player._body_ar15_aim.support_grip_model
 	var body_grip: Transform3D
 	var body_weapon: Node3D
-	if sidearm != null:
+	if revolver != null:
+		var model := _player._body_revolver.get_child(0) as CartoonRevolver
+		body_weapon = model
+		body_grip = model.support_wrist_in_model()
+	elif sidearm != null:
 		body_weapon = sidearm
 		body_grip = sidearm.grip_in_action(false)
 	elif is_instance_valid(_player._body_glock) and _player._body_glock.visible:
@@ -69,8 +79,8 @@ func _check_weapon(weapon: PistolWeapon, avatar: int) -> void:
 		var glock_action := body_weapon.get_node(^"CartoonPistol") as CartoonPistol
 		body_grip = (glock_action.get_node(^"LeftHandGrip") as Node3D).transform
 	else:
-		body_weapon = long_gun
-		body_grip = (long_gun.get_node(^"LeftHandGrip") as Node3D).transform
+		body_weapon = long_gun if long_gun != null else _player._body_ar15_model
+		body_grip = (body_weapon.get_node(^"LeftHandGrip") as Node3D).transform
 	var body_gap: Array[float] = []
 	body_rig.skeleton_updated.connect(func() -> void:
 		var left := body_rig.get_bone_global_pose(body_rig.find_bone(&"LeftHand")).origin
@@ -92,7 +102,9 @@ func _check_weapon(weapon: PistolWeapon, avatar: int) -> void:
 		await _check_dex_hk416_grips(weapon, hands, gaps)
 	mount.reset_aim()
 	_player.set_process(true)
-	if weapon.pistol != null:
+	if revolver != null:
+		revolver.revolver.live_mask = CartoonRevolver.FULL_CYLINDER & ~1
+	elif weapon.pistol != null:
 		weapon.pistol.ammo = 0
 	else:
 		weapon.ammo = weapon.get_magazine_capacity() - 1
@@ -101,7 +113,8 @@ func _check_weapon(weapon: PistolWeapon, avatar: int) -> void:
 	var body_discarded := false
 	var reached_belt := false
 	var peak_error := 0.0
-	for frame: int in 115:
+	var saw_reload_grip := false
+	for frame: int in (180 if revolver != null else 115):
 		await process_frame
 		var copy := weapon.find_child("DiscardedMagazine", true, false) as Node3D
 		var belt := ReloadHandoff.pocket(_player._skeleton)
@@ -110,23 +123,31 @@ func _check_weapon(weapon: PistolWeapon, avatar: int) -> void:
 			await _photo(avatar, weapon, "drop")
 		var body_copy := body_weapon.find_child("DiscardedMagazine", true, false) as Node3D
 		body_discarded = body_discarded or (body_copy != null and body_copy.visible)
+		if is_dex and not gaps.is_empty():
+			peak_error = maxf(peak_error, gaps.back().length())
 		if weapon.get_reload_hand_weight() > 0.85 and not gaps.is_empty():
+			saw_reload_grip = true
 			peak_error = maxf(peak_error, gaps.back().length())
 			if not reached_belt and hands._left_ik.target.origin.distance_to(belt) < 0.055:
 				reached_belt = true
 				await _photo(avatar, weapon, "belt")
 	rig.skeleton_updated.disconnect(measure)
-	_check(peak_error > 0.0 and peak_error < 0.07, "%s keeps reload wrist contact (%.3f m)" % [name, peak_error])
-	if weapon.kind != PistolWeapon.Kind.REMINGTON_870:
+	var tolerance := 0.022 if is_dex else 0.07
+	_check(saw_reload_grip and peak_error < tolerance, "%s keeps reload wrist contact (%.3f m)" % [name, peak_error])
+	if is_dex:
+		_check(sleeve_ends_hidden[0], name + " keeps both sleeve ends out of the ready, aim, and reload views")
+	if revolver == null and weapon.kind != PistolWeapon.Kind.REMINGTON_870:
 		_check(discarded and body_discarded and reached_belt,
 			name + " shows the dropped magazine in both views and reaches for its replacement")
 	var ammo := weapon.capture_travel_state().ammo
-	var full := weapon.pistol.magazine_size if weapon.pistol != null else int(weapon.call("get_magazine_capacity"))
+	var full := CartoonRevolver.CAPACITY
+	if revolver == null:
+		full = weapon.pistol.magazine_size if weapon.pistol != null else int(weapon.call("get_magazine_capacity"))
 	_check(ammo == full and weapon.get_reload_hand_weight() == 0.0, name + " finishes with both hands available")
 
 	_player._start_taunt(3, SmokingVisual.HAND)
 	await _frames(35)
-	if weapon.pistol != null:
+	if not PistolWeapon.uses_long_gun_pose(weapon.kind):
 		_check(hands._left_ik.target.origin.distance_to(weapon.get_left_hand_target().origin) > 0.06
 			and hands._right_ik.target.is_equal_approx(weapon.get_right_hand_target()), name + " smokes with the support hand")
 		await _photo(avatar, weapon, "smoking")
@@ -157,6 +178,26 @@ func _check_weapon(weapon: PistolWeapon, avatar: int) -> void:
 	_check(hands._left_ik.target.origin.distance_to(weapon.get_left_hand_target().origin) < 0.01,
 		name + " returns to the support grip")
 	_player._start_taunt(3, SmokingVisual.OFF)
+
+
+func _sleeve_ends_outside_camera(hands: PistolHands) -> bool:
+	var rig := hands._skeleton
+	var camera := hands.get_parent() as Camera3D
+	for side: String in ["Left", "Right"]:
+		var upper := rig.find_bone(side + "UpperArm")
+		var wrist := rig.find_bone(side + "Hand")
+		var shoulder_rest := rig.get_bone_global_rest(upper)
+		var axis := shoulder_rest.origin.direction_to(rig.get_bone_global_rest(wrist).origin)
+		var cap := shoulder_rest.origin - axis * 0.052
+		var up := Vector3.UP.slide(axis).normalized()
+		var across := axis.cross(up)
+		var skin_transform := rig.get_bone_global_pose(upper) * shoulder_rest.affine_inverse()
+		for i: int in 8:
+			var angle := TAU * i / 8.0
+			var edge := cap + (up * cos(angle) + across * sin(angle)) * 0.035
+			if camera.is_position_in_frustum(rig.to_global(skin_transform * edge)):
+				return false
+	return true
 
 
 func _check_dex_hk416_grips(weapon: PistolWeapon, hands: PistolHands, gaps: Array[Vector2]) -> void:

@@ -3,6 +3,7 @@ extends SkeletonModifier3D
 
 const ClosedSleeveMesh := preload("res://scripts/presentation/robber_sleeve_mesh.gd")
 const PISTOL_REACH_RESERVE := 0.014
+const SLEEVE_END_CLEARANCE := 0.085
 
 class Arm:
 	var is_left: bool
@@ -131,6 +132,35 @@ func grip_reach_correction(left_grip: Vector3, right_grip: Vector3) -> Vector3:
 			var reach := skeleton.to_local(grip) - arm.shoulder - correction
 			correction += reach - reach.limit_length(arm.reach)
 	return skeleton.global_basis * correction.limit_length(0.075)
+
+
+func fit_reaching_shoulders(camera: Camera3D, left_grip: Vector3, right_grip: Vector3) -> void:
+	var skeleton := get_skeleton()
+	var camera_origin := skeleton.to_local(camera.global_position)
+	var slope := 1.0 / camera.get_camera_projection().y.y
+	var frame_normal := (skeleton.global_basis.inverse() * camera.global_basis * Vector3(0, 1, -slope)).normalized()
+	for arm: Arm in _arms:
+		var grip := skeleton.to_local(left_grip if arm.is_left else right_grip)
+		var shoulder := skeleton.get_bone_global_pose(arm.upper)
+		var fitted := grip + (shoulder.origin - grip).limit_length(arm.reach)
+		var in_frame := (fitted - camera_origin).dot(frame_normal) + SLEEVE_END_CLEARANCE
+		if in_frame > 0.0:
+			# Keep the sleeve end below the camera's lower plane. The circle
+			# where that plane crosses the reach sphere still allows elbow bend.
+			var wrist_to_plane := (grip - camera_origin).dot(frame_normal) + SLEEVE_END_CLEARANCE
+			var plane_center := grip - frame_normal * minf(wrist_to_plane, arm.reach)
+			var radius := sqrt(maxf(0.0, arm.reach ** 2 - wrist_to_plane ** 2))
+			var on_plane := fitted - frame_normal * in_frame
+			fitted = plane_center + (on_plane - plane_center).limit_length(radius)
+		if not shoulder.origin.is_equal_approx(fitted):
+			shoulder.origin = fitted
+			skeleton.set_bone_global_pose(arm.upper, shoulder)
+
+
+func reset_shoulder_positions() -> void:
+	var skeleton := get_skeleton()
+	for arm: Arm in _arms:
+		skeleton.set_bone_pose_position(arm.upper, skeleton.get_bone_rest(arm.upper).origin)
 
 
 func _process_modification_with_delta(_delta: float) -> void:
