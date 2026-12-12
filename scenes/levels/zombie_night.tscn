@@ -94,6 +94,8 @@ transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0
 light_color = Color(0.56, 0.68, 0.9, 1)
 light_energy = 0.16
 shadow_enabled = true
+directional_shadow_mode = 1
+directional_shadow_max_distance = 44.0
 
 [node name="NavigationRegion3D" type="NavigationRegion3D" parent="."]
 navigation_mesh = SubResource("NavMesh_yard")
@@ -277,7 +279,7 @@ light_energy = 2.6
 spot_range = 17.0
 spot_attenuation = 1.25
 spot_angle = 44.0
-shadow_enabled = true
+shadow_enabled = false
 script = ExtResource("9_flicker")
 
 [node name="FloodlightSE" parent="Floodlights" instance=ExtResource("7_tower")]

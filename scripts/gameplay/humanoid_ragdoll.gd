@@ -8,6 +8,8 @@ const WORLD_LAYER := 1
 const CONTACT_MASK := WORLD_LAYER | CarryableLoot.PHYSICS_LAYER
 const MAX_START_CLEARANCE := 0.45
 const MAX_SETTLE_TIME := 5.0
+var max_settle_time: float = MAX_SETTLE_TIME
+var disable_physics_on_park: bool = false
 const REST_SAMPLE_INTERVAL := 0.25
 const REST_LINEAR_SPEED_SQUARED := 0.16 * 0.16
 const REST_ANGULAR_SPEED_SQUARED := 2.5 * 2.5
@@ -510,7 +512,7 @@ func _check_rest(delta: float) -> void:
 				if rid not in _player_exceptions:
 					_simulator.physical_bones_remove_collision_exception(rid)
 				_start_exceptions.erase(rid)
-	if _settle_time >= MAX_SETTLE_TIME and _player_contact_time <= 0.0 and _has_floor_support():
+	if _settle_time >= max_settle_time and _player_contact_time <= 0.0 and _has_floor_support():
 		_park()
 		return
 	for body: PhysicalBone3D in _bodies:
@@ -548,7 +550,13 @@ func _park() -> void:
 		body.linear_velocity = Vector3.ZERO
 		body.angular_velocity = Vector3.ZERO
 		PhysicsServer3D.body_set_mode(body.get_rid(), PhysicsServer3D.BODY_MODE_STATIC)
-	_controller.set_pose_updates_enabled(false)
+		if disable_physics_on_park:
+			body.collision_layer = 0
+			body.collision_mask = 0
+	if _controller != null:
+		_controller.set_pose_updates_enabled(false)
+	if disable_physics_on_park:
+		set_physics_process(false)
 
 
 func _wake() -> void:

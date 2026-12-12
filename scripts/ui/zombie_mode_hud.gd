@@ -159,10 +159,14 @@ func _build_ui() -> void:
 	buttons.add_child(menu_btn)
 
 
-func update_stats(wave: int, remaining: int, kills: int, headshots: int, cash: int, flashlight_on: bool) -> void:
-	_stats_label.text = "Волна: %d   ·   Осталось: %d   ·   Убито: %d (%d в голову)" % [wave, remaining, kills, headshots]
+func update_stats(wave: int, remaining: int, kills: int, headshots: int, cash: int, flashlight_on: bool, phase_code: int = -1, phase_timer: float = 0.0) -> void:
+	if phase_code == ZombieModeController.Phase.BREAK:
+		_stats_label.text = "Волна: %d   ·   Закупка: %d сек   ·   Убито: %d (%d в голову)" % [wave, maxi(1, ceili(phase_timer)), kills, headshots]
+		_hint_label.text = "[V] Фонарь: %s  ·  [T] Обвесы  ·  [E] Магазин  ·  [Enter] Начать волну" % ("ВКЛ" if flashlight_on else "ВЫКЛ")
+	else:
+		_stats_label.text = "Волна: %d   ·   Осталось: %d   ·   Убито: %d (%d в голову)" % [wave, remaining, kills, headshots]
+		_hint_label.text = "[V] Фонарь: %s  ·  [T] Обвесы  ·  [E] Магазин" % ("ВКЛ" if flashlight_on else "ВЫКЛ")
 	_cash_label.text = "КЭШ: $%d" % cash
-	_hint_label.text = "[V] Фонарь: %s  ·  [T] Обвесы  ·  [E] Магазин" % ("ВКЛ" if flashlight_on else "ВЫКЛ")
 
 
 func show_banner(text: String, duration: float = 3.2) -> void:

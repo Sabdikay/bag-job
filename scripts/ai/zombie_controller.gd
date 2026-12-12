@@ -113,6 +113,8 @@ var _step_distance := 0.0
 var _last_groan_idx := -1
 var _last_hit_part := ""
 var _dead := false
+var _nav_repath_timer := 0.0
+var _last_nav_target := Vector3.INF
 var _rng := RandomNumberGenerator.new()
 var _active_barricade: Node3D
 
@@ -255,7 +257,11 @@ func _physics_process(delta: float) -> void:
 		else:
 			var next_pos := target.global_position
 			if NavigationServer3D.map_get_iteration_id(agent.get_navigation_map()) > 0:
-				agent.target_position = target.global_position
+				_nav_repath_timer -= delta
+				if _nav_repath_timer <= 0.0 or _last_nav_target.distance_squared_to(target.global_position) > 0.36:
+					agent.target_position = target.global_position
+					_last_nav_target = target.global_position
+					_nav_repath_timer = 0.18 + float(get_instance_id() % 7) * 0.02
 				var nav_next := agent.get_next_path_position()
 				if nav_next.distance_squared_to(global_position) > 0.01:
 					next_pos = nav_next
@@ -457,8 +463,31 @@ func _on_persona_died() -> void:
 	_dead = true
 	collision_layer = 0
 	collision_mask = 0
+	set_physics_process(false)
 	if _visual != null:
 		_visual.set_alive(false)
+		_visual.disable_corpse_shadows(persona)
+	if persona != null:
+		persona.set_process(false)
+		var hitboxes := persona.get_node_or_null(^"DamageHitboxes") as HumanoidHitboxController
+		if hitboxes != null:
+			hitboxes.active = false
+			hitboxes.set_process(false)
+			hitboxes.set_physics_process(false)
+			for child: Node in hitboxes.get_children():
+				var area := child as Area3D
+				if area != null:
+					area.monitoring = false
+					area.monitorable = false
+		var injuries := persona.get_node_or_null(^"BulletInjuries")
+		if injuries != null:
+			injuries.set_physics_process(false)
+		var ragdoll := persona.get_node_or_null(^"Ragdoll") as HumanoidRagdoll
+		if ragdoll != null:
+			ragdoll.max_settle_time = 1.8
+			ragdoll.disable_physics_on_park = true
+		if _animator != null:
+			_animator.active = false
 	if _groan_audio != null and _groan_audio.playing:
 		_groan_audio.stop()
 	if _action_audio != null:

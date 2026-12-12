@@ -65,13 +65,17 @@ func bind_skeleton(skeleton: Skeleton3D) -> void:
 	sync_hitboxes()
 
 
+var _synced_physics_frame: int = -1
+
+
 func _physics_process(_delta: float) -> void:
 	if active:
 		sync_hitboxes()
+		_synced_physics_frame = Engine.get_physics_frames()
 
 
 func _process(_delta: float) -> void:
-	if active:
+	if active and _synced_physics_frame != Engine.get_physics_frames():
 		sync_hitboxes()
 
 

@@ -119,14 +119,252 @@ static func hide_ambient_props(persona: Node3D) -> void:
 				node.hide()
 
 
+static var _compact_mesh_cache: Dictionary = {}
+static var _archetype_material_cache: Dictionary = {}
+static var _prewarmed: bool = false
+
+const NO_SHADOW_MESHES := {
+	"CH_Eyes": true,
+	"CH_Watch": true,
+	"CH_Nails": true,
+	"CH_Face": true,
+	"CH_ShirtCollar": true,
+	"CH_Earpiece": true,
+	"CH_Hair": true,
+	"ZombieRiotHelmet": true,
+	"Vest": true,
+}
+
+const ZOMBIE_SCENES: Array[String] = [
+	"res://scenes/characters/zombie_walker.tscn",
+	"res://scenes/characters/zombie_runner.tscn",
+	"res://scenes/characters/zombie_brute.tscn",
+]
+
+
+static func clear_caches() -> void:
+	_compact_mesh_cache.clear()
+	_archetype_material_cache.clear()
+	_prewarmed = false
+
+
+static func prewarm() -> void:
+	if _prewarmed:
+		return
+	_prewarmed = true
+	for archetype_idx: int in ZOMBIE_SCENES.size():
+		if _archetype_material_cache.has(archetype_idx):
+			continue
+		var packed := load(ZOMBIE_SCENES[archetype_idx]) as PackedScene
+		if packed == null:
+			continue
+		var zombie := packed.instantiate() as Node3D
+		if zombie == null:
+			continue
+		var persona := zombie.get_node_or_null(^"Persona") as Node3D
+		if persona != null:
+			hide_ambient_props(persona)
+			var sk := persona.find_child("Skeleton3D", true, false) as Skeleton3D
+			if sk != null:
+				var helper := new()
+				helper._setup_cached_visuals(persona, sk, archetype_idx)
+		zombie.free()
+
+
+static func _disable_unused_modifiers(persona: Node3D) -> void:
+	var eye_motion := persona.find_child("EyeMotion", true, false) as SkeletonModifier3D
+	if eye_motion != null:
+		eye_motion.active = false
+		eye_motion.set_process(false)
+
+
+static func _get_or_build_compact_mesh(src: Mesh, mesh_name: String) -> Mesh:
+	if not (src is ArrayMesh):
+		return src
+	if src.get_blend_shape_count() > 0:
+		return src
+	var max_edge := 0.015 if (mesh_name == "CH_Head" or mesh_name == "CH_Hands") else 0.02
+	var cache_key := "%d:%.3f" % [src.get_rid().get_id(), max_edge]
+	if _compact_mesh_cache.has(cache_key):
+		return _compact_mesh_cache[cache_key] as Mesh
+	var am := src as ArrayMesh
+	var out := ArrayMesh.new()
+	var changed := false
+	for s: int in am.get_surface_count():
+		var sd := RenderingServer.mesh_get_surface(am.get_rid(), s)
+		var vcount: int = sd.get("vertex_count", 0)
+		var base_tris: int = int(sd.get("index_count", 0)) / 3
+		var fmt: int = am.surface_get_format(s)
+		var arrays := am.surface_get_arrays(s)
+		var mat := am.surface_get_material(s)
+		var chosen_indices := PackedInt32Array()
+		var lods: Array = sd.get("lods", [])
+		if base_tris > 400 and not lods.is_empty():
+			var bpi := 4 if vcount > 65535 else 2
+			var best_bytes := PackedByteArray()
+			for l: Dictionary in lods:
+				var edge: float = float(l.get("edge_length", 99.0))
+				var lb: PackedByteArray = l.get("index_data", PackedByteArray())
+				var ltris := lb.size() / (bpi * 3)
+				if edge <= max_edge and ltris >= 60:
+					best_bytes = lb
+			if not best_bytes.is_empty():
+				var nidx := best_bytes.size() / bpi
+				chosen_indices.resize(nidx)
+				if bpi == 2:
+					for i: int in nidx:
+						chosen_indices[i] = best_bytes.decode_u16(i * 2)
+				else:
+					for i: int in nidx:
+						chosen_indices[i] = best_bytes.decode_u32(i * 4)
+		if chosen_indices.is_empty():
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, fmt & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+			if mat != null:
+				out.surface_set_material(s, mat)
+			continue
+		changed = true
+		var old_to_new := PackedInt32Array()
+		old_to_new.resize(vcount)
+		old_to_new.fill(-1)
+		var keep_verts := PackedInt32Array()
+		var new_indices := PackedInt32Array()
+		new_indices.resize(chosen_indices.size())
+		for i: int in chosen_indices.size():
+			var ov := chosen_indices[i]
+			var nv := old_to_new[ov]
+			if nv == -1:
+				nv = keep_verts.size()
+				old_to_new[ov] = nv
+				keep_verts.append(ov)
+			new_indices[i] = nv
+		var new_vcount := keep_verts.size()
+		var bones_per_v := 8 if (fmt & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS) != 0 else 4
+		var new_arrays: Array = []
+		new_arrays.resize(Mesh.ARRAY_MAX)
+		for a_idx: int in Mesh.ARRAY_MAX:
+			if a_idx == Mesh.ARRAY_INDEX:
+				new_arrays[a_idx] = new_indices
+				continue
+			var src_arr: Variant = arrays[a_idx]
+			if src_arr == null:
+				continue
+			if a_idx == Mesh.ARRAY_BONES or a_idx == Mesh.ARRAY_WEIGHTS:
+				if src_arr is PackedInt32Array:
+					var d := PackedInt32Array()
+					d.resize(new_vcount * bones_per_v)
+					for k: int in new_vcount:
+						var o := keep_verts[k] * bones_per_v
+						var t := k * bones_per_v
+						for b: int in bones_per_v:
+							d[t + b] = src_arr[o + b]
+					new_arrays[a_idx] = d
+				elif src_arr is PackedFloat32Array:
+					var d := PackedFloat32Array()
+					d.resize(new_vcount * bones_per_v)
+					for k: int in new_vcount:
+						var o := keep_verts[k] * bones_per_v
+						var t := k * bones_per_v
+						for b: int in bones_per_v:
+							d[t + b] = src_arr[o + b]
+					new_arrays[a_idx] = d
+			elif a_idx == Mesh.ARRAY_TANGENT and src_arr is PackedFloat32Array:
+				var d := PackedFloat32Array()
+				d.resize(new_vcount * 4)
+				for k: int in new_vcount:
+					var o := keep_verts[k] * 4
+					var t := k * 4
+					d[t] = src_arr[o]
+					d[t + 1] = src_arr[o + 1]
+					d[t + 2] = src_arr[o + 2]
+					d[t + 3] = src_arr[o + 3]
+				new_arrays[a_idx] = d
+			elif src_arr is PackedVector3Array:
+				var d := PackedVector3Array()
+				d.resize(new_vcount)
+				for k: int in new_vcount:
+					d[k] = src_arr[keep_verts[k]]
+				new_arrays[a_idx] = d
+			elif src_arr is PackedVector2Array:
+				var d := PackedVector2Array()
+				d.resize(new_vcount)
+				for k: int in new_vcount:
+					d[k] = src_arr[keep_verts[k]]
+				new_arrays[a_idx] = d
+			elif src_arr is PackedColorArray:
+				var d := PackedColorArray()
+				d.resize(new_vcount)
+				for k: int in new_vcount:
+					d[k] = src_arr[keep_verts[k]]
+				new_arrays[a_idx] = d
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, new_arrays, [], {}, fmt & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+		if mat != null:
+			out.surface_set_material(s, mat)
+	var result: Mesh = out if changed else src
+	_compact_mesh_cache[cache_key] = result
+	return result
+
+
+func _setup_cached_visuals(persona: Node3D, skeleton: Skeleton3D, archetype: int) -> void:
+	_disable_unused_modifiers(persona)
+	var has_cache := _archetype_material_cache.has(archetype)
+	if not has_cache:
+		_apply_undead_materials(skeleton, archetype)
+		var mat_map: Dictionary = {}
+		for node: Node in skeleton.get_children():
+			var mesh_inst := node as MeshInstance3D
+			if mesh_inst == null or mesh_inst.mesh == null or not mesh_inst.visible:
+				continue
+			var mats: Array[Material] = []
+			for idx: int in mesh_inst.mesh.get_surface_count():
+				mats.append(mesh_inst.get_surface_override_material(idx))
+			mat_map[mesh_inst.name] = mats
+		_archetype_material_cache[archetype] = mat_map
+	var cached_mats: Dictionary = _archetype_material_cache[archetype]
+	for node: Node in skeleton.get_children():
+		var mesh_inst := node as MeshInstance3D
+		if mesh_inst == null or mesh_inst.mesh == null:
+			continue
+		if not mesh_inst.visible:
+			mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			continue
+		mesh_inst.mesh = _get_or_build_compact_mesh(mesh_inst.mesh, mesh_inst.name)
+		if has_cache and cached_mats.has(mesh_inst.name):
+			var mats: Array = cached_mats[mesh_inst.name]
+			for idx: int in mini(mats.size(), mesh_inst.mesh.get_surface_count()):
+				var mat := mats[idx] as Material
+				if mat != null:
+					mesh_inst.set_surface_override_material(idx, mat)
+		if NO_SHADOW_MESHES.has(mesh_inst.name):
+			mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _apply_shadow_proxy_rules(persona: Node3D) -> void:
+	for node: Node in persona.find_children("*", "MeshInstance3D", true, false):
+		var mesh_inst := node as MeshInstance3D
+		if mesh_inst == null:
+			continue
+		if not mesh_inst.visible or NO_SHADOW_MESHES.has(mesh_inst.name):
+			mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func disable_corpse_shadows(persona: Node3D) -> void:
+	if persona == null:
+		return
+	for node: Node in persona.find_children("*", "MeshInstance3D", true, false):
+		var mesh_inst := node as MeshInstance3D
+		if mesh_inst != null:
+			mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 func setup(persona: Node3D, archetype: int) -> void:
 	hide_ambient_props(persona)
 	_skeleton = persona.find_child("Skeleton3D", true, false) as Skeleton3D
 	if _skeleton == null:
 		return
-	_apply_undead_materials(_skeleton, archetype)
+	_setup_cached_visuals(persona, _skeleton, archetype)
 	if archetype == 2:
 		_attach_riot_helmet(_skeleton)
+	_apply_shadow_proxy_rules(persona)
 	_pose_modifier = ZombieBodyPose.new()
 	_pose_modifier.name = "ZombieBodyPose"
 	_pose_modifier.archetype = archetype

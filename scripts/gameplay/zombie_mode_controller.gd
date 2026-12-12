@@ -13,7 +13,8 @@ const WAVE_START_SOUNDS: Array[AudioStream] = [
 ]
 
 const MAX_ALIVE_ZOMBIES: int = 12
-const MAX_CORPSES: int = 10
+const MAX_CORPSES: int = 6
+const BREAK_DURATION: float = 25.0
 const STARTING_CASH: int = 250
 
 enum Phase { WARMUP, ACTIVE, BREAK, GAME_OVER }
@@ -68,6 +69,7 @@ func _ready() -> void:
 	hud.menu_requested.connect(_open_settings_menu)
 
 	_bake_navigation()
+	ZombieVisual.prewarm()
 	_equip_starter_gear.call_deferred()
 
 
@@ -78,7 +80,9 @@ func _apply_graphics_settings() -> void:
 	var env := _world_env.environment
 	var renderer := RenderingServer.get_current_rendering_method()
 	env.ssao_enabled = gs.ssao_enabled and renderer != "mobile"
-	env.ssil_enabled = gs.ssil_enabled and renderer == "forward_plus"
+	# Skip SSIL in Zombie Night: moon + flashlight lighting preserves mood without
+	# the ~15 ms Forward+ screen-space indirect bounce pass.
+	env.ssil_enabled = false
 	env.glow_enabled = gs.glow_enabled
 	if _moon_light != null:
 		_moon_light.shadow_enabled = gs.shadow_quality != gs.ShadowQuality.OFF
@@ -147,8 +151,8 @@ func _process_active_wave(delta: float) -> void:
 			_spawn_timer = maxf(0.55, 1.35 - float(current_wave - 1) * 0.10)
 	if _spawn_queue.is_empty() and _alive_zombies.is_empty():
 		phase = Phase.BREAK
-		_phase_timer = 6.0
-		hud.show_banner("Волна %d отражена! Закупка [E] и починка (6 сек)" % current_wave, 4.0)
+		_phase_timer = BREAK_DURATION
+		hud.show_banner("Волна %d отражена! Закупка [E] и починка (%.0f сек)" % [current_wave, BREAK_DURATION], 4.5)
 
 
 func start_next_wave() -> void:
@@ -271,5 +275,22 @@ func _refresh_hud() -> void:
 		kills,
 		headshots,
 		int(_player.get("pocket_cash")),
-		bool(_player.get("flashlight_on"))
+		bool(_player.get("flashlight_on")),
+		int(phase),
+		_phase_timer
 	)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if phase != Phase.BREAK or not multiplayer.is_server():
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var key := event as InputEventKey
+		if key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
+			if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+				_phase_timer = 0.0
+				start_next_wave()
+
+
+func _exit_tree() -> void:
+	ZombieVisual.clear_caches()

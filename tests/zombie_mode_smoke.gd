@@ -105,6 +105,15 @@ func _run() -> void:
 		"Zombie Brute equips custom RiotHelmet and CombatArmor")
 	_check(walker.persona.find_child("ZombieBodyPose", true, false) != null,
 		"Zombie rigs attach ZombieBodyPose modifier")
+	var walker_tris := 0
+	for n: Node in walker.persona.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi != null and mi.visible and mi.mesh != null:
+			for s: int in mi.mesh.get_surface_count():
+				walker_tris += int(RenderingServer.mesh_get_surface(mi.mesh.get_rid(), s).get("index_count", 0)) / 3
+	var eye_motion := walker.persona.find_child("EyeMotion", true, false) as SkeletonModifier3D
+	_check(walker_tris > 1000 and walker_tris < 18000 and eye_motion != null and not eye_motion.active,
+		"Zombie meshes are compacted under 18k tris and EyeMotion modifier is disabled (got %d)" % walker_tris)
 
 	# Headshot kills Walker (110 HP vs 200 headshot) and awards cash without holstering Glock.
 	var cash_before: int = player.pocket_cash
@@ -113,6 +122,9 @@ func _run() -> void:
 	walker_hb.register_hit()
 	walker.apply_weapon_damage(PistolWeapon.DAMAGE_RULES.head_damage, "head")
 	await _frames(3)
+	var walker_hb_ctrl := walker.persona.get_node(^"DamageHitboxes") as HumanoidHitboxController
+	_check(not walker_hb_ctrl.active and (walker._animator == null or not walker._animator.active),
+		"Dead zombie disables DamageHitboxes and AnimationPlayer updates")
 	_check(walker._impact_audio.stream == ZombieController.HEADSHOT_STREAM,
 		"Headshot hitbox plays dedicated bone-crunch impact SFX")
 	_check(walker.is_dead() and walker.persona.get_node(^"Ragdoll").is_active(),
@@ -185,6 +197,15 @@ func _run() -> void:
 		and rp.owns_weapon(PistolWeapon.Kind.GLOCK)
 		and (rp._pistol.get_module_mask() & GLOCK_FLASH_MOD) != 0,
 		"Restarting Zombie Night reloads arena cleanly with fresh wave & flashlight Glock")
+
+	# Clearing a wave enters extended buy break (>= 20s, configured 25s).
+	restarted.start_next_wave()
+	restarted._spawn_queue.clear()
+	for z: Node in restarted._alive_zombies.duplicate():
+		(z as ZombieController).apply_weapon_damage(9999.0, "head")
+	await _frames(3)
+	_check(restarted.phase == ZombieModeController.Phase.BREAK and restarted._phase_timer >= 20.0,
+		"Clearing wave grants extended buy break timer (>= 20s)")
 
 	# Traveling back to Test Room exposes Zombie Mode entry cleanly without leaking inventory.
 	settings.travel_between_levels()
