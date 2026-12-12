@@ -133,7 +133,7 @@ func setup(source: Skeleton3D, body_hands: MeshInstance3D, body_sweater: MeshIns
 	_sleeve_bend.tracksuit = _tracksuit
 	_sleeve_bend.fit_grip_bend = _retarget_grip
 	var sleeve_skin := body_sweater.skin.duplicate() as Skin if body_sweater.skin != null else null
-	_sleeve_bend.build_sleeves(body_sweater, _skeleton, sleeve_skin)
+	_sleeve_bend.build_sleeves(body_sweater, _skeleton, sleeve_skin, body_hands)
 	_sleeves = _add_mesh(body_sweater, _sleeve_bend.pistol_sleeves, sleeve_skin, source)
 	_pose_fingers("Right", RIGHT_FINGERS)
 	_pose_fingers("Left", LEFT_FINGERS)
@@ -337,22 +337,66 @@ func follow_unarmed_sprint(weight: float) -> void:
 		_sleeves.mesh = _sleeve_bend.pistol_sleeves
 	_sleeve_bend.reset_shoulder_positions()
 	position = Vector3(0, -1.60 - _shoulder_height_offset, 0.08)
+	var left_bone := _body_skeleton.find_bone(&"LeftHand")
+	var right_bone := _body_skeleton.find_bone(&"RightHand")
+	var left_hand_z := _body_skeleton.get_bone_global_pose(left_bone).origin.z
+	var right_hand_z := _body_skeleton.get_bone_global_pose(right_bone).origin.z
+	var use_cadence := absf(left_hand_z - right_hand_z) < 0.14
+	var cadence_t := float(Time.get_ticks_msec()) * 0.001 * 10.5
 	for ik: SkeletonIK3D in [_left_ik, _right_ik]:
 		var left := ik == _left_ik
 		var side := -1.0 if left else 1.0
-		var hand := _body_skeleton.get_bone_global_pose(_body_skeleton.find_bone(ik.tip_bone))
+		var hand := _body_skeleton.get_bone_global_pose(left_bone if left else right_bone)
 		var swing := smoothstep(-0.15, 0.33, hand.origin.z)
+		if use_cadence:
+			var synth := 0.5 + 0.5 * sin(cadence_t + (0.0 if left else PI))
+			swing = maxf(swing, synth * 0.92)
 		var wrist := (_body_skeleton.global_transform * hand).orthonormalized()
-		var forward := camera.to_global(Vector3(side * 0.24, lerpf(-0.58, -0.29, swing), lerpf(-0.30, -0.49, swing)))
+		if use_cadence:
+			# Align flat-handed rigs into natural inward-facing runner fists.
+			var inward := camera.global_basis * Vector3(-side * 0.85, 0.32, -0.42).normalized()
+			var up_arm := camera.global_basis * Vector3(side * 0.12, 0.85, -0.52).normalized()
+			var palm := inward.cross(up_arm).normalized()
+			wrist.basis = Basis(palm if left else -palm, up_arm, inward).orthonormalized()
+		var forward := camera.to_global(Vector3(side * 0.22, lerpf(-0.46, -0.25, swing), lerpf(-0.27, -0.46, swing)))
 		wrist.origin = wrist.origin.lerp(forward, weight)
 		ik.target = wrist
 		var pole := PISTOL_LEFT_ELBOW if left else PISTOL_RIGHT_ELBOW
 		ik.magnet = _grip_elbow(camera, wrist, ik, pole, side, 1.0)
 		var prefix := "Left" if left else "Right"
-		for joint: String in FINGER_JOINTS:
-			var bone := _body_skeleton.find_bone(prefix + joint)
-			_skeleton.set_bone_pose(bone, _body_skeleton.get_bone_pose(bone))
+		var body_curl := _body_finger_curl(prefix)
+		if body_curl > 0.22:
+			for joint: String in FINGER_JOINTS:
+				var bone := _body_skeleton.find_bone(prefix + joint)
+				_skeleton.set_bone_pose(bone, _body_skeleton.get_bone_pose(bone))
+		else:
+			_apply_runner_fist(prefix, weight)
 	_sleeve_bend.fit_reaching_shoulders(camera, _left_ik.target.origin, _right_ik.target.origin)
+
+
+func _body_finger_curl(prefix: String) -> float:
+	var idx := _body_skeleton.find_bone(prefix + "IndexProximal")
+	if idx < 0:
+		return 0.0
+	var rest_q := _body_skeleton.get_bone_rest(idx).basis.get_rotation_quaternion()
+	return rest_q.angle_to(_body_skeleton.get_bone_pose_rotation(idx))
+
+
+func _apply_runner_fist(prefix: String, weight: float) -> void:
+	for joint: String in FINGER_JOINTS:
+		var bone := _skeleton.find_bone(prefix + joint)
+		if bone < 0:
+			continue
+		var rest := _skeleton.get_bone_rest(bone)
+		var curl := 0.0
+		if joint.begins_with("Thumb"):
+			curl = 0.45 if joint.ends_with("Metacarpal") else 0.55
+			var axis := Vector3.UP * (-1.0 if prefix == "Left" else 1.0) + Vector3.RIGHT * 0.6
+			_skeleton.set_bone_pose_rotation(bone, rest.basis.get_rotation_quaternion() * Quaternion(axis.normalized(), curl * weight))
+		else:
+			curl = -1.15 if joint.ends_with("Proximal") else (-1.25 if joint.ends_with("Intermediate") else -0.75)
+			_skeleton.set_bone_pose_rotation(bone, rest.basis.get_rotation_quaternion() * Quaternion(Vector3.RIGHT, curl * weight))
+		_skeleton.set_bone_pose_position(bone, rest.origin)
 
 
 func _grip_elbow(camera: Camera3D, wrist: Transform3D, ik: SkeletonIK3D, reload_pole: Vector3,

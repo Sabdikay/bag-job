@@ -1,5 +1,5 @@
 class_name AnimatedPlayerVisual
-extends Node3D
+extends PlayerAvatarVisual
 ## Authored animation and garment hooks for Bag Job's player and driver rigs.
 
 const JUMP_PREP := 0.18
@@ -9,17 +9,6 @@ const WEAPON_ARM_BONES: Array[StringName] = [
 	&"RightShoulder", &"RightUpperArm", &"RightLowerArm", &"RightHand",
 ]
 
-@onready var animator := find_child("AnimationPlayer", true, false) as AnimationPlayer
-@export var garment_mesh: String
-@export var torso_overlay_mesh: String
-@export var wrist_accessory_mesh: String
-@export var grenade_pin_time := HeistRobberVisual.GRENADE_PIN_FRAME
-@export var grenade_release_time := HeistRobberVisual.GRENADE_RELEASE_FRAME
-
-@onready var garment := find_child(garment_mesh, true, false) as MeshInstance3D
-@onready var torso_overlay := find_child(torso_overlay_mesh, true, false) as MeshInstance3D if not torso_overlay_mesh.is_empty() else null
-@onready var wrist_accessory := find_child(wrist_accessory_mesh, true, false) as MeshInstance3D if not wrist_accessory_mesh.is_empty() else null
-
 var _movement_time := 0.0
 var _movement_clip: StringName
 var _gesture: StringName
@@ -28,9 +17,38 @@ var _weapon_arm_poses: Dictionary[Animation, Dictionary] = {}
 
 
 func _ready() -> void:
+	super._ready()
 	var phone := find_child("CH_PropPhone", true, false) as Node3D
 	if phone != null:
 		phone.hide()
+
+
+func uses_custom_clips() -> bool:
+	return true
+
+
+func uses_authored_locomotion() -> bool:
+	return true
+
+
+func uses_procedural_crouch() -> bool:
+	return false
+
+
+func uses_grip_retargeting() -> bool:
+	return true
+
+
+func uses_authored_seat_motion() -> bool:
+	return true
+
+
+func car_enter_duration() -> float:
+	return 0.92
+
+
+func car_exit_duration() -> float:
+	return 0.76
 
 
 func _soften_material(part: MeshInstance3D, roughness: float, specular: float, surfaces: Array[StringName] = []) -> void:

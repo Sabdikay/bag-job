@@ -182,7 +182,7 @@ func save_settings() -> void:
 
 
 static func normalize_avatar(avatar: int) -> int:
-	return avatar if avatar in [Avatar.COOL_GUY, Avatar.HEIST_ROBBER, Avatar.DEX, Avatar.COLE] else Avatar.COOL_GUY
+	return PlayerAvatarCatalog.normalize(avatar)
 
 
 func select_player_avatar(avatar: int) -> void:

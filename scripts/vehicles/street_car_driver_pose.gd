@@ -116,7 +116,7 @@ static func attach(car: StreetCar, character: Node3D) -> StreetCarDriverPose:
 	car.visuals.seat.add_child(character)
 	var pose := StreetCarDriverPose.new()
 	pose.visuals = car.visuals
-	pose.authored_seat_motion = character is AnimatedPlayerVisual
+	pose.authored_seat_motion = character is PlayerAvatarVisual and (character as PlayerAvatarVisual).uses_authored_seat_motion()
 	var animation := character.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if animation != null and animation.has_animation(&"SitDown"):
 		animation.play(&"SitDown")

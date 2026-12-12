@@ -8,6 +8,11 @@ const UPPER_BODY := 1 << 17
 
 
 static func set_head_layer(model: Node3D, layer_mask: int) -> void:
+	if model is PlayerAvatarVisual:
+		for mesh: MeshInstance3D in (model as PlayerAvatarVisual).external_only_meshes:
+			if is_instance_valid(mesh):
+				mesh.layers = layer_mask
+		return
 	const HEAD_MESH_NAMES: Array[StringName] = [
 		&"CH_Head", &"CH_Eyes", &"CH_Hair", &"CH_Cap", &"CH_Face", &"CH_BalaclavaUp", &"CH_BalaclavaDown"
 	]
@@ -18,6 +23,16 @@ static func set_head_layer(model: Node3D, layer_mask: int) -> void:
 
 
 static func set_upper_body_layer(model: Node3D, layer_mask: int) -> void:
+	if model is PlayerAvatarVisual:
+		var visual := model as PlayerAvatarVisual
+		for mesh: MeshInstance3D in visual.upper_body_meshes:
+			if is_instance_valid(mesh):
+				mesh.layers = layer_mask
+		if is_instance_valid(visual.hands_mesh):
+			visual.hands_mesh.layers = layer_mask
+		if is_instance_valid(visual.wrist_accessory):
+			visual.wrist_accessory.layers = layer_mask
+		return
 	for mesh_name: String in ["CH_TrackTop", "CH_Sweater", "CH_Hands", "CH_Hoodie", "CH_Hood", "CH_Vest",
 			"CH_Chain", "CH_Jacket", "CH_Henley", "CH_Watch"]:
 		var mesh := model.find_child(mesh_name, true, false) as GeometryInstance3D

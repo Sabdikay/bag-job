@@ -57,10 +57,6 @@ var _impact_ragdoll: HumanoidRagdoll
 var _vehicle_fall_time := 0.0
 
 const SPRINT_LOCOMOTION := preload("res://assets/characters/cool_guy/sprint_locomotion.tres")
-const COOL_GUY_MODEL := preload("res://assets/characters/cool_guy/character.glb")
-const HEIST_ROBBER_MODEL := preload("res://scenes/characters/heist_robber.tscn")
-const DEX_MODEL := preload("res://scenes/characters/dex.tscn")
-const COLE_MODEL := preload("res://scenes/characters/cole.tscn")
 const PISTOL_LOCOMOTION := preload("res://assets/characters/cool_guy/pistol_locomotion.tres")
 const BODY_PISTOL := preload("res://scenes/objects/pistol_body.tscn")
 const VIEW_PISTOL := preload("res://scenes/objects/pistol_weapon.tscn")
@@ -156,13 +152,14 @@ var _spawn_camera_rotation: Vector3
 var _is_local_player: bool
 var _body_model: Node3D
 var _body_avatar := PlayerSettings.Avatar.COOL_GUY
+var _avatar: PlayerAvatarVisual
 var _robber: HeistRobberVisual
 var _balaclava: PlayerBalaclava
 var _animated_avatar: AnimatedPlayerVisual
 var _character_animation_player: AnimationPlayer
 var avatar_kind: int = PlayerSettings.Avatar.COOL_GUY:
 	set(value):
-		value = PlayerSettings.normalize_avatar(value)
+		value = PlayerAvatarCatalog.normalize(value)
 		if value == avatar_kind:
 			return
 		avatar_kind = value
@@ -390,6 +387,7 @@ var _body_hands: MeshInstance3D
 
 func _enter_tree() -> void:
 	_body_model = get_node_or_null("CoolGuy") as Node3D
+	_bind_avatar_components()
 	var settings := get_node_or_null("/root/GameSettings") as PlayerSettings
 	if settings != null and owner_peer_id == 1 and multiplayer.is_server():
 		avatar_kind = settings.player_avatar
@@ -399,12 +397,19 @@ func _enter_tree() -> void:
 		_bind_body_animator()
 
 
+func _bind_avatar_components() -> void:
+	_avatar = _body_model as PlayerAvatarVisual
+	_robber = _body_model as HeistRobberVisual
+	_animated_avatar = _body_model as AnimatedPlayerVisual
+
+
 func _bind_body_animator() -> void:
 	if _body_model == null:
 		return
 	_character_animation_player = _body_model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	# Footsteps installs its contact tracks in the child _ready() callback.
-	if _animated_avatar == null and _character_animation_player != null and _resolve_animation_name(&"Run_loop").is_empty():
+	var authored := _avatar != null and _avatar.uses_authored_locomotion()
+	if not authored and _character_animation_player != null and _resolve_animation_name(&"Run_loop").is_empty():
 		_character_animation_player.add_animation_library(&"sprint", SPRINT_LOCOMOTION)
 
 
@@ -423,19 +428,12 @@ func _replace_body() -> void:
 	_body_avatar = avatar_kind as PlayerSettings.Avatar
 	_body_model.rotation.y = PI
 	add_child(_body_model)
-	_robber = _body_model as HeistRobberVisual
-	_animated_avatar = _body_model as AnimatedPlayerVisual
+	_bind_avatar_components()
 	_bind_body_animator()
 
 
 func _instantiate_avatar() -> Node3D:
-	match avatar_kind:
-		PlayerSettings.Avatar.DEX: return DEX_MODEL.instantiate() as Node3D
-		PlayerSettings.Avatar.COLE: return COLE_MODEL.instantiate() as Node3D
-		PlayerSettings.Avatar.HEIST_ROBBER: return HEIST_ROBBER_MODEL.instantiate() as Node3D
-	var model := COOL_GUY_MODEL.instantiate() as Node3D
-	model.name = "CoolGuy"
-	return model
+	return PlayerAvatarCatalog.instantiate_avatar(avatar_kind)
 
 
 func _apply_avatar() -> void:
@@ -520,6 +518,8 @@ func _setup_body() -> void:
 	_skeleton = _body_model.find_child("Skeleton3D", true, false) as Skeleton3D
 	if _skeleton == null:
 		return
+	if _avatar != null:
+		_avatar.calibrate_rig()
 	_balaclava = prepare_avatar_mask(_body_model, _skeleton)
 	_update_body_view_layers()
 	if _damage_hitboxes != null and _damage_hitboxes.get_skeleton() != _skeleton:
@@ -556,7 +556,7 @@ func _setup_body() -> void:
 	_setup_hand_ik()
 	_setup_crouch_leg_ik()
 	if pistol_mount != null and _character_animation_player != null:
-		if _robber == null and _animated_avatar == null:
+		if _avatar == null or not _avatar.uses_custom_clips():
 			_character_animation_player.add_animation_library(&"pistol", PISTOL_LOCOMOTION)
 			_character_animation_player.add_animation_library(&"ar15", RIFLE_LOCOMOTION)
 			_character_animation_player.add_animation_library(&"desert_eagle", DESERT_EAGLE_GRIP.LOCOMOTION)
@@ -1071,15 +1071,17 @@ func _update_body_pistol_shadows() -> void:
 func _setup_pistol_hands() -> void:
 	if _skeleton == null:
 		return
-	var body_hands := _body_model.find_child("CH_Hands", true, false) as MeshInstance3D
+	var body_hands := _avatar.hands_mesh if _avatar != null else _body_model.find_child("CH_Hands", true, false) as MeshInstance3D
 	var body_top := _find_body_garment()
 	if body_hands == null or body_top == null:
 		return
 	_pistol_hands = PistolHands.new()
 	_pistol_hands.name = "PistolHands"
 	camera.add_child(_pistol_hands)
-	var accessory := _animated_avatar.wrist_accessory if _animated_avatar != null else null
-	_pistol_hands.setup(_skeleton, body_hands, body_top, _robber != null, _animated_avatar != null, accessory)
+	var tracksuit := _avatar != null and _avatar.has_procedural_tracksuit_sleeves()
+	var retarget := _avatar != null and _avatar.uses_grip_retargeting()
+	var accessory := _avatar.wrist_accessory if _avatar != null else null
+	_pistol_hands.setup(_skeleton, body_hands, body_top, tracksuit, retarget, accessory)
 	_pistol_hands.set_drawn(false)
 
 
@@ -1651,10 +1653,9 @@ func _set_bone_rotation(bone_idx: int, target_euler: Vector3, weight: float) -> 
 
 
 func _find_body_garment() -> MeshInstance3D:
-	if _animated_avatar != null:
-		return _animated_avatar.garment
-	var garment_name := "CH_TrackTop" if _robber != null else "CH_Sweater"
-	return _body_model.find_child(garment_name, true, false) as MeshInstance3D
+	if _avatar != null and _avatar.garment != null:
+		return _avatar.garment
+	return _body_model.find_child("CH_Sweater", true, false) as MeshInstance3D
 
 
 func _update_body_view_layers() -> void:
@@ -1662,15 +1663,16 @@ func _update_body_view_layers() -> void:
 		PlayerViewLayers.set_head_layer(_body_model, PlayerViewLayers.EXTERNAL_BODY if _is_local_player else 1)
 		var upper_layers := PlayerViewLayers.EXTERNAL_BODY | PlayerViewLayers.UPPER_BODY if _is_local_player else 1
 		PlayerViewLayers.set_upper_body_layer(_body_model, upper_layers)
-		_body_hands = _body_model.find_child("CH_Hands", true, false) as MeshInstance3D
+		_body_hands = _avatar.hands_mesh if _avatar != null else _body_model.find_child("CH_Hands", true, false) as MeshInstance3D
 		if _is_local_player and _skeleton != null and (_first_person_torso == null or _first_person_sleeves == null):
 			var garment := _find_body_garment()
 			if garment != null:
 				if _first_person_torso == null:
-					var overlay := _animated_avatar.torso_overlay if _animated_avatar != null else null
+					var overlay := _avatar.torso_overlay if _avatar != null else null
 					_first_person_torso = FirstPersonTorso.from_garment(garment, _skeleton, overlay)
 				if _first_person_sleeves == null:
-					_first_person_sleeves = FirstPersonSleeves.from_garment(garment, _skeleton, _robber != null)
+					var tracksuit := _avatar != null and _avatar.has_procedural_tracksuit_sleeves()
+					_first_person_sleeves = FirstPersonSleeves.from_garment(garment, _skeleton, tracksuit)
 		elif not _is_local_player:
 			if _first_person_torso != null:
 				_first_person_torso.hide()
@@ -1680,15 +1682,19 @@ func _update_body_view_layers() -> void:
 
 func _update_first_person_body_view() -> void:
 	if not _is_local_player:
+		if _first_person_torso != null:
+			_first_person_torso.hide()
+		if _first_person_sleeves != null:
+			_first_person_sleeves.hide()
 		return
-	# Keep the lower body in view when the camera intersects the collar.
-	var limit := lerpf(MAX_LOOK_PITCH, CROUCH_BODY_CLIP_PITCH, _crouch_weight)
+	# Keep the lower body in view when the camera intersects the collar or high outerwear.
+	var stand_limit := _avatar.standing_clip_pitch_rad if _avatar != null else MAX_LOOK_PITCH
+	var limit := lerpf(stand_limit, CROUCH_BODY_CLIP_PITCH, _crouch_weight)
 	var steep := _look_pitch < -limit
 	var running := locomotion_animation == &"Run_loop" and not is_crouching
-	# Heist Robber's authored crouch keeps the torso and raised collar at crouch camera height.
-	var robber_crouched := _robber != null and (is_crouching or _crouch_weight > 0.0)
+	var high_collar_crouched := _avatar != null and _avatar.hides_top_in_crouch() and (is_crouching or _crouch_weight > 0.0)
 	var view_hands := is_instance_valid(_pistol_hands) and _pistol_hands.visible
-	var hide_upper := steep or running or robber_crouched or (_animated_avatar != null and (view_hands or is_crouching))
+	var hide_upper := steep or running or high_collar_crouched or (_animated_avatar != null and view_hands)
 	var cull_mask := camera.cull_mask | PlayerViewLayers.UPPER_BODY
 	if hide_upper:
 		cull_mask &= ~PlayerViewLayers.UPPER_BODY
@@ -1698,8 +1704,9 @@ func _update_first_person_body_view() -> void:
 		_first_person_torso.visible = hide_upper or view_hands
 		if _first_person_torso.visible:
 			_first_person_torso.fit_to_eye(camera.global_position, running)
-	# Keep tucked sleeves and hands visible for body-rig holds when the torso top is culled.
-	var show_body_arms := hide_upper and not view_hands and (running or _has_visible_body_arm_action() or _mask_hand_weight() > 0.0)
+	# Keep tucked sleeves and hands visible for body-rig actions or steep-lookdown sprint when view hands hide.
+	var looking_down_sprint := running and _look_pitch <= -0.74
+	var show_body_arms := hide_upper and not view_hands and (looking_down_sprint or _has_visible_body_arm_action() or _mask_hand_weight() > 0.0)
 	if _first_person_sleeves != null:
 		_first_person_sleeves.visible = show_body_arms
 	if _body_hands != null and not view_hands:
@@ -1708,8 +1715,9 @@ func _update_first_person_body_view() -> void:
 			hands_layers |= PlayerViewLayers.FIRST_PERSON
 		if _body_hands.layers != hands_layers:
 			_body_hands.layers = hands_layers
-		if _animated_avatar != null and _animated_avatar.wrist_accessory != null:
-			_animated_avatar.wrist_accessory.layers = hands_layers
+		var accessory := _avatar.wrist_accessory if _avatar != null else null
+		if accessory != null:
+			accessory.layers = hands_layers
 
 
 func _has_visible_body_arm_action() -> bool:
@@ -2434,7 +2442,9 @@ func make_vehicle_avatar() -> Node3D:
 
 
 func prepare_avatar_mask(model: Node3D, skeleton: Skeleton3D) -> PlayerBalaclava:
-	var mask: PlayerBalaclava = model.balaclava if model is HeistRobberVisual else PlayerBalaclava.fit_to_avatar(model, skeleton)
+	if model is PlayerAvatarVisual:
+		return (model as PlayerAvatarVisual).prepare_mask(skeleton, robber_mask_on)
+	var mask := PlayerBalaclava.fit_to_avatar(model, skeleton)
 	mask.set_mask(robber_mask_on)
 	return mask
 

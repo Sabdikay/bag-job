@@ -1,5 +1,5 @@
 class_name HeistRobberVisual
-extends Node3D
+extends PlayerAvatarVisual
 ## Fits the robber's clothing and animates the knitted mask over the face.
 
 const FIRE_FRAME := 4.0 / 30.0
@@ -16,19 +16,41 @@ static var _mask_mesh: ArrayMesh
 var balaclava: PlayerBalaclava
 
 
+func _init() -> void:
+	garment_mesh = "CH_TrackTop"
+
+
 func _ready() -> void:
 	var jacket := find_child("CH_TrackTop", true, false) as MeshInstance3D
-	var skeleton := find_child("Skeleton3D", true, false) as Skeleton3D
+	var skeleton_node := find_child("Skeleton3D", true, false) as Skeleton3D
 	var head := find_child("CH_Head", true, false) as MeshInstance3D
 	if _tracksuit_mesh == null:
-		_tracksuit_mesh = _prepare_jacket(jacket, skeleton)
+		_tracksuit_mesh = _prepare_jacket(jacket, skeleton_node)
 		_head_mesh = _fit_headwear(head.mesh as ArrayMesh, false)
 		_mask_mesh = _fit_headwear(_mask_down.mesh as ArrayMesh, true)
 	jacket.mesh = _tracksuit_mesh
 	head.mesh = _head_mesh
 	_mask_down.mesh = _mask_mesh
 	balaclava = PlayerBalaclava.new(_mask_down, _mask_up,
-		skeleton.get_bone_global_rest(skeleton.find_bone(&"Head")))
+		skeleton_node.get_bone_global_rest(skeleton_node.find_bone(&"Head")))
+	super._ready()
+
+
+func uses_custom_clips() -> bool:
+	return true
+
+
+func uses_procedural_crouch() -> bool:
+	return false
+
+
+func has_procedural_tracksuit_sleeves() -> bool:
+	return true
+
+
+func prepare_mask(_rig: Skeleton3D, initial_on: bool = false) -> PlayerBalaclava:
+	balaclava.set_mask(initial_on)
+	return balaclava
 
 
 static func _fit_headwear(source: ArrayMesh, rolling_mask: bool) -> ArrayMesh:

@@ -19,13 +19,13 @@ static func arm_binds(skin: Skin, skeleton: Skeleton3D) -> Dictionary[StringName
 
 
 static func build(skeleton: Skeleton3D, binds: Dictionary[StringName, int], cloth: Material, rib: Material,
-		first_person: bool = false) -> ArrayMesh:
+		first_person: bool = false, cuff_radius: float = 0.041) -> ArrayMesh:
 	var arrays := SleeveArrays.new()
 	for side: String in ["Left", "Right"]:
 		var upper := StringName(side + "UpperArm")
 		var lower := StringName(side + "LowerArm")
 		var hand := StringName(side + "Hand")
-		_add_arm(arrays, skeleton, [upper, lower, hand], Vector3i(binds[upper], binds[lower], binds[hand]), first_person)
+		_add_arm(arrays, skeleton, [upper, lower, hand], Vector3i(binds[upper], binds[lower], binds[hand]), first_person, cuff_radius)
 	var mesh := ArrayMesh.new()
 	for cuff: bool in [false, true]:
 		var data := arrays.to_mesh_arrays(cuff)
@@ -35,7 +35,7 @@ static func build(skeleton: Skeleton3D, binds: Dictionary[StringName, int], clot
 
 
 static func _add_arm(arrays: SleeveArrays, skeleton: Skeleton3D, chain: Array[StringName],
-		binds: Vector3i, first_person: bool) -> void:
+		binds: Vector3i, first_person: bool, cuff_radius: float = 0.041) -> void:
 	var shoulder := skeleton.get_bone_global_rest(skeleton.find_bone(chain[0])).origin
 	var elbow := skeleton.get_bone_global_rest(skeleton.find_bone(chain[1])).origin
 	var wrist := skeleton.get_bone_global_rest(skeleton.find_bone(chain[2])).origin
@@ -43,19 +43,22 @@ static func _add_arm(arrays: SleeveArrays, skeleton: Skeleton3D, chain: Array[St
 	var up := Vector3.UP.slide(axis).normalized()
 	var around := axis.cross(up)
 	var start := shoulder - axis * 0.052
-	var finish := wrist if first_person else wrist + axis * 0.012
+	# Terminate 1P sleeves just proximal to the wrist pivot so flexing fists cannot burst the cuff seam.
+	var finish := (wrist - axis * 0.008) if first_person else (wrist + axis * 0.012)
 	var length := start.distance_to(finish)
 	var elbow_at := (elbow - start).dot(axis)
 	var first := arrays.vertices.size()
+	var start_radius := maxf(0.052, cuff_radius + 0.005) if first_person else 0.052
 
 	for ring: int in range(ALONG + 1):
 		var along := float(ring) / ALONG
 		var distance := along * length
 		var center := start.lerp(finish, along)
-		var radius := lerpf(0.052, 0.041, along)
+		var radius := lerpf(start_radius, cuff_radius, along)
 		radius *= lerpf(0.66, 1.0, smoothstep(0.0, 0.13, along))
 		if ring >= CUFF_RING:
-			radius *= lerpf(0.97, 0.87, smoothstep(float(CUFF_RING) / ALONG, 1.0, along))
+			var cuff_taper := lerpf(0.99, 0.94 if first_person else 0.87, smoothstep(float(CUFF_RING) / ALONG, 1.0, along))
+			radius *= cuff_taper
 		var lower_weight := smoothstep(elbow_at - 0.065, elbow_at + 0.065, distance)
 		# The camera cuff follows the forearm so a bent hand cannot fold it back over the wrist.
 		var cuff_weight := 0.0 if first_person else smoothstep(length - 0.060, length - 0.006, distance)

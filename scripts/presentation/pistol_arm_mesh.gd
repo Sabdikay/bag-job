@@ -42,7 +42,8 @@ var _pistol_bends: Array[Bend] = []
 var _sleeve_plane: Plane
 
 
-func build_sleeves(source: MeshInstance3D, skeleton: Skeleton3D, skin: Skin) -> void:
+func build_sleeves(source: MeshInstance3D, skeleton: Skeleton3D, skin: Skin,
+		hands_mesh: MeshInstance3D = null) -> void:
 	var source_mesh := source.mesh as ArrayMesh
 	if source_mesh == null or source_mesh.get_surface_count() == 0 or skin == null:
 		return
@@ -87,8 +88,9 @@ func build_sleeves(source: MeshInstance3D, skeleton: Skeleton3D, skin: Skin) -> 
 	var surface_count := source_mesh.get_surface_count()
 	var cloth_surface := surface_count - 2 if tracksuit else 0
 	var cuff_surface := surface_count - 1 if tracksuit else mini(1, surface_count - 1)
+	var cuff_radius := _resolve_cuff_radius(source, hands_mesh, skeleton)
 	source_mesh = ClosedSleeveMesh.build(skeleton, bindings_by_name,
-		source.get_active_material(cloth_surface), source.get_active_material(cuff_surface), true)
+		source.get_active_material(cloth_surface), source.get_active_material(cuff_surface), true, cuff_radius)
 	for surface_index in source_mesh.get_surface_count():
 		var arrays := source_mesh.surface_get_arrays(surface_index)
 		var format := source_mesh.surface_get_format(surface_index)
@@ -104,6 +106,40 @@ func build_sleeves(source: MeshInstance3D, skeleton: Skeleton3D, skin: Skin) -> 
 		pistol_sleeves.surface_set_material(pistol_sleeves.get_surface_count() - 1, material)
 	if tracksuit:
 		rifle_sleeves = pistol_sleeves
+
+
+static func _resolve_cuff_radius(garment: MeshInstance3D, hands_mesh: MeshInstance3D, skeleton: Skeleton3D) -> float:
+	var wrist_r := 0.049
+	if skeleton != null:
+		var hand_idx := skeleton.find_bone(&"RightHand")
+		var lower_idx := skeleton.find_bone(&"RightLowerArm")
+		if hand_idx >= 0 and lower_idx >= 0:
+			var rw := skeleton.get_bone_global_rest(hand_idx).origin
+			var axis := (rw - skeleton.get_bone_global_rest(lower_idx).origin).normalized()
+			var max_hand := _sample_arm_radius(hands_mesh, rw, axis, -0.045, 0.005)
+			var max_cloth := _sample_arm_radius(garment, rw, axis, -0.050, 0.012)
+			if max_hand > 0.01:
+				wrist_r = maxf(max_hand + 0.004, max_cloth * 0.96)
+			elif max_cloth > 0.01:
+				wrist_r = max_cloth
+	return clampf(wrist_r, 0.045, 0.056)
+
+
+static func _sample_arm_radius(mesh_node: MeshInstance3D, rw: Vector3, axis: Vector3, min_d: float, max_d: float) -> float:
+	if mesh_node == null or mesh_node.mesh == null:
+		return 0.0
+	var max_r := 0.0
+	for surface: int in mesh_node.mesh.get_surface_count():
+		var arr := mesh_node.mesh.surface_get_arrays(surface)
+		var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		for v: Vector3 in verts:
+			if v.x >= -0.25:
+				continue
+			var rel := v - rw
+			var d := rel.dot(axis)
+			if d >= min_d and d <= max_d:
+				max_r = maxf(max_r, (rel - axis * d).length())
+	return max_r
 
 
 func _add_bend(skeleton: Skeleton3D, skin: Skin, bone_name: String, joint_name: StringName,

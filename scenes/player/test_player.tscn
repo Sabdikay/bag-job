@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/test_player.gd" id="1_controller"]
 [ext_resource type="Script" path="res://scripts/gameplay/loot_carrier.gd" id="2_carrier"]
-[ext_resource type="PackedScene" path="res://assets/characters/cool_guy/character.glb" id="3_cool_guy"]
+[ext_resource type="PackedScene" path="res://scenes/characters/cool_guy.tscn" id="3_cool_guy"]
 [ext_resource type="PackedScene" path="res://scenes/characters/humanoid_damage_hitboxes.tscn" id="4_hitboxes"]
 
 [ext_resource type="Script" path="res://scripts/presentation/footstep_controller.gd" id="5_footsteps"]

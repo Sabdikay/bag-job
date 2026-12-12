@@ -9,6 +9,7 @@ var _hips: int
 var _hips_rest_inverse: Transform3D
 var _hem_height: float
 var _chest_height: float
+var _garment_front_depth: float
 
 
 static func from_garment(garment: MeshInstance3D, rig: Skeleton3D,
@@ -31,8 +32,10 @@ static func from_garment(garment: MeshInstance3D, rig: Skeleton3D,
 			_append_torso_panels(overlay, armpit, panels)
 		_meshes[key] = panels
 	torso.mesh = _meshes[key]
-	torso._hem_height = torso.mesh.get_aabb().position.y
-	torso._chest_height = torso.mesh.get_aabb().end.y
+	var torso_aabb := torso.mesh.get_aabb()
+	torso._hem_height = torso_aabb.position.y
+	torso._chest_height = torso_aabb.end.y
+	torso._garment_front_depth = torso_aabb.end.z
 	torso.layers = PlayerViewLayers.FIRST_PERSON
 	torso.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	torso.hide()
@@ -42,15 +45,23 @@ static func from_garment(garment: MeshInstance3D, rig: Skeleton3D,
 
 func fit_to_eye(eye: Vector3, sprinting: bool = false) -> void:
 	var pelvis := _rig.get_bone_global_pose(_hips) * _hips_rest_inverse
-	var hem := pelvis * Vector3(0.0, _hem_height, -0.014 if sprinting else 0.012)
+	var rig_eye := _rig.to_local(eye)
+	var base_hem := pelvis * Vector3(0.0, _hem_height, 0.0)
+	# Trim thick outerwear/vests when crouched close to high authored hips so legs and ground stay visible.
+	var bulk := smoothstep(0.132, 0.165, _garment_front_depth)
+	var tight_crouch := smoothstep(0.58, 0.42, rig_eye.y - base_hem.y) * bulk
+	var hem_z := -0.014 if sprinting else lerpf(0.012, -0.018, tight_crouch)
+	var hem := pelvis * Vector3(0.0, _hem_height, hem_z)
 	# Keeping the cut edge behind the near field makes the zipper or knit run
 	# continuously off the bottom of the view even at maximum downward pitch.
-	var chest := _rig.to_local(eye) + Vector3(0.0, -0.075, -0.30)
+	var chest_offset := Vector3(0.0, lerpf(-0.075, -0.105, tight_crouch), lerpf(-0.30, -0.37, tight_crouch))
+	var chest := rig_eye + chest_offset
 	var along := (chest - hem) / (_chest_height - _hem_height)
 
 	# Give the knit enough ease around the animated trousers as the hips roll.
-	var cloth_depth := 1.10 if sprinting else 1.14
-	var cloth_basis := Basis(pelvis.basis.x * 1.10, along, pelvis.basis.z * cloth_depth)
+	var cloth_width := lerpf(1.10, 0.96, tight_crouch)
+	var cloth_depth := 1.10 if sprinting else lerpf(1.14, 0.88, tight_crouch)
+	var cloth_basis := Basis(pelvis.basis.x * cloth_width, along, pelvis.basis.z * cloth_depth)
 	transform = Transform3D(cloth_basis, hem - along * _hem_height)
 
 

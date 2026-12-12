@@ -63,10 +63,8 @@ func _ready() -> void:
 	visible = false
 	_setup_tab_titles()
 	_setup_hands_options()
-	_avatar_option.add_item("CoolGuy", PlayerSettings.Avatar.COOL_GUY)
-	_avatar_option.add_item("Heist Robber", PlayerSettings.Avatar.HEIST_ROBBER)
-	_avatar_option.add_item("Dex", PlayerSettings.Avatar.DEX)
-	_avatar_option.add_item("Cole", PlayerSettings.Avatar.COLE)
+	for spec: PlayerAvatarCatalog.AvatarSpec in PlayerAvatarCatalog.specs():
+		_avatar_option.add_item(spec.display_name, spec.id)
 	_setup_graphics_options()
 	_connect_signals()
 	_zombie_button = Button.new()

@@ -26,7 +26,12 @@ func _pose_model(model: Node3D) -> void:
 	animator.seek(0.0, true)
 	animator.pause()
 	var rig := model.find_child("Skeleton3D", true, false) as Skeleton3D
+	var waist_raise := model is HeistRobberVisual
 	for bone_name: StringName in BELT_POSE:
 		var bone := rig.find_bone(bone_name)
 		var rest := rig.get_bone_rest(bone).basis.get_rotation_quaternion()
-		rig.set_bone_pose_rotation(bone, (rest * BELT_POSE[bone_name]).normalized())
+		var pose := BELT_POSE[bone_name]
+		if waist_raise and (bone_name == &"LeftUpperArm" or bone_name == &"RightUpperArm"):
+			var side := 1.0 if bone_name == &"LeftUpperArm" else -1.0
+			pose = Quaternion.from_euler(Vector3(-0.07, 0.0, side * 0.08)) * pose
+		rig.set_bone_pose_rotation(bone, (rest * pose).normalized())
