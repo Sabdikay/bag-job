@@ -27,7 +27,7 @@ func _run() -> void:
 			"Double F pins at the mouth without consuming a second puff")
 		await _frames(50)
 		var first_length: float = visual._view._length
-		_check(visual._view.smoke.emitting and visual._view.is_visible_in_tree(), "Visible Auriel mouth prop emits smoke")
+		_check(visual._view.smoke.emitting and visual._view.is_visible_in_tree(), "Visible Auirel mouth prop emits smoke")
 		_check(visual._view.get_node("Ember").material_override is ShaderMaterial,
 			"Burning end uses textured ash and flickering coals")
 		# Reproduce the missing-smoke bug: remove it while looking down, then look up.
