@@ -181,11 +181,11 @@ document assumes is present.
   The owner sees one smoking prop; rifles keep it at the mouth and pistols
   allow the hand/mouth toggle. Looking down in HAND state reveals the actual
   left-hand smoking grip, with a single visible prop.
-  Auriel smoke now stays active across hand/camera visibility changes. Taking
+  Auirel smoke now stays active across hand/camera visibility changes. Taking
   the item out produces mouth smoke; pinned draws and NPC smoking also exhale.
   Textured ash and flickering coals replace the plain tip, and player joints
   and cigars shorten over seven/ten puffs before disappearing. The host owns
-  consumption and replicates progress. Auriel burn, existing smoking and
+  consumption and replicates progress. Auirel burn, existing smoking and
   intoxication tests and both local paired ENet smoking scenarios pass;
   desktop renders of both items and exhalations were inspected.
 - The diamond can be picked up, carried physically, dropped, thrown and
