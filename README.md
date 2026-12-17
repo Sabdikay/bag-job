@@ -100,3 +100,9 @@ The active milestone is **M1: Offline core loop** while the three-developer M0
 clean-clone evidence remains open. Steam integration is an early foundation,
 not proof that multiplayer is complete; keep four-player balancing behind a
 verified private-session vertical slice.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE). Third-party addons
+and assets retain their respective licenses as documented in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and under `assets/third_party/`.
