@@ -1,0 +1,35 @@
+name: Repo hygiene checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check for forbidden tracked files
+        run: |
+          if git ls-files | grep -E '(^\.godot/|^addons/.*/~.*\.dll$|^export_credentials\.cfg$)'; then
+            echo "Forbidden generated or credential files are tracked."
+            exit 1
+          fi
+
+      - name: Compile-check Python asset scripts
+        run: |
+          git ls-files '*.py' | xargs -r python3 -m py_compile
+
+      - name: Check diff for whitespace errors
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git diff --check "origin/${{ github.base_ref }}...HEAD"
+          else
+            git diff --check HEAD~1..HEAD || true
+          fi
