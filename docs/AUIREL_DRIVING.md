@@ -1,7 +1,7 @@
 # Auirel driving
 
 The burgundy sedan is parked at the curb west of the jewelry-store entrance.
-Walk around to the road side, look at the driver's door, and press E. Cool Guy
+Walk around to the road side, look at the driver's door, and press E. CoolGuy
 and the Heist Robber both sit in the sedan and steer. The green sedan is driven
 by an office worker who follows a district loop and yields to obstacles in the
 lane. The police sedan and SUV can be driven after their crews leave and the
