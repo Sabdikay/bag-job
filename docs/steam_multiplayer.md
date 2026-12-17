@@ -18,6 +18,7 @@ and replicated world transforms. A client-supplied peer ID is never accepted.
 - Windows x86_64 and macOS universal runtime libraries only
 - Official 4.4+ GDExtension build, used with the project's Godot 4.7.2 target
 - MIT license; see `THIRD_PARTY_NOTICES.md`
+- Local setup and troubleshooting: [setup/godotsteam.md](setup/godotsteam.md)
 
 Do not replace the binaries without updating the version, source, license,
 platform matrix and a clean-build verification in the same change.
