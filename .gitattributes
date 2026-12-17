@@ -6,3 +6,13 @@
 *.glb binary
 *.dll binary
 *.dylib binary
+
+# Enforce LF line endings for Godot text formats, scripts, and docs
+*.gd text eol=lf
+*.gdshader text eol=lf
+*.tscn text eol=lf
+*.tres text eol=lf
+*.godot text eol=lf
+*.gdextension text eol=lf
+*.py text eol=lf
+*.md text eol=lf
