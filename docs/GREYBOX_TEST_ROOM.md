@@ -220,7 +220,7 @@ do not capture input or activate a camera.
 
 ## Automated checks
 
-Using your Godot executable in place of `godot` if it is not in PATH:
+Using your Godot executable in place of `godot` if it is not in PATH (see [setup/godot.md](setup/godot.md#putting-godot-on-path)):
 
 ```powershell
 godot --headless --path . --editor --quit
