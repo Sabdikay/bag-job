@@ -1,7 +1,7 @@
 # Reusable studio lighting
 
 Open `res://lighting/lighting_test.tscn` and press **F6**. F5 still opens the
-gameplay greybox. The preview contains the imported Cool Guy and metallic
+gameplay greybox. The preview contains the imported CoolGuy and metallic
 cartoon pistol, a matte floor, a plinth and a 32-degree camera. Replace children
 under `ModelSlots/Character` and `ModelSlots/Prop` to compare other models.
 The pistol slot is deliberately enlarged **3x** for material inspection; reset
