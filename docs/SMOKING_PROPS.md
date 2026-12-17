@@ -96,18 +96,18 @@ during the take-out cycle.
 
 Emitter state follows visibility changes every frame, including looking down
 at the actual hand, looking forward again, changing cameras, and the first
-Auriel scene view. Previously the camera copy could become visible while its
+Auirel scene view. Previously the camera copy could become visible while its
 emitter remained off from the last F event. The owner still sees only one
 prop/trail; other viewers see the world copy. Mouth smoke has separate world
 and camera emitters with the same owner-layer exclusion. The first-room officer
-exhales during his take-out cycle; the Auriel boss exhales periodically while
+exhales during his take-out cycle; the Auirel boss exhales periodically while
 keeping the cigar at his lips.
 
-The burn regression loads the real Auriel scene and checks both items through
+The burn regression loads the real Auirel scene and checks both items through
 camera/hand switches, visible emission, mouth bursts, synchronized burn lengths,
 pinning, all puffs, fresh-item selection, automatic consumption and reset.
 Joint/cigar tip smoke and mouth exhalations were also rendered and inspected
-in Auriel with desktop Forward+. The existing pistol/rifle checks pass, with
+in Auirel with desktop Forward+. The existing pistol/rifle checks pass, with
 their pre-existing headless resource-cleanup warnings.
 
 In HAND state, looking down switches from the camera copy to the actual
