@@ -4,7 +4,7 @@ Verification grows with the feature. A scene loading in the editor is not eviden
 
 ## Every change
 
-- Import the project with the pinned Godot version.
+- Import the project with the pinned Godot version (4.7.2; see [setup/godot.md](setup/godot.md)).
 - Start the main scene and check the debugger for errors and new warnings.
 - Exercise the changed behavior and its most likely failure path.
 - Run `git diff --check` and confirm no generated or secret files are staged.
