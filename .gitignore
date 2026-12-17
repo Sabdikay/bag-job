@@ -26,3 +26,6 @@ reports/
 
 # Local third-party asset evaluation; approved assets are imported deliberately
 .asset-evaluation/
+
+# Temporary GDExtension library copies created by the editor on Windows
+addons/**/~*.dll
