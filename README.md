@@ -19,7 +19,7 @@ two-machine playtests.
 
 ## Requirements
 
-- Godot 4.7.2 using the Compatibility renderer
+- Godot 4.7.2 with the Forward+ renderer on desktop (see [ADR-002](docs/decisions/ADR-002-studio-rendering.md))
 - Git LFS before committing approved large binary art or audio
 - Steam running for online sessions; separate accounts for multi-machine tests
 
