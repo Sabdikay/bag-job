@@ -201,7 +201,7 @@ The speech test checks the cast's faces, private morph geometry, unchanged
 non-mouth surfaces/materials/skin bindings, actual dialogue-driven movement,
 silence, replacement lines, punctuation, knockout/recovery and death. The
 existing eye-motion regression also passes. Silent/speaking close-ups were
-rendered in the real Auriel scene for the salesman, assistant, bouncer and boss.
+rendered in the real Auirel scene for the salesman, assistant, bouncer and boss.
 The existing Auirel test covers travel, doors, glass, jewelry, duffels, moving
 furniture and shooting. The existing Auirel and weapon travel tests report
 headless shutdown object warnings; the furniture test also reports resource

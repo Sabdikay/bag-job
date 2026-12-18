@@ -2,6 +2,8 @@
 
 ## Before starting
 
+First-time contributors: follow the [setup guides](docs/setup/README.md) to clone the repository, install Godot and run the tests.
+
 1. Choose one small issue with acceptance criteria.
 2. Confirm that it belongs to the current milestone in `docs/roadmap.md`.
 3. Pull `main` and create a short-lived branch such as `feature/player-movement` or `fix/carry-desync`.

@@ -19,7 +19,7 @@ two-machine playtests.
 
 ## Requirements
 
-- Godot 4.7.2 using the Compatibility renderer
+- Godot 4.7.2 with the Forward+ renderer on desktop (see [ADR-002](docs/decisions/ADR-002-studio-rendering.md))
 - Git LFS before committing approved large binary art or audio
 - Steam running for online sessions; separate accounts for multi-machine tests
 
@@ -95,6 +95,7 @@ In offline Test Room, choose **Esc → Игра и Звук → Перейти �
 9. [Asset lab](docs/ASSET_LAB.md) — isolated CC0 character, animation, and prop comparison scene
 10. [Contributing](CONTRIBUTING.md) — branch, commit, and review workflow
 11. [Steam multiplayer](docs/steam_multiplayer.md) — session architecture and two-machine test
+12. [Setup guides](docs/setup/README.md) — clone, Godot, GodotSteam, tests and troubleshooting
 
 The active milestone is **M1: Offline core loop** while the three-developer M0
 clean-clone evidence remains open. Steam integration is an early foundation,
