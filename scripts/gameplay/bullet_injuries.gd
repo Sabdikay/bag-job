@@ -24,7 +24,9 @@ func _on_hit(part: String, _multiplier: float, point: Vector3, normal: Vector3, 
 	_recorded_hit = true
 	if part == "vest":
 		return
-	_add_wound(hitbox, point, normal, part == "neck", not hitbox.get_parent() is HumanoidHitboxController)
+	var controller := hitbox.get_parent() as HumanoidHitboxController
+	var use_stain := controller == null or not controller.rebuild_skin_wounds
+	_add_wound(hitbox, point, normal, part == "neck", use_stain)
 
 
 func _add_wound(hitbox: DamageHitbox, point: Vector3, normal: Vector3, neck: bool, stain: bool = true) -> void:

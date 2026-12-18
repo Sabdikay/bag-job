@@ -5,8 +5,18 @@ extends Node
 const HELMET_SCENE: PackedScene = preload("res://assets/props/zombie_mode/zombie_riot_helmet.glb")
 
 const PROPS_TO_HIDE: PackedStringArray = [
-	"CH_PropCup", "CH_PropPhone", "CH_PropBottle", "CH_Glasses", "CH_Earpiece", "Prop_Radio",
+	"CH_PropCup", "CH_PropPhone", "CH_PropBottle", "CH_Glasses", "CH_Earpiece", "Prop_Radio", "CH_Watch", "CH_Nails",
 ]
+
+const SHADOW_SILHOUETTE_MESHES := {
+	"CH_Head": true,
+	"CH_Sweater": true,
+	"CH_Top": true,
+	"CH_Jacket": true,
+	"CH_Chinos": true,
+	"CH_Leggings": true,
+	"CH_Trousers": true,
+}
 
 const SKIN_NAMES: PackedStringArray = ["CH_Head", "CH_Hands", "CH_Face"]
 
@@ -121,6 +131,8 @@ static func hide_ambient_props(persona: Node3D) -> void:
 
 static var _compact_mesh_cache: Dictionary = {}
 static var _archetype_material_cache: Dictionary = {}
+static var _merged_archetype_cache: Dictionary = {}
+static var _shadow_proxy_material: StandardMaterial3D
 static var _prewarmed: bool = false
 
 const NO_SHADOW_MESHES := {
@@ -131,20 +143,25 @@ const NO_SHADOW_MESHES := {
 	"CH_ShirtCollar": true,
 	"CH_Earpiece": true,
 	"CH_Hair": true,
+	"CH_Hands": true,
+	"CH_Shoes": true,
 	"ZombieRiotHelmet": true,
+	"RiotHelmet": true,
 	"Vest": true,
 }
 
-const ZOMBIE_SCENES: Array[String] = [
-	"res://scenes/characters/zombie_walker.tscn",
-	"res://scenes/characters/zombie_runner.tscn",
-	"res://scenes/characters/zombie_brute.tscn",
+const ARCHETYPE_SCENES: Array[PackedScene] = [
+	preload("res://scenes/characters/regular_citizen.tscn"),
+	preload("res://scenes/characters/jogger.tscn"),
+	preload("res://scenes/characters/bouncer.tscn"),
 ]
 
 
 static func clear_caches() -> void:
 	_compact_mesh_cache.clear()
 	_archetype_material_cache.clear()
+	_merged_archetype_cache.clear()
+	_shadow_proxy_material = null
 	_prewarmed = false
 
 
@@ -152,23 +169,56 @@ static func prewarm() -> void:
 	if _prewarmed:
 		return
 	_prewarmed = true
-	for archetype_idx: int in ZOMBIE_SCENES.size():
-		if _archetype_material_cache.has(archetype_idx):
-			continue
-		var packed := load(ZOMBIE_SCENES[archetype_idx]) as PackedScene
+	for archetype_idx: int in ARCHETYPE_SCENES.size():
+		var packed: PackedScene = ARCHETYPE_SCENES[archetype_idx]
 		if packed == null:
 			continue
-		var zombie := packed.instantiate() as Node3D
-		if zombie == null:
+		var persona := packed.instantiate() as Node3D
+		if persona == null:
 			continue
-		var persona := zombie.get_node_or_null(^"Persona") as Node3D
-		if persona != null:
-			hide_ambient_props(persona)
-			var sk := persona.find_child("Skeleton3D", true, false) as Skeleton3D
-			if sk != null:
-				var helper := new()
-				helper._setup_cached_visuals(persona, sk, archetype_idx)
-		zombie.free()
+		prepare_persona_meshes(persona, archetype_idx)
+		var sk := persona.find_child("Skeleton3D", true, false) as Skeleton3D
+		var hitboxes := persona.get_node_or_null(^"DamageHitboxes") as HumanoidHitboxController
+		if sk != null and hitboxes != null:
+			hitboxes._skeleton = sk
+			hitboxes._refresh_hitboxes()
+			HumanoidMeshProfile.build(sk, hitboxes._hitboxes)
+		persona.free()
+
+
+static func prepare_persona_meshes(persona: Node3D, archetype: int) -> void:
+	var sk := persona.find_child("Skeleton3D", true, false) as Skeleton3D
+	if sk == null:
+		return
+	if sk.has_meta(&"zombie_prepared"):
+		return
+	sk.set_meta(&"zombie_prepared", true)
+	hide_ambient_props(persona)
+	_disable_unused_modifiers(persona)
+	_setup_cached_visuals(persona, sk, archetype)
+
+
+static func collect_warmup_entries() -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	for archetype_idx: int in ARCHETYPE_SCENES.size():
+		if not _merged_archetype_cache.has(archetype_idx):
+			prewarm()
+		if _merged_archetype_cache.has(archetype_idx):
+			var bundle: Dictionary = _merged_archetype_cache[archetype_idx]
+			entries.append({
+				"mesh": bundle["body_mesh"],
+				"skin": bundle["skin"],
+				"bones": bundle["bone_names"],
+				"rests": bundle["bone_rests"],
+			})
+	var helmet := HELMET_SCENE.instantiate() as Node3D
+	if helmet != null:
+		for node: Node in helmet.find_children("*", "MeshInstance3D", true, false):
+			var mi := node as MeshInstance3D
+			if mi != null and mi.mesh != null:
+				entries.append({"mesh": mi.mesh, "material": mi.get_active_material(0)})
+		helmet.free()
+	return entries
 
 
 static func _disable_unused_modifiers(persona: Node3D) -> void:
@@ -178,13 +228,14 @@ static func _disable_unused_modifiers(persona: Node3D) -> void:
 		eye_motion.set_process(false)
 
 
-static func _get_or_build_compact_mesh(src: Mesh, mesh_name: String) -> Mesh:
+static func _get_or_build_compact_mesh(src: Mesh, mesh_name: String, override_max_edge: float = -1.0, min_lod_tris: int = 60) -> Mesh:
 	if not (src is ArrayMesh):
 		return src
 	if src.get_blend_shape_count() > 0:
 		return src
-	var max_edge := 0.015 if (mesh_name == "CH_Head" or mesh_name == "CH_Hands") else 0.02
-	var cache_key := "%d:%.3f" % [src.get_rid().get_id(), max_edge]
+	var max_edge := override_max_edge if override_max_edge > 0.0 else (0.015 if (mesh_name == "CH_Head" or mesh_name == "CH_Hands") else 0.02)
+	var src_id := src.resource_path if not src.resource_path.is_empty() else str(src.get_rid().get_id())
+	var cache_key := "%s:%.3f:%d" % [src_id, max_edge, min_lod_tris]
 	if _compact_mesh_cache.has(cache_key):
 		return _compact_mesh_cache[cache_key] as Mesh
 	var am := src as ArrayMesh
@@ -199,14 +250,14 @@ static func _get_or_build_compact_mesh(src: Mesh, mesh_name: String) -> Mesh:
 		var mat := am.surface_get_material(s)
 		var chosen_indices := PackedInt32Array()
 		var lods: Array = sd.get("lods", [])
-		if base_tris > 400 and not lods.is_empty():
+		if base_tris > 120 and not lods.is_empty():
 			var bpi := 4 if vcount > 65535 else 2
 			var best_bytes := PackedByteArray()
 			for l: Dictionary in lods:
 				var edge: float = float(l.get("edge_length", 99.0))
 				var lb: PackedByteArray = l.get("index_data", PackedByteArray())
 				var ltris := lb.size() / (bpi * 3)
-				if edge <= max_edge and ltris >= 60:
+				if edge <= max_edge and ltris >= min_lod_tris:
 					best_bytes = lb
 			if not best_bytes.is_empty():
 				var nidx := best_bytes.size() / bpi
@@ -304,38 +355,205 @@ static func _get_or_build_compact_mesh(src: Mesh, mesh_name: String) -> Mesh:
 	return result
 
 
-func _setup_cached_visuals(persona: Node3D, skeleton: Skeleton3D, archetype: int) -> void:
-	_disable_unused_modifiers(persona)
-	var has_cache := _archetype_material_cache.has(archetype)
-	if not has_cache:
-		_apply_undead_materials(skeleton, archetype)
-		var mat_map: Dictionary = {}
+static func _material_signature(mat: Material, has_uv: bool, eight_bones: bool) -> String:
+	var sm := mat as StandardMaterial3D
+	if sm == null:
+		return "%d:%s:%s" % [mat.get_rid().get_id() if mat != null else 0, str(has_uv), str(eight_bones)]
+	var tex_path := sm.albedo_texture.resource_path if sm.albedo_texture != null else ""
+	var ntex_path := sm.normal_texture.resource_path if sm.normal_texture != null else ""
+	return "%s|%s|%s|%.2f|%.2f|%s|%s|%s|%s" % [
+		sm.albedo_color.to_html(), tex_path, ntex_path, sm.roughness, sm.metallic,
+		str(sm.emission_enabled), sm.emission.to_html() if sm.emission_enabled else "",
+		str(has_uv), str(eight_bones),
+	]
+
+
+static func _merge_bucket_surfaces(bucket: Array, include_tex: bool) -> Array:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var tangents := PackedFloat32Array()
+	var uvs := PackedVector2Array()
+	var bones := PackedInt32Array()
+	var weights := PackedFloat32Array()
+	var indices := PackedInt32Array()
+	var use_tangents := include_tex
+	var use_uvs := include_tex
+	var bones_per_v := 4
+	for item: Dictionary in bucket:
+		var arrays: Array = item["arrays"]
+		var fmt: int = int(item["fmt"])
+		if (fmt & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS) != 0:
+			bones_per_v = 8
+		if include_tex and (arrays[Mesh.ARRAY_TANGENT] == null or (arrays[Mesh.ARRAY_TANGENT] as PackedFloat32Array).is_empty()):
+			use_tangents = false
+		if include_tex and (arrays[Mesh.ARRAY_TEX_UV] == null or (arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array).is_empty()):
+			use_uvs = false
+	for item: Dictionary in bucket:
+		var arrays: Array = item["arrays"]
+		var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var n: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var b: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var w: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var idx_arr: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var base_v := verts.size()
+		verts.append_array(v)
+		if n != null and n.size() == v.size():
+			normals.append_array(n)
+		else:
+			for _k in v.size():
+				normals.append(Vector3.UP)
+		if use_tangents:
+			tangents.append_array(arrays[Mesh.ARRAY_TANGENT] as PackedFloat32Array)
+		if use_uvs:
+			uvs.append_array(arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array)
+		bones.append_array(b)
+		weights.append_array(w)
+		var old_sz := indices.size()
+		indices.resize(old_sz + idx_arr.size())
+		for i: int in idx_arr.size():
+			indices[old_sz + i] = idx_arr[i] + base_v
+	var out: Array = []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = verts
+	out[Mesh.ARRAY_NORMAL] = normals
+	if use_tangents:
+		out[Mesh.ARRAY_TANGENT] = tangents
+	if use_uvs:
+		out[Mesh.ARRAY_TEX_UV] = uvs
+	out[Mesh.ARRAY_BONES] = bones
+	out[Mesh.ARRAY_WEIGHTS] = weights
+	out[Mesh.ARRAY_INDEX] = indices
+	return [out, Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if bones_per_v == 8 else 0]
+
+
+static func _undead_material(base_mat: StandardMaterial3D, is_skin: bool, archetype: int) -> StandardMaterial3D:
+	if base_mat == null:
+		return null
+	var skin_tint := Color(0.56, 0.66, 0.52) if archetype == 0 else (Color(0.50, 0.56, 0.48) if archetype == 1 else Color(0.45, 0.54, 0.43))
+	var cloth_tint := Color(0.52, 0.56, 0.52) if archetype == 0 else (Color(0.45, 0.46, 0.50) if archetype == 1 else Color(0.42, 0.44, 0.48))
+	var eye_glow := Color(0.85, 1.0, 0.25) if archetype == 0 else Color(1.0, 0.24, 0.14)
+	var key := "%d:%s:%d" % [base_mat.get_instance_id(), str(is_skin), archetype]
+	if _archetype_material_cache.has(key):
+		return _archetype_material_cache[key] as StandardMaterial3D
+	var mat := base_mat.duplicate() as StandardMaterial3D
+	var mat_name := base_mat.resource_name.to_lower()
+	if "eyewhite" in mat_name:
+		mat.albedo_color = Color(0.14, 0.04, 0.04)
+		mat.roughness = 0.35
+	elif "pupil" in mat_name:
+		mat.albedo_color = eye_glow
+		mat.emission_enabled = true
+		mat.emission = eye_glow
+		mat.emission_energy_multiplier = 2.6
+		mat.roughness = 0.2
+	elif is_skin or "skin" in mat_name:
+		mat.albedo_color = mat.albedo_color * skin_tint
+		mat.roughness = maxf(mat.roughness, 0.78)
+	elif not ("glass" in mat_name or "clear" in mat_name):
+		mat.albedo_color = mat.albedo_color * cloth_tint
+		mat.roughness = maxf(mat.roughness, 0.85)
+	_archetype_material_cache[key] = mat
+	return mat
+
+
+static func _setup_cached_visuals(_persona: Node3D, skeleton: Skeleton3D, archetype: int) -> void:
+	if _shadow_proxy_material == null:
+		_shadow_proxy_material = StandardMaterial3D.new()
+		_shadow_proxy_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if not _merged_archetype_cache.has(archetype):
+		var surface_buckets: Dictionary = {}
+		var bucket_order: Array[String] = []
+		var bucket_mats: Dictionary = {}
+		var shadow_items: Array = []
+		var shared_skin: Skin = null
 		for node: Node in skeleton.get_children():
 			var mesh_inst := node as MeshInstance3D
 			if mesh_inst == null or mesh_inst.mesh == null or not mesh_inst.visible:
 				continue
-			var mats: Array[Material] = []
-			for idx: int in mesh_inst.mesh.get_surface_count():
-				mats.append(mesh_inst.get_surface_override_material(idx))
-			mat_map[mesh_inst.name] = mats
-		_archetype_material_cache[archetype] = mat_map
-	var cached_mats: Dictionary = _archetype_material_cache[archetype]
+			if shared_skin == null and mesh_inst.skin != null:
+				shared_skin = mesh_inst.skin
+			var is_skin := SKIN_NAMES.has(mesh_inst.name)
+			var compact := _get_or_build_compact_mesh(mesh_inst.mesh, mesh_inst.name) as ArrayMesh
+			if compact == null:
+				continue
+			for idx: int in compact.get_surface_count():
+				var fmt := compact.surface_get_format(idx)
+				var arrays := compact.surface_get_arrays(idx)
+				if arrays[Mesh.ARRAY_BONES] == null or (arrays[Mesh.ARRAY_BONES] as PackedInt32Array).is_empty():
+					continue
+				var base_mat := mesh_inst.get_active_material(idx) as StandardMaterial3D
+				var mat: Material = _undead_material(base_mat, is_skin, archetype) if base_mat != null else compact.surface_get_material(idx)
+				var has_uv := (fmt & Mesh.ARRAY_FORMAT_TEX_UV) != 0
+				var eight_b := (fmt & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS) != 0
+				var sig := _material_signature(mat, has_uv, eight_b)
+				if not surface_buckets.has(sig):
+					surface_buckets[sig] = []
+					bucket_order.append(sig)
+					bucket_mats[sig] = mat
+				(surface_buckets[sig] as Array).append({"arrays": arrays, "fmt": fmt})
+			if SHADOW_SILHOUETTE_MESHES.has(mesh_inst.name):
+				var shadow_compact := _get_or_build_compact_mesh(mesh_inst.mesh, mesh_inst.name, 0.08, 30) as ArrayMesh
+				if shadow_compact != null:
+					for s_idx: int in shadow_compact.get_surface_count():
+						var sfmt := shadow_compact.surface_get_format(s_idx)
+						var sarr := shadow_compact.surface_get_arrays(s_idx)
+						if sarr[Mesh.ARRAY_BONES] != null and not (sarr[Mesh.ARRAY_BONES] as PackedInt32Array).is_empty() and (sfmt & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS) == 0:
+							shadow_items.append({"arrays": sarr, "fmt": sfmt})
+		var body_mesh := ArrayMesh.new()
+		for sig: String in bucket_order:
+			var merged := _merge_bucket_surfaces(surface_buckets[sig] as Array, true)
+			var surf_idx := body_mesh.get_surface_count()
+			body_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, merged[0] as Array, [], {}, int(merged[1]))
+			if bucket_mats[sig] != null:
+				body_mesh.surface_set_material(surf_idx, bucket_mats[sig] as Material)
+		var shadow_mesh: ArrayMesh = null
+		if not shadow_items.is_empty():
+			var smerged := _merge_bucket_surfaces(shadow_items, false)
+			shadow_mesh = ArrayMesh.new()
+			shadow_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, smerged[0] as Array, [], {}, int(smerged[1]))
+			shadow_mesh.surface_set_material(0, _shadow_proxy_material)
+		var bone_names: Array[StringName] = []
+		var bone_rests: Array[Transform3D] = []
+		for b: int in skeleton.get_bone_count():
+			bone_names.append(skeleton.get_bone_name(b))
+			bone_rests.append(skeleton.get_bone_rest(b))
+		_merged_archetype_cache[archetype] = {
+			"body_mesh": body_mesh,
+			"shadow_mesh": shadow_mesh,
+			"skin": shared_skin,
+			"bone_names": bone_names,
+			"bone_rests": bone_rests,
+		}
+
+	var bundle: Dictionary = _merged_archetype_cache[archetype]
+	var to_remove: Array[MeshInstance3D] = []
 	for node: Node in skeleton.get_children():
 		var mesh_inst := node as MeshInstance3D
-		if mesh_inst == null or mesh_inst.mesh == null:
-			continue
-		if not mesh_inst.visible:
-			mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			continue
-		mesh_inst.mesh = _get_or_build_compact_mesh(mesh_inst.mesh, mesh_inst.name)
-		if has_cache and cached_mats.has(mesh_inst.name):
-			var mats: Array = cached_mats[mesh_inst.name]
-			for idx: int in mini(mats.size(), mesh_inst.mesh.get_surface_count()):
-				var mat := mats[idx] as Material
-				if mat != null:
-					mesh_inst.set_surface_override_material(idx, mat)
-		if NO_SHADOW_MESHES.has(mesh_inst.name):
-			mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if mesh_inst != null:
+			to_remove.append(mesh_inst)
+	for mesh_inst: MeshInstance3D in to_remove:
+		mesh_inst.mesh = null
+		mesh_inst.skin = null
+		skeleton.remove_child(mesh_inst)
+		mesh_inst.free()
+
+	var body_inst := MeshInstance3D.new()
+	body_inst.name = "ZombieBody"
+	body_inst.mesh = bundle["body_mesh"] as ArrayMesh
+	body_inst.skin = bundle["skin"] as Skin
+	body_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	body_inst.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	skeleton.add_child(body_inst)
+
+	var sh_mesh := bundle["shadow_mesh"] as ArrayMesh
+	if sh_mesh != null:
+		var shadow_inst := MeshInstance3D.new()
+		shadow_inst.name = "ZombieShadowMesh"
+		shadow_inst.mesh = sh_mesh
+		shadow_inst.skin = bundle["skin"] as Skin
+		shadow_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		shadow_inst.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		skeleton.add_child(shadow_inst)
 
 
 func _apply_shadow_proxy_rules(persona: Node3D) -> void:
@@ -343,7 +561,10 @@ func _apply_shadow_proxy_rules(persona: Node3D) -> void:
 		var mesh_inst := node as MeshInstance3D
 		if mesh_inst == null:
 			continue
-		if not mesh_inst.visible or NO_SHADOW_MESHES.has(mesh_inst.name):
+		mesh_inst.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		if mesh_inst.name == "ZombieShadowMesh":
+			mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		else:
 			mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -354,14 +575,16 @@ func disable_corpse_shadows(persona: Node3D) -> void:
 		var mesh_inst := node as MeshInstance3D
 		if mesh_inst != null:
 			mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if mesh_inst.name == "ZombieShadowMesh":
+				mesh_inst.visible = false
 
 
 func setup(persona: Node3D, archetype: int) -> void:
-	hide_ambient_props(persona)
+	prepare_persona_meshes(persona, archetype)
+	_disable_unused_modifiers(persona)
 	_skeleton = persona.find_child("Skeleton3D", true, false) as Skeleton3D
 	if _skeleton == null:
 		return
-	_setup_cached_visuals(persona, _skeleton, archetype)
 	if archetype == 2:
 		_attach_riot_helmet(_skeleton)
 	_apply_shadow_proxy_rules(persona)
@@ -405,7 +628,7 @@ func _attach_riot_helmet(skeleton: Skeleton3D) -> void:
 	_helmet_attachment.add_child(helmet)
 
 
-func _apply_undead_materials(skeleton: Skeleton3D, archetype: int) -> void:
+static func _apply_undead_materials(skeleton: Skeleton3D, archetype: int) -> void:
 	var skin_tint := Color(0.56, 0.66, 0.52) if archetype == 0 else (Color(0.50, 0.56, 0.48) if archetype == 1 else Color(0.45, 0.54, 0.43))
 	var cloth_tint := Color(0.52, 0.56, 0.52) if archetype == 0 else (Color(0.45, 0.46, 0.50) if archetype == 1 else Color(0.42, 0.44, 0.48))
 	var eye_glow := Color(0.85, 1.0, 0.25) if archetype == 0 else Color(1.0, 0.24, 0.14)

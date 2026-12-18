@@ -159,14 +159,30 @@ func _build_ui() -> void:
 	buttons.add_child(menu_btn)
 
 
+var _last_stats_text := ""
+var _last_cash_text := ""
+var _last_hint_text := ""
+
+
 func update_stats(wave: int, remaining: int, kills: int, headshots: int, cash: int, flashlight_on: bool, phase_code: int = -1, phase_timer: float = 0.0) -> void:
+	var next_stats: String
+	var next_hint: String
 	if phase_code == ZombieModeController.Phase.BREAK:
-		_stats_label.text = "Волна: %d   ·   Закупка: %d сек   ·   Убито: %d (%d в голову)" % [wave, maxi(1, ceili(phase_timer)), kills, headshots]
-		_hint_label.text = "[V] Фонарь: %s  ·  [T] Обвесы  ·  [E] Магазин  ·  [Enter] Начать волну" % ("ВКЛ" if flashlight_on else "ВЫКЛ")
+		next_stats = "Волна: %d   ·   Закупка: %d сек   ·   Убито: %d (%d в голову)" % [wave, maxi(1, ceili(phase_timer)), kills, headshots]
+		next_hint = "[V] Фонарь: %s  ·  [T] Обвесы  ·  [E] Магазин  ·  [Enter] Начать волну" % ("ВКЛ" if flashlight_on else "ВЫКЛ")
 	else:
-		_stats_label.text = "Волна: %d   ·   Осталось: %d   ·   Убито: %d (%d в голову)" % [wave, remaining, kills, headshots]
-		_hint_label.text = "[V] Фонарь: %s  ·  [T] Обвесы  ·  [E] Магазин" % ("ВКЛ" if flashlight_on else "ВЫКЛ")
-	_cash_label.text = "КЭШ: $%d" % cash
+		next_stats = "Волна: %d   ·   Осталось: %d   ·   Убито: %d (%d в голову)" % [wave, remaining, kills, headshots]
+		next_hint = "[V] Фонарь: %s  ·  [T] Обвесы  ·  [E] Магазин" % ("ВКЛ" if flashlight_on else "ВЫКЛ")
+	var next_cash := "КЭШ: $%d" % cash
+	if _last_stats_text != next_stats:
+		_last_stats_text = next_stats
+		_stats_label.text = next_stats
+	if _last_hint_text != next_hint:
+		_last_hint_text = next_hint
+		_hint_label.text = next_hint
+	if _last_cash_text != next_cash:
+		_last_cash_text = next_cash
+		_cash_label.text = next_cash
 
 
 func show_banner(text: String, duration: float = 3.2) -> void:

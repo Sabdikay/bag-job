@@ -41,6 +41,18 @@ func take_blast_damage(amount: float) -> void:
 		call_deferred(&"detonate")
 
 
+func reset_barrel() -> void:
+	hp = MAX_HP
+	_exploded = false
+	if _visual != null:
+		_visual.show()
+	if _beacon != null:
+		_beacon.show()
+	if _collider != null:
+		_collider.set_deferred(&"disabled", false)
+	collision_layer = 1
+
+
 func detonate() -> void:
 	if _exploded or not is_inside_tree():
 		return

@@ -4,6 +4,8 @@ extends Node
 @export_range(0, 100, 0.1) var armor_rating: float = 60.0
 @export_range(0, 1000, 0.1) var max_armor_durability: float = 100.0
 @export var carrier_mesh: Mesh
+static var _geometry_cache: Dictionary = {}
+
 var armor_durability: float
 var chest: DamageHitbox
 var visual: MeshInstance3D
@@ -20,11 +22,19 @@ func _ready() -> void:
 	visual = MeshInstance3D.new()
 	visual.name = "Vest"
 	visual.mesh = carrier_mesh
+	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	chest.add_child(visual)
 	visual.position = bounds.get_center()
 	visual.scale = bounds.size * 0.5
-	surface = visual.mesh.generate_triangle_mesh()
-	faces = visual.mesh.get_faces()
+	var cache_key := carrier_mesh.resource_path if carrier_mesh != null and not carrier_mesh.resource_path.is_empty() else str(carrier_mesh.get_instance_id())
+	if not _geometry_cache.has(cache_key):
+		_geometry_cache[cache_key] = {
+			"surface": visual.mesh.generate_triangle_mesh(),
+			"faces": visual.mesh.get_faces(),
+		}
+	var cached := _geometry_cache[cache_key] as Dictionary
+	surface = cached["surface"] as TriangleMesh
+	faces = cached["faces"] as PackedVector3Array
 	controller.armor = self
 
 

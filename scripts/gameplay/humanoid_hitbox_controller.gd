@@ -4,6 +4,8 @@ extends Node3D
 
 @export var skeleton_path: NodePath
 @export var active: bool = true
+@export var rebuild_skin_wounds: bool = true
+@export var physics_areas_enabled: bool = true
 
 var armor: CombatArmor
 var _skeleton: Skeleton3D
@@ -62,7 +64,18 @@ func bind_skeleton(skeleton: Skeleton3D) -> void:
 			shape.shape = profile[hitbox.bone_name]
 	if _skeleton != null:
 		_skeleton.skeleton_updated.connect(_update_rendered_pose)
+	if not physics_areas_enabled:
+		set_physics_areas_enabled(false)
 	sync_hitboxes()
+
+
+func set_physics_areas_enabled(enabled: bool) -> void:
+	physics_areas_enabled = enabled
+	for hb: DamageHitbox in _hitboxes:
+		hb.monitoring = enabled
+		hb.monitorable = enabled
+		hb.collision_layer = 2 if enabled else 0
+		hb.collision_mask = 0
 
 
 var _synced_physics_frame: int = -1
@@ -168,9 +181,20 @@ func sync_hitboxes() -> void:
 	if not _has_live_skeleton() or _hitboxes.is_empty():
 		return
 
+	if not physics_areas_enabled:
+		var any_wound := false
+		for hb: DamageHitbox in _hitboxes:
+			if hb.get_child_count() > 1:
+				any_wound = true
+				break
+		if not any_wound:
+			return
+
 	_skeleton.force_update_transform()
 	var sk_global: Transform3D = _skeleton.global_transform
 	for hb: DamageHitbox in _hitboxes:
+		if not physics_areas_enabled and hb.get_child_count() <= 1:
+			continue
 		var b_idx: int = _bone_indices.get(hb, -1)
 		if b_idx < 0:
 			continue
@@ -218,6 +242,8 @@ func clear_injury_effects() -> void:
 func spawn_injury_effect(impact_position: Vector3, normal: Vector3, hitbox: DamageHitbox,
 		surface_hit: Dictionary = {}, covered: bool = false) -> void:
 	if not _has_live_skeleton() or not is_instance_valid(hitbox) or not hitbox.is_inside_tree():
+		return
+	if not rebuild_skin_wounds:
 		return
 	if not surface_hit.has("face_index"):
 		surface_hit = intersect_shot(impact_position + normal * 0.12, impact_position - normal * 0.08, false)
@@ -503,6 +529,20 @@ func set_hitboxes_active(is_active: bool) -> void:
 	active = is_active
 	for hb: DamageHitbox in _hitboxes:
 		hb.set_deferred("collision_layer", 2 if is_active else 0)
+
+
+func disable_for_corpse() -> void:
+	active = false
+	set_process(false)
+	set_physics_process(false)
+	if is_inside_tree() and is_in_group("humanoid_hit_surfaces"):
+		remove_from_group("humanoid_hit_surfaces")
+	if is_instance_valid(_skeleton) and _skeleton.skeleton_updated.is_connected(_update_rendered_pose):
+		_skeleton.skeleton_updated.disconnect(_update_rendered_pose)
+	for hb: DamageHitbox in _hitboxes:
+		hb.monitoring = false
+		hb.monitorable = false
+		hb.collision_layer = 0
 
 
 func get_skeleton() -> Skeleton3D:

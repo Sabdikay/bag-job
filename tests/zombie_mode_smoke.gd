@@ -94,9 +94,27 @@ func _run() -> void:
 	_check(level.current_wave == 1 and level.get_node(^"Zombies").get_child_count() >= 1,
 		"Wave 1 starts and spawns zombies")
 
+	var features: PackedStringArray = PackedStringArray(ProjectSettings.get_setting("application/config/features", PackedStringArray()))
+	_check(features.has("4.7") and not features.has("4.8"),
+		"Project configuration remains pinned to Godot 4.7 without 4.8 upgrade")
+
 	var walker := level.spawn_zombie(ZombieController.Archetype.WALKER, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.05, -4.5)))
 	var brute := level.spawn_zombie(ZombieController.Archetype.BRUTE, Transform3D(Basis.IDENTITY, Vector3(3.2, 0.05, -4.5)))
 	await _frames(3)
+	_check(ZombieVisual._merged_archetype_cache.size() == 3
+		and walker.persona.find_child("ZombieBody", true, false) != null
+		and walker.persona.find_child("ZombieShadowMesh", true, false) != null,
+		"Prewarm caches all 3 merged zombie archetypes with single ZombieBody + ZombieShadowMesh")
+	var merged_cache_count := ZombieVisual._merged_archetype_cache.size()
+	var mesh_profile_count := HumanoidMeshProfile._cache.size()
+	var extra_runner := level.spawn_zombie(ZombieController.Archetype.RUNNER, Transform3D(Basis.IDENTITY, Vector3(-2.5, 0.05, -4.5)))
+	var extra_brute := level.spawn_zombie(ZombieController.Archetype.BRUTE, Transform3D(Basis.IDENTITY, Vector3(4.5, 0.05, -4.5)))
+	await _frames(2)
+	_check(ZombieVisual._merged_archetype_cache.size() == merged_cache_count
+		and HumanoidMeshProfile._cache.size() == mesh_profile_count,
+		"Spawning additional zombie archetypes reuses prewarmed visual & hitbox caches cleanly")
+	extra_runner.queue_free()
+	extra_brute.queue_free()
 	_check(ZombieController.GROAN_STREAMS.size() == 5 and ZombieController.ATTACK_STREAMS.size() == 3
 		and ZombieController.DEATH_STREAMS.size() == 3 and player.ZOMBIE_HIT_STREAMS.size() == 3
 		and walker._impact_audio != null and walker._step_audio != null,
@@ -154,6 +172,8 @@ func _run() -> void:
 	_check(player._health < hp_pre_bite, "Live zombie damages nearby player in melee range")
 	_check(player._melee_hit_audio != null and player._melee_hit_audio.stream in player.ZOMBIE_HIT_STREAMS,
 		"Zombie melee hit plays dedicated CC0 player-hit impact sound")
+	_check(player._damage_hitboxes._wound_pool.is_empty(),
+		"Zombie melee hits do not allocate player ImmediateMesh wound pools")
 	biter.queue_free()
 	player.restore_health(player.maximum_health)
 
@@ -163,6 +183,18 @@ func _run() -> void:
 	var buy_msg := crate.buy_shop_item(player, ZombieArmoryCrate.ItemId.REMINGTON_870)
 	_check(player.owns_weapon(PistolWeapon.Kind.REMINGTON_870) and player.pocket_cash == 740,
 		"Armory Crate sells Remington 870 cleanly (%s)" % buy_msg)
+	player.server_select_quick_slot(player.QuickSlot.RIFLE)
+	await create_timer(0.45).timeout
+	await _frames(2)
+	_check(player._pistol is Remington870Weapon, "Player equips purchased Remington 870 into primary slot")
+	var shot_target := level.spawn_zombie(ZombieController.Archetype.BRUTE, Transform3D(Basis.IDENTITY, player.global_position + Vector3(0.0, 0.0, -2.5)))
+	await _frames(2)
+	var pre_shot_hp: float = shot_target.get_health()
+	player.camera.look_at(shot_target.global_position + Vector3.UP * 1.15, Vector3.UP)
+	player._pistol.pull_trigger()
+	await _frames(4)
+	_check(shot_target.get_health() < pre_shot_hp, "Remington 870 shot hits compacted Brute hitbox mesh via intersect_shot")
+	shot_target.queue_free()
 	player.apply_weapon_damage(50.0, "upper_torso")
 	var hp_damaged: float = player._health
 	crate.buy_shop_item(player, ZombieArmoryCrate.ItemId.MEDKIT)
@@ -177,6 +209,20 @@ func _run() -> void:
 	barrel.on_bullet_hit(barrel.global_position, Vector3.FORWARD)
 	await _frames(3)
 	_check(near_walker.is_dead(), "Exploding BioBarrel kills adjacent zombie")
+	var barrels_root := level.get_node(^"BioBarrels")
+	var bursts_before := 0
+	for child: Node in barrels_root.get_children():
+		if child is GrenadeBurst:
+			bursts_before += 1
+	level._respawn_missing_barrels()
+	await _frames(2)
+	var bursts_after := 0
+	for child: Node in barrels_root.get_children():
+		if child is GrenadeBurst:
+			bursts_after += 1
+	_check(not barrel._exploded and is_equal_approx(barrel.hp, ZombieBioBarrel.MAX_HP)
+		and bursts_before >= 1 and bursts_after == bursts_before,
+		"Respawning bio barrels resets exploded barrels in-place without freeing active GrenadeBurst VFX")
 
 	# Death shows SIGNAL LOST overlay & SettingsMenu can cleanly restart Zombie Night.
 	player.apply_weapon_damage(500.0, "upper_torso")

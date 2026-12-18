@@ -37,6 +37,8 @@ var _reset_generation: int = 0
 var _ragdoll: HumanoidRagdoll
 var _eye_motion: NPCEyeMotion
 
+static var _repaired_animation_cache: Dictionary = {}
+
 
 func _ready() -> void:
 	add_to_group(GameGrenade.FLASH_TARGETS)
@@ -140,31 +142,41 @@ func _prepare_animation(clip_name: StringName) -> StringName:
 		return clip_name
 	var animation_root := _animation_player.get_parent()
 	var skeleton_path := animation_root.get_path_to(skeleton)
-	var repaired_animation := source_animation.duplicate() as Animation
-	if repaired_animation == null:
-		return clip_name
-	var repaired_track_count := 0
-	for track_index in range(repaired_animation.get_track_count()):
-		var track_path := repaired_animation.track_get_path(track_index)
-		if track_path.get_subname_count() == 0:
-			continue
-		var track_node_path := NodePath(track_path.get_concatenated_names())
-		if animation_root.get_node_or_null(track_node_path) != null:
-			continue
-		var repaired_path := NodePath(
-			"%s:%s" % [skeleton_path, track_path.get_concatenated_subnames()]
-		)
-		repaired_animation.track_set_path(track_index, repaired_path)
-		repaired_track_count += 1
-	if repaired_track_count == 0:
-		return clip_name
+	var source_id := source_animation.resource_path if not source_animation.resource_path.is_empty() else str(source_animation.get_instance_id())
+	var cache_key := "%s|%s|%s" % [source_id, String(clip_name), String(skeleton_path)]
+	var repaired_animation: Animation
+	if _repaired_animation_cache.has(cache_key):
+		var cached: Variant = _repaired_animation_cache[cache_key]
+		if cached == null:
+			return clip_name
+		repaired_animation = cached as Animation
+	else:
+		repaired_animation = source_animation.duplicate() as Animation
+		if repaired_animation == null:
+			return clip_name
+		var repaired_track_count := 0
+		for track_index in range(repaired_animation.get_track_count()):
+			var track_path := repaired_animation.track_get_path(track_index)
+			if track_path.get_subname_count() == 0:
+				continue
+			var track_node_path := NodePath(track_path.get_concatenated_names())
+			if animation_root.get_node_or_null(track_node_path) != null:
+				continue
+			var repaired_path := NodePath(
+				"%s:%s" % [skeleton_path, track_path.get_concatenated_subnames()]
+			)
+			repaired_animation.track_set_path(track_index, repaired_path)
+			repaired_track_count += 1
+		if repaired_track_count == 0:
+			_repaired_animation_cache[cache_key] = null
+			return clip_name
+		_repaired_animation_cache[cache_key] = repaired_animation
 	var library := _animation_player.get_animation_library(&"")
 	if library == null:
 		library = AnimationLibrary.new()
 	var repaired_name := StringName("%s_runtime" % clip_name)
-	if library.has_animation(repaired_name):
-		library.remove_animation(repaired_name)
-	library.add_animation(repaired_name, repaired_animation)
+	if not library.has_animation(repaired_name):
+		library.add_animation(repaired_name, repaired_animation)
 	if _animation_player.get_animation_library(&"") == null:
 		_animation_player.add_animation_library(&"", library)
 	return repaired_name

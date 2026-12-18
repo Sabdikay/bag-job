@@ -7,9 +7,9 @@ signal zombie_killed(zombie: ZombieController, headshot: bool)
 enum Archetype { WALKER, RUNNER, BRUTE }
 
 const ARCHETYPE_SCENES: Dictionary = {
-	Archetype.WALKER: "res://scenes/characters/regular_citizen.tscn",
-	Archetype.RUNNER: "res://scenes/characters/jogger.tscn",
-	Archetype.BRUTE: "res://scenes/characters/bouncer.tscn",
+	Archetype.WALKER: preload("res://scenes/characters/regular_citizen.tscn"),
+	Archetype.RUNNER: preload("res://scenes/characters/jogger.tscn"),
+	Archetype.BRUTE: preload("res://scenes/characters/bouncer.tscn"),
 }
 
 const ARCHETYPE_STATS: Dictionary = {
@@ -125,25 +125,29 @@ func _ready() -> void:
 	collision_layer = 1
 	collision_mask = 13
 	floor_snap_length = 0.30
+	max_slides = 2
 	_stats = ARCHETYPE_STATS.get(archetype, ARCHETYPE_STATS[Archetype.WALKER]) as Dictionary
 	cash_reward = int(_stats.reward)
 	headshot_bonus = int(_stats.headshot_bonus)
 
-	var scene_path := String(ARCHETYPE_SCENES[archetype])
-	var packed := load(scene_path) as PackedScene
+	var packed := ARCHETYPE_SCENES.get(archetype, ARCHETYPE_SCENES[Archetype.WALKER]) as PackedScene
 	persona = packed.instantiate() as Node3D
 	persona.name = "Persona"
 	persona.set("patrol_enabled", false)
 	persona.set("animation_name", &"Idle_loop")
 	persona.set("maximum_health", float(_stats.health) * health_scale)
-	ZombieVisual.hide_ambient_props(persona)
+	# Compact zombie meshes before add_child() so Hitbox profile builds against ~10k tris instead of ~198k tris.
+	ZombieVisual.prepare_persona_meshes(persona, int(archetype))
+	var hitboxes := persona.get_node_or_null(^"DamageHitboxes") as HumanoidHitboxController
+	if hitboxes != null:
+		hitboxes.rebuild_skin_wounds = false
+		hitboxes.physics_areas_enabled = false
 	add_child(persona)
 
 	var standing := persona.get_node_or_null(^"CollisionBody") as CollisionObject3D
 	if standing != null:
 		standing.collision_layer = 0
 		standing.collision_mask = 0
-	var hitboxes := persona.get_node_or_null(^"DamageHitboxes") as HumanoidHitboxController
 	if hitboxes != null:
 		for child: Node in hitboxes.get_children():
 			var hb := child as DamageHitbox
@@ -266,11 +270,16 @@ func _physics_process(delta: float) -> void:
 				if nav_next.distance_squared_to(global_position) > 0.01:
 					next_pos = nav_next
 			var flat_dir := Vector3(next_pos.x - global_position.x, 0.0, next_pos.z - global_position.z)
+			var dir_norm := Vector3.ZERO
 			if flat_dir.length_squared() > 0.001:
-				var desired := flat_dir.normalized() * float(_stats.speed) * speed_scale
+				dir_norm = flat_dir.normalized()
+			var sep := _zombie_separation()
+			var steer := dir_norm + sep * 0.85
+			if steer.length_squared() > 0.001:
+				var desired := steer.normalized() * float(_stats.speed) * speed_scale
 				velocity.x = move_toward(velocity.x, desired.x, 12.0 * delta)
 				velocity.z = move_toward(velocity.z, desired.z, 12.0 * delta)
-				_face_point(global_position + flat_dir, delta, 8.0)
+				_face_point(global_position + steer, delta, 8.0)
 				move_speed = Vector2(velocity.x, velocity.z).length()
 	else:
 		velocity.x = move_toward(velocity.x, 0.0, 14.0 * delta)
@@ -315,9 +324,31 @@ func _deliver_melee_hit() -> void:
 			return
 	if is_instance_valid(target) and _flat_distance(global_position, target.global_position) <= float(_stats.reach) + 0.35:
 		if target.has_method("apply_weapon_damage"):
-			target.call("apply_weapon_damage", dmg, "upper_torso")
+			target.call("apply_weapon_damage", dmg, "melee")
 		if target.has_method("play_zombie_hit_feedback"):
 			target.call("play_zombie_hit_feedback", dmg, global_position)
+
+
+func _zombie_separation() -> Vector3:
+	var push := Vector3.ZERO
+	var parent := get_parent()
+	if parent == null:
+		return push
+	var min_sep := 0.82
+	var min_sep_sq := min_sep * min_sep
+	for sibling: Node in parent.get_children():
+		var other := sibling as ZombieController
+		if other == null or other == self or other._dead:
+			continue
+		var diff_x := global_position.x - other.global_position.x
+		var diff_z := global_position.z - other.global_position.z
+		var dist_sq := diff_x * diff_x + diff_z * diff_z
+		if dist_sq > 0.0001 and dist_sq < min_sep_sq:
+			var dist := sqrt(dist_sq)
+			var strength := (min_sep - dist) / min_sep
+			push.x += (diff_x / dist) * strength
+			push.z += (diff_z / dist) * strength
+	return push
 
 
 func _find_blocking_barricade() -> Node3D:
@@ -471,14 +502,7 @@ func _on_persona_died() -> void:
 		persona.set_process(false)
 		var hitboxes := persona.get_node_or_null(^"DamageHitboxes") as HumanoidHitboxController
 		if hitboxes != null:
-			hitboxes.active = false
-			hitboxes.set_process(false)
-			hitboxes.set_physics_process(false)
-			for child: Node in hitboxes.get_children():
-				var area := child as Area3D
-				if area != null:
-					area.monitoring = false
-					area.monitorable = false
+			hitboxes.disable_for_corpse()
 		var injuries := persona.get_node_or_null(^"BulletInjuries")
 		if injuries != null:
 			injuries.set_physics_process(false)

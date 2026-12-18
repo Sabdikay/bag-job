@@ -6,12 +6,25 @@ extends RefCounted
 static var _cache: Dictionary = {}
 
 
+static func _resource_key(res: Resource) -> String:
+	if res == null:
+		return "0"
+	if not res.resource_path.is_empty():
+		return res.resource_path
+	return str(res.get_instance_id())
+
+
+static func _is_hittable_mesh(node: MeshInstance3D) -> bool:
+	return node.skin != null and node.mesh != null and node.layers != PlayerViewLayers.FIRST_PERSON \
+		and node.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+
+
 static func build(skeleton: Skeleton3D, hitboxes: Array[DamageHitbox]) -> Dictionary:
 	var meshes: Array[Node] = skeleton.get_parent().find_children("*", "MeshInstance3D", true, false)
 	var key: String = ""
 	for node: MeshInstance3D in meshes:
-		if node.skin != null and node.mesh != null and node.layers != PlayerViewLayers.FIRST_PERSON:
-			key += "%s:%s:%s:" % [node.mesh.get_instance_id(), node.skin.get_instance_id(), skeleton.get_path_to(node)]
+		if _is_hittable_mesh(node):
+			key += "%s:%s:%s:" % [_resource_key(node.mesh), _resource_key(node.skin), skeleton.get_path_to(node)]
 	for hitbox: DamageHitbox in hitboxes:
 		key += str(hitbox.bone_index) + String(hitbox.bone_name) + ":"
 	if _cache.has(key):
@@ -30,7 +43,7 @@ static func build(skeleton: Skeleton3D, hitboxes: Array[DamageHitbox]) -> Dictio
 		faces[hitbox.bone_name] = []
 		skin_faces[hitbox.bone_name] = []
 	for node: MeshInstance3D in meshes:
-		if node.skin == null or node.mesh == null or node.layers == PlayerViewLayers.FIRST_PERSON:
+		if not _is_hittable_mesh(node):
 			continue
 		# Animated props are not skin. Their helper bones would otherwise enlarge
 		# body damage surfaces even when the prop moves or is scaled away.

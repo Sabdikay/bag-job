@@ -41,6 +41,8 @@ var _spawn_timer: float = 0.0
 var _spawn_index: int = 0
 var _barrel_transforms: Array[Transform3D] = []
 var _alarm_audio: AudioStreamPlayer
+var _warmup_rig: Node3D
+var _warmup_frames_left: int = 0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -70,7 +72,9 @@ func _ready() -> void:
 
 	_bake_navigation()
 	ZombieVisual.prewarm()
+	BulletWound._ensure_resources()
 	_equip_starter_gear.call_deferred()
+	_start_shader_warmup.call_deferred()
 
 
 func _apply_graphics_settings() -> void:
@@ -107,6 +111,9 @@ func _equip_starter_gear() -> void:
 	_player.set("starting_pocket_cash", STARTING_CASH)
 	_player.set("pocket_cash", STARTING_CASH)
 	_player.set("_restart_input_blocked", false)
+	var player_hb := _player.get_node_or_null(^"DamageHitboxes") as HumanoidHitboxController
+	if player_hb != null:
+		player_hb.rebuild_skin_wounds = false
 	var packing_hud := _player.get_node_or_null(^"CashPackingHUD") as CanvasLayer
 	if packing_hud != null:
 		packing_hud.visible = false
@@ -124,6 +131,11 @@ func _equip_starter_gear() -> void:
 
 
 func _process(delta: float) -> void:
+	if _warmup_frames_left > 0:
+		_warmup_frames_left -= 1
+		if _warmup_frames_left <= 0 and is_instance_valid(_warmup_rig):
+			_warmup_rig.queue_free()
+			_warmup_rig = null
 	if not is_instance_valid(_player):
 		return
 	if _player.get("_is_dead") and phase != Phase.GAME_OVER:
@@ -237,8 +249,18 @@ func _on_zombie_killed(zombie: ZombieController, headshot: bool) -> void:
 
 
 func _respawn_missing_barrels() -> void:
+	var barrels: Array[ZombieBioBarrel] = []
 	for child: Node in _barrels_root.get_children():
-		child.queue_free()
+		var barrel := child as ZombieBioBarrel
+		if barrel != null:
+			barrels.append(barrel)
+	if barrels.size() == _barrel_transforms.size():
+		for i: int in barrels.size():
+			barrels[i].transform = _barrel_transforms[i]
+			barrels[i].reset_barrel()
+		return
+	for barrel: ZombieBioBarrel in barrels:
+		barrel.queue_free()
 	for xf: Transform3D in _barrel_transforms:
 		var barrel := BARREL_SCENE.instantiate() as ZombieBioBarrel
 		barrel.transform = xf
@@ -292,5 +314,55 @@ func _unhandled_input(event: InputEvent) -> void:
 				start_next_wave()
 
 
+func _start_shader_warmup() -> void:
+	if DisplayServer.get_name() == "headless" or not is_instance_valid(_player):
+		return
+	var cam := _player.get_node_or_null(^"Camera3D") as Camera3D
+	if cam == null:
+		return
+	_warmup_rig = Node3D.new()
+	_warmup_rig.name = "ShaderWarmupRig"
+	_warmup_rig.position = Vector3(0.0, 0.0, -1.5)
+	_warmup_rig.scale = Vector3.ONE * 0.002
+	cam.add_child(_warmup_rig)
+	for entry: Dictionary in ZombieVisual.collect_warmup_entries():
+		if entry.has("bones"):
+			var sk := Skeleton3D.new()
+			var bnames: Array = entry["bones"]
+			var brests: Array = entry["rests"]
+			for bi: int in bnames.size():
+				var idx := sk.add_bone(bnames[bi])
+				if idx >= 0:
+					sk.set_bone_rest(idx, brests[bi])
+			_warmup_rig.add_child(sk)
+			var mi := MeshInstance3D.new()
+			mi.mesh = entry["mesh"] as Mesh
+			mi.skin = entry["skin"] as Skin
+			mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+			sk.add_child(mi)
+		else:
+			var mi := MeshInstance3D.new()
+			mi.mesh = entry["mesh"] as Mesh
+			var mat := entry.get("material") as Material
+			if mat != null:
+				mi.set_surface_override_material(0, mat)
+			mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+			_warmup_rig.add_child(mi)
+	var wound := BulletWound.new()
+	wound.show_stain = true
+	_warmup_rig.add_child(wound)
+	wound.start(false)
+	var burst := GrenadeBurst.new()
+	burst.kind = GrenadeModel.Kind.FRAG
+	burst.vehicle_blast = true
+	_warmup_rig.add_child(burst)
+	var burst_sound := burst.get_child(0) as AudioStreamPlayer3D
+	if burst_sound != null:
+		burst_sound.stop()
+		burst_sound.volume_db = -80.0
+	_warmup_frames_left = 3
+
+
 func _exit_tree() -> void:
 	ZombieVisual.clear_caches()
+	BulletWound.clear_shared_resources()
