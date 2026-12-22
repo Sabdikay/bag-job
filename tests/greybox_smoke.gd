@@ -31,10 +31,15 @@ func _run() -> void:
 		_check(run_animation != walk_animation, "Sprint uses a distinct run animation")
 	for actor_path: NodePath in [NodePath("Officer"), NodePath("SecurityGuard"), NodePath("TestPlayer")]:
 		var actor := room.get_node(actor_path)
-		var collision_body := actor.get_node_or_null("CollisionBody") as StaticBody3D
-		_check(collision_body != null, "%s has a solid collision body" % actor_path)
-		if collision_body != null:
-			_check(collision_body.collision_layer == 1, "%s uses world collision layer" % actor_path)
+		if actor_path == NodePath("TestPlayer"):
+			_check(actor is CharacterBody3D, "%s has a solid collision body" % actor_path)
+			if actor is CharacterBody3D:
+				_check((actor as CharacterBody3D).collision_layer == 1, "%s uses world collision layer" % actor_path)
+		else:
+			var collision_body := actor.get_node_or_null("CollisionBody") as StaticBody3D
+			_check(collision_body != null, "%s has a solid collision body" % actor_path)
+			if collision_body != null:
+				_check(collision_body.collision_layer == 1, "%s uses world collision layer" % actor_path)
 		var hitboxes := actor.get_node_or_null("DamageHitboxes")
 		_check(hitboxes != null, "%s has damage hitboxes" % actor_path)
 		_check(actor.has_method("apply_weapon_damage"), "%s accepts weapon damage" % actor_path)

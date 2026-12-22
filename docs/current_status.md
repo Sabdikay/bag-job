@@ -1,7 +1,7 @@
 # Current project status
 
-Last verified: 2026-11-20
-Verified baseline commit: `b9fef56`
+Last verified: 2026-12-22
+Verified baseline commit: `4f4002b`
 Active milestone: **M1 — Offline core loop**  
 Active execution plan: [`sprints/week-2.md`](sprints/week-2.md)
 
@@ -241,7 +241,29 @@ document assumes is present.
   lights and sirens, then their crews continue on foot. Empty police cars
   can be driven. Cars carry two rear-seat duffels, have breakable glass, and
   take body damage. Vehicle impacts can cause injury and a physical tumble.
+- **Safehouse** (`scenes/levels/safehouse.tscn`, offline) is reachable from
+  Test Room via Esc → Игра и Звук → Перейти в Safehouse and connects to Auirel
+  through the planning office computer. It includes the garage, lounge, armory
+  and crew lineup (CoolGuy, Heist Robber, Dex, Cole). See [Safehouse](SAFEHOUSE.md).
+- **Zombie Night** (`scenes/levels/zombie_night.tscn`, offline) is a playable
+  wave-survival mode entered from ConnectionMenu or Esc settings. It includes
+  three archetypes (Walker/Runner/Brute), starter Glock 19 with flashlight (V),
+  barricades, armory crate (Remington 870, medkit, ammo, frag), bio barrels,
+  CC0 zombie/impact audio, Game Over and restart. Spawn caching, merged body +
+  simplified shadow meshes, disabled Jolt hitbox areas on zombies, melee damage
+  without player ImmediateMesh wound rebuilds and shader prewarming were added
+  in `e8db8f2`.
+- **Repository hygiene & licensing:** MIT `LICENSE`, `.gitattributes` (LF rules),
+  GitHub Actions hygiene workflow (`.github/workflows/repo-checks.yml`), PR/issue
+  templates, setup guides (`docs/setup/`), controls/weapons/tests indexes and
+  removal of stray `HK416 - Character Pose.blend1` backup.
+- **Bug fixes verified 2026-12-22:** `throw_duffel` (`G`) now listens on all
+  input devices (`device: -1` instead of `16`) in `project.godot`; fatal NPC neck
+  hits die immediately again (`defer_fatal_neck_hit = false` in
+  `scripts/character_animation.gd`), and `tests/bullet_injuries_smoke.gd` passes
+  for all 6 actors.
 - Smoke checks exist for the greybox, diamond, safe, displays and asset lab.
+  See `tests/README.md` for the full catalog of 111 smoke scripts.
 - A four-peer Steam friends-lobby/listen-server shell is present. Player input,
   interactions and throws route through the host; Steam two-machine behavior
   remains unverified.
@@ -257,6 +279,13 @@ document assumes is present.
 - Guest firing and general replication of ammo, player health/death and weapon
   damage/wound cosmetics. NPC corpse poses are replicated separately.
 - Packaged two-machine multiplayer validation.
+- Stamina/endurance system (sprint is currently unlimited).
+- Music volume slider, fullscreen/borderless/VSync/resolution toggles, mouse
+  sensitivity slider, key rebinding UI, joypad bindings and EN/RU localization.
+- `export_presets.cfg`, game icon/boot splash, Steamworks App ID (still `480`
+  Spacewar), achievements and Steam Cloud saves.
+- Network support in `auirel.tscn`, `safehouse.tscn` and `zombie_night.tscn`
+  (currently `network_world.gd` runs only in `greybox_test_room.tscn`).
 - A dedicated first-person arms viewmodel for unarmed actions and carrying.
 
 
@@ -282,6 +311,17 @@ document assumes is present.
   aliases it. The old `scenes/levels/test_room.tscn` remains a non-playable room component.
 - Unarmed and carry actions still use the full-body player mesh in first
   person, which can cause visual artifacts at extreme camera pitch.
+- `assets/` is ~1.0 GB (`.git/` ~716 MB) with no Git LFS; ~115 MB of `.blend`
+  source files still live under `assets/`.
+- Unverified licenses remain noted in `docs/asset_register.md` and
+  `assets/audio/glass/README.md` for user-supplied jewelry, `brilliant.glb`,
+  money props and `glass_break.mp3`.
+- Known failing/timed-out baseline smoke tests (to fix in dedicated PRs):
+  `greybox_smoke` (2 layout/plinth checks remaining after `TestPlayer` fix),
+  `safe_carry_smoke` (uses legacy `player.tscn` without `DamageHitboxes`),
+  `player_body_actions_smoke` (Beretta 92FS mag grip), `aa12_smoke` /
+  `ak103_smoke` (primary slot travel state), `safehouse_smoke` and
+  `auirel_smoke` (headless load timeouts).
 - Steam behavior remains unverified on two real accounts/machines. The local
   Catalina fallback runtime cannot certify the Godot 4.7 GDExtension.
 
