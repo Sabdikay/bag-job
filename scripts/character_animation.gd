@@ -197,7 +197,7 @@ func _patrol_point(corner: int) -> Vector3:
 func apply_weapon_damage(damage: float, body_part: String) -> void:
 	if not multiplayer.is_server() or _dead:
 		return
-	_health = _injuries.damage_health(_health, damage, body_part)
+	_health = _injuries.damage_health(_health, damage, body_part, false)
 	if _health <= 0.0:
 		_die()
 

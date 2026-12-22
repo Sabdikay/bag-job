@@ -49,8 +49,9 @@ func _run() -> void:
 			await physics_frame
 		assert(not _dead(actor), "Victim survives the first five seconds")
 		var before := injuries.remaining
+		var health_mid: float = actor._health
 		actor.apply_weapon_damage(0.25, "neck")
-		assert(is_equal_approx(actor._health, 0.75), "A nonlethal follow-up consumes remaining health")
+		assert(is_equal_approx(actor._health, health_mid - 0.25), "A nonlethal follow-up consumes remaining health")
 		assert(injuries.remaining <= before, "Repeat neck shots cannot restart the bleed clock")
 		for frame: int in 610:
 			await physics_frame
