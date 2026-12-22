@@ -176,6 +176,27 @@ func _check_shadow_filter(settings: Node, option: OptionButton) -> void:
 	settings.load_settings()
 	_check(settings.shadow_filter_quality == RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, "Legacy profile inherits the filter for its shadow quality")
 
+	# 5. Test Music volume, mouse sensitivity, window mode and VSync persistence & UI sync
+	var music_slider: HSlider = root.find_child("MusicSlider", true, false) as HSlider
+	var sens_slider: HSlider = root.find_child("SensSlider", true, false) as HSlider
+	var window_mode_option: OptionButton = root.find_child("WindowModeOption", true, false) as OptionButton
+	var vsync_check: CheckBox = root.find_child("VsyncCheck", true, false) as CheckBox
+	_check(music_slider != null and sens_slider != null and window_mode_option != null and vsync_check != null,
+		"Music, sensitivity, window mode and VSync controls exist in SettingsMenu")
+	settings.set_music_volume(0.35)
+	settings.set_mouse_sensitivity(0.004)
+	settings.set_window_mode(settings.WindowMode.BORDERLESS)
+	settings.set_vsync_enabled(false)
+	settings.load_settings()
+	_check(is_equal_approx(settings.music_volume, 0.35), "Music volume survives saving and reloading")
+	_check(is_equal_approx(settings.mouse_sensitivity, 0.004), "Mouse sensitivity survives saving and reloading")
+	_check(settings.window_mode == settings.WindowMode.BORDERLESS, "Window mode survives saving and reloading")
+	_check(settings.vsync_enabled == false, "VSync toggle survives saving and reloading")
+	settings.reset_to_defaults()
+	_check(is_equal_approx(settings.music_volume, 1.0) and is_equal_approx(settings.mouse_sensitivity, 0.002)
+		and settings.window_mode == settings.WindowMode.WINDOWED and settings.vsync_enabled == true,
+		"Reset restores Music, sensitivity, window mode and VSync defaults")
+
 
 func _check(condition: bool, message: String) -> void:
 	if not condition:

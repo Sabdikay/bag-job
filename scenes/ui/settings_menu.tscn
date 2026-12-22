@@ -119,6 +119,56 @@ layout_mode = 2
 horizontal_alignment = 2
 text = "100%"
 
+[node name="MusicRow" type="HBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox"]
+layout_mode = 2
+
+[node name="MusicLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox/MusicRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Музыка:"
+
+[node name="MusicSlider" type="HSlider" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox/MusicRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(170, 24)
+layout_mode = 2
+size_flags_vertical = 4
+min_value = 0.0
+max_value = 100.0
+step = 1.0
+value = 100.0
+
+[node name="MusicValLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox/MusicRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(46, 0)
+layout_mode = 2
+horizontal_alignment = 2
+text = "100%"
+
+[node name="SensRow" type="HBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox"]
+layout_mode = 2
+
+[node name="SensLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox/SensRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Чувствительность мыши:"
+
+[node name="SensSlider" type="HSlider" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox/SensRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(170, 24)
+layout_mode = 2
+size_flags_vertical = 4
+min_value = 0.2
+max_value = 4.0
+step = 0.05
+value = 1.0
+
+[node name="SensValLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox/SensRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(46, 0)
+layout_mode = 2
+horizontal_alignment = 2
+text = "1.00×"
+
 [node name="HSeparator1" type="HSeparator" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGame/GameVBox"]
 layout_mode = 2
 
@@ -322,6 +372,24 @@ layout_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 text = "Счетчик FPS"
+
+[node name="DisplayRow" type="HBoxContainer" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox"]
+layout_mode = 2
+
+[node name="WindowModeLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox/DisplayRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Режим экрана:"
+
+[node name="WindowModeOption" type="OptionButton" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox/DisplayRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 30)
+layout_mode = 2
+
+[node name="VsyncCheck" type="CheckBox" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer/TabContainer/TabGraphics/GraphicsVBox/DisplayRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "VSync"
 
 [node name="StatusLabel" type="Label" parent="Backdrop/CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
 unique_name_in_owner = true

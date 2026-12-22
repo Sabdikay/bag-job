@@ -17,8 +17,13 @@ const DEFAULT_KEY: int = KEY_F
 const DEFAULT_HANDS: int = 2
 const DEFAULT_MASTER_VOLUME: float = 1.0
 const DEFAULT_SFX_VOLUME: float = 1.0
+const DEFAULT_MUSIC_VOLUME: float = 1.0
+const DEFAULT_MOUSE_SENSITIVITY: float = 0.002
+const MIN_MOUSE_SENSITIVITY: float = 0.0004
+const MAX_MOUSE_SENSITIVITY: float = 0.008
 
-# Graphics Enums
+# Display & Graphics Enums
+enum WindowMode { WINDOWED, BORDERLESS, FULLSCREEN }
 enum GraphicsPreset { LOW, MEDIUM, HIGH, CUSTOM }
 enum ShadowQuality { OFF, LOW, MEDIUM, HIGH }
 enum AntiAliasing { DISABLED, FXAA, MSAA_2X, MSAA_2X_FXAA, TAA, TAA_FXAA }
@@ -43,12 +48,16 @@ const DEFAULT_SECONDARY_SHADOWS: bool = true
 const DEFAULT_AA: int = AntiAliasing.TAA_FXAA
 const DEFAULT_MAX_FPS: int = 0
 const DEFAULT_SHOW_FPS: bool = false
+const DEFAULT_WINDOW_MODE: int = WindowMode.WINDOWED
+const DEFAULT_VSYNC_ENABLED: bool = true
 
 # Current settings - Controls & Audio
 var taunt_key: int = DEFAULT_KEY
 var taunt_hands: int = DEFAULT_HANDS # 1/2 = gestures, 3 = joint, 4 = cigar
 var master_volume: float = DEFAULT_MASTER_VOLUME # 0.0 .. 1.0
 var sfx_volume: float = DEFAULT_SFX_VOLUME # 0.0 .. 1.0
+var music_volume: float = DEFAULT_MUSIC_VOLUME # 0.0 .. 1.0
+var mouse_sensitivity: float = DEFAULT_MOUSE_SENSITIVITY
 var player_avatar: int = Avatar.COOL_GUY
 
 # Current settings - Graphics
@@ -64,6 +73,8 @@ var secondary_shadows_enabled: bool = DEFAULT_SECONDARY_SHADOWS
 var anti_aliasing: int = DEFAULT_AA
 var max_fps: int = DEFAULT_MAX_FPS
 var show_fps: bool = DEFAULT_SHOW_FPS
+var window_mode: int = DEFAULT_WINDOW_MODE
+var vsync_enabled: bool = DEFAULT_VSYNC_ENABLED
 
 # FPS HUD element
 var _fps_canvas_layer: CanvasLayer
@@ -125,6 +136,8 @@ func load_settings() -> void:
 			taunt_hands = DEFAULT_HANDS
 		master_volume = clampf(float(config.get_value(AUDIO_SECTION, "master_volume", DEFAULT_MASTER_VOLUME)), 0.0, 1.0)
 		sfx_volume = clampf(float(config.get_value(AUDIO_SECTION, "sfx_volume", DEFAULT_SFX_VOLUME)), 0.0, 1.0)
+		music_volume = clampf(float(config.get_value(AUDIO_SECTION, "music_volume", DEFAULT_MUSIC_VOLUME)), 0.0, 1.0)
+		mouse_sensitivity = clampf(float(config.get_value(CONTROLS_SECTION, "mouse_sensitivity", DEFAULT_MOUSE_SENSITIVITY)), MIN_MOUSE_SENSITIVITY, MAX_MOUSE_SENSITIVITY)
 
 		graphics_preset = int(config.get_value(GRAPHICS_SECTION, "preset", DEFAULT_GRAPHICS_PRESET))
 		render_scale = clampf(float(config.get_value(GRAPHICS_SECTION, "render_scale", DEFAULT_RENDER_SCALE)), 0.5, 1.0)
@@ -139,11 +152,15 @@ func load_settings() -> void:
 		anti_aliasing = clampi(int(config.get_value(GRAPHICS_SECTION, "anti_aliasing", DEFAULT_AA)), 0, AntiAliasing.TAA_FXAA)
 		max_fps = int(config.get_value(GRAPHICS_SECTION, "max_fps", DEFAULT_MAX_FPS))
 		show_fps = bool(config.get_value(GRAPHICS_SECTION, "show_fps", DEFAULT_SHOW_FPS))
+		window_mode = clampi(int(config.get_value(GRAPHICS_SECTION, "window_mode", DEFAULT_WINDOW_MODE)), WindowMode.WINDOWED, WindowMode.FULLSCREEN)
+		vsync_enabled = bool(config.get_value(GRAPHICS_SECTION, "vsync_enabled", DEFAULT_VSYNC_ENABLED))
 	else:
 		taunt_key = DEFAULT_KEY
 		taunt_hands = DEFAULT_HANDS
 		master_volume = DEFAULT_MASTER_VOLUME
 		sfx_volume = DEFAULT_SFX_VOLUME
+		music_volume = DEFAULT_MUSIC_VOLUME
+		mouse_sensitivity = DEFAULT_MOUSE_SENSITIVITY
 		graphics_preset = DEFAULT_GRAPHICS_PRESET
 		render_scale = DEFAULT_RENDER_SCALE
 		fsr_enabled = DEFAULT_FSR_ENABLED
@@ -156,6 +173,8 @@ func load_settings() -> void:
 		anti_aliasing = DEFAULT_AA
 		max_fps = DEFAULT_MAX_FPS
 		show_fps = DEFAULT_SHOW_FPS
+		window_mode = DEFAULT_WINDOW_MODE
+		vsync_enabled = DEFAULT_VSYNC_ENABLED
 
 
 func save_settings() -> void:
@@ -165,6 +184,8 @@ func save_settings() -> void:
 	config.set_value(CONTROLS_SECTION, "taunt_hands", taunt_hands)
 	config.set_value(AUDIO_SECTION, "master_volume", master_volume)
 	config.set_value(AUDIO_SECTION, "sfx_volume", sfx_volume)
+	config.set_value(AUDIO_SECTION, "music_volume", music_volume)
+	config.set_value(CONTROLS_SECTION, "mouse_sensitivity", mouse_sensitivity)
 
 	config.set_value(GRAPHICS_SECTION, "preset", graphics_preset)
 	config.set_value(GRAPHICS_SECTION, "render_scale", render_scale)
@@ -178,6 +199,8 @@ func save_settings() -> void:
 	config.set_value(GRAPHICS_SECTION, "anti_aliasing", anti_aliasing)
 	config.set_value(GRAPHICS_SECTION, "max_fps", max_fps)
 	config.set_value(GRAPHICS_SECTION, "show_fps", show_fps)
+	config.set_value(GRAPHICS_SECTION, "window_mode", window_mode)
+	config.set_value(GRAPHICS_SECTION, "vsync_enabled", vsync_enabled)
 	config.save(SETTINGS_FILE_PATH)
 
 
@@ -221,6 +244,33 @@ func set_master_volume(new_vol: float) -> void:
 func set_sfx_volume(new_vol: float) -> void:
 	sfx_volume = clampf(new_vol, 0.0, 1.0)
 	apply_audio_settings()
+	save_settings()
+	settings_changed.emit()
+
+
+func set_music_volume(new_vol: float) -> void:
+	music_volume = clampf(new_vol, 0.0, 1.0)
+	apply_audio_settings()
+	save_settings()
+	settings_changed.emit()
+
+
+func set_mouse_sensitivity(value: float) -> void:
+	mouse_sensitivity = clampf(value, MIN_MOUSE_SENSITIVITY, MAX_MOUSE_SENSITIVITY)
+	save_settings()
+	settings_changed.emit()
+
+
+func set_window_mode(mode: int) -> void:
+	window_mode = clampi(mode, WindowMode.WINDOWED, WindowMode.FULLSCREEN)
+	apply_display_settings()
+	save_settings()
+	settings_changed.emit()
+
+
+func set_vsync_enabled(enabled: bool) -> void:
+	vsync_enabled = enabled
+	apply_display_settings()
 	save_settings()
 	settings_changed.emit()
 
@@ -418,9 +468,28 @@ func apply_graphics_settings() -> void:
 		RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_LOW, true, 0.5, 2, 50.0, 300.0)
 
 	Engine.max_fps = max_fps
+	apply_display_settings()
 	if _fps_canvas_layer != null:
 		_fps_canvas_layer.visible = show_fps
 	graphics_settings_changed.emit()
+
+
+func apply_display_settings() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	match window_mode:
+		WindowMode.FULLSCREEN:
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+		WindowMode.BORDERLESS:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
+		_:
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	DisplayServer.window_set_vsync_mode(
+		DisplayServer.VSYNC_ENABLED if vsync_enabled else DisplayServer.VSYNC_DISABLED
+	)
 
 
 func reset_to_defaults() -> void:
@@ -430,6 +499,8 @@ func reset_to_defaults() -> void:
 	taunt_hands = DEFAULT_HANDS
 	master_volume = DEFAULT_MASTER_VOLUME
 	sfx_volume = DEFAULT_SFX_VOLUME
+	music_volume = DEFAULT_MUSIC_VOLUME
+	mouse_sensitivity = DEFAULT_MOUSE_SENSITIVITY
 	graphics_preset = DEFAULT_GRAPHICS_PRESET
 	render_scale = DEFAULT_RENDER_SCALE
 	fsr_enabled = DEFAULT_FSR_ENABLED
@@ -442,6 +513,8 @@ func reset_to_defaults() -> void:
 	anti_aliasing = DEFAULT_AA
 	max_fps = DEFAULT_MAX_FPS
 	show_fps = DEFAULT_SHOW_FPS
+	window_mode = DEFAULT_WINDOW_MODE
+	vsync_enabled = DEFAULT_VSYNC_ENABLED
 
 	apply_input_mapping()
 	apply_audio_settings()
@@ -497,3 +570,11 @@ func apply_audio_settings() -> void:
 		else:
 			AudioServer.set_bus_mute(sfx_idx, false)
 			AudioServer.set_bus_volume_db(sfx_idx, linear_to_db(sfx_volume))
+
+	var music_idx := AudioServer.get_bus_index("Music")
+	if music_idx >= 0:
+		if music_volume <= 0.001:
+			AudioServer.set_bus_mute(music_idx, true)
+		else:
+			AudioServer.set_bus_mute(music_idx, false)
+			AudioServer.set_bus_volume_db(music_idx, linear_to_db(music_volume))

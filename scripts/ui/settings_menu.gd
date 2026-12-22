@@ -15,6 +15,10 @@ const TEST_ROOMS := [
 @onready var _master_val_label: Label = %MasterValLabel
 @onready var _sfx_slider: HSlider = %SfxSlider
 @onready var _sfx_val_label: Label = %SfxValLabel
+@onready var _music_slider: HSlider = %MusicSlider
+@onready var _music_val_label: Label = %MusicValLabel
+@onready var _sens_slider: HSlider = %SensSlider
+@onready var _sens_val_label: Label = %SensValLabel
 @onready var _key_button: Button = %KeyBindButton
 @onready var _hands_option: OptionButton = %HandsOption
 @onready var _avatar_option: OptionButton = %PlayerAvatarOption
@@ -42,6 +46,8 @@ const TEST_ROOMS := [
 @onready var _secondary_shadows_check: CheckBox = %SecondaryShadowsCheck
 @onready var _max_fps_option: OptionButton = %MaxFpsOption
 @onready var _show_fps_check: CheckBox = %ShowFpsCheck
+@onready var _window_mode_option: OptionButton = %WindowModeOption
+@onready var _vsync_check: CheckBox = %VsyncCheck
 
 var _session_button: Button
 var _zombie_button: Button
@@ -66,6 +72,10 @@ func _ready() -> void:
 	for spec: PlayerAvatarCatalog.AvatarSpec in PlayerAvatarCatalog.specs():
 		_avatar_option.add_item(spec.display_name, spec.id)
 	_setup_graphics_options()
+	_window_mode_option.clear()
+	_window_mode_option.add_item("Оконный", PlayerSettings.WindowMode.WINDOWED)
+	_window_mode_option.add_item("Без рамки", PlayerSettings.WindowMode.BORDERLESS)
+	_window_mode_option.add_item("Полный экран", PlayerSettings.WindowMode.FULLSCREEN)
 	_connect_signals()
 	_zombie_button = Button.new()
 	_zombie_button.name = "ZombieModeButton"
@@ -150,6 +160,8 @@ func _setup_graphics_options() -> void:
 func _connect_signals() -> void:
 	_master_slider.value_changed.connect(_on_master_slider_changed)
 	_sfx_slider.value_changed.connect(_on_sfx_slider_changed)
+	_music_slider.value_changed.connect(_on_music_slider_changed)
+	_sens_slider.value_changed.connect(_on_sens_slider_changed)
 	_key_button.pressed.connect(_start_listening_key)
 	_hands_option.item_selected.connect(_on_hands_selected)
 	_avatar_option.item_selected.connect(func(index: int) -> void:
@@ -173,6 +185,8 @@ func _connect_signals() -> void:
 	_secondary_shadows_check.toggled.connect(_on_secondary_shadows_toggled)
 	_max_fps_option.item_selected.connect(_on_max_fps_selected)
 	_show_fps_check.toggled.connect(_on_show_fps_toggled)
+	_window_mode_option.item_selected.connect(_on_window_mode_selected)
+	_vsync_check.toggled.connect(_on_vsync_toggled)
 
 
 func _refresh_ui() -> void:
@@ -189,6 +203,14 @@ func _refresh_ui() -> void:
 	var sfx_pct := int(round(_settings.sfx_volume * 100.0))
 	_sfx_slider.set_value_no_signal(sfx_pct)
 	_sfx_val_label.text = "%d%%" % sfx_pct
+
+	var music_pct := int(round(_settings.music_volume * 100.0))
+	_music_slider.set_value_no_signal(music_pct)
+	_music_val_label.text = "%d%%" % music_pct
+
+	var sens_mult := float(_settings.mouse_sensitivity) / PlayerSettings.DEFAULT_MOUSE_SENSITIVITY
+	_sens_slider.set_value_no_signal(sens_mult)
+	_sens_val_label.text = "%.2f×" % sens_mult
 
 	_key_button.text = "[ %s ]" % _settings.get_taunt_key_name()
 	var hand_idx := _hands_option.get_item_index(_settings.taunt_hands)
@@ -241,6 +263,10 @@ func _refresh_ui() -> void:
 		_max_fps_option.selected = _max_fps_option.get_item_index(0)
 
 	_show_fps_check.set_pressed_no_signal(_settings.show_fps)
+	var win_idx := _window_mode_option.get_item_index(_settings.window_mode)
+	if win_idx >= 0:
+		_window_mode_option.selected = win_idx
+	_vsync_check.set_pressed_no_signal(_settings.vsync_enabled)
 
 	_suppress_graphics_callbacks = false
 
@@ -320,6 +346,18 @@ func _on_show_fps_toggled(pressed: bool) -> void:
 	_settings.set_show_fps(pressed)
 
 
+func _on_window_mode_selected(index: int) -> void:
+	if _suppress_graphics_callbacks or _settings == null:
+		return
+	_settings.set_window_mode(_window_mode_option.get_item_id(index))
+
+
+func _on_vsync_toggled(pressed: bool) -> void:
+	if _suppress_graphics_callbacks or _settings == null:
+		return
+	_settings.set_vsync_enabled(pressed)
+
+
 func _on_master_slider_changed(value: float) -> void:
 	var pct := int(value)
 	_master_val_label.text = "%d%%" % pct
@@ -332,6 +370,19 @@ func _on_sfx_slider_changed(value: float) -> void:
 	_sfx_val_label.text = "%d%%" % pct
 	if _settings != null:
 		_settings.set_sfx_volume(value / 100.0)
+
+
+func _on_music_slider_changed(value: float) -> void:
+	var pct := int(value)
+	_music_val_label.text = "%d%%" % pct
+	if _settings != null:
+		_settings.set_music_volume(value / 100.0)
+
+
+func _on_sens_slider_changed(value: float) -> void:
+	_sens_val_label.text = "%.2f×" % value
+	if _settings != null:
+		_settings.set_mouse_sensitivity(value * PlayerSettings.DEFAULT_MOUSE_SENSITIVITY)
 
 
 func _start_listening_key() -> void:

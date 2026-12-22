@@ -500,6 +500,11 @@ func _ready() -> void:
 	if pistol_mount != null:
 		pistol_mount.visible = false
 	if _is_local_player:
+		var game_settings := get_node_or_null("/root/GameSettings")
+		if game_settings != null and "mouse_sensitivity" in game_settings:
+			mouse_sensitivity = float(game_settings.get("mouse_sensitivity"))
+			if not game_settings.settings_changed.is_connected(_on_game_settings_changed):
+				game_settings.settings_changed.connect(_on_game_settings_changed)
 		if DisplayServer.get_name() != "headless":
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -637,6 +642,8 @@ func _on_game_settings_changed() -> void:
 		var game_settings := get_node_or_null("/root/GameSettings")
 		if game_settings != null:
 			taunt_hand = game_settings.get_taunt_hand_enum() as TauntHand
+			if "mouse_sensitivity" in game_settings:
+				mouse_sensitivity = float(game_settings.get("mouse_sensitivity"))
 
 
 func configure_network_owner(peer_id: int) -> void:
