@@ -1808,8 +1808,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if has_drawn_pistol:
 			_fire_equipped_weapon()
 	elif event.is_action_released("shoot"):
-		if _pistol != null:
-			_pistol.release_trigger()
+		_handle_fire_release()
 	elif event.is_action_pressed("reload"):
 		if has_drawn_pistol:
 			_request_weapon_reload()
@@ -1890,12 +1889,38 @@ func _fire_equipped_weapon() -> void:
 		# Raise the visible muzzle before either weapon can emit its first shot.
 		_weapon_sprint_weight = 0.0
 		pistol_mount.raise_for_shot()
+	if _is_network_active() and not multiplayer.is_server():
+		var world := _network_world()
+		if world != null:
+			world.request_weapon_fire()
+		return
 	_pistol.pull_trigger()
 
 
 func _handle_fire_release() -> void:
+	if _is_network_active() and not multiplayer.is_server():
+		var world := _network_world()
+		if world != null:
+			world.request_weapon_fire_release()
+		return
 	if _pistol != null:
 		_pistol.release_trigger()
+
+
+func server_fire_weapon() -> void:
+	if not multiplayer.is_server() or _restart_input_blocked or _interaction_menu_open or not _can_fire_weapon():
+		return
+	if _weapon_sprint_weight > 0.0:
+		_weapon_sprint_weight = 0.0
+		if pistol_mount != null:
+			pistol_mount.raise_for_shot()
+	_pistol.pull_trigger()
+
+
+func server_release_weapon_fire() -> void:
+	if not multiplayer.is_server() or not is_instance_valid(_pistol):
+		return
+	_pistol.release_trigger()
 
 
 func _change_weapon_action() -> void:
@@ -3047,7 +3072,7 @@ func apply_weapon_damage(damage: float, body_part: String) -> void:
 	if not multiplayer.is_server() or _is_dead:
 		return
 	_update_health_after_damage(_injuries.damage_health(_health, damage, body_part))
-	if body_part == "blast" and _is_network_active():
+	if _is_network_active():
 		var world := _network_world()
 		if world != null:
 			_rpc_blast_health.rpc(world.round_generation, _health)

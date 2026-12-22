@@ -303,6 +303,44 @@ func _rpc_finish_grenade(generation: int, serial: int, kind: int, origin: Vector
 		GameGrenade.finish(self, serial, kind, origin)
 
 
+func request_weapon_fire() -> void:
+	if multiplayer.is_server():
+		_fire_player_weapon(multiplayer.get_unique_id())
+	else:
+		_request_weapon_fire.rpc_id(1, round_generation)
+
+
+func request_weapon_fire_release() -> void:
+	if multiplayer.is_server():
+		_release_player_weapon(multiplayer.get_unique_id())
+	else:
+		_request_weapon_fire_release.rpc_id(1, round_generation)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_weapon_fire(generation: int) -> void:
+	if multiplayer.is_server() and generation == round_generation and not _restart_pending:
+		_fire_player_weapon(multiplayer.get_remote_sender_id())
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_weapon_fire_release(generation: int) -> void:
+	if multiplayer.is_server() and generation == round_generation and not _restart_pending:
+		_release_player_weapon(multiplayer.get_remote_sender_id())
+
+
+func _fire_player_weapon(peer_id: int) -> void:
+	var player := _peer_players.get(peer_id) as CharacterBody3D
+	if is_instance_valid(player):
+		player.server_fire_weapon()
+
+
+func _release_player_weapon(peer_id: int) -> void:
+	var player := _peer_players.get(peer_id) as CharacterBody3D
+	if is_instance_valid(player):
+		player.server_release_weapon_fire()
+
+
 func request_weapon_reload() -> void:
 	if multiplayer.is_server():
 		_reload_player_weapon(multiplayer.get_unique_id())
