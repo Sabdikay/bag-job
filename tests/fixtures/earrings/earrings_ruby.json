@@ -1,0 +1,13 @@
+{
+  "groups": {
+    "marquise_diamond": 2,
+    "pear_ruby": 2,
+    "round_diamond": 60
+  },
+  "metals": [
+    "Drops"
+  ],
+  "materials": [
+    "M_Gold_Polished"
+  ]
+}
