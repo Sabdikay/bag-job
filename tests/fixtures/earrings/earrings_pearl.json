@@ -1,0 +1,13 @@
+{
+  "groups": {
+    "pear_pink": 12,
+    "round_diamond": 2
+  },
+  "metals": [
+    "Pearls"
+  ],
+  "materials": [
+    "M_Pearl",
+    "M_Rose_Polished"
+  ]
+}
