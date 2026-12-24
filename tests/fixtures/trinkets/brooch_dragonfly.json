@@ -1,0 +1,14 @@
+{
+  "groups": {
+    "oval_emerald": 1,
+    "round_diamond": 17,
+    "round_sapphire": 6
+  },
+  "metals": [
+    "Dragonfly"
+  ],
+  "materials": [
+    "M_EnamelTeal",
+    "M_Gold_Polished"
+  ]
+}

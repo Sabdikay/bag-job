@@ -1,0 +1,8 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/decorative_gems.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/jewelry/trinkets/collection/brooch_dragonfly.glb" id="2"]
+
+[node name="BroochDragonfly" type="Node3D"]
+script = ExtResource("1")
+model = ExtResource("2")
