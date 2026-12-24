@@ -88,3 +88,4 @@ Original models, editable Blender sources and shared gem optics supplied by [Sab
 | Issue | Source archive | Scene | Dimensions X × Y × Z (mm) | Triangles in GLB |
 | --- | --- | --- | --- | ---: |
 | [#48](https://github.com/k1lst1x/bag-job/issues/48) | `09_Tennis_Bracelet.zip` | [`tennis_bracelet`](../scenes/objects/bracelets/tennis_bracelet.tscn) | 61.416 × 4.774 × 52.360 | 52,198 |
+| [#53](https://github.com/k1lst1x/bag-job/issues/53) | `14_Charm_Bracelet.zip` | [`charm_bracelet`](../scenes/objects/bracelets/charm_bracelet.tscn) | 74.940 × 27.655 × 61.575 | 32,680 |

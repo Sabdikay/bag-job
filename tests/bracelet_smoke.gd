@@ -2,6 +2,7 @@ extends SceneTree
 ## Run with: godot --headless --path . --script res://tests/bracelet_smoke.gd
 const CASES := {
 	"tennis_bracelet": {"round_diamond": 47},
+	"charm_bracelet": {"round_diamond": 16, "round_ruby": 4, "round_sapphire": 4},
 }
 var failures: Array[String] = []
 func _initialize() -> void:
