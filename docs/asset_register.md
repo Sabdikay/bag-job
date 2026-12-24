@@ -2,6 +2,10 @@
 
 Nothing in the shortlist is approved for production merely by appearing here. Downloads are evaluated locally under `.asset-evaluation/`, which is intentionally ignored by Git.
 
+## Contributor-made decorative earrings
+
+[The earring source register](assets/earrings/) records the original ZIP, editable source, import units and placement for each scene. These assets are original work supplied by [Sabdikay](https://github.com/Sabdikay) for inclusion under BAG JOB’s MIT license. They are display props, without pickup, collision or pricing logic.
+
 ## User-supplied preview assets
 
 - Necklaces — four files supplied by the user on 2026-11-03 from
