@@ -74,6 +74,12 @@ See `docs/open_asset_catalog.md` for the larger CC0 ecosystem and the recommende
 - Signature gameplay objects remain custom rather than recognizable stock assets.
 - The license permits the chosen repository visibility; otherwise source files stay outside Git and each teammate downloads their own licensed copy.
 
+## Diamond stud earrings
+
+[Issue #67](https://github.com/k1lst1x/bag-job/issues/67): original asset supplied by [Sabdikay](https://github.com/Sabdikay) in `28_Earrings_Studs.zip` under BAG JOB’s MIT license. The [reusable display scene](../scenes/objects/earrings/earrings_studs.tscn) uses the [unmodified GLB](../assets/models/jewelry/earrings/collection/earrings_studs.glb) and retains the [editable Blender source](../assets/models/jewelry/earrings/collection/source/earrings_studs.blend) outside the import pipeline.
+
+The pair measures **24.795 × 6.600 × 14.629 mm** (X × Y × Z) with 4,300 triangles including both stones. The round diamonds sit 18 mm apart in polished white metal. The authored origin is centered between the stones in X at the base plane in Y; the scene does not recenter the mesh, add collisions or implement pickup behavior.
+
 ## Attribution draft
 
 If approved and shipped:
