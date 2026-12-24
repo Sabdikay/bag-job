@@ -1,0 +1,14 @@
+{
+  "groups": {
+    "round_diamond": 81,
+    "round_ruby": 55,
+    "round_sapphire": 3
+  },
+  "metals": [
+    "Egg"
+  ],
+  "materials": [
+    "M_EnamelRoyal",
+    "M_Gold_Polished"
+  ]
+}
