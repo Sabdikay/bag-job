@@ -1,0 +1,13 @@
+{
+  "groups": {
+    "round_diamond": 24
+  },
+  "metals": [
+    "Ring"
+  ],
+  "materials": [
+    "M_Gold_Polished",
+    "M_Gold_Satin",
+    "M_Onyx"
+  ]
+}
