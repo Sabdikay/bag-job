@@ -1,0 +1,12 @@
+{
+  "groups": {
+    "oval_sapphire": 1,
+    "round_diamond": 60
+  },
+  "metals": [
+    "Ring"
+  ],
+  "materials": [
+    "M_White_Polished"
+  ]
+}
