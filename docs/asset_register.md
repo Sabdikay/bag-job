@@ -62,6 +62,10 @@ See `docs/open_asset_catalog.md` for the larger CC0 ecosystem and the recommende
 | [Low Poly Bank & Heist Pack](https://akochan-lu.itch.io/low-poly-bank-heist-pack-50) | Heist prop coverage | GLB, FBX, OBJ | Royalty-free commercial license | See pack terms | Paid candidate; do not purchase yet |
 | [Low Poly Industrial Pack](https://akochan-lu.itch.io/low-poly-industrial-pack-60) | Industrial prop coverage | GLB, FBX, OBJ | Royalty-free commercial license | See pack terms | Paid candidate; do not purchase yet |
 
+## Contributor-made decorative trinkets
+
+[The trinket source register](assets/trinkets/) records the original ZIP, editable source, import units and placement for each scene. These assets are original work supplied by [Sabdikay](https://github.com/Sabdikay) for inclusion under BAG JOB’s MIT license. They are display props, without pickup, collision or pricing logic.
+
 ## Approval checklist
 
 - License permits commercial shipped games and the license text is archived with the source.
