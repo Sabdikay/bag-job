@@ -1,0 +1,17 @@
+{
+  "groups": {
+    "cushion_citrine": 1,
+    "emerald_emerald": 1,
+    "marquise_amethyst": 1,
+    "oval_ruby": 1,
+    "pear_sapphire": 1,
+    "princess_aqua": 1,
+    "round_diamond": 1
+  },
+  "metals": [
+    "Pad"
+  ],
+  "materials": [
+    "M_Velvet_Black"
+  ]
+}
