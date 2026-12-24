@@ -81,6 +81,10 @@ If approved and shipped:
 - `PSX People Free by heyheythere — https://heyheythere.itch.io/psx-people-free — CC BY 4.0`
 - `PSX Factory Kit Free by heyheythere — https://heyheythere.itch.io/psx-factory-kit-free — CC BY 4.0`
 
+## Contributor-made decorative necklaces
+
+[The necklace source register](assets/necklaces/) records the original ZIP, editable source, import units and placement for each scene. These assets are original work supplied by [Sabdikay](https://github.com/Sabdikay) for inclusion under BAG JOB’s MIT license. They are display props, without pickup, collision or pricing logic.
+
 ## Contributor-made decorative bracelets
 
 Original models, editable Blender sources and shared gem optics supplied by [Sabdikay](https://github.com/Sabdikay) for inclusion in BAG JOB under the project’s MIT license. The GLBs and Blender sources are unchanged. The reusable scenes retain the stone cuts, metal materials and reflection map, but omit the standalone showcase’s prices, pickups and collision logic. The source directory is excluded from Godot import.

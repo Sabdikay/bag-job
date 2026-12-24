@@ -1,0 +1,13 @@
+{
+  "groups": {
+    "cushion_ruby": 1
+  },
+  "metals": [
+    "Chain",
+    "Locket"
+  ],
+  "materials": [
+    "M_Gold_Polished",
+    "M_Gold_Satin"
+  ]
+}
