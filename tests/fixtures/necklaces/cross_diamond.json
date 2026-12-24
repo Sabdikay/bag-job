@@ -1,0 +1,12 @@
+{
+  "groups": {
+    "round_diamond": 11
+  },
+  "metals": [
+    "Chain",
+    "Cross"
+  ],
+  "materials": [
+    "M_White_Polished"
+  ]
+}
