@@ -1,0 +1,13 @@
+{
+  "groups": {
+    "round_ruby": 1
+  },
+  "metals": [
+    "Chain",
+    "Cross"
+  ],
+  "materials": [
+    "M_Gold_Polished",
+    "M_Gold_Satin"
+  ]
+}
