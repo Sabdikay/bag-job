@@ -38,6 +38,10 @@ Nothing in the shortlist is approved for production merely by appearing here. Do
   embedded materials, and Godot-ready origins. Creator and license were not
   supplied; no third-party license is inferred.
 
+## Contributor-made decorative rings
+
+[The ring source register](assets/rings/) records the original ZIP, editable source, import units and placement for each scene. These assets are original work supplied by [Sabdikay](https://github.com/Sabdikay) for inclusion under BAG JOB’s MIT license. They are display props, without pickup, collision or pricing logic.
+
 ## Verified open CC0 library
 
 These archives include their own CC0 license text. They permit modification, commercial use, and repository distribution without mandatory attribution.
