@@ -80,3 +80,11 @@ If approved and shipped:
 
 - `PSX People Free by heyheythere — https://heyheythere.itch.io/psx-people-free — CC BY 4.0`
 - `PSX Factory Kit Free by heyheythere — https://heyheythere.itch.io/psx-factory-kit-free — CC BY 4.0`
+
+## Contributor-made decorative bracelets
+
+Original models, editable Blender sources and shared gem optics supplied by [Sabdikay](https://github.com/Sabdikay) for inclusion in BAG JOB under the project’s MIT license. The GLBs and Blender sources are unchanged. The reusable scenes retain the stone cuts, metal materials and reflection map, but omit the standalone showcase’s prices, pickups and collision logic. The source directory is excluded from Godot import.
+
+| Issue | Source archive | Scene | Dimensions X × Y × Z (mm) | Triangles in GLB |
+| --- | --- | --- | --- | ---: |
+| [#48](https://github.com/k1lst1x/bag-job/issues/48) | `09_Tennis_Bracelet.zip` | [`tennis_bracelet`](../scenes/objects/bracelets/tennis_bracelet.tscn) | 61.416 × 4.774 × 52.360 | 52,198 |

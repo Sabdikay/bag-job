@@ -16,3 +16,8 @@
 *.gdextension text eol=lf
 *.py text eol=lf
 *.md text eol=lf
+
+# Source models and their shared jewelry reflection map live in Git LFS.
+assets/models/jewelry/bracelets/*.glb filter=lfs diff=lfs merge=lfs -text
+assets/models/jewelry/bracelets/source/*.blend filter=lfs diff=lfs merge=lfs -text
+assets/models/jewelry/gem_optics/*.hdr filter=lfs diff=lfs merge=lfs -text
