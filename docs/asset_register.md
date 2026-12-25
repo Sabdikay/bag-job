@@ -13,6 +13,8 @@ Nothing in the shortlist is approved for production merely by appearing here. Do
   Creator and license were not supplied; no third-party license is inferred.
   See `docs/NECKLACE_DISPLAY.md` for placement and verification.
 
+- [Zombie Joy](assets/characters/zombie_joy.md) — original night nurse model and editable Blender source from Sabdikay, contributed under the project’s MIT license.
+
 - Jewelry display — six files supplied by the user on 2026-11-02 from
   `D:\New Folder\`, copied unchanged to `assets/models/jewelry/`: `stand.glb`,
   `ring.glb` (gold), `silver ring.glb`, `ring with saphire.glb`,
