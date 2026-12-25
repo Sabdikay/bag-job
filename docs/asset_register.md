@@ -88,3 +88,7 @@ Original models, editable Blender sources and shared gem optics supplied by [Sab
 | Issue | Source archive | Scene | Dimensions X × Y × Z (mm) | Triangles in GLB |
 | --- | --- | --- | --- | ---: |
 | [#48](https://github.com/k1lst1x/bag-job/issues/48) | `09_Tennis_Bracelet.zip` | [`tennis_bracelet`](../scenes/objects/bracelets/tennis_bracelet.tscn) | 61.416 × 4.774 × 52.360 | 52,198 |
+
+## Contributor-made mouth props
+
+Original decorative mouth props supplied by [Sabdikay](https://github.com/Sabdikay) for inclusion under the project’s MIT license. See [individual mouth prop records](assets/mouth_props/) for the original archives, scenes and verification. These assets do not add or modify the gameplay or animation system.
