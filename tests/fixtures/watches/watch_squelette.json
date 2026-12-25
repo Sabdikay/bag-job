@@ -1,0 +1,86 @@
+{
+  "groups": {},
+  "parts": [
+    "Balance",
+    "Barrel1",
+    "Barrel2",
+    "Case",
+    "CentreWheel",
+    "Crystal",
+    "FourthWheel",
+    "HourHand",
+    "MinuteHand",
+    "Movement",
+    "SecondHand",
+    "Strap",
+    "ThirdWheel",
+    "Tourbillon"
+  ],
+  "materials": [
+    "M_Accent_watch_squelette",
+    "M_Black_Brushed",
+    "M_Black_Satin",
+    "M_Blue_Polished",
+    "M_Crystal",
+    "M_Gold_Brushed",
+    "M_Gold_Polished",
+    "M_Jewel",
+    "M_Lume",
+    "M_Mainplate",
+    "M_Rehaut",
+    "M_Rose_Brushed",
+    "M_Rose_Polished",
+    "M_Rubber",
+    "M_Steel_Brushed",
+    "M_Steel_Polished",
+    "M_Steel_Satin"
+  ],
+  "textures": {
+    "M_Gold_Brushed": {
+      "normal_texture": [
+        512,
+        512
+      ],
+      "roughness_texture": [
+        512,
+        512
+      ]
+    },
+    "M_Rose_Brushed": {
+      "normal_texture": [
+        512,
+        512
+      ],
+      "roughness_texture": [
+        512,
+        512
+      ]
+    },
+    "M_Black_Brushed": {
+      "normal_texture": [
+        512,
+        512
+      ],
+      "roughness_texture": [
+        512,
+        512
+      ]
+    },
+    "M_Steel_Brushed": {
+      "normal_texture": [
+        512,
+        512
+      ],
+      "roughness_texture": [
+        512,
+        512
+      ]
+    },
+    "M_Rubber": {
+      "normal_texture": [
+        512,
+        512
+      ]
+    }
+  }
+}
