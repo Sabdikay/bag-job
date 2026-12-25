@@ -1,0 +1,88 @@
+{
+  "groups": {},
+  "parts": [
+    "Bezel",
+    "Case",
+    "ChronoHand",
+    "Crystal",
+    "Dial",
+    "HourCounter",
+    "HourHand",
+    "MinuteCounter",
+    "MinuteHand",
+    "SecondHand",
+    "Strap"
+  ],
+  "materials": [
+    "M_Accent_watch_meridian_rose",
+    "M_Ceramic_watch_meridian_rose",
+    "M_Crystal",
+    "M_Dial_watch_meridian_rose",
+    "M_Leather_watch_meridian_rose",
+    "M_Rose_Brushed",
+    "M_Rose_Polished",
+    "M_Rose_Satin",
+    "M_Steel_Satin",
+    "M_StrapLining",
+    "M_Sub_watch_meridian_rose_a",
+    "M_Sub_watch_meridian_rose_b",
+    "M_Sub_watch_meridian_rose_c",
+    "M_Thread_watch_meridian_rose"
+  ],
+  "textures": {
+    "M_Ceramic_watch_meridian_rose": {
+      "albedo_texture": [
+        2048,
+        2048
+      ]
+    },
+    "M_Rose_Brushed": {
+      "normal_texture": [
+        512,
+        512
+      ],
+      "roughness_texture": [
+        512,
+        512
+      ]
+    },
+    "M_Sub_watch_meridian_rose_a": {
+      "albedo_texture": [
+        512,
+        512
+      ]
+    },
+    "M_Sub_watch_meridian_rose_b": {
+      "albedo_texture": [
+        512,
+        512
+      ]
+    },
+    "M_Sub_watch_meridian_rose_c": {
+      "albedo_texture": [
+        512,
+        512
+      ]
+    },
+    "M_Dial_watch_meridian_rose": {
+      "albedo_texture": [
+        2048,
+        2048
+      ]
+    },
+    "M_Leather_watch_meridian_rose": {
+      "albedo_texture": [
+        1024,
+        1024
+      ],
+      "normal_texture": [
+        1024,
+        1024
+      ],
+      "roughness_texture": [
+        1024,
+        1024
+      ]
+    }
+  }
+}
