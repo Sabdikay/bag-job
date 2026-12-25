@@ -4,6 +4,8 @@ Nothing in the shortlist is approved for production merely by appearing here. Do
 
 ## User-supplied preview assets
 
+- [Zombie Walter](assets/characters/zombie_walter.md) — original office worker model and editable Blender source from Sabdikay, contributed under the project’s MIT license.
+
 - Necklaces — four files supplied by the user on 2026-11-03 from
   `D:\New Folder\`, copied unchanged to `assets/models/jewelry/necklaces/`:
   `chain_emerald.glb`, `chain_diamond.glb`, `chain_rubin.glb`,

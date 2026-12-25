@@ -1,0 +1,31 @@
+{
+  "scene": "scenes/characters/zombies/zombie_walter.tscn",
+  "bones": ["Root", "Hips", "Spine", "Chest", "UpperChest", "Neck", "Head", "LeftEye", "RightEye", "Jaw", "LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand", "LeftThumbMetacarpal", "LeftThumbProximal", "LeftThumbDistal", "LeftIndexProximal", "LeftIndexIntermediate", "LeftIndexDistal", "LeftMiddleProximal", "LeftMiddleIntermediate", "LeftMiddleDistal", "LeftRingProximal", "LeftRingIntermediate", "LeftRingDistal", "LeftLittleProximal", "LeftLittleIntermediate", "LeftLittleDistal", "RightShoulder", "RightUpperArm", "RightLowerArm", "RightHand", "RightThumbMetacarpal", "RightThumbProximal", "RightThumbDistal", "RightIndexProximal", "RightIndexIntermediate", "RightIndexDistal", "RightMiddleProximal", "RightMiddleIntermediate", "RightMiddleDistal", "RightRingProximal", "RightRingIntermediate", "RightRingDistal", "RightLittleProximal", "RightLittleIntermediate", "RightLittleDistal", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "LeftToes", "RightUpperLeg", "RightLowerLeg", "RightFoot", "RightToes"],
+  "clips": {"Attack": 1.5333333333333334, "Bite": 2.2, "Crawl_loop": 1.3333333333333333, "DeathBack": 1.4666666666666666, "DeathFront": 1.8, "HitReact": 0.8666666666666667, "Idle_loop": 6, "Rise": 3.066666666666667, "Run_loop": 0.7333333333333333, "Scream": 2.4, "Walk_loop": 1.5333333333333334},
+  "mesh_names": ["CH_Arms", "CH_Belt", "CH_Body", "CH_Collar", "CH_Eyes", "CH_Hair", "CH_Hands", "CH_Head", "CH_Legs", "CH_Nails", "CH_Pants", "CH_Shoes", "CH_Top"],
+  "materials": {
+    "M_SkinArms": {"albedo": [1024, 1024], "normal": [1024, 1024], "roughness": [1024, 1024]},
+    "M_Belt": {},
+    "M_Buckle": {},
+    "M_SkinBody": {"albedo": [1536, 640], "normal": [1536, 640], "roughness": [1536, 640]},
+    "M_Gore": {"albedo": [512, 512], "normal": [512, 512], "roughness": [512, 512]},
+    "M_TeethBone": {"albedo": [256, 256], "normal": [256, 256], "roughness": [256, 256]},
+    "M_Top": {"albedo": [2048, 896], "normal": [2048, 896], "roughness": [2048, 896]},
+    "M_Tie": {"albedo": [512, 1024], "normal": [512, 1024], "roughness": [512, 1024]},
+    "M_DeadEye": {"albedo": [512, 512], "normal": [512, 512], "roughness": [512, 512]},
+    "M_DeadPupil": {},
+    "M_Hair": {"albedo": [512, 512], "normal": [512, 512]},
+    "M_SkinHands": {"albedo": [1024, 600], "normal": [1024, 600], "roughness": [1024, 600]},
+    "M_SkinFace": {"albedo": [2048, 1664], "normal": [2048, 1664], "roughness": [2048, 1664]},
+    "M_Tongue": {},
+    "M_SkinLegs": {"albedo": [1024, 1228], "normal": [1024, 1228], "roughness": [1024, 1228]},
+    "M_Nails": {},
+    "M_Trousers": {"albedo": [1024, 970], "normal": [1024, 970], "roughness": [1024, 970]},
+    "M_ShoeLeather": {"albedo": [512, 512], "normal": [512, 512], "roughness": [512, 512]},
+    "M_ShoeSole": {},
+    "M_ShoeElastic": {},
+    "M_Sleeves": {"albedo": [1024, 712], "normal": [1024, 712], "roughness": [1024, 712]}
+  },
+  "lo": [-0.6981858015060425, -0.0009999992325901985, -0.15058670938014984],
+  "hi": [0.6981858015060425, 1.7138497829437256, 0.20000000298023224]
+}
