@@ -1,0 +1,50 @@
+{
+  "meshes": [
+    "Band",
+    "Body",
+    "Filter"
+  ],
+  "surface_materials": {
+    "Band": [
+      "M_Joint_Band"
+    ],
+    "Body": [
+      "M_Paper_White"
+    ],
+    "Filter": [
+      "M_Tip_Card_white",
+      "M_Paper_White",
+      "M_Tip_Dark"
+    ]
+  },
+  "materials": {
+    "M_Joint_Band": {
+      "albedo": [
+        1024,
+        640
+      ]
+    },
+    "M_Paper_White": {
+      "albedo": [
+        768,
+        1536
+      ],
+      "normal": [
+        768,
+        1536
+      ]
+    },
+    "M_Tip_Card_white": {},
+    "M_Tip_Dark": {}
+  },
+  "gltf_bounds_min_mm": [
+    -5.17482,
+    -5.62797,
+    -0.001
+  ],
+  "gltf_bounds_max_mm": [
+    5.56051,
+    5.37416,
+    99.38349
+  ]
+}
