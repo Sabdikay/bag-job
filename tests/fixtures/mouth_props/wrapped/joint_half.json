@@ -1,0 +1,61 @@
+{
+  "meshes": [
+    "Ash",
+    "Body",
+    "Filter"
+  ],
+  "surface_materials": {
+    "Ash": [
+      "M_Ash"
+    ],
+    "Body": [
+      "M_Paper_White",
+      "M_Char_joint_half"
+    ],
+    "Filter": [
+      "M_Tip_Card_white",
+      "M_Paper_White",
+      "M_Tip_Dark"
+    ]
+  },
+  "materials": {
+    "M_Ash": {
+      "albedo": [
+        512,
+        512
+      ],
+      "normal": [
+        512,
+        512
+      ]
+    },
+    "M_Paper_White": {
+      "albedo": [
+        768,
+        1536
+      ],
+      "normal": [
+        768,
+        1536
+      ]
+    },
+    "M_Char_joint_half": {
+      "albedo": [
+        1024,
+        512
+      ]
+    },
+    "M_Tip_Card_white": {},
+    "M_Tip_Dark": {}
+  },
+  "gltf_bounds_min_mm": [
+    -4.15946,
+    -4.79873,
+    -0.001
+  ],
+  "gltf_bounds_max_mm": [
+    3.65311,
+    3.33887,
+    55.65833
+  ]
+}
