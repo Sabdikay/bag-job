@@ -1,0 +1,70 @@
+{
+  "meshes": [
+    "Band",
+    "Body",
+    "Filler"
+  ],
+  "surface_materials": {
+    "Band": [
+      "M_Band_Casa",
+      "M_Band_Edge"
+    ],
+    "Body": [
+      "M_Leaf_Colorado"
+    ],
+    "Filler": [
+      "M_Filler"
+    ]
+  },
+  "materials": {
+    "M_Band_Casa": {
+      "albedo": [
+        2048,
+        640
+      ],
+      "normal": [
+        2048,
+        640
+      ],
+      "roughness": [
+        2048,
+        640
+      ]
+    },
+    "M_Band_Edge": {},
+    "M_Leaf_Colorado": {
+      "albedo": [
+        1024,
+        2048
+      ],
+      "normal": [
+        1024,
+        2048
+      ],
+      "roughness": [
+        1024,
+        2048
+      ]
+    },
+    "M_Filler": {
+      "albedo": [
+        512,
+        512
+      ],
+      "normal": [
+        512,
+        512
+      ]
+    }
+  },
+  "gltf_bounds_min_mm": [
+    -10.28779,
+    -10.51904,
+    0.0
+  ],
+  "gltf_bounds_max_mm": [
+    10.49168,
+    10.37788,
+    124.0153
+  ]
+}
