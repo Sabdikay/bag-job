@@ -1,0 +1,35 @@
+{
+  "scene": "res://scenes/characters/sal.tscn",
+  "bones": 60,
+  "textures": 18,
+  "meshes": 17,
+  "clips": [
+    "CallOut",
+    "Flee",
+    "Grill",
+    "HandsUp",
+    "HitReact",
+    "Idle",
+    "SauceDog",
+    "Serve",
+    "ShakeFist",
+    "TakeMoney",
+    "Talk",
+    "Walk",
+    "Wave",
+    "WipeCounter"
+  ],
+  "demo": "res://scenes/characters/previews/sal_street.tscn",
+  "subject": "Sal",
+  "preview_clip": "Grill",
+  "props": {
+    "Cart": {
+      "path": "res://assets/models/characters/sal/cart.glb",
+      "textures": 3
+    },
+    "HotDog": {
+      "path": "res://assets/models/characters/sal/hotdog.glb",
+      "textures": 0
+    }
+  }
+}
