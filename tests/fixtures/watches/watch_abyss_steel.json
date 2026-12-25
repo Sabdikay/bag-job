@@ -1,0 +1,54 @@
+{
+  "groups": {},
+  "parts": [
+    "Bezel",
+    "Bracelet",
+    "Case",
+    "Crystal",
+    "Dial",
+    "HourHand",
+    "MinuteHand",
+    "SecondHand"
+  ],
+  "materials": [
+    "M_Accent_watch_abyss_steel",
+    "M_Ceramic_watch_abyss_steel",
+    "M_Crystal",
+    "M_Date",
+    "M_Dial_watch_abyss_steel",
+    "M_Lume",
+    "M_Steel_Brushed",
+    "M_Steel_Polished",
+    "M_Steel_Satin"
+  ],
+  "textures": {
+    "M_Ceramic_watch_abyss_steel": {
+      "albedo_texture": [
+        2048,
+        2048
+      ]
+    },
+    "M_Steel_Brushed": {
+      "normal_texture": [
+        512,
+        512
+      ],
+      "roughness_texture": [
+        512,
+        512
+      ]
+    },
+    "M_Dial_watch_abyss_steel": {
+      "albedo_texture": [
+        2048,
+        2048
+      ]
+    },
+    "M_Date": {
+      "albedo_texture": [
+        256,
+        256
+      ]
+    }
+  }
+}
