@@ -1,0 +1,28 @@
+{
+  "meshes": [
+    "Tray"
+  ],
+  "materials": {
+    "M_Gold_Satin": {},
+    "M_Velvet_Black": {
+      "albedo": [
+        512,
+        512
+      ],
+      "normal": [
+        512,
+        512
+      ]
+    }
+  },
+  "gltf_bounds_min_mm": [
+    -100.0,
+    0.0,
+    -55.0
+  ],
+  "gltf_bounds_max_mm": [
+    100.0,
+    15.0,
+    55.0
+  ]
+}
