@@ -1,0 +1,30 @@
+{
+  "groups": {
+    "marquise_diamond": 4,
+    "round_diamond": 130,
+    "round_pink": 1
+  },
+  "parts": [
+    "Bezel",
+    "Bracelet",
+    "Case",
+    "Crystal",
+    "Dial",
+    "HourHand",
+    "MinuteHand"
+  ],
+  "materials": [
+    "M_Crystal",
+    "M_MotherOfPearl",
+    "M_Rose_Polished",
+    "M_Rose_Satin"
+  ],
+  "textures": {
+    "M_MotherOfPearl": {
+      "albedo_texture": [
+        1024,
+        1024
+      ]
+    }
+  }
+}
