@@ -1,0 +1,19 @@
+{
+  "meshes": [
+    "Stand"
+  ],
+  "materials": {
+    "M_Lacquer": {},
+    "M_Gold_Satin": {}
+  },
+  "gltf_bounds_min_mm": [
+    -28.0,
+    0.0,
+    -35.0
+  ],
+  "gltf_bounds_max_mm": [
+    28.0,
+    34.9214,
+    35.0
+  ]
+}
