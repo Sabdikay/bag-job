@@ -13,6 +13,8 @@ Nothing in the shortlist is approved for production merely by appearing here. Do
   Creator and license were not supplied; no third-party license is inferred.
   See `docs/NECKLACE_DISPLAY.md` for placement and verification.
 
+- Contributor-made jewelry displays — separate from the earlier jewelry stand below. The [display source register](assets/displays/) lists the archives, editable models and placement notes supplied by [Sabdikay](https://github.com/Sabdikay) for inclusion under BAG JOB’s MIT license. These visual props do not add inventory, pickup or collision behavior.
+
 - Jewelry display — six files supplied by the user on 2026-11-02 from
   `D:\New Folder\`, copied unchanged to `assets/models/jewelry/`: `stand.glb`,
   `ring.glb` (gold), `silver ring.glb`, `ring with saphire.glb`,

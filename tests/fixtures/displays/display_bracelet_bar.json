@@ -1,0 +1,29 @@
+{
+  "meshes": [
+    "Bar"
+  ],
+  "materials": {
+    "M_Lacquer": {},
+    "M_Gold_Polished": {},
+    "M_Velvet_Navy": {
+      "albedo": [
+        512,
+        512
+      ],
+      "normal": [
+        512,
+        512
+      ]
+    }
+  },
+  "gltf_bounds_min_mm": [
+    -65.0,
+    0.0,
+    -31.0
+  ],
+  "gltf_bounds_max_mm": [
+    65.0,
+    99.0,
+    31.0
+  ]
+}
