@@ -23,6 +23,8 @@ Nothing in the shortlist is approved for production merely by appearing here. Do
   scenes. Creator and license were not supplied; no third-party license is
   inferred. See `docs/JEWELRY_STAND.md` for geometry and verification.
 
+- [Zombie Gus](assets/characters/zombie_gus.md) — original construction worker model and editable Blender source from Sabdikay, contributed under the project’s MIT license.
+
 - `brilliant.glb` — updated by the user on 2026-11-08 from
   `D:\New Folder\brilliant.glb`; copied unchanged to
   `assets/models/loot/brilliant.glb` for the F5 greybox preview.
