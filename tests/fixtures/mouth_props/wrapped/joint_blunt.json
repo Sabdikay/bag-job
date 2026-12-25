@@ -1,0 +1,50 @@
+{
+  "meshes": [
+    "Body",
+    "Filler"
+  ],
+  "surface_materials": {
+    "Body": [
+      "M_Leaf_Blunt"
+    ],
+    "Filler": [
+      "M_Herb"
+    ]
+  },
+  "materials": {
+    "M_Leaf_Blunt": {
+      "albedo": [
+        1024,
+        2048
+      ],
+      "normal": [
+        1024,
+        2048
+      ],
+      "roughness": [
+        1024,
+        2048
+      ]
+    },
+    "M_Herb": {
+      "albedo": [
+        512,
+        512
+      ],
+      "normal": [
+        512,
+        512
+      ]
+    }
+  },
+  "gltf_bounds_min_mm": [
+    -7.37845,
+    -8.36715,
+    -0.14683
+  ],
+  "gltf_bounds_max_mm": [
+    6.61821,
+    7.05658,
+    107.55034
+  ]
+}
