@@ -1,0 +1,53 @@
+{
+  "groups": {
+    "round_sapphire": 1
+  },
+  "parts": [
+    "Bezel",
+    "Bracelet",
+    "Case",
+    "Crystal",
+    "Dial",
+    "HourHand",
+    "MinuteHand",
+    "MoonDisc",
+    "SecondHand"
+  ],
+  "materials": [
+    "M_Blue_Polished",
+    "M_Crystal",
+    "M_Dial_watch_imperial_gold",
+    "M_Gold_Brushed",
+    "M_Gold_Polished",
+    "M_Gold_Satin",
+    "M_MoonSky"
+  ],
+  "textures": {
+    "M_Gold_Brushed": {
+      "normal_texture": [
+        512,
+        512
+      ],
+      "roughness_texture": [
+        512,
+        512
+      ]
+    },
+    "M_Dial_watch_imperial_gold": {
+      "albedo_texture": [
+        2048,
+        2048
+      ],
+      "normal_texture": [
+        2048,
+        2048
+      ]
+    },
+    "M_MoonSky": {
+      "albedo_texture": [
+        512,
+        512
+      ]
+    }
+  }
+}
