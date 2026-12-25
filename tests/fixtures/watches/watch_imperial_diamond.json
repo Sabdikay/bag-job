@@ -1,0 +1,36 @@
+{
+  "groups": {
+    "baguette_diamond": 40,
+    "baguette_sapphire": 12,
+    "round_diamond": 1084
+  },
+  "parts": [
+    "Bezel",
+    "Bracelet",
+    "Case",
+    "Crystal",
+    "Dial",
+    "HourHand",
+    "MinuteHand",
+    "SecondHand"
+  ],
+  "materials": [
+    "M_Blue_Polished",
+    "M_Crystal",
+    "M_White_Brushed",
+    "M_White_Polished",
+    "M_White_Satin"
+  ],
+  "textures": {
+    "M_White_Brushed": {
+      "normal_texture": [
+        512,
+        512
+      ],
+      "roughness_texture": [
+        512,
+        512
+      ]
+    }
+  }
+}

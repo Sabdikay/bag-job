@@ -31,6 +31,8 @@ Nothing in the shortlist is approved for production merely by appearing here. Do
   the in-game scale.
   Creator and license were not supplied; no third-party license is inferred.
 
+- [Contributor-made decorative watches: source and placement notes](assets/watches/) document the original assets contributed by [Sabdikay](https://github.com/Sabdikay) under BAG JOB’s MIT license. Their reusable scenes preserve visual movement without inventory or pickup logic.
+
 - Money props — supplied by the user on 2026-11-09 in
   `Money_Props_Godot.zip`; copied unchanged to
   `assets/models/loot/money/`: `money_bag.glb`, `banknote_stack.glb`, and
