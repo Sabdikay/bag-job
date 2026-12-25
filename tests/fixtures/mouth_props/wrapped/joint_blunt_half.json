@@ -1,0 +1,71 @@
+{
+  "meshes": [
+    "Ash",
+    "Body",
+    "Filler"
+  ],
+  "surface_materials": {
+    "Ash": [
+      "M_Ash"
+    ],
+    "Body": [
+      "M_Leaf_Blunt",
+      "M_Char_joint_blunt_half"
+    ],
+    "Filler": [
+      "M_Herb"
+    ]
+  },
+  "materials": {
+    "M_Ash": {
+      "albedo": [
+        512,
+        512
+      ],
+      "normal": [
+        512,
+        512
+      ]
+    },
+    "M_Leaf_Blunt": {
+      "albedo": [
+        1024,
+        2048
+      ],
+      "normal": [
+        1024,
+        2048
+      ],
+      "roughness": [
+        1024,
+        2048
+      ]
+    },
+    "M_Char_joint_blunt_half": {
+      "albedo": [
+        1024,
+        512
+      ]
+    },
+    "M_Herb": {
+      "albedo": [
+        512,
+        512
+      ],
+      "normal": [
+        512,
+        512
+      ]
+    }
+  },
+  "gltf_bounds_min_mm": [
+    -6.15805,
+    -5.9562,
+    -0.14683
+  ],
+  "gltf_bounds_max_mm": [
+    6.61477,
+    7.04093,
+    66.23562
+  ]
+}
