@@ -1,0 +1,27 @@
+{
+  "meshes": [
+    "Bust"
+  ],
+  "materials": {
+    "M_Velvet_Navy": {
+      "albedo": [
+        512,
+        512
+      ],
+      "normal": [
+        512,
+        512
+      ]
+    }
+  },
+  "gltf_bounds_min_mm": [
+    -89.7732,
+    0.0,
+    -57.8984
+  ],
+  "gltf_bounds_max_mm": [
+    89.7732,
+    221.6,
+    57.8984
+  ]
+}
