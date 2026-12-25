@@ -1,0 +1,40 @@
+{
+  "meshes": [
+    "Body",
+    "Filter"
+  ],
+  "surface_materials": {
+    "Body": [
+      "M_Paper_Hemp"
+    ],
+    "Filter": [
+      "M_Tip_Card_hemp",
+      "M_Paper_Hemp",
+      "M_Tip_Dark"
+    ]
+  },
+  "materials": {
+    "M_Paper_Hemp": {
+      "albedo": [
+        768,
+        1536
+      ],
+      "normal": [
+        768,
+        1536
+      ]
+    },
+    "M_Tip_Card_hemp": {},
+    "M_Tip_Dark": {}
+  },
+  "gltf_bounds_min_mm": [
+    -4.77082,
+    -5.76228,
+    -0.001
+  ],
+  "gltf_bounds_max_mm": [
+    5.32414,
+    3.84541,
+    93.38349
+  ]
+}
