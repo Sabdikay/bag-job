@@ -1,0 +1,28 @@
+{
+  "meshes": [
+    "Stand"
+  ],
+  "materials": {
+    "M_Lacquer": {},
+    "M_Velvet_Navy": {
+      "albedo": [
+        512,
+        512
+      ],
+      "normal": [
+        512,
+        512
+      ]
+    }
+  },
+  "gltf_bounds_min_mm": [
+    -33.0,
+    0.0,
+    -17.9848
+  ],
+  "gltf_bounds_max_mm": [
+    33.0,
+    67.9884,
+    17.0
+  ]
+}
