@@ -13,6 +13,8 @@ Nothing in the shortlist is approved for production merely by appearing here. Do
   Creator and license were not supplied; no third-party license is inferred.
   See `docs/NECKLACE_DISPLAY.md` for placement and verification.
 
+- [Mara: reusable character and garage preview](assets/characters/mara.md) — original `Mara_Godot.zip`, supplied by [Sabdikay](https://github.com/Sabdikay) under the project’s MIT license. The model, garage car and editable sources are preserved; the standalone gameplay demo is not installed.
+
 - Jewelry display — six files supplied by the user on 2026-11-02 from
   `D:\New Folder\`, copied unchanged to `assets/models/jewelry/`: `stand.glb`,
   `ring.glb` (gold), `silver ring.glb`, `ring with saphire.glb`,

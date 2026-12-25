@@ -1,0 +1,30 @@
+{
+  "scene": "res://scenes/characters/mara.tscn",
+  "bones": 57,
+  "textures": 17,
+  "meshes": 14,
+  "clips": [
+    "Flee",
+    "HandsUp",
+    "HitReact",
+    "Idle",
+    "KickTire",
+    "Talk",
+    "ThumbsUp",
+    "UnderHood",
+    "Walk",
+    "Wave",
+    "WheelWrench",
+    "WipeHands",
+    "WrenchFlip"
+  ],
+  "demo": "res://scenes/characters/previews/mara_garage.tscn",
+  "subject": "Mara",
+  "preview_clip": "UnderHood",
+  "props": {
+    "GarageCar": {
+      "path": "res://assets/models/characters/mara/garage_car.glb",
+      "textures": 4
+    }
+  }
+}
