@@ -1,0 +1,27 @@
+{
+  "meshes": [
+    "Pillow"
+  ],
+  "materials": {
+    "M_Velvet_Cream": {
+      "albedo": [
+        512,
+        512
+      ],
+      "normal": [
+        512,
+        512
+      ]
+    }
+  },
+  "gltf_bounds_min_mm": [
+    -19.0,
+    -0.0,
+    -27.0
+  ],
+  "gltf_bounds_max_mm": [
+    19.0,
+    39.0,
+    27.0
+  ]
+}
