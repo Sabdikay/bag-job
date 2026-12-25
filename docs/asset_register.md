@@ -31,6 +31,8 @@ Nothing in the shortlist is approved for production merely by appearing here. Do
   the in-game scale.
   Creator and license were not supplied; no third-party license is inferred.
 
+- [Zombie Digger](assets/characters/zombie_digger.md) — original ground-dweller model and editable Blender source from Sabdikay, contributed under the project’s MIT license.
+
 - Money props — supplied by the user on 2026-11-09 in
   `Money_Props_Godot.zip`; copied unchanged to
   `assets/models/loot/money/`: `money_bag.glb`, `banknote_stack.glb`, and
