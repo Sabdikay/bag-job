@@ -1,0 +1,36 @@
+{
+  "meshes": [
+    "Base",
+    "Lid"
+  ],
+  "materials": {
+    "M_BoxLeather": {
+      "normal": [
+        512,
+        512
+      ]
+    },
+    "M_Gold_Polished": {},
+    "M_Velvet_Cream": {
+      "albedo": [
+        512,
+        512
+      ],
+      "normal": [
+        512,
+        512
+      ]
+    },
+    "M_Satin": {}
+  },
+  "gltf_bounds_min_mm": [
+    -27.3,
+    0.0,
+    -55.8155
+  ],
+  "gltf_bounds_max_mm": [
+    27.3,
+    77.2261,
+    27.3
+  ]
+}
